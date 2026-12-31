@@ -1,7 +1,7 @@
 use std::fmt;
 
-#[cfg(feature = "mlua")]
-use mlua::prelude::*;
+#[cfg(feature = "luau")]
+use crate::bindings::*;
 
 use rbx_reflection::ReflectionDatabase;
 
@@ -14,7 +14,7 @@ pub use class::DatabaseClass;
 pub use enums::DatabaseEnum;
 pub use property::DatabaseProperty;
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 use super::datatypes::{userdata_impl_eq, userdata_impl_to_string};
 
 type Db = &'static ReflectionDatabase<'static>;
@@ -86,11 +86,7 @@ impl Database {
     */
     pub fn find_enum(&self, name: impl AsRef<str>) -> Option<DatabaseEnum> {
         let name = name.as_ref().trim().to_lowercase();
-        let (ename, _) = self
-            .0
-            .enums
-            .iter()
-            .find(|(ename, _)| ename.trim().to_lowercase() == name)?;
+        let (ename, _) = self.0.enums.iter().find(|(ename, _)| ename.trim().to_lowercase() == name)?;
         self.get_enum(ename)
     }
 
@@ -101,36 +97,54 @@ impl Database {
     */
     pub fn find_class(&self, name: impl AsRef<str>) -> Option<DatabaseClass> {
         let name = name.as_ref().trim().to_lowercase();
-        let (cname, _) = self
-            .0
-            .classes
-            .iter()
-            .find(|(cname, _)| cname.trim().to_lowercase() == name)?;
+        let (cname, _) = self.0.classes.iter().find(|(cname, _)| cname.trim().to_lowercase() == name)?;
         self.get_class(cname)
     }
 }
 
-#[cfg(feature = "mlua")]
-impl LuaUserData for Database {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("Version", |_, this| Ok(this.get_version()));
-    }
+#[cfg(feature = "luau")]
+impl Members for Database {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Version"], |lua, args| {
+            let this = &args.receiver::<Database>()?;
+            (this.get_version()).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Database>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Database>()?, ())?.results(lua)
+        }),
+        Member::method(&["GetEnumNames"], |lua, args| {
+            let this = &args.receiver::<Database>()?;
+            (this.get_enum_names()).results(lua)
+        }),
+        Member::method(&["GetClassNames"], |lua, args| {
+            let this = &args.receiver::<Database>()?;
+            (this.get_class_names()).results(lua)
+        }),
+        Member::method(&["GetEnum"], |lua, args| {
+            let name: String = args.read(lua, 2)?;
+            let this = &args.receiver::<Database>()?;
+            (this.get_enum(name)).results(lua)
+        }),
+        Member::method(&["GetClass"], |lua, args| {
+            let name: String = args.read(lua, 2)?;
+            let this = &args.receiver::<Database>()?;
+            (this.get_class(name)).results(lua)
+        }),
+        Member::method(&["FindEnum"], |lua, args| {
+            let name: String = args.read(lua, 2)?;
+            let this = &args.receiver::<Database>()?;
+            (this.find_enum(name)).results(lua)
+        }),
+        Member::method(&["FindClass"], |lua, args| {
+            let name: String = args.read(lua, 2)?;
+            let this = &args.receiver::<Database>()?;
 
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-        methods.add_method("GetEnumNames", |_, this, (): ()| Ok(this.get_enum_names()));
-        methods.add_method(
-            "GetClassNames",
-            |_, this, (): ()| Ok(this.get_class_names()),
-        );
-        methods.add_method("GetEnum", |_, this, name: String| Ok(this.get_enum(name)));
-        methods.add_method("GetClass", |_, this, name: String| Ok(this.get_class(name)));
-        methods.add_method("FindEnum", |_, this, name: String| Ok(this.find_enum(name)));
-        methods.add_method("FindClass", |_, this, name: String| {
-            Ok(this.find_class(name))
-        });
-    }
+            (this.find_class(name)).results(lua)
+        }),
+    ];
 }
 
 impl Default for Database {

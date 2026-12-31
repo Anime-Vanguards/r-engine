@@ -1,7 +1,7 @@
 //! The `world::camera` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use crate::world::camera::in_engine::number_param;
 
 /// A float argument ([`number_param`]), float32
@@ -17,9 +17,8 @@ pub fn int_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Resul
     let number = match value {
         LuaValue::Nil => return crate::lua::raise(format!("Argument {at} missing or nil")),
         LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
         LuaValue::Boolean(on) => f64::from(u8::from(*on)),
-        LuaValue::String(_) => match lua.coerce_number(value.clone())? {
+        LuaValue::String(_) => match lua.coerce_number(value)? {
             Some(number) => number,
             None => return crate::lua::raise("Unable to cast string to int"),
         },

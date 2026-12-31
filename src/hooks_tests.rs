@@ -66,7 +66,7 @@ fn part_motion_is_unobserved_when_every_hook_says_so() {
 fn the_engines_own_hooks_are_named_and_leave_part_motion_alone() {
     for context in [RunContext::Server, RunContext::Client] {
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: context, local_player: false, ..Options::default() }).unwrap();
-        let lua = mlua::Lua::new();
+        let lua = crate::luau::Lua::new().expect("VM");
         lua::start(&lua, &engine).unwrap();
         let names = ["CFrame", "Velocity", "AssemblyLinearVelocity", "AssemblyAngularVelocity", "RotVelocity"].map(|name| engine.reflection.name_id(name).unwrap());
         let hooks = engine.hooks.borrow();

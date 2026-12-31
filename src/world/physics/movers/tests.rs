@@ -11,7 +11,7 @@ fn play(source: &str) {
 fn play_with_stepping(source: &str, fixed: bool) {
     let options = Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() };
     let engine = Engine::new(options).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     if fixed {
         let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fixed.rbxlx");
@@ -258,7 +258,7 @@ fn movers_new_velocity_drive_uses_its_own_physical_start_history() {
 #[test]
 fn movers_line_velocity_starts_at_the_offset_attachment() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     super::super::set_test_clock(&engine, Some(3), None);
     crate::world::tests::run(&lua, &engine, r#"
@@ -1041,7 +1041,7 @@ fn movers_rocket_zero_speed_and_coincident_target() {
 #[test]
 fn movers_rocket_terminal_thrust_preserves_position_at_invalid_writeback() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     super::super::set_test_clock(&engine, Some(0), None);
     crate::world::tests::run(&lua, &engine, r#"
@@ -1082,7 +1082,7 @@ fn movers_rocket_terminal_thrust_preserves_position_at_invalid_writeback() {
 fn play_frames(rate: f64, parts: &[(&str, f64)]) {
     let options = Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() };
     let engine = Engine::new(options).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     for (source, seconds) in parts {
         crate::world::tests::run(&lua, &engine, source);

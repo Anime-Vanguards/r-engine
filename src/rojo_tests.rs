@@ -715,7 +715,7 @@ fn a_rojo_projects_values_no_script_reads_are_on_the_instances() {
     let root = properties_case("implicit");
     let tree = crate::rojo::Tree::read(&root.join("default.project.json"), None).unwrap();
     let engine = crate::Engine::new(crate::Options::default()).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     for mount in &tree.mounts {
         crate::project::mount_at(&engine, mount).unwrap();
@@ -1201,7 +1201,7 @@ fn a_services_path_to_another_file_is_refused() {
         ],
     );
     let engine = crate::Engine::new(crate::Options::default()).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     let mount = |file: &str| crate::project::mount_at(&engine, &crate::project::Mount::parse(&format!("Workspace={}", root.join(file).to_string_lossy()), false).unwrap());
     let script = mount("Main.server.luau").unwrap_err();

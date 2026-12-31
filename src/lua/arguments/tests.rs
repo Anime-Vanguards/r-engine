@@ -73,7 +73,7 @@ fn checked_stand_ins_have_parameters() {
 #[test]
 fn a_behaviour_in_a_stand_ins_place_is_not_checked() {
     let engine = crate::Engine::new(crate::Options::default()).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     let reflection = engine.reflection.clone();
     let checked = |class: &str, method: &str| engine.behaviors.borrow().is_checked(&reflection, engine.class_id(class).unwrap(), reflection.name_id(method).unwrap());
@@ -88,7 +88,7 @@ fn a_behaviour_in_a_stand_ins_place_is_not_checked() {
 #[test]
 fn quick_datatypes_are_what_typeof_says() {
     let engine = crate::Engine::new(crate::Options::default()).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     // (a script's environment, which has the datatypes)
     let script = {
@@ -96,10 +96,7 @@ fn quick_datatypes_are_what_typeof_says() {
         let class = engine.reflection.class_id("ModuleScript").unwrap();
         crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
     };
-    let values: Vec<LuaValue> = lua
-        .load("return Vector3.one, Vector2.one, Color3.new(), CFrame.identity, UDim2.new(), Content.fromUri('rbxassetid://1'), UDim.new(), Vector3int16.new(), Rect.new(), NumberRange.new(1), 5, 'x', {}, Instance.new('Folder')")
-        .set_environment(super::super::modules::environment(&lua, &engine, script).unwrap())
-        .eval::<LuaMultiValue>()
+    let values: Vec<LuaValue> = lua.load_in("=Test", "return Vector3.one, Vector2.one, Color3.new(), CFrame.identity, UDim2.new(), Content.fromUri('rbxassetid://1'), UDim.new(), Vector3int16.new(), Rect.new(), NumberRange.new(1), 5, 'x', {}, Instance.new('Folder')", &super::super::modules::environment(&lua, &engine, script).unwrap()).and_then(|f| f.call(&[]))
         .unwrap()
         .into_iter()
         .collect();

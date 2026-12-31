@@ -1,15 +1,15 @@
 use core::fmt;
 
+use crate::bindings::*;
 use glam::{Mat4, Vec3};
-use mlua::prelude::*;
 use rbx_dom_weak::types::Region3 as DomRegion3;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
 use super::{super::*, CFrame, Vector3, cframe::optional_vector_arg, native_vector};
-use crate::datatypes::script_error::{reflected_arg, reflected_float_arg, MethodMembers};
+use crate::datatypes::script_error::{reflected_arg, reflected_float_arg};
 
 /**
     An implementation of the [Region3](https://create.roblox.com/docs/reference/engine/datatypes/Region3)
@@ -26,49 +26,50 @@ pub struct Region3 {
 impl LuaExportsTable for Region3 {
     const EXPORT_NAME: &'static str = "Region3";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
         // (two Vector3s checked as a client's Luau checks them, naming the constructor; one not passed is the zero vector:
         // Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        let region3_new = |lua: &Lua, args: LuaMultiValue| {
+        let region3_new: Call = |lua, args| {
             let min = optional_vector_arg(lua, &args, 1, "new")?.unwrap_or(Vec3::ZERO);
             let max = optional_vector_arg(lua, &args, 2, "new")?.unwrap_or(Vec3::ZERO);
-            Ok(Region3 { min, max })
+            (Region3 { min, max }).results(lua)
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", region3_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", region3_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for Region3 {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Region3"));
-        let members = MethodMembers::new("Region3");
-        fields.add_meta_field("__index", members.index());
-        fields.add_meta_field("__namecall", members.namecall());
-        fields.add_field_method_get("CFrame", |_, this| {
-            Ok(CFrame(Mat4::from_translation(this.min.lerp(this.max, 0.5))))
-        });
-        fields.add_field_method_get("Size", |_, this| Ok(native_vector(this.max - this.min)));
-    }
+impl Members for Region3 {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["CFrame"], |lua, args| {
+            let this = &args.receiver::<Region3>()?;
 
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
+            (CFrame(Mat4::from_translation(this.min.lerp(this.max, 0.5)))).results(lua)
+        }),
+        Member::get(&["Size"], |lua, args| {
+            let this = &args.receiver::<Region3>()?;
+            (native_vector(this.max - this.min)).results(lua)
+        }),
         // Methods
         // (a playing client's reflection checks the resolution, then self: "Argument 2 missing or nil", "Unable to cast
         // string to float", "Unable to cast double to Region3"; Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        methods.add_function("ExpandToGrid", |lua, args: LuaMultiValue| {
+        Member::method(&["ExpandToGrid"], |lua, args| {
             let resolution = reflected_float_arg(lua, &args, 2)? as f32;
             let this = reflected_arg::<Region3>(&args, 1, "Region3")?;
-            Ok(Region3 {
+            (Region3 {
                 min: (this.min / resolution).floor() * resolution,
                 max: (this.max / resolution).ceil() * resolution,
             })
-        });
+            .results(lua)
+        }),
         // Metamethods
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Region3>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Region3>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Region3 {
@@ -78,7 +79,16 @@ impl fmt::Display for Region3 {
         // Region3.new((-1/3, -2.5, 0), (1, 2.25, 0.1)) (Studio 0.744)
         let g = |value: f32| super::format_g(f64::from(value), 9);
         let (center, size) = ((self.min + self.max) * 0.5, self.max - self.min);
-        write!(f, "{}, {}, {}, 1, 0, 0, 0, 1, 0, 0, 0, 1; {}, {}, {}", g(center.x), g(center.y), g(center.z), g(size.x), g(size.y), g(size.z))
+        write!(
+            f,
+            "{}, {}, {}, 1, 0, 0, 0, 1, 0, 0, 0, 1; {}, {}, {}",
+            g(center.x),
+            g(center.y),
+            g(center.z),
+            g(size.x),
+            g(size.y),
+            g(size.z)
+        )
     }
 }
 
@@ -97,18 +107,12 @@ impl Region3 {
 
 impl From<DomRegion3> for Region3 {
     fn from(v: DomRegion3) -> Self {
-        Region3 {
-            min: Vector3::from(v.min).0,
-            max: Vector3::from(v.max).0,
-        }
+        Region3 { min: Vector3::from(v.min).0, max: Vector3::from(v.max).0 }
     }
 }
 
 impl From<Region3> for DomRegion3 {
     fn from(v: Region3) -> Self {
-        DomRegion3 {
-            min: Vector3(v.min).into(),
-            max: Vector3(v.max).into(),
-        }
+        DomRegion3 { min: Vector3(v.min).into(), max: Vector3(v.max).into() }
     }
 }

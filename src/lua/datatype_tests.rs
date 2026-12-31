@@ -12,7 +12,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{
     Engine, Options,
@@ -23,7 +23,7 @@ use crate::{
 #[inline(never)]
 fn assert_script(source: &str) -> Vec<String> {
     let engine: Rc<Engine> = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let lines = run_in_engine(&lua, &engine, source);
     let errors: Vec<&String> = lines.iter().filter(|l| l.starts_with("error")).collect();
@@ -1031,7 +1031,7 @@ fn the_work_clock_profile_weighs_stacks_by_the_charge() {
     let temp = crate::test_temp::Temp::new("work-profile");
     let path = temp.join("data");
     let engine: Rc<Engine> = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::luau_profile::begin_time_at(path.clone(), true, true);
     let guard = crate::luau_profile::ProfileGuard;
     engine_lua::start(&lua, &engine).expect("start");
@@ -1090,7 +1090,7 @@ fn the_work_clock_profile_books_early_errors() {
     let temp = crate::test_temp::Temp::new("work-profile-errors");
     let path = temp.join("data");
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::luau_profile::begin_time_at(path.clone(), true, true);
     let guard = crate::luau_profile::ProfileGuard;
     engine_lua::start(&lua, &engine).expect("start");
@@ -1127,7 +1127,7 @@ fn the_work_clock_profile_books_early_errors() {
 #[test]
 fn cframe_operations_run_natively_and_keep_their_work_clock_charge() {
     let engine: Rc<Engine> = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let counters = || {
@@ -1697,7 +1697,7 @@ fn rect_new_orders_each_axis_by_overload() {
 
 /// A wrong operand, argument or self of a datatype raises a playing client's own one-line string (Studio 0.747,
 /// tools/parity/probes/datatype_errors.luau): from the calling line where its Luau checks raise it, without a position
-/// where its reflection does, never mlua's conversion error (which named Rust types and carried a traceback), and no
+/// where its reflection does, never the binding's conversion error (which named Rust types and carried a traceback), and no
 /// callback error a script catches carries a traceback in its text.
 #[test]
 fn datatype_argument_errors_are_a_playing_clients() {
@@ -1772,7 +1772,7 @@ Fails("^Invalid value for enum 'FontWeight'$", function() return Font.new("x", "
 assert(Vector3int16.new("x", "2") == Vector3int16.new(0, 2, 0))
 -- a `.` call through pcall itself has no calling line
 Fails("^invalid argument #1 to 'Abs' %(Vector2 expected, got number%)$", V2.Abs, 5)
--- any other callback's error a script catches reads without mlua's traceback
+-- any other callback's error a script catches reads without an added traceback
 local Ok, Error = pcall(function() return Enum.KeyCode.GetEnumItems(5) end)
 assert(not Ok and string.find(tostring(Error), "calling member function", 1, true) and not string.find(tostring(Error), "traceback", 1, true), tostring(Error))
 "#,
@@ -2017,7 +2017,7 @@ fn a_test_script_is_checked_after_it_waits() {
 fn dom_lune_datatypes_including_axes_and_faces_read_repeatedly_with_metatables() {
     use rbx_dom_weak::types as dom;
     let engine = Engine::new(Options::default()).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     let reflection = engine.reflection.clone();
     let workspace = engine.world().workspace;
@@ -2090,13 +2090,13 @@ fn dom_lune_datatypes_including_axes_and_faces_read_repeatedly_with_metatables()
     assert!(output.iter().all(|line| !line.starts_with("error")), "{output:?}");
 }
 
-/// Typed `lua_fn` callbacks preserve mlua's `bad argument #N: ` prefix on argument conversion errors.
+/// Typed callbacks preserve the binding's `bad argument #N: ` prefix on argument conversion errors.
 #[test]
 fn typed_lua_callbacks_keep_bad_argument_prefix() {
     // (Enum's FromName checked its own self this way until it took Studio's argument checks: a callback of its own here)
-    let lua = Lua::new();
-    let typed = engine_lua::lua_fn(&lua, |_, _: LuaAnyUserData| Ok(())).expect("callback");
-    let error = typed.call::<()>("Plastic").expect_err("a string is no userdata").to_string();
+    let lua = Lua::new().expect("VM");
+    let typed = lua.create_action(c"", |_, args| { LuaValue::argument::<LuaAnyUserData>(args, 0)?; Ok(()) }).expect("callback");
+    let error = typed.call_void(&[lua.create_string("Plastic").unwrap().into()]).expect_err("a string is no userdata").to_string();
     assert!(error.contains("bad argument #1: error converting Lua string to userdata"), "{error}");
     // Enum:FromName and FromValue check their argument as Studio 0.751 does (tools/parity/probes/studio_enum_names.luau)
     assert_script(

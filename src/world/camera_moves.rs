@@ -47,7 +47,7 @@ use std::rc::Rc;
 
 use glam::{Affine3A, Mat3, Vec3};
 use lune_roblox::datatypes::types::float32 as f32m;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{camera, camera_fov, cframe_arg, cframe_name, frame, query, vector_arg};
 use crate::{

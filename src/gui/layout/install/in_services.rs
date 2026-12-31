@@ -8,7 +8,7 @@ use crate::behaviors::scheduler::IdleHook;
 use crate::behaviors::scheduler::Phase;
 use crate::behaviors::services::MethodFn;
 use crate::behaviors::services::SetterFn;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 fn read(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId) -> LuaResult<LuaValue> {

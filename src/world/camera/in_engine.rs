@@ -1,7 +1,7 @@
 //! What the crate `engine` has of `world::camera`, which itself is in `world`
 
 use crate::{Engine, lua::{Flow, instance_id, raise, typeof_value, types::LEnumItem}};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// What a value is called in a cast error, as a client names it: a number "double", a boolean "bool", a table "Array" (empty or
 /// with an array part) or "Dictionary", an Instance "Instance", an EnumItem its enum ("Unable to cast KeyCode to float"), a CFrame
@@ -14,10 +14,10 @@ use mlua::prelude::*;
 #[doc(hidden)]
 pub fn cast_name(engine: &Engine, value: &LuaValue) -> String {
     match value {
-        LuaValue::Number(_) | LuaValue::Integer(_) => "double".into(),
+        LuaValue::Number(_) => "double".into(),
         LuaValue::Boolean(_) => "bool".into(),
         LuaValue::Table(table) => {
-            let array = table.raw_len() > 0 || table.clone().pairs::<LuaValue, LuaValue>().next().is_none();
+            let array = table.raw_len().unwrap_or(0) > 0 || table.is_empty().unwrap_or(false);
             (if array { "Array" } else { "Dictionary" }).into()
         }
         LuaValue::Function(_) => "Function".into(),
@@ -25,7 +25,7 @@ pub fn cast_name(engine: &Engine, value: &LuaValue) -> String {
         other if instance_id(other).is_some() => "Instance".into(),
         other => {
             if let LuaValue::UserData(ud) = other
-                && let Ok(item) = ud.borrow::<LEnumItem>()
+                && let Ok(item) = ud.view::<LEnumItem>()
             {
                 return engine.reflection.enum_item_type_name(item.0).to_string();
             }
@@ -50,9 +50,8 @@ pub fn number_param(engine: &Engine, value: &LuaValue, index: usize, kind: &str)
     let number = match value {
         LuaValue::Nil => return raise(format!("Argument {index} missing or nil")),
         LuaValue::Number(number) => Some(*number),
-        LuaValue::Integer(number) => Some(*number as f64),
         LuaValue::Boolean(on) => Some(f64::from(u8::from(*on))),
-        LuaValue::String(text) => r_engine_luacore::lua::convert::in_luacore::leading_number(&text.as_bytes()),
+        LuaValue::String(text) => r_engine_luacore::lua::convert::in_luacore::leading_number(&text.bytes().expect("live string")),
         _ => None,
     };
     number.map_or_else(|| raise(format!("Unable to cast {} to {kind}", cast_name(engine, value))), Ok)

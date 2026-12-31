@@ -1,7 +1,7 @@
 //! What the crate `engine` has of `services`, which itself is in `services`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use std::cell::Cell;

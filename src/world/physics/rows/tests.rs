@@ -60,7 +60,7 @@ impl Source for OffsetDrive {
 fn rigid_physics_offset_disk_and_sphere_publish_free_and_limited_impulses() {
     for (dimensions, speed) in [(2, 100.0), (3, 100.0), (2, 1.0), (3, 1.0), (2, 0.02), (3, 0.02)] {
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, ..Options::default() }).unwrap();
-        let lua = mlua::Lua::new();
+        let lua = crate::luau::Lua::new().expect("VM");
         crate::lua::start(&lua, &engine).unwrap();
         crate::world::tests::run(&lua, &engine, r#"
                 workspace.Gravity = 0

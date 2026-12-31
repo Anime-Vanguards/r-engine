@@ -12,7 +12,7 @@ test = false
 
 [dev-dependencies]
 # Keep the VM's assertions on as in the regular test suites.
-mlua-sys = { workspace = true, features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }
 r-engine-base = { path = "../../crates/r-engine-base" }
 r-engine-project = { path = "../../crates/r-engine-project" }
 r-engine-vm = { path = "../../crates/r-engine-vm" }

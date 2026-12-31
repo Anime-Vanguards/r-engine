@@ -12,7 +12,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Engine, Options, RunContext, lua as engine_lua, scheduler, test_script::{self, run_lines, start_as as start}};
 
@@ -1356,9 +1356,9 @@ fn a_clients_own_models_hold_their_tools_unequipped() {
 fn a_live_server_is_not_studio_and_its_players_carry_join_data() {
     let options = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, studio: false, ..Options::default() };
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    let set_join_data: LuaValue = lua.named_registry_value(crate::lua::stubs::SET_JOIN_DATA).expect("SetJoinData");
+    let set_join_data: LuaValue = lua.named().unwrap().raw_read(crate::lua::stubs::SET_JOIN_DATA).expect("SetJoinData");
     let lines = run_with(
         &lua,
         &engine,
@@ -1393,7 +1393,7 @@ fn a_live_server_is_not_studio_and_its_players_carry_join_data() {
 #[test]
 fn join_data_and_store_metadata_outlive_their_userdata() {
     let (lua, engine) = start(RunContext::Server);
-    let set_join_data: LuaValue = lua.named_registry_value(crate::lua::stubs::SET_JOIN_DATA).expect("SetJoinData");
+    let set_join_data: LuaValue = lua.named().unwrap().raw_read(crate::lua::stubs::SET_JOIN_DATA).expect("SetJoinData");
     run_with(
         &lua,
         &engine,
@@ -1436,7 +1436,7 @@ fn a_harness_lets_players_in_and_out() {
     let profile = crate::client_profile::ClientProfile::parse(r#"{"identity":{"name":"Owner","userId":5},"ownership":{"gamePasses":[1]}}"#).unwrap();
     let options = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, profile, ..Options::default() };
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let lines = run_in(
         &lua,
@@ -2534,9 +2534,9 @@ fn the_profile_gives_its_player_join_data() {
     let profile = crate::client_profile::ClientProfile::parse(join).unwrap();
     let options = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, profile: profile.clone(), ..Options::default() };
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    let set_join_data: LuaValue = lua.named_registry_value(crate::lua::stubs::SET_JOIN_DATA).expect("SetJoinData");
+    let set_join_data: LuaValue = lua.named().unwrap().raw_read(crate::lua::stubs::SET_JOIN_DATA).expect("SetJoinData");
     let lines = run_with(
         &lua,
         &engine,
@@ -2559,7 +2559,7 @@ fn the_profile_gives_its_player_join_data() {
     }
     let options = Options { mode: "play".into(), profile, ..Options::default() };
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let lines = run_in(
         &lua,
@@ -2586,7 +2586,8 @@ fn changing_avatar_joint_upgrade_at_runtime_switches_rigs_immediately() {
     let starter = super::services::get_service(&engine, engine.world().game, "StarterPlayer").expect("StarterPlayer");
     let prop = engine.reflection.name_id("AvatarJointUpgrade_SerializedRollout").unwrap();
     let e = engine.clone();
-    let set_rollout = engine_lua::lua_fn(&lua, move |_, state_name: String| {
+    let set_rollout = lua.create_action(c"", move |_, input| {
+        let state_name = LuaValue::argument::<String>(input, 0)?;
         let item = e.reflection.enum_item("RolloutState", &state_name).expect("RolloutState item");
         super::instance::raw_set_silent(&mut e.state.borrow_mut(), &e.reflection, starter, prop, super::value::Value::EnumItem(item));
         Ok(())
@@ -3157,7 +3158,7 @@ fn the_characters_a_place_saves_have_their_accessories_joined() {
     let place = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/saved-characters");
     // (the mount starts the engine)
     let options = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() };
-    let (lua, engine) = (Lua::new(), Engine::new(options).expect("engine"));
+    let (lua, engine) = (Lua::new().expect("VM"), Engine::new(options).expect("engine"));
     let spec = super::mount::ProjectSpec { roots: vec![place.to_string_lossy().replace('\\', "/")], ..Default::default() };
     super::mount::mount_project(&lua, &engine, &spec, std::time::Instant::now()).expect("mount");
     let lines = run_in(&lua, &engine, r#"
@@ -3615,7 +3616,7 @@ fn apply_description_sets_scales_colours_and_the_applied_description() {
 #[test]
 fn the_first_load_may_be_one_with_avatar_rules() {
     let engine = Engine::new(Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let lines = run_in(
         &lua,

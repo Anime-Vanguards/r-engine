@@ -12,7 +12,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 
 use super::{Behaviors, in_data_model, method};

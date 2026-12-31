@@ -9,7 +9,7 @@
 
 
 use lune_roblox::datatypes::types::float32::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::scene::{
     Engine, InstanceId, NameId, State,
@@ -38,24 +38,24 @@ thread_local! {
 /// The `Body` a `Priced(Body)` function holds, and which of its upvalues it is: the only one that is a Luau function
 #[doc(hidden)]
 pub fn held_body(lua: &Lua, priced: &LuaFunction) -> LuaResult<Option<(std::ffi::c_int, LuaFunction)>> {
-    use mlua::ffi;
+    use crate::luau::ffi;
     let mut at = 0;
     // SAFETY: the function is pushed as the argument; each upvalue is popped but the Luau function, left as the one result (else nil)
     let body: Option<LuaFunction> = unsafe {
-        lua.exec_raw(priced, |state| {
+        lua.with_state(3, |state| {
+            lua.push_value(&LuaValue::from(priced))?;
+            let function = ffi::lua_gettop(state);
             let mut index = 1;
-            while !ffi::lua_getupvalue(state, 1, index).is_null() {
+            while !ffi::lua_getupvalue(state, function, index).is_null() {
                 if ffi::lua_type(state, -1) == ffi::LUA_TFUNCTION && ffi::lua_iscfunction(state, -1) == 0 {
                     at = index;
-                    ffi::lua_remove(state, 1);
-                    return;
+                    return lua.stack_value(-1)?.read();
                 }
-                ffi::lua_settop(state, 1);
+                ffi::lua_settop(state, function);
                 index += 1;
             }
-            ffi::lua_settop(state, 0);
-            ffi::lua_pushnil(state);
-        })?
+            Ok(None)
+        })??
     };
     Ok(body.map(|body| (at, body)))
 }
@@ -67,7 +67,7 @@ pub fn charge(engine: &Engine, seconds: f64) {
 
 #[doc(hidden)]
 pub fn vector(v: Vec3) -> LuaValue {
-    LuaValue::Vector(mlua::Vector::new(v[0], v[1], v[2]))
+    LuaValue::Vector([v[0], v[1], v[2]])
 }
 
 struct Names {

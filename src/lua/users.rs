@@ -18,10 +18,10 @@
 //!   read from text. A copy (a bindable's, a remote's, an Actor message's) carries it too.
 
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
-    Args, Flow, convert, enum_item_value, lock_metatable, raise, raise_at_caller, types::enum_item_of, typeof_value,
+    Args, Flow, convert, enum_item_value, raise, raise_at_caller, types::enum_item_of, typeof_value,
 };
 use crate::runtime::{Engine, InstanceId, K, NameId};
 
@@ -44,15 +44,14 @@ pub const NO_PREFIX: &str = "User string is missing required prefix";
 
 /// A new User value.
 pub fn value(lua: &Lua, user: LUser) -> LuaResult<LuaValue> {
-    let userdata = lua.create_any_userdata(user)?;
-    lock_metatable(lua, &userdata)?;
+    let userdata = lua.create_userdata(crate::tags::USER, user)?;
     Ok(LuaValue::UserData(userdata))
 }
 
 /// The User a value is, if it is one
 pub fn of(value: &LuaValue) -> Option<LUser> {
     match value {
-        LuaValue::UserData(ud) => ud.borrow::<LUser>().ok().map(|user| *user),
+        LuaValue::UserData(ud) => ud.view::<LUser>().ok().map(|user| *user),
         _ => None,
     }
 }
@@ -136,7 +135,7 @@ pub fn argument(engine: &Engine, value: &LuaValue, index: usize, yields: bool) -
 #[doc(hidden)]
 pub fn id_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i64, Flow> {
     let number = match args.get(at) {
-        value @ (LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::String(_)) => lua.coerce_number(value.clone())?,
+        value @ (LuaValue::Number(_) | LuaValue::String(_)) => lua.coerce_number(value)?,
         _ => None,
     };
     match number {

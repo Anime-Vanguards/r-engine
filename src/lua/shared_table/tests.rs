@@ -280,16 +280,16 @@ fn a_copy_shares_the_trie_and_a_write_copies_only_its_path() {
 /// value pooled: a script that stops writing pooled values still gets their memory back.
 #[test]
 fn a_pooled_value_let_go_of_leaves_the_pool_at_the_next_read() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let store = Store::new(&lua).unwrap();
     let held = store.put(LuaValue::String(lua.create_string("held").unwrap()), 0.0).unwrap();
     let dropped = store.put(LuaValue::String(lua.create_string("dropped").unwrap()), 0.0).unwrap();
     let (held_id, dropped_id) = (held.id, dropped.id);
     drop(dropped);
-    assert!(!store.pool.raw_get::<LuaValue>(dropped_id).unwrap().is_nil(), "kept until the pool is drained");
+    assert!(!store.pool.raw_lookup(dropped_id).unwrap().is_nil(), "kept until the pool is drained");
     store.drain().unwrap();
-    assert!(store.pool.raw_get::<LuaValue>(dropped_id).unwrap().is_nil(), "let go of");
-    assert!(!store.pool.raw_get::<LuaValue>(held_id).unwrap().is_nil(), "a value still held stays");
+    assert!(store.pool.raw_lookup(dropped_id).unwrap().is_nil(), "let go of");
+    assert!(!store.pool.raw_lookup(held_id).unwrap().is_nil(), "a value still held stays");
     assert_eq!(*store.free.borrow(), vec![dropped_id]);
 }
 
@@ -297,7 +297,7 @@ fn a_pooled_value_let_go_of_leaves_the_pool_at_the_next_read() {
 /// would overflow the thread's stack.
 #[test]
 fn a_long_chain_is_copied_and_let_go_of_in_a_loop() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let store = Store::new(&lua).unwrap();
     let link: Rc<[u8]> = b"next"[..].into();
     let mut head = store.table(Entries::default(), false);
@@ -332,7 +332,7 @@ fn a_long_chain_is_copied_and_let_go_of_in_a_loop() {
 #[test]
 fn a_conversion_counts_its_bytes_against_rees_guard() {
     let engine = crate::Engine::new(crate::Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     let store = Store::new(&lua).unwrap();
     let convert = |table: &LuaTable, bytes: u64| {
@@ -342,9 +342,9 @@ fn a_conversion_counts_its_bytes_against_rees_guard() {
     };
     let message = bindable::too_large(bindable::COPY_BYTES, "bytes");
     let fails = |result: Result<(), Flow>| matches!(result, Err(Flow::Error(error)) if error.message == message);
-    let key: LuaTable = lua.load("return { abcd = true }").eval().unwrap();
-    let text: LuaTable = lua.load("return { 'abcd' }").eval().unwrap();
-    let bytes: LuaTable = lua.load("return { buffer.create(4) }").eval().unwrap();
+    let key: LuaTable = lua.load("=Test", "return { abcd = true }").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
+    let text: LuaTable = lua.load("=Test", "return { 'abcd' }").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
+    let bytes: LuaTable = lua.load("=Test", "return { buffer.create(4) }").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
     for table in [&key, &text, &bytes] {
         assert!(convert(table, bindable::COPY_BYTES - 4).is_ok());
         assert!(fails(convert(table, bindable::COPY_BYTES - 3)));
@@ -356,7 +356,7 @@ fn a_conversion_counts_its_bytes_against_rees_guard() {
 #[test]
 fn a_runs_end_lets_go_of_a_table_that_holds_itself() {
     let engine = crate::Engine::new(crate::Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     let script = {
         let mut state = engine.state.borrow_mut();
@@ -365,8 +365,8 @@ fn a_runs_end_lets_go_of_a_table_that_holds_itself() {
     };
     let env = crate::lua::modules::environment(&lua, &engine, script).expect("environment");
     let source = "local S = SharedTable.new() S.self = S S.bytes = buffer.create(1048576) return S";
-    let handle: LuaAnyUserData = lua.load(source).set_environment(env).eval().expect("script");
-    let weak = Rc::downgrade(&handle.borrow::<LSharedTable>().expect("a SharedTable").0);
+    let handle: LuaAnyUserData = lua.load_in("=Test", source, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect("script");
+    let weak = Rc::downgrade(&handle.view::<LSharedTable>().expect("a SharedTable").0);
     drop(handle);
     lua.gc_collect().expect("collect");
     lua.gc_collect().expect("collect");
@@ -465,7 +465,7 @@ fn each_node_counts_the_shared_tables_below_it() {
 /// SharedTable through it, copying the nodes on the way and the list once, and none when the table is taken out again.
 #[test]
 fn a_list_of_keys_with_equal_bits_counts_its_tables_and_a_deep_copy_reaches_them() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let store = Store::new(&lua).unwrap();
     let inner = store.table(Entries::default(), false);
     let mut trie: Trie<Tiny> = Trie::default();
@@ -516,7 +516,7 @@ fn a_list_of_keys_with_equal_bits_counts_its_tables_and_a_deep_copy_reaches_them
 /// once, not 1,000 times, and that SharedTable once. Priced as Studio copies them, every entry of every table.
 #[test]
 fn a_deep_copy_shares_what_the_tables_it_copies_shared() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let store = Store::new(&lua).unwrap();
     let inner = store.table(Entries::default(), false);
     let mut entries = Entries::default();
@@ -557,7 +557,7 @@ fn a_deep_copy_shares_what_the_tables_it_copies_shared() {
 /// their own sharing that table's trie untouched, the holder's nodes alone copied, and priced by all their entries.
 #[test]
 fn a_deep_copy_walks_only_to_the_shared_tables() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let store = Store::new(&lua).unwrap();
     let mut flat = Entries::default();
     for n in 0..100_000u32 {
@@ -585,7 +585,7 @@ fn a_deep_copy_walks_only_to_the_shared_tables() {
 /// stops one past it with the guard's error; the copies it made are emptied, so the one that holds itself does not stay.
 #[test]
 fn a_deep_copy_stops_at_rees_guard_and_leaves_no_copy_behind() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let store = Store::new(&lua).unwrap();
     let e = store.table(Entries::default(), false);
     let t = store.table(Entries::default(), false);

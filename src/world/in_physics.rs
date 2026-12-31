@@ -3,7 +3,7 @@
 use super::*;
 use glam::Affine3A;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// A Vector3 argument or value (the native vector, or a Lune Vector3).
 pub fn vector_arg(value: &LuaValue) -> Option<Vec3> {
@@ -33,7 +33,7 @@ pub fn objects_arg(args: &Args, index: usize) -> Result<LuaTable, Flow> {
         LuaValue::Table(table) => Ok(table.clone()),
         other => {
             let kind = match other {
-                LuaValue::Number(_) | LuaValue::Integer(_) => "number",
+                LuaValue::Number(_) => "number",
                 LuaValue::UserData(_) | LuaValue::LightUserData(_) => "userdata",
                 other => other.type_name(),
             };

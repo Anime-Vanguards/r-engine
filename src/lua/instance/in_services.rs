@@ -7,7 +7,7 @@ use crate::dispatch::lua::stand_ins::in_anim::StandInInAnim as _;
 use crate::dispatch::lua::stand_ins::in_script::StandInInScript as _;
 use crate::dispatch::signal::Handler;
 use crate::dispatch::signal::SignalId;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::arguments;
 use super::super::capabilities::Permit;
@@ -19,7 +19,6 @@ pub fn key_text(key: &LuaValue) -> String {
     match key {
         LuaValue::String(s) => s.to_string_lossy(),
         LuaValue::Number(n) => number_key_text(*n),
-        LuaValue::Integer(n) => n.to_string(),
         LuaValue::Boolean(b) => b.to_string(),
         LuaValue::Nil => "nil".into(),
         other => other.type_name().into(),
@@ -140,7 +139,7 @@ fn method_function_uncached(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name
 /// ArgumentError). A function that is one of the engine's C functions already is used as it is.
 #[doc(hidden)]
 pub fn lua_method(lua: &Lua, engine: &Rc<Engine>, owner: ClassId, name: NameId, function: LuaFunction, permit: Option<Permit>) -> LuaResult<LuaFunction> {
-    let body = function.to_pointer() as usize;
+    let body = function.identity() as usize;
     if let Some((existing, wrapped)) = engine.lua.borrow().lua_methods.get(&(owner, name))
         && *existing == body
     {
@@ -148,11 +147,10 @@ pub fn lua_method(lua: &Lua, engine: &Rc<Engine>, owner: ClassId, name: NameId, 
     }
     // SAFETY: the function is pushed as the argument and replaced by the one result
     let is_engine = unsafe {
-        lua.exec_raw::<bool>(&function, |state| {
-            let engine = super::super::cfunction::is_engine_function(state, -1);
-            mlua::ffi::lua_settop(state, 0);
-            mlua::ffi::lua_pushboolean(state, engine as std::ffi::c_int);
-        })?
+        lua.with_state(1, |state| {
+            lua.push_value(&LuaValue::from(&function))?;
+            Ok::<_, LuaError>(super::super::cfunction::is_engine_function(state, -1))
+        })??
     };
     // (an engine's Luau behaviour of a method a game script may not call refuses such code as a Rust behaviour does, before its
     // body runs: lua/capabilities.rs EMULATED, Player:LoadCharacterBlocking's; and one a parallel part may not call, its thread
@@ -381,15 +379,11 @@ pub fn get(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue) -> Re
     let key_string;
     let key_bytes: &[u8] = match key {
         LuaValue::String(text) => {
-            key_string = text.as_bytes();
+            key_string = text.bytes().expect("live string");
             &key_string
         }
         LuaValue::Number(number) => {
             number_text = number_key_text(*number);
-            number_text.as_bytes()
-        }
-        LuaValue::Integer(number) => {
-            number_text = number.to_string();
             number_text.as_bytes()
         }
         _ => return raise_at_caller(format!("invalid argument #2 (string expected, got {})", typeof_value(engine, key))),
@@ -807,7 +801,7 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
         let dispatch_price = if dispatched { per_handler } else { 0.0 };
         let mut values = LuaMultiValue::with_capacity(args.len());
         for value in args {
-            values.push_back(convert::to_lua(lua, engine, value)?);
+            values.push(convert::to_lua(lua, engine, value)?);
         }
         match handler {
             Handler::Thread(_) | Handler::PendingWait(_) => {
@@ -831,7 +825,7 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
                 let callback = engine.state.borrow_mut().signals.begin_labelled_handler(connection);
                 if let Some((callback, signal, label)) = callback {
                     if is_parallel {
-                        let thread = lua.create_thread(callback)?;
+                        let thread = lua.create_thread(&callback)?;
                         crate::dispatch::scripts::adopt_if(lua, &thread, maker.as_ref());
                         crate::dispatch::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                         parallel.push((thread, values));

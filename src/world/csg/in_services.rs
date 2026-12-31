@@ -5,7 +5,7 @@ use crate::behaviors::lua::Args;
 use crate::behaviors::lua::Ret;
 use crate::behaviors::services::in_engine::method;
 use crate::behaviors::services::in_engine::Behaviors;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// The operands of a call, `main` first: each MeshPart's mesh is read from its file before the engine's state is borrowed (an
@@ -49,12 +49,12 @@ fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: O
     let Some((placed, size, shell)) = operate(operation, &main, &rest) else {
         // (a subtraction that leaves nothing answers nil, no error: a Studio 0.751 server, studio_base_part_edges; the page's
         // "it will fail")
-        engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Nil]);
+        engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread()?, vec![Value::Nil]);
         return Err(Flow::Yield);
     };
     let result = make(engine, &ids, operation, id, (&placed, size), &shell, &fidelities)?;
     // (the reference's methods yield: the result comes back on the next resumption)
-    engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Instance(result)]);
+    engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread()?, vec![Value::Instance(result)]);
     Err(Flow::Yield)
 }
 
@@ -66,7 +66,7 @@ fn run_service(lua: &Lua, engine: &Rc<Engine>, args: &Args, operation: Operation
     let others = instances_of(args.get(2));
     ids.meshed = meshed(engine, id, &others);
     let option = |key: &str| match args.get(3) {
-        LuaValue::Table(table) => table.get::<LuaValue>(key).unwrap_or(LuaValue::Nil),
+        LuaValue::Table(table) => table.lookup(key).unwrap_or(LuaValue::Nil),
         _ => LuaValue::Nil,
     };
     let split = !matches!(option("SplitApart"), LuaValue::Boolean(false));
@@ -85,9 +85,9 @@ fn run_service(lua: &Lua, engine: &Rc<Engine>, args: &Args, operation: Operation
     }
     let list = lua.create_table()?;
     for (index, result) in results.into_iter().enumerate() {
-        list.raw_set(index + 1, crate::behaviors::lua::instance_value(lua, engine, result)?)?;
+        list.raw_put(index + 1, crate::behaviors::lua::instance_value(lua, engine, result)?)?;
     }
-    engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Lua(Box::new(LuaValue::Table(list)))]);
+    engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread()?, vec![Value::Lua(Box::new(LuaValue::Table(list)))]);
     Err(Flow::Yield)
 }
 

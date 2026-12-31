@@ -8,7 +8,7 @@
 use std::rc::Rc;
 
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::query::{self, Shape, Solid};
 use crate::scene::{Engine, InstanceId, lua as engine_lua, value::Value};
@@ -128,19 +128,25 @@ fn lifted(engine: &Engine, world: InstanceId, without: &[InstanceId], parts: &[I
 #[doc(hidden)]
 pub fn install(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaResult<()> {
     let e = engine.clone();
-    let instance = |value: &LuaValue| engine_lua::instance_id(value).ok_or_else(|| LuaError::runtime("Instance expected"));
-    stubs.raw_set(
+    let instance = |value: &LuaValue| engine_lua::instance_id(value).ok_or_else(|| LuaError::message("Instance expected"));
+    stubs.raw_put(
         "LiftModel",
-        engine_lua::lua_fn(lua, move |lua, (world, model, parts, delta, height, other): (LuaValue, LuaValue, LuaTable, LuaValue, f32, LuaValue)| {
-            let LuaValue::Vector(delta) = delta else { return Err(LuaError::runtime("Vector3 expected")) };
-            let parts = parts.sequence_values::<LuaValue>().map(|part| instance(&part?)).collect::<LuaResult<Vec<_>>>()?;
-            let delta = Vec3::new(delta.x(), delta.y(), delta.z());
+        lua.create_function(c"", move |lua, input| {
+            let world = input.first().cloned().unwrap_or_default();
+            let model = input.get(1).cloned().unwrap_or_default();
+            let parts = LuaValue::argument::<LuaTable>(input, 2)?;
+            let delta = input.get(3).cloned().unwrap_or_default();
+            let height = LuaValue::argument::<f32>(input, 4)?;
+            let other = input.get(5).cloned().unwrap_or_default();
+            let LuaValue::Vector(delta) = delta else { return Err(LuaError::message("Vector3 expected")) };
+            let parts = parts.sequence::<LuaValue>().map(|part| instance(&part?)).collect::<LuaResult<Vec<_>>>()?;
+            let delta = Vec3::new(delta[0], delta[1], delta[2]);
             // (sorted, as a filter's list is)
             let mut without: Vec<InstanceId> = engine_lua::instance_id(&other).into_iter().chain([instance(&model)?]).collect();
             without.sort_unstable();
             Ok(match lifted(&e, instance(&world)?, &without, &parts, delta, height) {
-                Some((height, heights)) => (Some(height), Some(lua.create_sequence_from(heights)?)),
-                None => (None, None),
+                Some((height, heights)) => LuaMultiValue::from([LuaValue::from(height), lua.sequence(heights)?.into()]),
+                None => LuaMultiValue::from([LuaValue::Nil, LuaValue::Nil]),
             })
         })?,
     )

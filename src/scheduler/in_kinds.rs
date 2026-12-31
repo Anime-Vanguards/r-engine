@@ -1,7 +1,7 @@
 //! What the crate `kinds` has of `scheduler`, which itself is in `engine`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// A queued [`Job`] with the sender's VM when a BindableEvent:Fire carried a function in a split DataModel (lua/vms.rs),
 /// keeping `Job`'s layout unchanged.

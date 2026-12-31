@@ -3,13 +3,13 @@ use core::fmt;
 use std::error::Error;
 use std::io::Error as IoError;
 
-#[cfg(feature = "mlua")]
-use mlua::Error as LuaError;
+#[cfg(feature = "luau")]
+use r_engine_luau::Error as LuaError;
 
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
-pub(crate) enum DomConversionError {
-    #[cfg(feature = "mlua")]
+pub enum DomConversionError {
+    #[cfg(feature = "luau")]
     LuaError(LuaError),
     External {
         message: String,
@@ -32,7 +32,7 @@ impl fmt::Display for DomConversionError {
             f,
             "{}",
             match self {
-                #[cfg(feature = "mlua")]
+                #[cfg(feature = "luau")]
                 Self::LuaError(error) => error.to_string(),
                 Self::External { message } => message.to_string(),
                 Self::FromDomValue { from, to, detail } | Self::ToDomValue { from, to, detail } => {
@@ -48,21 +48,19 @@ impl fmt::Display for DomConversionError {
 
 impl Error for DomConversionError {}
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 impl From<DomConversionError> for LuaError {
     fn from(value: DomConversionError) -> Self {
         use DomConversionError as E;
         match value {
             E::LuaError(e) => e,
-            E::External { message } => LuaError::external(message),
-            E::FromDomValue { .. } | E::ToDomValue { .. } => {
-                LuaError::RuntimeError(value.to_string())
-            }
+            E::External { message } => LuaError::message(message),
+            E::FromDomValue { .. } | E::ToDomValue { .. } => LuaError::Message(value.to_string()),
         }
     }
 }
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 impl From<LuaError> for DomConversionError {
     fn from(value: LuaError) -> Self {
         Self::LuaError(value)
@@ -71,10 +69,8 @@ impl From<LuaError> for DomConversionError {
 
 impl From<IoError> for DomConversionError {
     fn from(value: IoError) -> Self {
-        DomConversionError::External {
-            message: value.to_string(),
-        }
+        DomConversionError::External { message: value.to_string() }
     }
 }
 
-pub(crate) type DomConversionResult<T> = Result<T, DomConversionError>;
+pub type DomConversionResult<T> = Result<T, DomConversionError>;

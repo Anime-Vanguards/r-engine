@@ -36,7 +36,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, SetterFn, method};
 use crate::dispatch::{

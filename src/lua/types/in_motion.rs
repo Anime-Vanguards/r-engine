@@ -1,15 +1,13 @@
 //! The `lua::types` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::Ret;
 use super::super::refs::Hold;
 use super::super::refs;
-use super::super::signal_value;
 use super::super::values;
 use super::super::wrapped;
-use super::super::named;
 
 /// Registers every engine datatype's metatable.
 pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
@@ -38,8 +36,8 @@ fn check_producer(lua: &Lua, engine: &Engine, label: Str) -> Result<(), Flow> {
         return Ok(());
     }
     if engine.layers().is_empty()
-        && !lua.named_registry_value::<bool>("r-engine.FireEvent.*")?
-        && !lua.named_registry_value::<bool>(&format!("r-engine.FireEvent.{event}"))?
+        && !lua.named()?.raw_read::<bool>("r-engine.FireEvent.*")?
+        && !lua.named()?.raw_read::<bool>(&format!("r-engine.FireEvent.{event}"))?
     {
         if class == "RunService" && event == "Rollback" && crate::startup::services::prediction::rollback_producer(lua, engine)? {
             return Ok(());
@@ -87,7 +85,7 @@ fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
         (None, 0)
     };
     // (where the thread cannot yield: raised before the thread waits on the signal, lua/mod.rs NOT_YIELDABLE)
-    let thread = lua.current_thread();
+    let thread = lua.current_thread()?;
     super::super::refuse_unyieldable(&thread, super::super::NOT_YIELDABLE_WAIT)?;
     if let Some(id) = signal {
         refs::admit(engine, Hold::Wait, "Wait")?;
@@ -174,7 +172,7 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
         let trace = engine.options.edit_mode().then(|| super::super::script_traceback(lua));
         engine.output("error", "Attempt to connect failed: Passed value is not a function", trace);
         super::super::cfunction::charge_error_work(engine, crate::startup::cost::CONNECT_FAILED_LOGGED);
-        let userdata = lua.create_any_userdata(LConnection(ConnectionId::DISCONNECTED))?;
+        let userdata = lua.create_userdata(crate::tags::CONNECTION, LConnection(ConnectionId::DISCONNECTED))?;
         return Ok(values([LuaValue::UserData(userdata)]));
     };
     if let Some(id) = signal && flags & crate::startup::signal::in_base::FLAG_NO_PRODUCER != 0 {
@@ -217,7 +215,7 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
         state.signals.snapshot_label(lua, connection)?;
         let scripted = crate::startup::scripts::current_scripted(lua);
         if super::super::globals::memory_categories_set() || scripted {
-            state.signals.set_connector(connection, lua.current_thread());
+            state.signals.set_connector(connection, lua.current_thread()?);
         }
         if scripted {
             crate::startup::scripts::connected(lua, &mut state, connection);
@@ -254,7 +252,7 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     if let Some(label) = attr_label {
         crate::startup::profiler::attribution::connected(connection.slot(), &label);
     }
-    let userdata = lua.create_any_userdata(LConnection(connection))?;
+    let userdata = lua.create_userdata(crate::tags::CONNECTION, LConnection(connection))?;
     Ok(values([LuaValue::UserData(userdata)]))
 }
 
@@ -267,22 +265,22 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let once_fn = wrapped(lua, "Once", move |lua, args| connect(lua, &e, args, true))?;
     let e = engine.clone();
     let wait_fn = wrapped(lua, "Wait", move |lua, args| wait_signal(lua, &e, args))?;
-    members.set("Connect", connect_fn.clone())?;
+    members.put("Connect", connect_fn.clone())?;
     let e = engine.clone();
     let connect_parallel_fn = wrapped(lua, "ConnectParallel", move |lua, args| connect_as(lua, &e, args, false, true))?;
-    members.set("ConnectParallel", connect_parallel_fn.clone())?;
-    members.set("Once", once_fn)?;
-    members.set("Wait", wait_fn.clone())?;
+    members.put("ConnectParallel", connect_parallel_fn.clone())?;
+    members.put("Once", once_fn)?;
+    members.put("Wait", wait_fn.clone())?;
     // The lowercase names a client answers (measured: connect, wait and connectParallel, not once;
     // tools/parity/probes/camelcase.luau)
-    members.set("connect", connect_fn)?;
-    members.set("wait", wait_fn)?;
-    members.set("connectParallel", connect_parallel_fn)?;
+    members.put("connect", connect_fn)?;
+    members.put("wait", wait_fn)?;
+    members.put("connectParallel", connect_parallel_fn)?;
     // (a method read as a value is a new function at every read, as a client's: cfunction::copy)
     let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let member: LuaValue = match args.get(1) {
-            LuaValue::String(key) => members.raw_get(key.clone())?,
+            LuaValue::String(key) => members.raw_lookup(key.clone())?,
             _ => LuaValue::Nil,
         };
         match member {
@@ -291,9 +289,10 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             member => Ok(values([member])),
         }
     })?;
-    let tostring = super::super::lua_fn(lua, |lua, this: LuaAnyUserData| {
+    let tostring = lua.create_scalar(c"", |lua, input| {
+        let this = LuaValue::argument::<LuaAnyUserData>(input, 0)?;
         let engine = engine_of(lua);
-        let signal = this.borrow::<LSignal>()?;
+        let signal = this.view::<LSignal>()?;
         let state = engine.state.borrow();
         Ok(match state.signals.is_current(signal.0, signal.1) {
             true => format!("Signal {}", state.signals.get(signal.0).name),
@@ -306,23 +305,24 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let eq = super::super::create_boxed_val2(lua, Box::new(|_, a, b| {
         Ok(LuaValue::Boolean(matches!((raw_signal_of(&a), raw_signal_of(&b)), (Some(a), Some(b)) if a == b)))
     }))?;
-    lua.register_userdata_type::<LSignal>(|registry| {
-        registry.add_meta_field("__type", "RBXScriptSignal");
-        registry.add_meta_field("__index", index);
-        registry.add_meta_field("__newindex", newindex.clone());
-        registry.add_meta_field("__tostring", tostring);
-        registry.add_meta_field("__eq", eq);
-    })?;
+    {
+        let mt = lua.create_table()?;
+        mt.raw_put("__metatable", "The metatable is locked")?;
+        mt.raw_put("__type", "RBXScriptSignal")?;
+        mt.raw_put("__index", index)?;
+        mt.raw_put("__newindex", newindex.clone())?;
+        mt.raw_put("__tostring", tostring)?;
+        mt.raw_put("__eq", eq)?;
+        lua.register_userdata::<LSignal>(crate::tags::SIGNAL, &mt)?;
+    }
 
     let connection_members = lua.create_table()?;
     let refusal = Some(Rc::from("Function Connection.Disconnect is not safe to call in parallel"));
-    let disconnect = named(lua, "Disconnect", Library, super::super::create_boxed_fn(lua, Box::new(move |lua, mut args| {
+    let disconnect = super::super::library_function(lua, "Disconnect", move |lua, mut args| {
         let engine = engine_of(lua);
-        if let Err(flow) = super::super::thread_safety::check(lua, &engine, &refusal) {
-            return super::super::encode(lua, Err(flow));
-        }
+        super::super::thread_safety::check(lua, &engine, &refusal)?;
         let this = args.pop_front().unwrap_or(LuaValue::Nil);
-        if let LuaValue::UserData(ud) = this && let Ok(connection) = ud.borrow::<LConnection>() {
+        if let LuaValue::UserData(ud) = this && let Ok(connection) = ud.view::<LConnection>() {
             let mut state = engine.state.borrow_mut();
             state.sched.charge(crate::startup::cost::DISCONNECT);
             if crate::startup::boundary::active() && !state.sched.is_muted() {
@@ -335,33 +335,36 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             if let Some(signal) = touch { crate::startup::world::physics::events::disconnected(&engine, &mut state, signal); }
         }
         Ok(LuaMultiValue::new())
-    }))?)?;
-    connection_members.set("Disconnect", disconnect.clone())?;
-    connection_members.set("disconnect", disconnect.clone())?;
+    })?;
+    connection_members.put("Disconnect", disconnect.clone())?;
+    connection_members.put("disconnect", disconnect.clone())?;
     let e = engine.clone();
     let connection_index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid connection") };
-        let connection = ud.borrow::<LConnection>()?.0;
+        let connection = ud.view::<LConnection>()?.0;
         if let LuaValue::String(key) = args.get(1) {
             // (and the lowercase `connected` a client answers: tools/parity/probes/camelcase.luau)
-            if matches!(&*key.as_bytes(), b"Connected" | b"connected") {
+            if matches!(&*key.bytes().expect("live string"), b"Connected" | b"connected") {
                 let connected = e.state.borrow().signals.is_connected(connection);
                 return Ok(values([LuaValue::Boolean(connected)]));
             }
-            if let LuaValue::Function(method) = connection_members.raw_get::<LuaValue>(key.clone())? {
+            if let LuaValue::Function(method) = connection_members.raw_lookup(key.clone())? {
                 return Ok(values([LuaValue::Function(super::super::cfunction::copy(lua, &method)?)]));
             }
         }
         raise(format!("{} is not a valid member of RBXScriptConnection", key_text(args.get(1))))
     })?;
     let connection_tostring = super::super::create_boxed_unit(lua, Box::new(|lua| Ok(LuaValue::String(lua.create_string("Connection")?))))?;
-    lua.register_userdata_type::<LConnection>(|registry| {
-        registry.add_meta_field("__type", "RBXScriptConnection");
-        registry.add_meta_field("__index", connection_index);
-        registry.add_meta_field("__newindex", newindex);
-        registry.add_meta_field("__tostring", connection_tostring);
-    })?;
+    {
+        let mt = lua.create_table()?;
+        mt.raw_put("__metatable", "The metatable is locked")?;
+        mt.raw_put("__type", "RBXScriptConnection")?;
+        mt.raw_put("__index", connection_index)?;
+        mt.raw_put("__newindex", newindex)?;
+        mt.raw_put("__tostring", connection_tostring)?;
+        lua.register_userdata::<LConnection>(crate::tags::CONNECTION, &mt)?;
+    }
     // Method calls (`signal:Connect(f)`, `connection:Disconnect()`) dispatch in C to the unwrapped
     // functions (lua/raw.rs table_namecall); indexing keeps the wrapped ones.
     let signal_calls = lua.create_table()?;
@@ -382,26 +385,16 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         ("Wait", &raw_wait),
         ("wait", &raw_wait),
     ] {
-        signal_calls.raw_set(name, function.clone())?;
+        signal_calls.raw_put(name, function.clone())?;
     }
     let connection_calls = lua.create_table()?;
-    connection_calls.raw_set("Disconnect", disconnect.clone())?;
-    connection_calls.raw_set("disconnect", disconnect)?;
+    connection_calls.raw_put("Disconnect", disconnect.clone())?;
+    connection_calls.raw_put("disconnect", disconnect)?;
     let connection_properties = lua.create_table()?;
-    connection_properties.raw_set("Connected", "boolean")?;
-    connection_properties.raw_set("connected", "boolean")?;
+    connection_properties.raw_put("Connected", "boolean")?;
+    connection_properties.raw_put("connected", "boolean")?;
 
-    // Lock both metatables
-    let signal = engine.state.borrow_mut().signals.create(Str::from("Probe"));
-    if let LuaValue::UserData(sample) = signal_value(lua, engine, signal)? {
-        lock_metatable(lua, &sample)?;
-        super::super::raw::set_table_namecall(lua, &sample, signal_calls, "RBXScriptSignal", lua.create_table()?)?;
-    }
-    let probe = super::super::create_boxed_void(lua, Box::new(|_| Ok(())))?;
-    let connection = engine.state.borrow_mut().signals.connect(signal, probe, false);
-    let sample = lua.create_any_userdata(LConnection(connection))?;
-    lock_metatable(lua, &sample)?;
-    super::super::raw::set_table_namecall(lua, &sample, connection_calls, "RBXScriptConnection", connection_properties)?;
-    engine.state.borrow_mut().signals.disconnect(connection);
+    super::super::raw::set_table_namecall(lua, crate::tags::SIGNAL, signal_calls, "RBXScriptSignal", lua.create_table()?)?;
+    super::super::raw::set_table_namecall(lua, crate::tags::CONNECTION, connection_calls, "RBXScriptConnection", connection_properties)?;
     Ok(())
 }

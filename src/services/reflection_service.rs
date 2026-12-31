@@ -28,7 +28,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::reflection_data::{self as data, Caps, Class, Data, Display, Parameter, Permits, Type};
 use super::{Behaviors, StringParam, method, strings, values};
@@ -42,11 +42,10 @@ use crate::{
 fn dictionary(engine: &Engine, args: &Args, index: usize) -> Result<Option<LuaTable>, Flow> {
     match args.get(index) {
         LuaValue::Nil => Ok(None),
-        LuaValue::Table(table) if table.raw_len() == 0 => {
+        LuaValue::Table(table) if table.raw_len().unwrap_or(0) == 0 => {
             // (read into the engine whole at the call, whatever the class: cost.rs REFLECTED_FILTER)
             let mut price = crate::cost::REFLECTED_FILTER;
-            for pair in table.pairs::<LuaValue, LuaValue>() {
-                let (_, value) = pair?;
+            for (_, value) in table.pairs()? {
                 price += match value {
                     LuaValue::String(_) => crate::cost::REFLECTED_FILTER_TEXT,
                     LuaValue::UserData(_) => crate::cost::REFLECTED_FILTER_CAPS,
@@ -63,13 +62,12 @@ fn dictionary(engine: &Engine, args: &Args, index: usize) -> Result<Option<LuaTa
 /// A filter's Security field: a game script's set when absent, else a SecurityCapabilities value's (prelude CapabilityMask)
 fn security(engine: &Engine, table: Option<&LuaTable>, filter: &str) -> Result<Caps, Flow> {
     let Some(table) = table else { return Ok(data::SCRIPT_CAPS) };
-    match table.raw_get::<LuaValue>("Security")? {
+    match table.raw_lookup("Security")? {
         LuaValue::Nil => Ok(data::SCRIPT_CAPS),
         value => {
-            let mask: LuaValue = engine.prelude().exports.raw_get::<LuaFunction>("CapabilityMask")?.call(value)?;
+            let mask: LuaValue = engine.prelude().exports.raw_read::<LuaFunction>("CapabilityMask")?.call_one(std::slice::from_ref(&value))?;
             match mask {
                 LuaValue::Number(mask) => Ok(mask as Caps),
-                LuaValue::Integer(mask) => Ok(mask as Caps),
                 _ => raise(format!("{filter}'s Security field is expected to be type SecurityCapabilities")),
             }
         }
@@ -79,7 +77,7 @@ fn security(engine: &Engine, table: Option<&LuaTable>, filter: &str) -> Result<C
 /// A filter's boolean field (false when absent)
 fn flag(table: Option<&LuaTable>, filter: &str, key: &str) -> Result<bool, Flow> {
     let Some(table) = table else { return Ok(false) };
-    match table.raw_get::<LuaValue>(key)? {
+    match table.raw_lookup(key)? {
         LuaValue::Nil => Ok(false),
         LuaValue::Boolean(value) => Ok(value),
         _ => raise(format!("{filter}'s {key} field is expected to be type bool")),
@@ -98,7 +96,7 @@ fn class_filter(engine: &Engine, data: &Data, table: Option<&LuaTable>) -> Resul
     let security = security(engine, table, "ReflectionClassFilter")?;
     let is_a = match table {
         None => None,
-        Some(table) => match table.raw_get::<LuaValue>("IsA")? {
+        Some(table) => match table.raw_lookup("IsA")? {
             LuaValue::Nil => None,
             LuaValue::String(name) => Some(data.index(&name.to_string_lossy())),
             _ => return raise("ReflectionClassFilter's IsA field is expected to be type string"),
@@ -123,7 +121,7 @@ fn class_matches(data: &Data, index: u32, filter: &ClassFilter) -> bool {
 }
 
 fn frozen(table: LuaTable) -> LuaTable {
-    table.set_readonly(true);
+    table.set_readonly(true).expect("live reflection table");
     table
 }
 
@@ -132,7 +130,7 @@ fn permits_table(lua: &Lua, make: &LuaFunction, permits: &Permits, security: Cap
     let table = lua.create_table_with_capacity(0, permits.len())?;
     for &(action, caps) in permits.iter() {
         if data::holds(security, caps) {
-            table.raw_set(action.0, make.call::<LuaValue>(caps as f64)?)?;
+            table.raw_put(action.0, make.call_one(&[LuaValue::Number(caps as f64)])?)?;
             *count += 1;
         }
     }
@@ -142,7 +140,7 @@ fn permits_table(lua: &Lua, make: &LuaFunction, permits: &Permits, security: Cap
 fn display_table(lua: &Lua, display: &Display) -> LuaResult<LuaTable> {
     let table = lua.create_table_with_capacity(0, display.len())?;
     for (key, text) in display.iter() {
-        table.raw_set(&**key, &**text)?;
+        table.raw_put(&**key, &**text)?;
     }
     Ok(frozen(table))
 }
@@ -151,7 +149,7 @@ fn type_table(lua: &Lua, ty: &Type) -> LuaResult<LuaTable> {
     let table = lua.create_table_with_capacity(0, 4)?;
     for (key, value) in [("EngineType", &ty.engine), ("ScriptType", &ty.script), ("EnumType", &ty.enum_name), ("InstanceType", &ty.instance)] {
         if let Some(value) = value {
-            table.raw_set(key, &**value)?;
+            table.raw_put(key, &**value)?;
         }
     }
     Ok(frozen(table))
@@ -174,14 +172,14 @@ fn default_value(lua: &Lua, engine: &Engine, encoded: &serde_json::Value) -> Lua
                             Ok(number) => LuaValue::Number(number),
                             Err(_) => LuaValue::String(lua.create_string(key)?),
                         };
-                        table.raw_set(key, default_value(lua, engine, item)?)?;
+                        table.raw_put(key, default_value(lua, engine, item)?)?;
                     }
                 }
                 return Ok(LuaValue::Table(frozen(table)));
             }
             Some(kind @ ("RaycastParams" | "OverlapParams")) => {
-                let library: LuaTable = exports.raw_get(kind)?;
-                return library.raw_get::<LuaFunction>("new")?.call(());
+                let library: LuaTable = exports.raw_read(kind)?;
+                return library.raw_read::<LuaFunction>("new")?.call_one(&[]);
             }
             Some(kind) => {
                 if let Some(value) = crate::value::decode_json(&engine.reflection, encoded) {
@@ -193,7 +191,7 @@ fn default_value(lua: &Lua, engine: &Engine, encoded: &serde_json::Value) -> Lua
                 {
                     return crate::lua::users::value(lua, user);
                 }
-                return exports.raw_get::<LuaFunction>("OpaqueValue")?.call((kind, text));
+                return exports.raw_read::<LuaFunction>("OpaqueValue")?.call_one(&[lua.create_string(kind)?.into(), lua.create_string(text)?.into()]);
             }
             None => {}
         }
@@ -208,12 +206,12 @@ fn parameters_table(lua: &Lua, engine: &Engine, parameters: &[Parameter]) -> Lua
     let list = lua.create_table_with_capacity(parameters.len(), 0)?;
     for (index, parameter) in parameters.iter().enumerate() {
         let entry = lua.create_table_with_capacity(0, 3)?;
-        entry.raw_set("Name", &*parameter.name)?;
-        entry.raw_set("Type", type_table(lua, &parameter.ty)?)?;
+        entry.raw_put("Name", &*parameter.name)?;
+        entry.raw_put("Type", type_table(lua, &parameter.ty)?)?;
         if let Some(default) = &parameter.default {
-            entry.raw_set("DefaultValue", default_value(lua, engine, default)?)?;
+            entry.raw_put("DefaultValue", default_value(lua, engine, default)?)?;
         }
-        list.raw_set(index + 1, frozen(entry))?;
+        list.raw_put(index + 1, frozen(entry))?;
     }
     Ok(frozen(list))
 }
@@ -282,7 +280,7 @@ impl MemberFilter {
 /// A member query's answer: the class's members (and its superclasses' unless the filter excludes them), those the set lists
 fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind, filter: &MemberFilter) -> LuaResult<(LuaTable, Made)> {
     let &MemberFilter { security, own, display, ephemeral } = filter;
-    let make: LuaFunction = engine.prelude().exports.raw_get("CapabilitiesOfMask")?;
+    let make: LuaFunction = engine.prelude().exports.raw_read("CapabilitiesOfMask")?;
     let mut made = Made::default();
     let mut seen: rustc_hash::FxHashSet<&str> = rustc_hash::FxHashSet::default();
     let mut entries: Vec<LuaTable> = Vec::new();
@@ -301,20 +299,20 @@ fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind,
                         continue;
                     }
                     let entry = lua.create_table_with_capacity(0, 7)?;
-                    entry.raw_set("Name", &*property.name)?;
-                    entry.raw_set("Owner", &*owner.name)?;
-                    entry.raw_set("Type", type_table(lua, &property.ty)?)?;
-                    entry.raw_set("Serialized", property.serialized)?;
+                    entry.raw_put("Name", &*property.name)?;
+                    entry.raw_put("Owner", &*owner.name)?;
+                    entry.raw_put("Type", type_table(lua, &property.ty)?)?;
+                    entry.raw_put("Serialized", property.serialized)?;
                     if let Some(content) = &property.content
                         && let Some(item) = engine.reflection.enum_item("AssetType", content)
                     {
-                        entry.raw_set("ContentType", crate::lua::enum_item_value(lua, engine, item)?)?;
+                        entry.raw_put("ContentType", crate::lua::enum_item_value(lua, engine, item)?)?;
                     }
                     if display {
-                        entry.raw_set("Display", display_table(lua, &property.display)?)?;
+                        entry.raw_put("Display", display_table(lua, &property.display)?)?;
                         made.displays += 1;
                     }
-                    entry.raw_set("Permits", permits_table(lua, &make, &property.permits, security, &mut made.permits)?)?;
+                    entry.raw_put("Permits", permits_table(lua, &make, &property.permits, security, &mut made.permits)?)?;
                     entries.push(frozen(entry));
                 }
             }
@@ -325,20 +323,20 @@ fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind,
                         continue;
                     }
                     let entry = lua.create_table_with_capacity(0, 8)?;
-                    entry.raw_set("Name", &*member.name)?;
-                    entry.raw_set("Owner", &*owner.name)?;
-                    entry.raw_set("Parameters", parameters_table(lua, engine, &member.parameters)?)?;
+                    entry.raw_put("Name", &*member.name)?;
+                    entry.raw_put("Owner", &*owner.name)?;
+                    entry.raw_put("Parameters", parameters_table(lua, engine, &member.parameters)?)?;
                     made.parameters += member.parameters.len();
-                    entry.raw_set("ReturnType", type_table(lua, &member.returns)?)?;
-                    entry.raw_set("ReleaseState", state)?;
+                    entry.raw_put("ReturnType", type_table(lua, &member.returns)?)?;
+                    entry.raw_put("ReleaseState", state)?;
                     if let Some(context) = &member.context {
-                        entry.raw_set("Context", &**context)?;
+                        entry.raw_put("Context", &**context)?;
                     }
                     if display {
-                        entry.raw_set("Display", display_table(lua, &member.display)?)?;
+                        entry.raw_put("Display", display_table(lua, &member.display)?)?;
                         made.displays += 1;
                     }
-                    entry.raw_set("Permits", permits_table(lua, &make, &member.permits, security, &mut made.permits)?)?;
+                    entry.raw_put("Permits", permits_table(lua, &make, &member.permits, security, &mut made.permits)?)?;
                     entries.push(frozen(entry));
                 }
             }
@@ -348,15 +346,15 @@ fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind,
                         continue;
                     }
                     let entry = lua.create_table_with_capacity(0, 5)?;
-                    entry.raw_set("Name", &*member.name)?;
-                    entry.raw_set("Owner", &*owner.name)?;
-                    entry.raw_set("Parameters", parameters_table(lua, engine, &member.parameters)?)?;
+                    entry.raw_put("Name", &*member.name)?;
+                    entry.raw_put("Owner", &*owner.name)?;
+                    entry.raw_put("Parameters", parameters_table(lua, engine, &member.parameters)?)?;
                     made.parameters += member.parameters.len();
                     if display {
-                        entry.raw_set("Display", display_table(lua, &member.display)?)?;
+                        entry.raw_put("Display", display_table(lua, &member.display)?)?;
                         made.displays += 1;
                     }
-                    entry.raw_set("Permits", permits_table(lua, &make, &member.permits, security, &mut made.permits)?)?;
+                    entry.raw_put("Permits", permits_table(lua, &make, &member.permits, security, &mut made.permits)?)?;
                     entries.push(frozen(entry));
                 }
             }
@@ -366,7 +364,7 @@ fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind,
     made.entries = entries.len();
     let list = lua.create_table_with_capacity(entries.len(), 0)?;
     for (at, entry) in entries.into_iter().enumerate() {
-        list.raw_set(at + 1, entry)?;
+        list.raw_put(at + 1, entry)?;
     }
     Ok((frozen(list), made))
 }
@@ -375,26 +373,26 @@ fn members_list(lua: &Lua, engine: &Engine, data: &Data, index: u32, kind: Kind,
 fn class_entry(lua: &Lua, engine: &Engine, data: &Data, index: u32, filter: &ClassFilter) -> LuaResult<LuaTable> {
     let class = &data.classes[index as usize];
     let entry = lua.create_table_with_capacity(0, 6)?;
-    entry.raw_set("Name", &*class.name)?;
+    entry.raw_put("Name", &*class.name)?;
     if let Some(superclass) = class.superclass {
-        entry.raw_set("Superclass", &*data.classes[superclass as usize].name)?;
+        entry.raw_put("Superclass", &*data.classes[superclass as usize].name)?;
     }
     if class.serialized {
-        entry.raw_set("Serialized", true)?;
+        entry.raw_put("Serialized", true)?;
     }
     if !class.subclasses.is_empty() {
         let list = lua.create_table_with_capacity(class.subclasses.len(), 0)?;
         for (at, &subclass) in class.subclasses.iter().enumerate() {
-            list.raw_set(at + 1, &*data.classes[subclass as usize].name)?;
+            list.raw_put(at + 1, &*data.classes[subclass as usize].name)?;
         }
-        entry.raw_set("Subclasses", frozen(list))?;
+        entry.raw_put("Subclasses", frozen(list))?;
     }
     if filter.display {
-        entry.raw_set("Display", display_table(lua, &class.display)?)?;
+        entry.raw_put("Display", display_table(lua, &class.display)?)?;
     }
-    let make: LuaFunction = engine.prelude().exports.raw_get("CapabilitiesOfMask")?;
+    let make: LuaFunction = engine.prelude().exports.raw_read("CapabilitiesOfMask")?;
     let mut count = 0;
-    entry.raw_set("Permits", permits_table(lua, &make, &class.permits, filter.security, &mut count)?)?;
+    entry.raw_put("Permits", permits_table(lua, &make, &class.permits, filter.security, &mut count)?)?;
     Ok(frozen(entry))
 }
 
@@ -419,7 +417,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let found: Vec<u32> = (0..data.classes.len() as u32).filter(|&index| class_matches(data, index, &filter)).collect();
             let list = lua.create_table_with_capacity(found.len(), 0)?;
             for (at, &index) in found.iter().enumerate() {
-                list.raw_set(at + 1, class_entry(lua, engine, data, index, &filter)?)?;
+                list.raw_put(at + 1, class_entry(lua, engine, data, index, &filter)?)?;
             }
             let tested = data.classes.iter().filter(|class| listed(class, filter.security)).count();
             charge(engine, found.len(), tested, filter.display);

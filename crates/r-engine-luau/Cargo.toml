@@ -1,0 +1,20 @@
+[package]
+name = "r-engine-luau"
+edition = "2024"
+rust-version = "1.90"
+version.workspace = true
+license = "GPL-2.0-or-later"
+publish = false
+exclude = ["target"]
+
+[features]
+default = []
+jit = []
+luau-asserts = []
+
+[dependencies]
+serde_json = { version = "1.0.145", features = ["float_roundtrip"] }
+
+[build-dependencies]
+luau0-src = { path = "../../vendor/luau0-src" }
+cc = "1.2"

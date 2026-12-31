@@ -599,17 +599,12 @@ inline void luaE_fieldhit(lua_State* L)
         } \
     } while (0)
 
-// whether p is a helper chunk of the host's binding (mlua's "=__mlua..."), whose calls the host prices where they serve a script
-#define luaE_bindingproto(p) ((p)->source && (p)->source->len >= 7 && memcmp(getstr((p)->source), "=__mlua", 7) == 0)
-
-// a call of `f` the VM makes itself for a script's instruction (lua.h LUA_WORK_VMCALLS): counted for a script's Luau function (a C
-// function's call and the host's own Luau are counted where they run; a userdata's member read goes through the binding's helper,
-// which is no call a client makes)
+// A direct VM invocation of script Luau has no CALL instruction.
 #define luaE_workvmcall(L, f) \
     do \
     { \
         if (ttisfunction(f) && !clvalue(f)->isC && (clvalue(f)->l.p->flags & LUAU_PROTO_WORK_EXEMPT) == 0 && \
-            !luaE_bindingproto(clvalue(f)->l.p) && luaE_scriptwork(L)) \
+            luaE_scriptwork(L)) \
         { \
             (L)->global->work.hostops[LUA_WORK_VMCALLS]++; \
             luaE_workmarkhostop((L)->global, LUA_WORK_VMCALLS); \

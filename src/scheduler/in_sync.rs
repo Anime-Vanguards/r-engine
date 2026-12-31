@@ -1,7 +1,7 @@
 //! The `scheduler` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A Heartbeat's resumption phase at virtual time `at`: legacy wait/spawn/delay resumptions,
@@ -327,7 +327,7 @@ pub fn step_display_duration(lua: &Lua, engine: &Rc<Engine>, duration: f64) -> L
     {
         let state = engine.state.borrow();
         if state.sched.recorded.is_some() {
-            return Err(LuaError::runtime("recorded clocks require fixed-step replay"));
+            return Err(LuaError::message("recorded clocks require fixed-step replay"));
         }
         if state.sched.captured || !matches!(duration.partial_cmp(&0.0), Some(std::cmp::Ordering::Greater)) {
             return Ok(0);

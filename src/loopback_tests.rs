@@ -2189,7 +2189,7 @@ fn a_dropped_server_entry_leaves_its_servers_thread() {
 #[test]
 fn a_client_counts_the_looks_its_step_waited_for() {
     use crate::{Options, RunContext, mount::ProjectSpec};
-    use mlua::prelude::*;
+    use crate::luau::prelude::*;
     let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
     let _here = crate::env_track::enter(Some(job));
     let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
@@ -2202,10 +2202,10 @@ fn a_client_counts_the_looks_its_step_waited_for() {
     };
     let env = crate::lua::modules::environment(&client.lua, &client.engine, script).unwrap();
     let looking = std::rc::Rc::downgrade(&client.engine);
-    let look = client.lua.create_function(move |_, ()| Ok(looking.upgrade().and_then(|engine| engine.with_server(|_, server| server.state.borrow().sched.frame)))).unwrap();
-    env.set("Look", look).unwrap();
+    let look = client.lua.create_scalar(c"", move |_, _| Ok(looking.upgrade().and_then(|engine| engine.with_server(|_, server| server.state.borrow().sched.frame)))).unwrap();
+    env.put("Look", look).unwrap();
     let source = "local Frame = 0 game:GetService('RunService').Heartbeat:Connect(function() Frame += 1 if Frame == 3 then Look() Look() end end)";
-    let function = client.lua.load(source).set_name("=Looks").set_environment(env).into_function().unwrap();
+    let function = client.lua.load_in("=Looks", source, &env).unwrap();
     crate::lua::globals::call(&client.lua, &client.engine, function, LuaMultiValue::new()).unwrap();
     client.engine.take_server_waits();
     let mut waits = Vec::new();
@@ -2223,7 +2223,7 @@ fn a_client_counts_the_looks_its_step_waited_for() {
 #[test]
 fn a_capture_holds_the_work_of_a_server_on_its_own_thread() {
     use crate::{Options, RunContext, luau_profile, microprofile, mount::ProjectSpec, profile};
-    use mlua::prelude::*;
+    use crate::luau::prelude::*;
     let dir = scratch("captured");
     let harness = dir.join("Busy.luau");
     let source = r#"
@@ -2247,13 +2247,13 @@ return {
         let worked = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
         let counted = worked.clone();
         client.engine.with_server(move |lua, server| {
-            let work = lua.create_function(move |_, ()| {
+            let work = lua.create_action(c"", move |_, _| {
                 counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 std::thread::sleep(std::time::Duration::from_millis(5));
                 Ok(())
             });
             let globals = server.lua.borrow().shared.clone().expect("shared globals");
-            globals.get::<LuaTable>("shared").expect("shared").set("Work", work.unwrap()).unwrap();
+            globals.read::<LuaTable>("shared").expect("shared").put("Work", work.unwrap()).unwrap();
         });
         run::begin_server(&client.lua, &client.engine, Some(&harness), 1.0 / 60.0, 600).unwrap();
         for _ in 0..3 {
@@ -5300,8 +5300,8 @@ fn a_clients_recording_follows_its_materials_as_scripts_change_them() {
     };
     let run_step = |source: &str| {
         let env = crate::lua::modules::environment(&client.lua, &client.engine, script).unwrap();
-        let function = client.lua.load(source).set_name("=Step").set_environment(env).into_function().unwrap();
-        let call = crate::lua::globals::call(&client.lua, &client.engine, function, mlua::MultiValue::new()).unwrap();
+        let function = client.lua.load_in("=Step", source, &env).unwrap();
+        let call = crate::lua::globals::call(&client.lua, &client.engine, function, crate::luau::MultiValue::new()).unwrap();
         if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
             panic!("{source}: {message}");
         }
@@ -8288,7 +8288,7 @@ return {
     let before = crate::lua::light_keys::fallbacks();
     let lines = lines(&run_pair("light-keys", harness, None, &[]));
     assert!(has(&lines, "client print: heard 2"), "{lines:?}");
-    let keys: Vec<String> = seen.lock().unwrap().iter().map(|(at, trace)| format!("key {at:#x} first used at:\n{}", trace.lines().filter(|line| line.contains("mlua") || line.contains("r_engine")).take(14).collect::<Vec<_>>().join("\n"))).collect();
+    let keys: Vec<String> = seen.lock().unwrap().iter().map(|(at, trace)| format!("key {at:#x} first used at:\n{}", trace.lines().filter(|line| line.contains("r_engine")).take(14).collect::<Vec<_>>().join("\n"))).collect();
     assert_eq!(crate::lua::light_keys::fallbacks(), before, "light userdata keys first used after registration closed:\n{}", keys.join("\n\n"));
 }
 
@@ -9380,7 +9380,7 @@ fn a_context_functions_error_names_no_engine_frame() {
 #[test]
 fn fill_joined_bundle_root_invalidates_recursive_index() {
     let engine = crate::Engine::new(crate::Options::default()).expect("engine");
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     let folder = engine.reflection.class_id("Folder").unwrap();
     let (root, child) = {

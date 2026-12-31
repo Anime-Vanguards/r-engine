@@ -4,7 +4,7 @@ use super::*;
 use crate::runtime::in_engine::Engine;
 use crate::runtime::lua::arguments::in_engine::KindInEngine as _;
 use crate::runtime::reflection::NameId;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::Args;
 use super::super::Flow;
@@ -122,7 +122,7 @@ impl Signature {
 pub fn whole(engine: &Engine, value: &LuaValue, name: &str) -> Result<(), Flow> {
     match value {
         LuaValue::UserData(_) if name == "User" && super::super::users::of(value).is_some() => Ok(()),
-        LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::Boolean(_) => Ok(()),
+        LuaValue::Number(_) | LuaValue::Boolean(_) => Ok(()),
         LuaValue::String(_) if convert::int64_argument(engine, value, 0).is_ok() => Ok(()),
         _ => raise(format!("Unable to cast {} to {name}", cast_name(engine, value))),
     }
@@ -141,10 +141,9 @@ pub fn bool_arg(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> {
     match args.get(at) {
         LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
         LuaValue::Boolean(on) => Ok(*on),
-        LuaValue::Integer(number) => Ok(*number != 0),
         LuaValue::Number(number) => Ok(*number != 0.0),
-        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"true") => Ok(true),
-        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"false") => Ok(false),
+        LuaValue::String(text) if text.bytes().expect("live string").eq_ignore_ascii_case(b"true") => Ok(true),
+        LuaValue::String(text) if text.bytes().expect("live string").eq_ignore_ascii_case(b"false") => Ok(false),
         other => raise(format!("Unable to cast {} to bool", cast_name(engine, other))),
     }
 }

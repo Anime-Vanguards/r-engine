@@ -45,7 +45,7 @@ use std::rc::Rc;
 use glam::{Affine3A, Mat3, Vec3};
 use lune_roblox::datatypes::types as lune;
 use lune_roblox::datatypes::types::float32 as f32m;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::FxHashMap;
 
@@ -233,13 +233,13 @@ pub fn viewport_ray(engine: &Engine, camera: InstanceId, x: f32, y: f32, depth: 
 
 #[doc(hidden)]
 pub fn point(at: Vec3, visible: bool) -> LuaResult<LuaMultiValue> {
-    Ok(LuaMultiValue::from_vec(vec![LuaValue::Vector(mlua::Vector::new(at.x, at.y, at.z)), LuaValue::Boolean(visible)]))
+    Ok(LuaMultiValue::from(vec![LuaValue::Vector([at.x, at.y, at.z]), LuaValue::Boolean(visible)]))
 }
 
 #[doc(hidden)]
 pub fn ray(lua: &Lua, (origin, direction): (Vec3, Vec3)) -> LuaResult<LuaMultiValue> {
     let ray = lune::Ray::from(dom::Ray::new(dom::Vector3::new(origin.x, origin.y, origin.z), dom::Vector3::new(direction.x, direction.y, direction.z)));
-    LuaValue::UserData(lune_roblox::datatypes::create::ray(lua, ray)?).into_lua_multi(lua)
+    Ok(LuaMultiValue::from([LuaValue::UserData(lune_roblox::Datatype::store(ray, lua)?)]))
 }
 
 /// The world point argument of WorldTo*Point.
@@ -526,8 +526,8 @@ pub fn parts_obscuring(lua: &Lua, engine: &Rc<Engine>, camera: InstanceId, args:
     let mut walks: FxHashMap<InstanceId, Walk> = FxHashMap::default();
     let mut targets = Vec::new();
     let (mut skipped, mut unfinite) = (0usize, 0usize);
-    for index in 1..=points.raw_len() {
-        let value: LuaValue = points.raw_get(index)?;
+    for index in 1..=points.raw_len().unwrap_or(0) {
+        let value: LuaValue = points.raw_lookup(index)?;
         // (a point that is not finite lists nothing and leaves the other points as they are: measured,
         // tools/parity/probes/query_finite.luau; a camera whose position is not finite, which a client's never is, reaches none)
         match vector_arg(&value) {
@@ -597,7 +597,7 @@ pub fn parts_obscuring(lua: &Lua, engine: &Rc<Engine>, camera: InstanceId, args:
     query::charge_query(engine, cost);
     let table = lua.create_table()?;
     for part in found {
-        table.raw_push(instance_value(lua, engine, part)?)?;
+        table.raw_push(&instance_value(lua, engine, part)?)?;
     }
     Ok(values([LuaValue::Table(table)]))
 }

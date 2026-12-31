@@ -39,7 +39,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Bridge, Endpoint, Side, bridge::Msg, copier, wire::{self, Wire}};
 use crate::transport::lua::bindable;
@@ -151,22 +151,23 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
         let engine = engine.clone();
         move |lua, args| invoke(lua, &engine, side, Args::new(args))
     })?;
-    let players = crate::transport::services::get_service(engine, engine.world().game, "Players").map_err(|_| LuaError::runtime("no Players"))?;
+    let players = crate::transport::services::get_service(engine, engine.world().game, "Players").map_err(|_| LuaError::message("no Players"))?;
     let chunk = crate::transport::lua::modules::load_engine_luau_in(lua, engine, LOOPBACK, "=r-interface.loopback", None)?;
     // (a thread the chunk parked, resumed as task.spawn resumes one, with no thread price: the call that parked it is priced)
     let resume = {
         let engine = engine.clone();
-        lua.create_function(move |lua, thread: LuaThread| {
+        lua.create_action(c"", move |lua, input| {
+            let thread = LuaValue::argument::<LuaThread>(input, 0)?;
             crate::transport::scheduler::resume(lua, &engine, &thread, LuaMultiValue::new());
             Ok(())
         })?
     };
-    let exports: LuaTable = crate::transport::cost::engine_luau(lua, chunk)?.call((call, instance_value(lua, engine, players)?, resume))?;
+    let exports: LuaTable = crate::transport::cost::engine_luau(lua, chunk)?.call_one(&[call.into(), instance_value(lua, engine, players)?, resume.into()])?.read()?;
     if let Some(function) = reflection.class_id("RemoteFunction") {
         let mut behaviors = engine.behaviors.borrow_mut();
         for member in ["InvokeServer", "InvokeClient"] {
             if let Some(member_name) = name(member) {
-                behaviors.add_lua_method(function, member_name, exports.get(member)?);
+                behaviors.add_lua_method(function, member_name, exports.read(member)?);
             }
         }
     }
@@ -179,14 +180,15 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
 /// goes the same way, over MarketplaceService (lua/prompts.luau), and a client's failed teleport over its Player (services.luau).
 fn install_chat(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
-    let send = crate::transport::lua::lua_fn(lua, move |lua, args: LuaMultiValue| {
-        let channel = args.front().and_then(crate::transport::lua::instance_id).ok_or_else(|| LuaError::runtime("SendChat: no channel"))?;
+    let send = lua.create_action(c"", move |lua, input| {
+        let args = input.iter().cloned().collect::<LuaMultiValue>();
+        let channel = args.first().and_then(crate::transport::lua::instance_id).ok_or_else(|| LuaError::message("SendChat: no channel"))?;
         let to = args.get(1).and_then(crate::transport::lua::instance_id).map_or(To::All, To::Player);
-        let message = copier::capture_iter(lua, &e, args.iter().skip(2), args.len()).map_err(|refused| LuaError::runtime(bindable::Refused::text(refused)))?;
+        let message = copier::capture_iter(lua, &e, args.iter().skip(2), args.len()).map_err(|refused| LuaError::message(bindable::Refused::text(refused)))?;
         let _ = send_event(&e, channel, message, false, to);
         Ok(())
     })?;
-    lua.named_registry_value::<LuaTable>(crate::transport::lua::stubs::STUBS)?.raw_set("SendChat", send)
+    lua.named()?.raw_read::<LuaTable>(crate::transport::lua::stubs::STUBS)?.raw_put("SendChat", send)
 }
 
 /// What takes a message sent over an instance of `class` (R.SendChat): a TextChannel's (services.luau R.ChatArrived), a prompt's
@@ -200,14 +202,14 @@ fn service_function(endpoint: &Endpoint, class: crate::transport::ClassId) -> Op
 /// A message to a [`service_function`] at the receive point: on the server after the player who sent it. A side whose profile has no
 /// prompts takes none
 fn service_arrived(lua: &Lua, engine: &Rc<Engine>, function: &str, channel: InstanceId, values: &[Value]) -> LuaResult<()> {
-    let stubs = lua.named_registry_value::<LuaTable>(crate::transport::lua::stubs::STUBS)?;
-    let Some(arrived) = stubs.raw_get::<Option<LuaFunction>>(function)? else { return Ok(()) };
+    let stubs = lua.named()?.raw_read::<LuaTable>(crate::transport::lua::stubs::STUBS)?;
+    let Some(arrived) = stubs.raw_read::<Option<LuaFunction>>(function)? else { return Ok(()) };
     let mut arguments = LuaMultiValue::with_capacity(values.len() + 1);
-    arguments.push_back(instance_value(lua, engine, channel)?);
+    arguments.push(instance_value(lua, engine, channel)?);
     for value in values {
-        arguments.push_back(crate::transport::lua::convert::to_lua(lua, engine, value)?);
+        arguments.push(crate::transport::lua::convert::to_lua(lua, engine, value)?);
     }
-    let thread = lua.create_thread(arrived)?;
+    let thread = lua.create_thread(&arrived)?;
     crate::transport::scheduler::resume(lua, engine, &thread, arguments);
     Ok(())
 }
@@ -307,7 +309,7 @@ fn invoke(lua: &Lua, engine: &Rc<Engine>, side: Side, args: Args) -> Ret {
     if parented && !client_call && side == Side::Client {
         return raise("InvokeClient can only be called from the server");
     }
-    crate::transport::lua::refuse_unyieldable(&lua.current_thread(), crate::transport::lua::NOT_YIELDABLE)?;
+    crate::transport::lua::refuse_unyieldable(&lua.current_thread()?, crate::transport::lua::NOT_YIELDABLE)?;
     if !parented {
         return Err(Flow::Yield);
     }
@@ -316,7 +318,7 @@ fn invoke(lua: &Lua, engine: &Rc<Engine>, side: Side, args: Args) -> Ret {
     {
         return Ok(values([LuaValue::String(lua.create_string("fake")?)]));
     }
-    let call = endpoint.remotes.hold(lua.current_thread(), remote, player);
+    let call = endpoint.remotes.hold(lua.current_thread()?, remote, player);
     send(engine, &endpoint, Msg::Invoke { remote, call, args: captured }, player.map_or(To::All, To::Player));
     Err(Flow::Yield)
 }
@@ -487,14 +489,14 @@ pub fn deliver_return_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint
     let mut answer = LuaMultiValue::new();
     match result {
         Ok(results) => {
-            answer.push_back(LuaValue::Boolean(true));
+            answer.push(LuaValue::Boolean(true));
             for item in results.iter() {
-                answer.push_back(wire::rebuilt(lua, engine, item, &map)?);
+                answer.push(wire::rebuilt(lua, engine, item, &map)?);
             }
         }
         Err(message) => {
-            answer.push_back(LuaValue::Boolean(false));
-            answer.push_back(LuaValue::String(lua.create_string(message)?));
+            answer.push(LuaValue::Boolean(false));
+            answer.push(LuaValue::String(lua.create_string(message)?));
         }
     }
     bridge.script(|| crate::transport::scheduler::resume(lua, engine, &thread, answer));

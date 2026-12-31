@@ -1,7 +1,7 @@
 //! What the crate `script` has of `lua::stand_ins`, which itself is in `engine`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
 use super::super::arguments::Signature;
@@ -82,8 +82,8 @@ pub const SWITCHED_OFF: &[(&str, &str)] = &[
 /// A new RBXScriptConnection to a signal nothing fires, its handler nothing
 #[doc(hidden)]
 pub fn connection(lua: &Lua, engine: &Engine, signal: SignalId) -> LuaResult<LuaValue> {
-    let connection = engine.state.borrow_mut().signals.connect_with(signal, lua.create_function(|_, ()| Ok(()))?, false, false);
-    Ok(LuaValue::UserData(lua.create_any_userdata(types::LConnection(connection))?))
+    let connection = engine.state.borrow_mut().signals.connect_with(signal, lua.create_function(c"", |_, _| Ok(LuaMultiValue::new()))?, false, false);
+    Ok(LuaValue::UserData(lua.create_userdata(crate::tags::CONNECTION, types::LConnection(connection))?))
 }
 
 /// Methods of `StandIn` that need what only this crate and those above it have

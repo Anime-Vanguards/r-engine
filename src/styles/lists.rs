@@ -28,7 +28,7 @@
 //!   StyleSheet raises `Expected StyleSheet at index <i>, got <nil|ClassName>`.
 
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::Names;
 use crate::gui_state::{ClassId, Engine, InstanceId, State, instance as core, lua::{Flow, instance_value, raise}, value::Value};
@@ -202,9 +202,9 @@ pub fn of_class(engine: &Engine, value: &LuaValue, class: ClassId) -> Result<Ins
 pub fn entries(engine: &Engine, list: &LuaValue, class: ClassId, label: &str) -> Result<Vec<InstanceId>, Flow> {
     // (lua/arguments.rs checked the table and its entries' types already)
     let LuaValue::Table(list) = list else { return raise(format!("Expected table argument, got {}", list.type_name())) };
-    let mut out = Vec::with_capacity(list.raw_len());
-    for index in 1..=list.raw_len() {
-        match of_class(engine, &list.raw_get::<LuaValue>(index)?, class) {
+    let mut out = Vec::with_capacity(list.raw_len().unwrap_or(0));
+    for index in 1..=list.raw_len().unwrap_or(0) {
+        match of_class(engine, &list.raw_lookup(index)?, class) {
             Ok(id) => out.push(id),
             Err(got) => return raise(format!("Expected {label} at index {}, got {got}", index - 1)),
         }
@@ -219,9 +219,8 @@ pub fn int_arg(lua: &Lua, value: &LuaValue) -> Result<i32, Flow> {
     let number = match value {
         LuaValue::Nil => return Ok(0),
         LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
         LuaValue::Boolean(on) => *on as u8 as f64,
-        other => lua.coerce_number(other.clone())?.unwrap_or(0.0),
+        other => lua.coerce_number(other)?.unwrap_or(0.0),
     };
     let rounded = number.round();
     Ok(if rounded >= i32::MIN as f64 && rounded <= i32::MAX as f64 { rounded as i32 } else { i32::MIN })
@@ -231,7 +230,7 @@ pub fn int_arg(lua: &Lua, value: &LuaValue) -> Result<i32, Flow> {
 pub fn instances(lua: &Lua, engine: &Engine, ids: impl IntoIterator<Item = InstanceId>) -> LuaResult<LuaValue> {
     let table = lua.create_table()?;
     for id in ids {
-        table.raw_push(instance_value(lua, engine, id)?)?;
+        table.raw_push(&instance_value(lua, engine, id)?)?;
     }
     Ok(LuaValue::Table(table))
 }

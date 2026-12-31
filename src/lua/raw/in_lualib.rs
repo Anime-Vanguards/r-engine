@@ -4,7 +4,7 @@ use super::*;
 use r_engine_engine::runtime::lua::simulation::{self, Access};
 use crate::instance::Member as Resolved;
 use crate::value::Str;
-use mlua::ffi;
+use crate::luau::ffi;
 use std::ffi::c_int;
 use super::super::instance as linstance;
 use super::super::instance::find_first_child;
@@ -18,12 +18,12 @@ unsafe fn namecall_replaced(state: *mut ffi::lua_State, slot: c_int) -> c_int {
         let Some((api, _)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
         let last = ffi::lua_gettop(state);
         ffi::lua_rawcheckstack(state, 3);
-        ffi::lua_rawgeti_(state, REGISTRY, api.refs.replacements);
-        ffi::lua_rawgeti_(state, -1, slot);
+        ffi::lua_rawgeti(state, REGISTRY, api.refs.replacements);
+        ffi::lua_rawgeti(state, -1, slot);
         ffi::lua_remove(state, -2);
         let entry = last + 1;
         record_call(state, entry, last);
-        let handler = ffi::lua_rawgeti_(state, entry, ENTRY_HANDLER) == ffi::LUA_TFUNCTION;
+        let handler = ffi::lua_rawgeti(state, entry, ENTRY_HANDLER) == ffi::LUA_TFUNCTION;
         ffi::lua_remove(state, entry);
         if !handler {
             ffi::lua_pop(state, 1);
@@ -165,8 +165,8 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     _ => None,
                 };
                 if let Some(slot) = cached {
-                    ffi::lua_rawgeti_(state, REGISTRY, api.refs.values);
-                    if ffi::lua_rawgeti_(state, -1, slot) == ffi::LUA_TTABLE {
+                    ffi::lua_rawgeti(state, REGISTRY, api.refs.values);
+                    if ffi::lua_rawgeti(state, -1, slot) == ffi::LUA_TTABLE {
                         api.charge(instance.children.len() as f64 * crate::cost::LISTED);
                         crate::boundary::add_cost(instance.children.len() as f64 * crate::cost::LISTED);
                         lua_clonetable(state, -1);
@@ -178,9 +178,9 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 // Clone the private template while it is live and the list is unchanged.
                 if !instance.children.is_empty() && rooted(&dom_state, id, dom_state.collection.game) {
                     let slot = api.value_slot(id, instance.child_version);
-                    ffi::lua_rawgeti_(state, REGISTRY, api.refs.values);
+                    ffi::lua_rawgeti(state, REGISTRY, api.refs.values);
                     ffi::lua_pushvalue(state, -2);
-                    ffi::lua_rawseti_(state, -2, slot);
+                    ffi::lua_rawseti(state, -2, slot);
                     ffi::lua_pop(state, 1);
                     lua_clonetable(state, -1);
                 }
@@ -309,8 +309,8 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     return Out::General;
                 }
                 let signal = core::property_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name);
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.signals);
-                if ffi::lua_rawgeti_(state, -1, signal as c_int + 1) == ffi::LUA_TNIL {
+                ffi::lua_rawgeti(state, REGISTRY, api.refs.signals);
+                if ffi::lua_rawgeti(state, -1, signal as c_int + 1) == ffi::LUA_TNIL {
                     ffi::lua_pop(state, 2);
                     return Out::General;
                 }

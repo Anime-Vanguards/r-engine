@@ -22,7 +22,7 @@
 
 use std::{collections::BinaryHeap, collections::VecDeque, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use serde_json::Value as Json;
 
@@ -520,7 +520,7 @@ impl Scheduler {
     /// Scheduler.MainThread: resumptions made from `thread` count as the top level (the build of
     /// a recorded clock's build-time placement). Set by the host after `lua::start`.
     pub fn set_main_thread(&mut self, thread: &LuaThread) {
-        self.main_thread = Some(thread.to_pointer() as usize);
+        self.main_thread = Some(thread.identity() as usize);
     }
 
     // Clocks: within one phase the clock advances only by the script work charged in it (what the
@@ -1280,7 +1280,7 @@ impl Scheduler {
     /// Takes the threads at these addresses out of the timers and the deferred queue: nothing resumes them any more, and nothing of
     /// the scheduler's holds them (lua/loading.rs release_loads).
     pub fn forget(&mut self, gone: &rustc_hash::FxHashSet<usize>) {
-        let stays = |thread: &LuaThread| !gone.contains(&(thread.to_pointer() as usize));
+        let stays = |thread: &LuaThread| !gone.contains(&(thread.identity() as usize));
         self.timers.retain(|timer| stays(&timer.thread));
         self.legacy_timers.retain(|timer| stays(&timer.thread));
         let queued = |queued: &QueuedJob| match &queued.job.target {
@@ -1393,7 +1393,7 @@ impl Scheduler {
     /// ([`skip_idle`])
     #[doc(hidden)]
     pub fn schedule_advance(&mut self, delay: f64, thread: LuaThread) {
-        let address = thread.to_pointer() as usize;
+        let address = thread.identity() as usize;
         let started = self.call_time();
         let due = self.schedule(false, TimerKind::Wait, delay, thread, Vec::new(), started);
         self.advance = Some((address, due));
@@ -1445,11 +1445,11 @@ impl Scheduler {
     /// thread allocated where a collected cancelled one had been was never resumed, and its task.defer was lost).
     pub fn cancel(&mut self, thread: &LuaThread) {
         if !self.thread_ends.is_empty() {
-            self.thread_ends.remove(&(thread.to_pointer() as usize));
+            self.thread_ends.remove(&(thread.identity() as usize));
         }
-        self.cancelled.retain(|_, listed| matches!(listed.status(), LuaThreadStatus::Resumable | LuaThreadStatus::Running));
-        if matches!(thread.status(), LuaThreadStatus::Resumable | LuaThreadStatus::Running) {
-            self.cancelled.insert(thread.to_pointer() as usize, thread.clone());
+        self.cancelled.retain(|_, listed| matches!(listed.status(), Ok(crate::luau::ffi::LUA_COSUS | crate::luau::ffi::LUA_CORUN)));
+        if matches!(thread.status(), Ok(crate::luau::ffi::LUA_COSUS | crate::luau::ffi::LUA_CORUN)) {
+            self.cancelled.insert(thread.identity() as usize, thread.clone());
         }
     }
 
@@ -1464,7 +1464,7 @@ impl Scheduler {
     /// (task.spawn, task.defer and task.delay alike; measured in a playing client, Studio 0.744:
     /// tools/parity/probes/task_order.luau).
     pub fn task_state(&self, thread: &LuaThread) -> Option<&'static str> {
-        let ptr = thread.to_pointer() as usize;
+        let ptr = thread.identity() as usize;
         if let Some(state) = (!self.task_states.is_empty()).then(|| self.task_states.get(&ptr).copied()).flatten() {
             return Some(state);
         }
@@ -1473,17 +1473,17 @@ impl Scheduler {
         if (self.stale_bloom & bits) != bits {
             return None;
         }
-        stale.raw_get::<bool>(thread).unwrap_or(false).then_some("delayed")
+        stale.raw_read::<bool>(thread).unwrap_or(false).then_some("delayed")
     }
 
     pub fn set_task_state(&mut self, thread: &LuaThread, state: &'static str) {
-        self.task_states.insert(thread.to_pointer() as usize, state);
+        self.task_states.insert(thread.identity() as usize, state);
     }
 
     /// The thread resumes (or was cancelled): it may be queued again.
     pub fn clear_task_state(&mut self, thread: &LuaThread) {
         if !self.task_states.is_empty() {
-            self.task_states.remove(&(thread.to_pointer() as usize));
+            self.task_states.remove(&(thread.identity() as usize));
         }
     }
 
@@ -1493,38 +1493,38 @@ impl Scheduler {
         if self.task_states.is_empty() {
             return None;
         }
-        self.task_states.get(&(thread.to_pointer() as usize)).copied()
+        self.task_states.get(&(thread.identity() as usize)).copied()
     }
 
     /// A task.delay came due on `thread`, which could not run: it stays 'delayed' ([`Scheduler::stale_delays`])
     #[doc(hidden)]
     pub fn keep_delayed(&mut self, lua: &Lua, thread: &LuaThread) -> LuaResult<()> {
-        let ptr = thread.to_pointer() as usize;
+        let ptr = thread.identity() as usize;
         if self.task_states.remove(&ptr) != Some("delayed") {
             return Ok(());
         }
         if self.stale_delays.is_none() {
             let stale = lua.create_table()?;
             let weak = lua.create_table()?;
-            weak.raw_set("__mode", "k")?;
-            stale.set_metatable(Some(weak))?;
+            weak.raw_put("__mode", "k")?;
+            stale.set_metatable(Some(&weak))?;
             self.stale_delays = Some(stale);
         }
         self.stale_bloom |= Self::stale_bits(ptr);
-        self.stale_delays.as_ref().map_or(Ok(()), |stale| stale.raw_set(thread, true))
+        self.stale_delays.as_ref().map_or(Ok(()), |stale| stale.raw_put(thread, true))
     }
 
     pub fn set_thread_script(&mut self, thread: &LuaThread, script: InstanceId) {
-        self.thread_scripts.insert(thread.to_pointer() as usize, script);
+        self.thread_scripts.insert(thread.identity() as usize, script);
     }
 
     pub fn thread_script(&self, thread: &LuaThread) -> Option<InstanceId> {
-        self.thread_scripts.get(&(thread.to_pointer() as usize)).copied()
+        self.thread_scripts.get(&(thread.identity() as usize)).copied()
     }
 
     pub fn clear_thread_script(&mut self, thread: &LuaThread) {
         if !self.thread_scripts.is_empty() {
-            self.thread_scripts.remove(&(thread.to_pointer() as usize));
+            self.thread_scripts.remove(&(thread.identity() as usize));
         }
     }
 
@@ -1550,19 +1550,19 @@ impl Scheduler {
     /// `thread` (suspended) ends later: hand its outcome to `end` when [`resume`] sees it return or raise
     /// The threads the scheduler's resumptions are running now, outermost first (their states)
     #[doc(hidden)]
-    pub fn visit_resuming(&self, visit: &mut dyn FnMut(*mut mlua::ffi::lua_State)) {
+    pub fn visit_resuming(&self, visit: &mut dyn FnMut(*mut crate::luau::ffi::lua_State)) {
         for &thread in &self.resuming {
-            visit(thread as *mut mlua::ffi::lua_State);
+            visit(thread as *mut crate::luau::ffi::lua_State);
         }
     }
 
     #[doc(hidden)]
     pub fn await_end(&mut self, thread: &LuaThread, end: ThreadEnd) {
-        self.thread_ends.insert(thread.to_pointer() as usize, (thread.clone(), end));
+        self.thread_ends.insert(thread.identity() as usize, (thread.clone(), end));
     }
 
     pub fn is_cancelled(&self, thread: &LuaThread) -> bool {
-        !self.cancelled.is_empty() && self.cancelled.contains_key(&(thread.to_pointer() as usize))
+        !self.cancelled.is_empty() && self.cancelled.contains_key(&(thread.identity() as usize))
     }
 
     /// The Heartbeat dts of one `delta`-long frame (FrameBeats): the pattern's beats (scaled to
@@ -1711,7 +1711,7 @@ pub fn can_resume(engine: &Engine, thread: &LuaThread) -> bool {
 }
 
 fn thread_ready(scheduler: &Scheduler, thread: &LuaThread) -> bool {
-    !scheduler.is_cancelled(thread) && thread.status() == LuaThreadStatus::Resumable
+    !scheduler.is_cancelled(thread) && matches!(thread.status(), Ok(crate::luau::ffi::LUA_COSUS))
 }
 
 /// A [`resumption_point`] that places nothing where it opens.
@@ -1742,7 +1742,7 @@ impl Drop for ResumptionPoint {
 #[doc(hidden)]
 pub fn not_suspended(engine: &Engine, thread: &LuaThread) -> bool {
     !engine.state.borrow().sched.is_cancelled(thread)
-        && matches!(thread.status(), LuaThreadStatus::Error | LuaThreadStatus::Running | LuaThreadStatus::Normal)
+        && matches!(thread.status(), Ok(crate::luau::ffi::LUA_COERR | crate::luau::ffi::LUA_CORUN | crate::luau::ffi::LUA_CONOR))
 }
 
 /// A deferred or delayed resumption of `thread` coming due (task.defer, task.delay), which [`can_resume`] said cannot run: a thread that returned or was
@@ -1776,11 +1776,11 @@ pub fn resume_ready(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: Lu
     resume_thread(lua, engine, thread, args, false)
 }
 
-/// Extracts a [`ResumeError`] from `thread` after `lua_resume_` returned a non-OK/non-YIELD status.
+/// Extracts a [`ResumeError`] from `thread` after `lua_resume` returned a non-OK/non-YIELD status.
 #[cold]
 #[inline(never)]
 fn extract_resume_error(lua: &Lua, thread: &LuaThread, status: std::ffi::c_int, log_errors: u64) -> ResumeError {
-    use mlua::ffi;
+    use crate::luau::ffi;
     let thread_state = thread.state();
     if status == ffi::LUA_ERRMEM {
         // SAFETY: `thread_state` is a live thread of `lua`'s VM.
@@ -1788,38 +1788,37 @@ fn extract_resume_error(lua: &Lua, thread: &LuaThread, status: std::ffi::c_int, 
         return ResumeError::String("not enough memory".into(), None);
     }
     let mut outcome = ResumeError::NonString(None);
-    // SAFETY: `thread_state` is a live errored thread of `lua`'s VM; `state` is the running thread inside `exec_raw`.
+    // SAFETY: `thread_state` is a live errored thread of `lua`'s VM; `state` is the running thread inside `with_protected_state`.
     let exec = unsafe {
-        lua.exec_raw::<()>((), |state| {
+        lua.with_protected_state(16, |state| {
             if ffi::lua_checkstack(thread_state, 4) == 0 {
-                outcome = ResumeError::Other(LuaError::StackError);
+                outcome = ResumeError::Other(LuaError::Stack);
                 return;
             }
-            let script = super::lua::script_of_thread(thread_state);
+            let script = super::lua::script_of_thread_on(thread_state, state);
             let kind = ffi::lua_type(thread_state, -1);
             let mut frame: ffi::lua_Debug = std::mem::zeroed();
             let frameless = ffi::lua_getinfo(thread_state, 0, c"".as_ptr(), &mut frame) == 0;
             outcome = match kind {
                 ffi::LUA_TSTRING | ffi::LUA_TNUMBER => {
-                    ffi::lua_pushvalue(thread_state, -1);
+                    ffi::lua_xpush(thread_state, state, -1);
                     let mut len = 0usize;
-                    let data = ffi::lua_tolstring(thread_state, -1, &mut len);
+                    let data = ffi::lua_tolstring(state, -1, &mut len);
                     let text = if data.is_null() {
                         String::new()
                     } else {
                         String::from_utf8_lossy(std::slice::from_raw_parts(data as *const u8, len)).into_owned()
                     };
-                    ffi::lua_pop(thread_state, 1);
                     if frameless { ResumeError::Frameless(text) } else { ResumeError::String(text, script) }
                 }
                 ffi::LUA_TTABLE => {
                     let mut log_text = None;
-                    if ffi::lua_getmetatable(thread_state, -1) != 0 {
-                        ffi::lua_pushstring(thread_state, c"__tostring".as_ptr());
-                        ffi::lua_rawget(thread_state, -2);
-                        if ffi::lua_type(thread_state, -1) == ffi::LUA_TFUNCTION {
-                            ffi::lua_pushvalue(thread_state, -3);
-                            ffi::lua_xmove(thread_state, state, 2);
+                    ffi::lua_xpush(thread_state, state, -1);
+                    if ffi::lua_getmetatable(state, -1) != 0 {
+                        ffi::lua_pushstring(state, c"__tostring".as_ptr());
+                        ffi::lua_rawget(state, -2);
+                        if ffi::lua_type(state, -1) == ffi::LUA_TFUNCTION {
+                            ffi::lua_pushvalue(state, -3);
                             if ffi::lua_pcall(state, 1, 1, 0) == ffi::LUA_OK && ffi::lua_type(state, -1) == ffi::LUA_TSTRING {
                                 let mut len = 0usize;
                                 let data = ffi::lua_tolstring(state, -1, &mut len);
@@ -1830,56 +1829,11 @@ fn extract_resume_error(lua: &Lua, thread: &LuaThread, status: std::ffi::c_int, 
                                     }
                                 }
                             }
-                            ffi::lua_pop(state, 1);
-                        } else {
-                            ffi::lua_pop(thread_state, 1);
                         }
-                        ffi::lua_pop(thread_state, 1);
                     }
                     match log_text {
                         Some(text) => ResumeError::LogError(text, script),
                         None => ResumeError::NonString(script),
-                    }
-                }
-                ffi::LUA_TUSERDATA => {
-                    let is_mlua_error = if ffi::lua_getmetatable(thread_state, -1) != 0 {
-                        ffi::lua_pushstring(thread_state, c"__type".as_ptr());
-                        ffi::lua_rawget(thread_state, -2);
-                        let matches = if ffi::lua_type(thread_state, -1) == ffi::LUA_TSTRING {
-                            let mut len = 0usize;
-                            let ptr = ffi::lua_tolstring(thread_state, -1, &mut len);
-                            !ptr.is_null() && std::slice::from_raw_parts(ptr as *const u8, len) == b"error"
-                        } else {
-                            false
-                        };
-                        ffi::lua_pop(thread_state, 2);
-                        matches
-                    } else {
-                        false
-                    };
-                    if !is_mlua_error {
-                        ResumeError::NonString(script)
-                    } else {
-                        ffi::lua_pushvalue(thread_state, -1);
-                        ffi::lua_xmove(thread_state, state, 1);
-                        let mut len = 0usize;
-                        let data = ffi::luaL_tolstring(state, -1, &mut len);
-                        let raw = if data.is_null() {
-                            String::new()
-                        } else {
-                            String::from_utf8_lossy(std::slice::from_raw_parts(data as *const u8, len)).into_owned()
-                        };
-                        ffi::lua_pop(state, 2);
-                        if super::lua::refs::is_exhaustion_text(&raw) {
-                            ResumeError::Exhaustion(script)
-                        } else {
-                            let stripped = match raw.rfind("\nstack traceback:\n") {
-                                Some(index) => &raw[..index],
-                                None => &raw,
-                            };
-                            let stripped = stripped.strip_prefix("runtime error: ").unwrap_or(stripped);
-                            ResumeError::String(stripped.to_string(), script)
-                        }
                     }
                 }
                 _ => ResumeError::NonString(script),
@@ -1896,38 +1850,37 @@ fn extract_resume_error(lua: &Lua, thread: &LuaThread, status: std::ffi::c_int, 
 /// (string/number vs LogService error table vs non-string throw) and its innermost script frame. Answers whether the thread
 /// returned (else it yielded); `keep` leaves what it returned on its stack.
 fn resume_raw(lua: &Lua, thread: &LuaThread, args: LuaMultiValue, log_errors: u64, keep: bool) -> Result<bool, ResumeError> {
-    use mlua::ffi;
+    use crate::luau::ffi;
     let nargs = args.len() as std::ffi::c_int;
     let thread_state = thread.state();
-    // Fast path for empty or primitive-only args: push directly onto `thread_state` and call `lua_resume_`
-    // without an `exec_raw` C pcall frame (`lua_resume_` catches all Luau errors and returns status).
+    // Fast path for empty or primitive-only args: push directly onto `thread_state` and call `lua_resume`
+    // without another protected call (`lua_resume` catches all Luau errors and returns status).
     let all_prim = args.is_empty()
         || args.iter().all(|v| {
-            matches!(v, LuaValue::Nil | LuaValue::Boolean(_) | LuaValue::Integer(_) | LuaValue::Number(_) | LuaValue::Vector(_))
+            matches!(v, LuaValue::Nil | LuaValue::Boolean(_) | LuaValue::Number(_) | LuaValue::Vector(_))
         });
     if all_prim {
         // SAFETY: `thread_state` and `lua.state()` are live threads of the same VM; `lua_checkstack`
         // reserves `nargs.max(1)` slots so both pushing `nargs` primitives (which cannot allocate or
-        // raise) and `resume_error`'s `incr_top` fit without growing the stack. `lua_resume_` runs
+        // raise) and `resume_error`'s `incr_top` fit without growing the stack. `lua_resume` runs
         // Luau execution protected; its pre-protection `resume_error` path (non-suspended thread or
         // `nCcalls >= 200`) calls `luaS_new` and can only throw on OOM (same crate-wide OOM contract).
         unsafe {
             if ffi::lua_checkstack(thread_state, nargs.max(1)) == 0 {
-                return Err(ResumeError::Other(LuaError::StackError));
+                return Err(ResumeError::Other(LuaError::Stack));
             }
             if nargs > 0 {
                 for value in args.iter() {
                     match value {
                         LuaValue::Nil => ffi::lua_pushnil(thread_state),
                         LuaValue::Boolean(b) => ffi::lua_pushboolean(thread_state, std::ffi::c_int::from(*b)),
-                        LuaValue::Integer(n) => ffi::lua_pushinteger(thread_state, *n),
                         LuaValue::Number(n) => ffi::lua_pushnumber(thread_state, *n),
-                        LuaValue::Vector(v) => ffi::lua_pushvector(thread_state, v.x(), v.y(), v.z()),
+                        LuaValue::Vector(v) => ffi::lua_pushvector(thread_state, v[0], v[1], v[2]),
                         _ => unreachable!(),
                     }
                 }
             }
-            let status = ffi::lua_resume_(thread_state, lua.state(), nargs);
+            let status = ffi::lua_resume(thread_state, lua.state(), nargs);
             return match status {
                 ffi::LUA_OK | ffi::LUA_YIELD => {
                     // (a thread with coroutine.finally callbacks keeps what it returned for them: run_finalizers)
@@ -1940,27 +1893,23 @@ fn resume_raw(lua: &Lua, thread: &LuaThread, args: LuaMultiValue, log_errors: u6
             };
         }
     }
-    let mut status = ffi::LUA_OK;
-    let mut stack_err = false;
-    let exec = unsafe {
-        lua.exec_raw::<()>(args, |state| {
-            if ffi::lua_checkstack(thread_state, nargs) == 0 {
-                stack_err = true;
-                return;
+    let status = unsafe {
+        if ffi::lua_checkstack(thread_state, nargs) == 0 {
+            return Err(ResumeError::Other(LuaError::Stack));
+        }
+        let base = ffi::lua_gettop(thread_state);
+        for value in &args {
+            if let Err(error) = lua.push_to(thread_state, value) {
+                ffi::lua_settop(thread_state, base);
+                return Err(ResumeError::Other(error));
             }
-            ffi::lua_xmove(state, thread_state, nargs);
-            status = ffi::lua_resume_(thread_state, state, nargs);
-            if matches!(status, ffi::LUA_OK | ffi::LUA_YIELD) && !((keep || lua_hasfinalizers(thread_state) != 0) && status == ffi::LUA_OK) {
-                ffi::lua_settop(thread_state, 0);
-            }
-        })
+        }
+        let status = ffi::lua_resume(thread_state, lua.state(), nargs);
+        if matches!(status, ffi::LUA_OK | ffi::LUA_YIELD) && !((keep || lua_hasfinalizers(thread_state) != 0) && status == ffi::LUA_OK) {
+            ffi::lua_settop(thread_state, 0);
+        }
+        status
     };
-    if let Err(error) = exec {
-        return Err(ResumeError::Other(error));
-    }
-    if stack_err {
-        return Err(ResumeError::Other(LuaError::StackError));
-    }
     match status {
         ffi::LUA_OK | ffi::LUA_YIELD => Ok(status == ffi::LUA_OK),
         _ => Err(extract_resume_error(lua, thread, status, log_errors)),
@@ -1976,7 +1925,7 @@ fn resume_raw(lua: &Lua, thread: &LuaThread, args: LuaMultiValue, log_errors: u6
 ///
 /// # Safety
 /// `state` must be a live thread of the running VM.
-unsafe fn report_callback_error_on(state: *mut mlua::ffi::lua_State, engine: &Engine, problem: &LuaValue) {
+unsafe fn report_callback_error_on(state: *mut crate::luau::ffi::lua_State, engine: &Engine, problem: &LuaValue) {
     let (trace, script) = unsafe { (super::lua::own_names(engine, state, super::lua::script_traceback_on(state)), super::lua::script_of_thread(state)) };
     let message = match problem {
         LuaValue::String(text) => text.to_string_lossy(),
@@ -2007,7 +1956,7 @@ pub fn resume_apart(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: Lu
 /// and server, tools/parity/probes/callback_threads.luau's spawn, defer and wait runs; 0.747's deferred and timer resumptions left it
 /// "suspended")
 fn resume_thread(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue, check_ready: bool) -> bool {
-    let key = thread.to_pointer() as usize;
+    let key = thread.identity() as usize;
     let report = {
         let state = engine.state.borrow();
         let ends = &state.sched.thread_ends;
@@ -2029,7 +1978,7 @@ fn resume_thread(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMu
             thread_ended(lua, engine, end, outcome);
             if invoke {
                 // SAFETY: the thread stopped; what it returned was copied out for its invoker
-                unsafe { mlua::ffi::lua_settop(thread.state(), 0) };
+                unsafe { crate::luau::ffi::lua_settop(thread.state(), 0) };
             }
         }
     }
@@ -2041,7 +1990,7 @@ fn thread_ended(lua: &Lua, engine: &Rc<Engine>, end: ThreadEnd, outcome: Ran) {
     match end {
         ThreadEnd::Module { key } => super::lua::modules::chunk_ended(lua, engine, key, outcome),
         ThreadEnd::Invoke { finished } => {
-            let packed = pack_outcome_for(lua, outcome).and_then(|packed| finished.call::<()>(packed));
+            let packed = pack_outcome_for(lua, outcome).and_then(|packed| finished.call(&[packed.into()]).map(drop));
             if let Err(error) = packed {
                 engine.output("error", error_message(&error), None);
             }
@@ -2101,7 +2050,6 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
     };
     let log_errors = super::lua::stubs::log_error_texts();
     let resumed = {
-        let _resuming = super::lua::refs::Resuming::enter();
         // (the script a failed assertion of the VM's names: vm_assert.rs)
         let _resumed = crate::vm_assert::Resumed::enter(thread.state());
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| resume_raw(lua, thread, args, log_errors, keep)))
@@ -2124,7 +2072,7 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
         }
         Ok(Ok(false)) => Ran::Yielded,
         Ok(Err(err)) => {
-            let raised = if keep || report == Report::Callback { thread_values(lua, thread, true).pop_front().unwrap_or(LuaValue::Nil) } else { LuaValue::Nil };
+            let raised = if keep || report == Report::Callback { thread_values(lua, thread, true).into_iter().next().unwrap_or(LuaValue::Nil) } else { LuaValue::Nil };
             if finalizers {
                 run_finalizers(lua, engine, thread, true, nested);
             }
@@ -2140,28 +2088,16 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
             // SAFETY: the errored thread's state, not running
             unsafe {
                 let state = thread.state();
-                if mlua::ffi::lua_gettop(state) > 1 {
-                    mlua::ffi::lua_replace(state, 1);
-                    mlua::ffi::lua_settop(state, 1);
+                if crate::luau::ffi::lua_gettop(state) > 1 {
+                    crate::luau::ffi::lua_replace(state, 1);
+                    crate::luau::ffi::lua_settop(state, 1);
                 }
             }
             Ran::Raised(raised)
         }
-        // mlua's reference stack ran full under this thread (lua/refs.rs): its error, and the run goes on
-        Err(panic) if super::lua::refs::is_exhaustion(&*panic) => {
-            let trace = super::lua::traceback(lua, thread);
-            // SAFETY: `thread` is a live thread of `lua`'s VM; check stack headroom before inspecting frames.
-            let script = unsafe {
-                let ts = thread.state();
-                (mlua::ffi::lua_checkstack(ts, 4) != 0).then(|| super::lua::script_of_thread(ts)).flatten()
-            }
-            .or_else(|| engine.state.borrow().sched.thread_script(thread));
-            engine.output_error_with_script(super::lua::refs::message(), trace, script, true);
-            Ran::Raised(LuaValue::Nil)
-        }
         Err(panic) => std::panic::resume_unwind(panic),
     };
-    if thread.status() != LuaThreadStatus::Resumable {
+    if !matches!(thread.status(), Ok(crate::luau::ffi::LUA_COSUS)) {
         engine.state.borrow_mut().sched.clear_thread_script(thread);
     }
     if top_level {
@@ -2182,31 +2118,33 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
 /// of their own (with `thread`'s script and identity), resumed at once as part of this resumption (`nested`).
 #[doc(hidden)]
 pub fn run_finalizers(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, raised: bool, nested: bool) {
-    use mlua::ffi;
+    use crate::luau::ffi;
     let co = thread.state();
     // SAFETY: `co` is a live thread of `lua`'s VM that ended (returned, or raised: checked), neither running nor yielded, so Luau's
-    // contract for lua_pushfinalizerfunction holds; `state` is the running thread inside `exec_raw`, with status LUA_OK.
+    // contract for lua_pushfinalizerfunction holds; `state` is the running thread inside `with_protected_state`, with status LUA_OK.
     let finalize = unsafe {
         let status = ffi::lua_status(co);
         if raised && !matches!(status, ffi::LUA_ERRRUN | ffi::LUA_ERRSYNTAX | ffi::LUA_ERRMEM | ffi::LUA_ERRERR) {
             return;
         }
-        lua.exec_raw::<LuaFunction>((), |state| {
+        lua.with_protected_state(3, |state| {
             if raised {
                 if ffi::lua_checkstack(co, 2) == 0 {
-                    return;
+                    return Err(LuaError::Stack);
                 }
                 // (an out-of-memory error's message was taken off: extract_resume_error)
                 if ffi::lua_gettop(co) == 0 {
-                    ffi::lua_pushstring(co, c"not enough memory".as_ptr());
+                    ffi::lua_pushstring(state, c"not enough memory".as_ptr());
+                    ffi::lua_xmove(state, co, 1);
                 }
                 // (the callbacks are given a copy: the thread keeps its error for coroutine.close)
                 ffi::lua_pushvalue(co, -1);
             }
             lua_pushfinalizerfunction(state, co, 0);
-        })
+            lua.stack_value(-1)?.read::<LuaFunction>()
+        }).and_then(std::convert::identity)
     };
-    let runner = match finalize.and_then(|finalize| lua.create_thread(finalize)) {
+    let runner = match finalize.and_then(|finalize| lua.create_thread(&finalize)) {
         Ok(runner) => runner,
         Err(error) => {
             engine.output("error", error_message(&error), None);
@@ -2227,11 +2165,7 @@ fn report_uncaught(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, err: Resu
             engine.uncaught_log_error(&message, context, trace, script.or(fallback_script));
         }
         ResumeError::String(message, script) => {
-            if super::lua::refs::is_stack_error_text(&message) && super::lua::refs::at_capacity(engine) {
-                engine.output_error_with_script(super::lua::refs::message(), trace, script.or(fallback_script), true);
-            } else {
-                engine.output_error_with_script(message, trace, script.or(fallback_script), true);
-            }
+            engine.output_error_with_script(message, trace, script.or(fallback_script), true);
         }
         ResumeError::Frameless(message) => {
             engine.output_error_frameless(message, fallback_script);
@@ -2242,9 +2176,6 @@ fn report_uncaught(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, err: Resu
             // `error({})`: tools/parity/probes/loopback/remote_callback_errors.luau; logservice.luau; a module's chunk's:
             // engine_threads.luau).
             engine.output_error_with_script(NO_OUTPUT.into(), trace, script.or(fallback_script), true);
-        }
-        ResumeError::Exhaustion(script) => {
-            engine.output_error_with_script(super::lua::refs::message(), trace, script.or(fallback_script), true);
         }
         ResumeError::Other(error) => {
             let message = error_message(&error);
@@ -2327,7 +2258,7 @@ pub fn refuse(engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
     if let JobTarget::Handler { connection, .. } | JobTarget::TweenHandler { connection, .. } = job.target {
         let begun = engine.state.borrow_mut().signals.begin_handler(connection);
         let Some((callback, _)) = begun else { return Ok(()) };
-        let info = callback.info();
+        let info = callback.info().unwrap_or_default();
         let name = info.name.filter(|name| !name.is_empty()).unwrap_or_else(|| "anonymous function".into());
         let source = info.short_src.unwrap_or_default();
         message = format!("{message} when calling {name} on line {} in {source}", info.line_defined.unwrap_or(0));

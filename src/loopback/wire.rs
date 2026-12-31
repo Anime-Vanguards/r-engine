@@ -38,7 +38,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{Engine, lua::bindable::{self, Refused, Tally}, value::Str};
 
@@ -61,8 +61,8 @@ pub use in_sync::{delivered, encoded_size, buffer_size, UNRELIABLE_LIMIT};
 #[inline]
 pub fn bytes_of(value: &LuaValue) -> usize {
     match value {
-        LuaValue::String(text) => text.as_bytes().len(),
-        LuaValue::Buffer(buffer) => buffer.len(),
+        LuaValue::String(text) => text.bytes().expect("live string").len(),
+        LuaValue::Buffer(buffer) => buffer.len().unwrap_or(0),
         _ => 0,
     }
 }
@@ -73,11 +73,10 @@ pub fn capture(lua: &Lua, engine: &Engine, value: &LuaValue, ancestors: &mut Vec
     Ok(match value {
         LuaValue::Nil => Wire::Nil,
         LuaValue::Boolean(flag) => Wire::Bool(*flag),
-        LuaValue::Integer(number) => Wire::Number(*number as f64),
         LuaValue::Number(number) => Wire::Number(*number),
-        LuaValue::String(text) => Wire::String(Str::new(&text.as_bytes())),
-        LuaValue::Buffer(buffer) => Wire::Buffer(Rc::from(buffer.to_vec())),
-        LuaValue::Vector(vector) => Wire::Vector([vector.x(), vector.y(), vector.z()]),
+        LuaValue::String(text) => Wire::String(Str::new(&text.bytes().expect("live string"))),
+        LuaValue::Buffer(buffer) => Wire::Buffer(Rc::from(buffer.to_bytes().map_err(|error| error.to_string())?)),
+        LuaValue::Vector(vector) => Wire::Vector([vector[0], vector[1], vector[2]]),
         LuaValue::Table(table) => capture_table(lua, engine, table, ancestors, height, tally)?,
         LuaValue::UserData(userdata) => match capture_userdata(userdata) {
             Wire::Nil => capture_proxy(lua, engine, userdata)?,
@@ -91,18 +90,20 @@ pub fn capture(lua: &Lua, engine: &Engine, value: &LuaValue, ancestors: &mut Vec
 /// A prelude proxy datatype as its typeof and fields (lua/prelude.luau `ProxyFields`); nil for any other userdata
 fn capture_proxy(lua: &Lua, engine: &Engine, userdata: &LuaAnyUserData) -> Result<Wire, Refused> {
     let failed = |error: LuaError| Refused::Message(error.to_string());
-    let fields: LuaFunction = engine.prelude().exports.get("ProxyFields").map_err(failed)?;
-    let (kind, list) = crate::lua::shared_table::engine_work(engine, || fields.call::<(Option<String>, Option<LuaTable>)>(userdata.clone())).map_err(failed)?;
+    let fields: LuaFunction = engine.prelude().exports.read("ProxyFields").map_err(failed)?;
+    let result = crate::lua::shared_table::engine_work(engine, || fields.call(&[userdata.into()])).map_err(failed)?;
+    let kind = LuaValue::argument::<Option<String>>(&result, 0).map_err(failed)?;
+    let list = LuaValue::argument::<Option<LuaTable>>(&result, 1).map_err(failed)?;
     let (Some(kind), Some(list)) = (kind, list) else { return Ok(Wire::Nil) };
     let mut captured = Vec::new();
-    for field in list.sequence_values::<LuaValue>() {
+    for field in list.sequence::<LuaValue>() {
         captured.push(capture(lua, engine, &field.map_err(failed)?, &mut Vec::new(), 0, &mut Tally::default())?);
     }
     Ok(Wire::Proxy { kind: kind.into(), fields: captured.into_boxed_slice() })
 }
 
 fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, ancestors: &mut Vec<*const std::ffi::c_void>, height: usize, tally: &mut Tally) -> Result<Wire, Refused> {
-    let pointer = table.to_pointer();
+    let pointer = table.identity();
     if ancestors.contains(&pointer) {
         return Err(Refused::Message("tables cannot be cyclic".into()));
     }
@@ -119,12 +120,12 @@ fn item_height(item: &LuaValue, height: usize, array: bool) -> Result<usize, Str
 }
 
 fn capture_entries(lua: &Lua, engine: &Engine, table: &LuaTable, ancestors: &mut Vec<*const std::ffi::c_void>, height: usize, tally: &mut Tally) -> Result<Vec<(Key, Wire)>, Refused> {
-    let length = table.raw_len();
+    let length = table.raw_len().unwrap_or(0);
     if length > 0 {
         // an array: indices 1 to the border, a value that does not arrive leaving a hole, which counts ([`size_of`])
         let mut entries = Vec::with_capacity(length.min(bindable::PRESIZE_LIMIT));
         for index in 1..=length {
-            let item: LuaValue = table.raw_get(index).map_err(|error| error.to_string())?;
+            let item: LuaValue = table.raw_lookup(index).map_err(|error| error.to_string())?;
             // (every slot, a hole too: walking it is the copy's work)
             tally.add(bytes_of(&item))?;
             entries.push((Key::Index(index as u32), capture(lua, engine, &item, ancestors, item_height(&item, height, true)?, tally)?));
@@ -132,8 +133,7 @@ fn capture_entries(lua: &Lua, engine: &Engine, table: &LuaTable, ancestors: &mut
         return Ok(entries);
     }
     let mut entries = Vec::new();
-    for pair in table.pairs::<LuaValue, LuaValue>() {
-        let (key, item) = pair.map_err(|error| error.to_string())?;
+    for (key, item) in table.pairs().map_err(|error| error.to_string())? {
         let key = bindable::key_name(lua, engine, table, &key)?;
         tally.add(key.len() + bytes_of(&item))?;
         entries.push((Key::Name(Str::new(&key)), capture(lua, engine, &item, ancestors, item_height(&item, height, false)?, tally)?));

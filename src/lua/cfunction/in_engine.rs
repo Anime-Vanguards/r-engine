@@ -1,58 +1,9 @@
 //! What the crate `engine` has of `lua::cfunction`, which itself is in `services`
 
 use super::*;
-use mlua::ffi;
-use mlua::prelude::*;
+use crate::luau::ffi;
+use crate::luau::prelude::*;
 use std::ffi::c_int;
-
-// Over Rust
-
-// (each kind's trampoline is a function of its own, which the VM tells apart by its address: the kind is kept in its code, as an
-// operand the optimizer cannot drop, so identical-code folding cannot merge a library trampoline with a served one)
-#[doc(hidden)]
-#[inline(never)]
-pub unsafe extern "C-unwind" fn rust_library(state: *mut ffi::lua_State) -> c_int {
-    unsafe { rust_call(state, Kind::Library) }
-}
-
-#[doc(hidden)]
-#[inline(never)]
-pub unsafe extern "C-unwind" fn rust_served(state: *mut ffi::lua_State) -> c_int {
-    unsafe { rust_call(state, Kind::Served) }
-}
-
-#[inline(always)]
-unsafe fn rust_call(state: *mut ffi::lua_State, kind: Kind) -> c_int {
-    std::hint::black_box(kind);
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        ffi::lua_rawcheckstack(state, 1);
-        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
-        ffi::lua_insert(state, 1);
-        // (yieldable: this function has a continuation, so the Rust may check that the thread can yield as its caller can)
-        ffi::lua_call(state, count, ffi::LUA_MULTRET);
-        finish(state)
-    }
-}
-
-/// The body's results (the whole stack): a protocol error raised from here, a protocol yield made from here, else returned.
-unsafe fn finish(state: *mut ffi::lua_State) -> c_int {
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        if count >= 1 && ffi::lua_type(state, 1) == ffi::LUA_TLIGHTUSERDATA && ffi::lua_tolightuserdata(state, 1) == super::super::signal_marker_ptr() {
-            let kind = ffi::lua_tonumberx(state, 2, std::ptr::null_mut()) as c_int;
-            if kind == 1 {
-                let level = ffi::lua_tonumberx(state, 4, std::ptr::null_mut()) as c_int;
-                ffi::lua_settop(state, 3);
-                raise_at(state, level)
-            }
-            // (the scheduler has the thread's resumption: its values are the call's results, which the continuation returns)
-            ffi::lua_settop(state, 0);
-            return ffi::lua_yield(state, 0);
-        }
-        count
-    }
-}
 
 /// Charges the work clock what a client spends on an error an engine function raises, from where r-engine raises one: an engine
 /// function's error ([`raise_at`], and an engine Luau body's raised again by [`luau_continue`]), an Instance metamethod's
@@ -83,9 +34,11 @@ pub unsafe fn charge_raised_extra(state: *mut ffi::lua_State, seconds: f64) {
         if seconds <= 0.0 || raised_into_engine(state) {
             return;
         }
-        let lua = Lua::get_or_init_from_ptr(state);
-        let Ok(Some(engine)) = lua.try_app_data_ref::<std::rc::Rc<crate::Engine>>() else { return };
-        charge_error_work(&engine, seconds);
+        let _ = Lua::with_active(state, |lua| {
+            if let Some(engine) = lua.app_data_ref::<std::rc::Rc<crate::Engine>>() {
+                charge_error_work(&engine, seconds);
+            }
+        });
     }
 }
 
@@ -133,7 +86,7 @@ pub unsafe extern "C-unwind" fn rust_continue(state: *mut ffi::lua_State, _statu
     }
 }
 
-/// Runs the mlua function at `upvalue` over the first `count` stack values: what it raises is raised from here, else the stack is as it was.
+/// Runs the argument check at `upvalue` over the first `count` stack values: what it raises is raised from here, else the stack is as it was.
 #[doc(hidden)]
 pub unsafe fn answered(state: *mut ffi::lua_State, upvalue: c_int, count: c_int) {
     unsafe {

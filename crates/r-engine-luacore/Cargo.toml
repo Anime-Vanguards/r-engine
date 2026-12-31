@@ -16,7 +16,7 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-vm/jit"]
+jit = ["r-engine-vm/jit"]
 bundles = ["r-engine-vm/bundles"]
 meshes = ["r-engine-vm/meshes"]
 cli = ["r-engine-vm/cli"]
@@ -26,9 +26,8 @@ dhat-heap = ["r-engine-vm/dhat-heap"]
 r-engine-vm = { path = "../r-engine-vm", default-features = false }
 
 lune-roblox = { workspace = true }
-mlua = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rustc-hash = { workspace = true }
 
 [dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }

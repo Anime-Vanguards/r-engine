@@ -7,7 +7,7 @@ use crate::startup::lua::instance::script_set_property_planned;
 use crate::startup::lua::none;
 use crate::startup::scheduler::Phase;
 use crate::startup::world::camera::cast_name;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::cell::Cell;
 use std::rc::Rc;

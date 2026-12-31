@@ -18,7 +18,7 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use serde_json::Value as Json;
 
 use crate::{
@@ -274,7 +274,7 @@ fn c_functions_are_rows_at_their_call_sites_and_comparators_count_each_call() {
 #[test]
 fn boundary_repeats_count_unchanged_values_by_where_a_cache_would_go() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let profile_dir = crate::test_temp::Temp::new("boundary");
@@ -387,13 +387,13 @@ fn time_profile_dyn(name: &str, frames: u32, source: &str, manual: bool, between
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
     run_with(&lua, &engine, name, source, |env| {
-        let tick = lua
-            .create_function(|_, ticks: u64| {
-                crate::luau_profile::advance_ticks(ticks);
+        let tick = lua.create_action(c"", |_, input| {
+            let ticks = crate::luau::Value::argument::<u64>(input, 0)?;
+            crate::luau_profile::advance_ticks(ticks);
                 Ok(())
-            })
+        })
             .unwrap();
-        env.raw_set("tick", tick).unwrap();
+        env.raw_put("tick", tick).unwrap();
     });
     for _ in 0..frames {
         between();
@@ -422,22 +422,21 @@ fn host_function_profile(name: &str, source: &str) -> (String, Json) {
     crate::luau_profile::install(&lua);
     let work = engine.state.borrow().sched.work.clone();
     run_with(&lua, &engine, name, source, |env| {
-        let outer = lua
-            .create_function(move |_, inner: LuaFunction| {
-                let _ = inner.call::<()>(());
+        let outer = lua.create_action(c"", move |_, input| {
+            let inner = crate::luau::Value::argument::<LuaFunction>(input, 0)?;
+            let _ = inner.call_void(&[]);
                 work.set(work.get() + 1e-3);
                 Ok(())
-            })
+        })
             .unwrap();
-        env.raw_set("outer", outer).unwrap();
-        let pair = lua
-            .create_function(|lua, ()| {
-                let first = lua.create_function(|_, ()| Ok(1))?;
-                let second = lua.create_function(|_, ()| Ok(2))?;
-                Ok((first, second))
-            })
+        env.raw_put("outer", outer).unwrap();
+        let pair = lua.create_function(c"", |lua, _| {
+            let first = lua.create_scalar(c"", |_, _| Ok(1))?;
+                let second = lua.create_scalar(c"", |_, _| Ok(2))?;
+                Ok(crate::luau::MultiValue::from([first.into(), second.into()]))
+        })
             .unwrap();
-        env.raw_set("pair", pair).unwrap();
+        env.raw_put("pair", pair).unwrap();
     });
     profiler::collect(&lua);
     finished(session, &config, profiler::Run { command: "test".into(), status: "ok".into(), frames: 0, ..Default::default() })
@@ -489,7 +488,7 @@ fn nameless_metamethods_are_named_by_their_userdata() {
     let profile_dir = crate::test_temp::Temp::new("folded-metamethods");
     let path = profile_dir.join("out");
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     crate::luau_profile::begin_allocations(path.clone(), 1);
     let guard = crate::luau_profile::ProfileGuard;
@@ -533,10 +532,10 @@ fn frame_charge_profile_with(name: &str, source: &str, unsafe_env: bool, frames:
     crate::luau_profile::install(&lua);
     let env = test_script::environment(&lua, &engine);
     let clock_engine = engine.clone();
-    env.raw_set("clock", lua.create_function(move |_, ()| Ok(clock_engine.state.borrow().sched.work_total())).unwrap()).unwrap();
-    let function = lua.load(source).set_name(format!("={name}")).set_environment(env.clone()).into_function().expect("compile");
+    env.raw_put("clock", lua.create_scalar(c"", move |_, _| Ok(clock_engine.state.borrow().sched.work_total())).unwrap()).unwrap();
+    let function = lua.load_in(&format!("={name}"), source, &env).expect("compile");
     if unsafe_env {
-        unsafe { lua.exec_raw::<()>(&env, |state| mlua::ffi::lua_setsafeenv(state, -1, 0)).unwrap() };
+        unsafe { lua.with_state(1, |state| { lua.push_value(&(&env).into()).unwrap(); crate::luau::ffi::lua_setsafeenv(state, -1, 0) }).unwrap() };
     }
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
@@ -544,7 +543,7 @@ fn frame_charge_profile_with(name: &str, source: &str, unsafe_env: bool, frames:
     }
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     crate::luau_profile::set_phase("steady");
-    env.raw_set("measuring", true).unwrap();
+    env.raw_put("measuring", true).unwrap();
     for _ in 0..frames {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
@@ -555,8 +554,8 @@ fn frame_charge_profile_with(name: &str, source: &str, unsafe_env: bool, frames:
     profiler::collect(&lua);
     let (_, json) = finished(session, &config, played(frames + 1));
     assert_eq!(json["luau_caches"]["scope"], serde_json::json!(["steady"]), "the report covers the steady frames");
-    let moved: f64 = env.raw_get("moved").expect("the script's measure");
-    let second = second.map(|global| env.raw_get::<f64>(global).expect("the script's second measure"));
+    let moved: f64 = env.raw_read("moved").expect("the script's measure");
+    let second = second.map(|global| env.raw_read::<f64>(global).expect("the script's second measure"));
     (json, moved, second)
 }
 
@@ -1040,16 +1039,16 @@ fn a_booking_at_an_api_call_leaves_the_safepoint_its_tick() {
     let seen: std::rc::Rc<std::cell::Cell<(u64, u64)>> = std::rc::Rc::default();
     let kept = seen.clone();
     run_with(&lua, &engine, "stamps", source, |env| {
-        let tick = lua
-            .create_function(|_, ticks: u64| {
-                crate::luau_profile::advance_ticks(ticks);
+        let tick = lua.create_action(c"", |_, input| {
+            let ticks = crate::luau::Value::argument::<u64>(input, 0)?;
+            crate::luau_profile::advance_ticks(ticks);
                 Ok(())
-            })
+        })
             .unwrap();
-        env.raw_set("tick", tick).unwrap();
-        env.raw_set(
+        env.raw_put("tick", tick).unwrap();
+        env.raw_put(
             "stamps",
-            lua.create_function(move |_, ()| {
+            lua.create_action(c"", move |_, _| {
                 kept.set((crate::profiler::LAST_SAFEPOINT.with(std::cell::Cell::get), crate::luau_profile::seen()));
                 Ok(())
             })
@@ -1262,7 +1261,7 @@ fn short_names_are_qualified_where_two_modules_share_one() {
 #[test]
 fn a_tools_harness_is_rees_own_code() {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let profile_dir = crate::test_temp::Temp::new("tool");

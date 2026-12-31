@@ -4,7 +4,7 @@
 
 use std::cell::Cell;
 
-use mlua::{Lua, ffi};
+use crate::luau::{Lua, ffi};
 
 use super::{Flow, raise, thread_safety};
 use crate::instance::{Member, WriteGate};

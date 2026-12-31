@@ -38,7 +38,7 @@ fn a_motor_places_a_chain_across_the_inline_buffer_boundary() {
 #[test]
 fn welded_mass_adds_the_root_after_its_children_on_each_link_edit() {
     let engine = Engine::new(crate::Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&vm, &engine).unwrap();
     crate::world::tests::run(&vm, &engine, r#"
             local root = Instance.new("Part")

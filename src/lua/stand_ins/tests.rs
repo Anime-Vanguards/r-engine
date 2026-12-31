@@ -44,7 +44,7 @@ fn every_unemulated_methods_answer_is_of_its_type() {
         }
     }
     for engine in engines() {
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         crate::lua::start(&lua, &engine).unwrap();
         let mut answered = 0;
         for &(class, method, _, word) in METHOD_ARGUMENTS {

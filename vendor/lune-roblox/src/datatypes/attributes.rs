@@ -1,4 +1,4 @@
-use mlua::prelude::*;
+use crate::bindings::*;
 
 use rbx_dom_weak::types::{Variant as DomValue, VariantType as DomType};
 
@@ -16,20 +16,14 @@ use super::extension::DomValueExt;
 pub fn ensure_valid_attribute_name(name: impl AsRef<str>) -> LuaResult<()> {
     let name = name.as_ref();
     if name.to_ascii_uppercase().starts_with("RBX") {
-        Err(LuaError::RuntimeError(
-            "Attribute names must not start with the prefix \"RBX\"".to_string(),
-        ))
-    } else if !name
-        .chars()
-        .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '/'))
-    {
-        Err(LuaError::RuntimeError(
-            "Attribute names must only use alphanumeric characters, periods, hyphens, underscores, or forward slashes.".to_string(),
+        Err(LuaError::Message("Attribute names must not start with the prefix \"RBX\"".to_string()))
+    } else if !name.chars().all(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '/')) {
+        Err(LuaError::Message(
+            "Attribute names must only use alphanumeric characters, periods, hyphens, underscores, or forward slashes."
+                .to_string(),
         ))
     } else if name.len() > 100 {
-        Err(LuaError::RuntimeError(
-            "Attribute names must be 100 characters or less in length".to_string(),
-        ))
+        Err(LuaError::Message("Attribute names must be 100 characters or less in length".to_string()))
     } else {
         Ok(())
     }
@@ -68,7 +62,7 @@ pub fn ensure_valid_attribute_value(value: &DomValue) -> LuaResult<()> {
     if is_valid {
         Ok(())
     } else {
-        Err(LuaError::RuntimeError(format!(
+        Err(LuaError::Message(format!(
             "'{}' is not a valid attribute type",
             value.ty().variant_name().unwrap_or("???")
         )))

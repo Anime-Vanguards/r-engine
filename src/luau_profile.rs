@@ -157,7 +157,7 @@ pub(crate) fn c_called() -> bool {
 /// not the calling frame's), and then whether it comes from inside a C function, which consumes nothing
 #[allow(clippy::not_unsafe_ptr_arg_deref)] // (visible above for the interrupt only, which hands on the VM's own state)
 #[doc(hidden)]
-pub fn c_calls_follow(state: *mut mlua::ffi::lua_State) -> bool {
+pub fn c_calls_follow(state: *mut crate::luau::ffi::lua_State) -> bool {
     C_CALLS.with(|calls| {
         let mut calls = calls.borrow_mut();
         if calls.counter.is_null() {
@@ -375,7 +375,7 @@ pub struct Allocations {
 thread_local! {
     /// The VM of a loopback pair's server on this thread, beside its client's ([`install_server`]): its main thread's state
     #[doc(hidden)]
-    pub static SERVER_VM: Cell<*mut mlua::ffi::lua_State> = const { Cell::new(std::ptr::null_mut()) };
+    pub static SERVER_VM: Cell<*mut crate::luau::ffi::lua_State> = const { Cell::new(std::ptr::null_mut()) };
     /// That server is stepping ([`server_step`])
     static IN_SERVER: Cell<bool> = const { Cell::new(false) };
     static WORK_SOURCE: RefCell<Option<WorkSource>> = const { RefCell::new(None) };
@@ -535,7 +535,7 @@ pub fn phase_here() -> Option<String> {
 }
 
 /// Luau's `onallocate` callback: `old` bytes became `new` (0 for a new block).
-unsafe extern "C-unwind" fn allocating(state: *mut mlua::ffi::lua_State, _block: *mut std::ffi::c_void, old: usize, new: usize, _memcat: u8, _tt: i32, _tag: i32) {
+unsafe extern "C-unwind" fn allocating(state: *mut crate::luau::ffi::lua_State, _block: *mut std::ffi::c_void, old: usize, new: usize, _memcat: u8, _tt: i32, _tag: i32) {
     if new <= old {
         return;
     }
@@ -581,7 +581,7 @@ pub fn idle_until_now() {
 
 /// Called from the VM interrupt at non-GC safepoints.
 #[inline]
-pub fn sample(state: *mut mlua::ffi::lua_State) {
+pub fn sample(state: *mut crate::luau::ffi::lua_State) {
     if ENABLED.load(Ordering::Relaxed) == 0 || !LOCAL_ENABLED.with(Cell::get) {
         return;
     }
@@ -608,7 +608,7 @@ pub fn sample(state: *mut mlua::ffi::lua_State) {
 /// The work clock's profile: the stack at the safepoint where another [`WORK_QUANTUM`] of what the work
 /// clock charges (cost.rs: the VM's instructions, calls and allocations, a datatype operation's host
 /// call, the Instance API's reads and calls) has accrued, weighted by that charge.
-fn sample_work(state: *mut mlua::ffi::lua_State) {
+fn sample_work(state: *mut crate::luau::ffi::lua_State) {
     WORK_SOURCE.with(|source| {
         let Ok(source) = source.try_borrow() else {
             return;
@@ -634,21 +634,18 @@ fn sample_work(state: *mut mlua::ffi::lua_State) {
     });
 }
 
-unsafe extern "C-unwind" {
-    /// lua.h: the metamethod a nameless C function is of its first argument (an Instance's `__index`, ...), NULL for none
-    fn lua_metamethodname(state: *mut mlua::ffi::lua_State, level: std::ffi::c_int) -> *const std::ffi::c_char;
-}
+use crate::luau::ffi::lua_metamethodname;
 
 /// The Luau stack of `state` as one folded line (`phase;outermost;...;innermost @line`). The innermost
 /// frame carries its current line; with `line_under_native` so does the first Luau frame under native ones
 /// (an allocation made inside `table.create` names the line that called it).
-fn folded_stack(state: *mut mlua::ffi::lua_State, phase: &str, line_under_native: bool) -> String {
+fn folded_stack(state: *mut crate::luau::ffi::lua_State, phase: &str, line_under_native: bool) -> String {
     let mut frames = Vec::new();
     unsafe {
-        let mut debug: mlua::ffi::lua_Debug = std::mem::zeroed();
+        let mut debug: crate::luau::ffi::lua_Debug = std::mem::zeroed();
         let mut level = 0;
         let mut lined = false;
-        while level < 200 && mlua::ffi::lua_getinfo(state, level, c"sln".as_ptr(), &mut debug) != 0 {
+        while level < 200 && crate::luau::ffi::lua_getinfo(state, level, c"sln".as_ptr(), &mut debug) != 0 {
             let source = if debug.short_src.is_null() {
                 "?".into()
             } else {
@@ -667,7 +664,7 @@ fn folded_stack(state: *mut mlua::ffi::lua_State, phase: &str, line_under_native
         }
     }
     let server = SERVER_VM.with(Cell::get);
-    if !server.is_null() && unsafe { mlua::ffi::lua_mainthread(state) } == server {
+    if !server.is_null() && unsafe { crate::luau::ffi::lua_mainthread(state) } == server {
         frames.push(SERVER.into());
     }
     frames.push(phase.into());
@@ -675,17 +672,17 @@ fn folded_stack(state: *mut mlua::ffi::lua_State, phase: &str, line_under_native
     frames.join(";")
 }
 
-/// `lua`'s VM's callbacks, read straight from its state: `exec_raw` would run a protected call, which makes a closure on
+/// `lua`'s VM's callbacks, read straight from its state: a wrapper would run a protected call, which makes a closure on
 /// the VM's heap, and those few bytes move where the collector's later cycles begin, so what a script reads of memory
 /// (collectgarbage("count")) differed at some frames with a profile that hooks the VM this way
 #[doc(hidden)]
-pub fn callbacks(lua: &mlua::Lua) -> *mut mlua::ffi::lua_Callbacks {
-    unsafe { mlua::ffi::lua_callbacks(lua.state()) }
+pub fn callbacks(lua: &crate::luau::Lua) -> *mut crate::luau::ffi::lua_Callbacks {
+    unsafe { crate::luau::ffi::lua_callbacks(lua.state()) }
 }
 
 /// Points `lua`'s `onallocate` callback at the allocation profile of the thread it runs on.
 #[doc(hidden)]
-pub fn hook_allocations(lua: &mlua::Lua) {
+pub fn hook_allocations(lua: &crate::luau::Lua) {
     unsafe { (*callbacks(lua)).onallocate = Some(allocating) };
 }
 

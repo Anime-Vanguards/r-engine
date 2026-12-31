@@ -25,7 +25,7 @@
 
 use std::{collections::BinaryHeap, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::query::{self, Selector};
@@ -101,13 +101,13 @@ fn matches_now(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, selectors: &[Sele
 }
 
 fn call(lua: &Lua, engine: &Rc<Engine>, callback: &LuaFunction, args: LuaMultiValue) -> LuaResult<()> {
-    let thread = lua.create_thread(callback.clone())?;
+    let thread = lua.create_thread(callback)?;
     crate::dispatch::scheduler::resume(lua, engine, &thread, args);
     Ok(())
 }
 
 fn one(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<LuaMultiValue> {
-    Ok(LuaMultiValue::from_vec(vec![instance_value(lua, engine, id)?]))
+    Ok(LuaMultiValue::from(vec![instance_value(lua, engine, id)?]))
 }
 
 /// A queued collection job (scheduler.rs run_job)
@@ -173,7 +173,7 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
                 && held
                 && matches_now(lua, engine, instance, &selectors, root)?
             {
-                let args = LuaMultiValue::from_vec(vec![instance_value(lua, engine, instance)?, LuaValue::String(lua.create_string(property.as_bytes())?)]);
+                let args = LuaMultiValue::from(vec![instance_value(lua, engine, instance)?, LuaValue::String(lua.create_string(property.as_bytes())?)]);
                 call(lua, engine, &changed, args)?;
             }
         }
@@ -380,13 +380,13 @@ fn collections_of(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId) -> Resul
 }
 
 /// An answer for the stubs: (value, nil), or (nil, the error's text) for Luau to raise as the engine raises (no position)
-fn answer<T: IntoLua>(lua: &Lua, result: Result<T, Flow>) -> LuaResult<(LuaValue, LuaValue)> {
+fn answer<T: Into<LuaValue>>(lua: &Lua, result: Result<T, Flow>) -> LuaResult<LuaMultiValue> {
     match result {
-        Ok(value) => Ok((value.into_lua(lua)?, LuaValue::Nil)),
-        Err(Flow::Error(error)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(&error.message)?))),
-        Err(Flow::Raised(value)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(Flow::raised_text(&value))?))),
+        Ok(value) => Ok(LuaMultiValue::from([value.into(), LuaValue::Nil])),
+        Err(Flow::Error(error)) => Ok(LuaMultiValue::from([LuaValue::Nil, LuaValue::String(lua.create_string(&error.message)?)])),
+        Err(Flow::Raised(value)) => Ok(LuaMultiValue::from([LuaValue::Nil, LuaValue::String(lua.create_string(Flow::raised_text(&value))?)])),
         Err(Flow::Fail(error)) => Err(error),
-        Err(Flow::Yield) => Err(LuaError::runtime("attempt to yield across metamethod/C-call boundary")),
+        Err(Flow::Yield) => Err(LuaError::message("attempt to yield across metamethod/C-call boundary")),
     }
 }
 
@@ -398,30 +398,38 @@ fn answer<T: IntoLua>(lua: &Lua, result: Result<T, Flow>) -> LuaResult<(LuaValue
 #[doc(hidden)]
 pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     let e = engine.clone();
-    r.set(
+    r.put(
         "CollectionCreate",
-        crate::dispatch::lua::lua_fn(lua, move |lua, (text, root): (LuaString, LuaValue)| {
+        lua.create_function(c"", move |lua, input| {
+            let text = LuaValue::argument::<LuaString>(input, 0)?;
+            let root = input.get(1).cloned().unwrap_or_default();
             let Some(root) = crate::dispatch::lua::instance_id(&root) else { return answer(lua, raise::<usize>("Unable to cast value to Object")) };
-            answer(lua, create(lua, &e, &text.as_bytes(), root))
+            answer(lua, create(lua, &e, &text.bytes().expect("live string"), root))
         })?,
     )?;
     let e = engine.clone();
-    r.set("CollectionCount", crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| answer(lua, matching(lua, &e, id).map(|members| members.len())))?)?;
+    r.put("CollectionCount", lua.create_function(c"", move |lua, input| {
+        let id = LuaValue::argument::<usize>(input, 0)?;
+        answer(lua, matching(lua, &e, id).map(|members| members.len()))
+    })?)?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "CollectionMembers",
-        crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| {
+        lua.create_function(c"", move |lua, input| {
+            let id = LuaValue::argument::<usize>(input, 0)?;
             let members = matching(lua, &e, id).and_then(|members| {
                 let values = members.into_iter().map(|member| instance_value(lua, &e, member)).collect::<LuaResult<Vec<_>>>();
-                values.and_then(|values| lua.create_sequence_from(values)).map_err(Flow::Fail)
+                values.and_then(|values| lua.sequence(values)).map_err(Flow::Fail)
             });
             answer(lua, members)
         })?,
     )?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "CollectionEnabled",
-        crate::dispatch::lua::lua_fn(lua, move |lua, (id, enabled): (usize, Option<bool>)| {
+        lua.create_function(c"", move |lua, input| {
+            let id = LuaValue::argument::<usize>(input, 0)?;
+            let enabled = LuaValue::argument::<Option<bool>>(input, 1)?;
             let done = match enabled {
                 Some(enabled) => set_enabled(lua, &e, id, enabled),
                 None => Ok(()),
@@ -430,27 +438,35 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
         })?,
     )?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "CollectionQuery",
-        crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| {
+        lua.create_function(c"", move |lua, input| {
+            let id = LuaValue::argument::<usize>(input, 0)?;
             let text = live(&e.state.borrow(), id).map(|collection| collection.query.clone());
             answer(lua, text.map(|text| lua.create_string(text)).and_then(|made| made.map_err(Flow::Fail)))
         })?,
     )?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "CollectionRoot",
-        crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| {
+        lua.create_function(c"", move |lua, input| {
+            let id = LuaValue::argument::<usize>(input, 0)?;
             let root = live(&e.state.borrow(), id).map(|collection| collection.root);
             answer(lua, root.and_then(|root| instance_value(lua, &e, root).map_err(Flow::Fail)))
         })?,
     )?;
     let e = engine.clone();
-    r.set("CollectionDestroy", crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| answer(lua, destroy(&e, id).map(|()| LuaValue::Nil)))?)?;
+    r.put("CollectionDestroy", lua.create_function(c"", move |lua, input| {
+        let id = LuaValue::argument::<usize>(input, 0)?;
+        answer(lua, destroy(&e, id).map(|()| LuaValue::Nil))
+    })?)?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "CollectionCallback",
-        crate::dispatch::lua::lua_fn(lua, move |lua, (id, name, function): (usize, String, LuaFunction)| {
+        lua.create_function(c"", move |lua, input| {
+            let id = LuaValue::argument::<usize>(input, 0)?;
+            let name = LuaValue::argument::<String>(input, 1)?;
+            let function = LuaValue::argument::<LuaFunction>(input, 2)?;
             let mut state = e.state.borrow_mut();
             let collection = match live_mut(&mut state, id) {
                 Ok(collection) => collection,
@@ -467,12 +483,13 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
         })?,
     )?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "CollectionsOf",
-        crate::dispatch::lua::lua_fn(lua, move |lua, instance: LuaValue| {
+        lua.create_function(c"", move |lua, input| {
+            let instance = input.first().cloned().unwrap_or_default();
             let Some(instance) = crate::dispatch::lua::instance_id(&instance) else { return answer(lua, Ok(lua.create_table()?)) };
             let ids = collections_of(lua, &e, instance);
-            answer(lua, ids.and_then(|ids| lua.create_sequence_from(ids).map_err(Flow::Fail)))
+            answer(lua, ids.and_then(|ids| lua.sequence(ids).map_err(Flow::Fail)))
         })?,
     )?;
     Ok(())

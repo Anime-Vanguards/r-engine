@@ -48,7 +48,7 @@
 use std::rc::Rc;
 
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{camera, frame, query, world_cframe};
 use crate::geometry::{
@@ -272,32 +272,32 @@ fn drag_step(lua: &Lua, engine: &Rc<Engine>, names: &Names) -> LuaResult<()> {
     if acts.is_empty() {
         return Ok(());
     }
-    let vector = |at: Vec3| LuaValue::Vector(mlua::Vector::new(at.x, at.y, at.z));
+    let vector = |at: Vec3| LuaValue::Vector([at.x, at.y, at.z]);
     let list = lua.create_table_with_capacity(acts.len(), 0)?;
     for DragAct { act, ray: (origin, direction), switched, touch } in acts {
         let entry = lua.create_table()?;
-        entry.raw_set("Origin", vector(origin))?;
-        entry.raw_set("Direction", vector(direction))?;
-        entry.raw_set("Modified", switched)?;
-        entry.raw_set("Touch", touch)?;
+        entry.raw_put("Origin", vector(origin))?;
+        entry.raw_put("Direction", vector(direction))?;
+        entry.raw_put("Modified", switched)?;
+        entry.raw_put("Touch", touch)?;
         match act {
             Act::Start { detector, part, hit } => {
                 let alive = |id: InstanceId| engine.state.borrow().dom.get(id).is_some();
                 if !alive(detector) || !alive(part) {
                     continue;
                 }
-                entry.raw_set("Kind", "start")?;
-                entry.raw_set("Detector", crate::geometry::lua::instance_value(lua, engine, detector)?)?;
-                entry.raw_set("Part", crate::geometry::lua::instance_value(lua, engine, part)?)?;
-                entry.raw_set("Hit", vector(hit))?;
+                entry.raw_put("Kind", "start")?;
+                entry.raw_put("Detector", crate::geometry::lua::instance_value(lua, engine, detector)?)?;
+                entry.raw_put("Part", crate::geometry::lua::instance_value(lua, engine, part)?)?;
+                entry.raw_put("Hit", vector(hit))?;
             }
-            Act::Move => entry.raw_set("Kind", "move")?,
-            Act::End => entry.raw_set("Kind", "end")?,
+            Act::Move => entry.raw_put("Kind", "move")?,
+            Act::End => entry.raw_put("Kind", "end")?,
         }
         list.raw_push(entry)?;
     }
-    let update: LuaFunction = lua.named_registry_value::<LuaTable>(crate::geometry::lua::stubs::STUBS)?.raw_get("DragStep")?;
-    let goes_on: bool = update.call(list)?;
+    let update: LuaFunction = lua.named()?.raw_read::<LuaTable>(crate::geometry::lua::stubs::STUBS)?.raw_read("DragStep")?;
+    let goes_on: bool = update.call_one(&[list.into()])?.read()?;
     if !goes_on {
         // (a drag that was refused, or whose detector went away)
         let interact = &mut engine.state.borrow_mut().interact;

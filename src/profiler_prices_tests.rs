@@ -21,7 +21,7 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::world::physics::skateboard::BoardInEngine as _;
 use std::time::Instant;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{
     Engine, Options,
@@ -102,12 +102,12 @@ impl Loop {
 
     fn run(&self) -> f64 {
         let made: Vec<LuaValue> = match &self.pool {
-            Some((pool, proto)) => vec![pool.call::<LuaValue>((self.turns, proto.clone())).expect("a pool")],
+            Some((pool, proto)) => vec![pool.call_one(&[(self.turns).into(), proto.clone()]).and_then(|v| v.read::<LuaValue>()).expect("a pool")],
             None => self.args.clone(),
         };
-        let args: LuaMultiValue = std::iter::once(LuaValue::Integer(self.turns)).chain(made).collect();
+        let args: LuaMultiValue = std::iter::once(LuaValue::Number(self.turns as f64)).chain(made).collect();
         let started = Instant::now();
-        self.function.call::<()>(args).expect("a timed loop");
+        self.function.call_void(&args).expect("a timed loop");
         started.elapsed().as_secs_f64()
     }
 
@@ -142,7 +142,7 @@ fn module_env(lua: &Lua, engine: &std::rc::Rc<Engine>) -> LuaTable {
 }
 
 fn compile(lua: &Lua, env: &LuaTable, source: &str) -> LuaTable {
-    lua.load(source).set_name("=r-engine.calibrate").set_compiler(engine_lua::modules::compiler()).set_environment(env.clone()).call::<LuaTable>(()).expect("calibration chunk")
+    lua.load_bytecode("=r-engine.calibrate", &engine_lua::modules::compiler().compile(source).unwrap(), Some(env)).unwrap().call_one(&[]).and_then(|v| v.read::<LuaTable>()).expect("calibration chunk")
 }
 
 /// One process's calibration: each base's cost and each case's ratio, the medians of its rounds, as `CALIBRATION <json>` lines
@@ -151,14 +151,14 @@ fn compile(lua: &Lua, env: &LuaTable, source: &str) -> LuaTable {
 fn calibrate_prices_once() {
     let _lock = crate::luau_profile::TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let env = module_env(&lua, &engine);
-    let eval = |source: &str| -> LuaValue { lua.load(source).set_name("=r-engine.calibrate").set_environment(env.clone()).eval::<LuaValue>().expect("a value") };
+    let eval = |source: &str| -> LuaValue { lua.load_in("=r-engine.calibrate", source, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read::<LuaValue>()).expect("a value") };
     let loops = compile(&lua, &env, LOOPS);
-    let get = |name: &str| loops.get::<LuaFunction>(name).unwrap();
-    let slot_of: LuaFunction = lua.load(SLOT_OF).eval().unwrap();
+    let get = |name: &str| loops.read::<LuaFunction>(name).unwrap();
+    let slot_of: LuaFunction = lua.load("=Test", SLOT_OF).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
 
     // two tables of the same two keys whose `wanted` key sits in different nodes (a key sharing its node stored first)
     let pair_for = |wanted: &str, value: &str| -> (LuaValue, LuaValue) {
@@ -166,7 +166,7 @@ fn calibrate_prices_once() {
             let key = format!("k{candidate}");
             let first = eval(&format!("local t = {{}}; t.{wanted} = {value}; t.{key} = 1; return t"));
             let second = eval(&format!("local t = {{}}; t.{key} = 1; t.{wanted} = {value}; return t"));
-            let (a, b): (i64, i64) = (slot_of.call((first.clone(), wanted)).unwrap(), slot_of.call((second.clone(), wanted)).unwrap());
+            let (a, b): (i64, i64) = (slot_of.call_one(&[first.clone(), lua.create_string(wanted).unwrap().into()]).unwrap().read().unwrap(), slot_of.call_one(&[second.clone(), lua.create_string(wanted).unwrap().into()]).unwrap().read().unwrap());
             if a > 0 && b > 0 && a != b {
                 return (first, second);
             }
@@ -182,33 +182,31 @@ fn calibrate_prices_once() {
     let with_x = eval("return {x = 0, a = 1, b = 1, c = 1}");
     let roomy = eval("return {a = 1, b = 1, c = 1}");
     // globals: gx in the module's environment, gy in the shared globals its metatable leads to
-    env.raw_set("gx", 1).unwrap();
-    let shared: LuaTable = env.metatable().expect("a module environment's metatable").raw_get::<LuaTable>("__index").expect("the shared globals");
-    shared.raw_set("gy", 1).unwrap();
+    env.raw_put("gx", 1).unwrap();
+    let shared: LuaTable = env.metatable().unwrap().expect("a module environment's metatable").raw_read::<LuaTable>("__index").expect("the shared globals");
+    shared.raw_put("gy", 1).unwrap();
     // a bare environment (safe, no metatable): a global absent from it
     let bare = lua.create_table().unwrap();
-    bare.raw_set("gx", 1).unwrap();
-    unsafe { lua.exec_raw::<()>(&bare, |state| mlua::ffi::lua_setsafeenv(state, -1, 1)).unwrap() };
+    bare.raw_put("gx", 1).unwrap();
+    unsafe { lua.with_state(1, |state| { lua.push_value(&(&bare).into()).unwrap(); crate::luau::ffi::lua_setsafeenv(state, -1, 1) }).unwrap() };
     let bare_loops = compile(&lua, &bare, BARE);
     // objects: a method in the class (the first __index table), two classes with the method at different nodes, chains of
     // classes, an __index function
     let method = eval("return function(self) end");
     let (class_a, class_b) = pair_for("m", "function(self) end");
     let object = |class: &LuaValue| -> LuaValue {
-        let make: LuaFunction = lua.load("return function(class) return setmetatable({}, {__index = class}) end").eval().unwrap();
-        make.call(class.clone()).unwrap()
+        let make: LuaFunction = lua.load("=Test", "return function(class) return setmetatable({}, {__index = class}) end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
+        make.call_one(std::slice::from_ref(class)).unwrap().read().unwrap()
     };
     let (object_a, object_b) = (object(&class_a), object(&class_b));
     let method_chain = |depth: usize| -> LuaValue {
-        let make: LuaFunction = lua
-            .load("return function(depth, m) local base = {m = m}; local top = base; for i = 2, depth do top = setmetatable({}, {__index = top}) end; return setmetatable({}, {__index = top}) end")
-            .eval()
+        let make: LuaFunction = lua.load("=Test", "return function(depth, m) local base = {m = m}; local top = base; for i = 2, depth do top = setmetatable({}, {__index = top}) end; return setmetatable({}, {__index = top}) end").and_then(|f| f.call_one(&[])).and_then(|v| v.read())
             .unwrap();
-        make.call((depth as i64, method.clone())).unwrap()
+        make.call_one(&[(depth as i64).into(), method.clone()]).unwrap().read().unwrap()
     };
     let method_function: LuaValue = {
-        let make: LuaFunction = lua.load("return function(m) return setmetatable({}, {__index = function(t, key) return m end}) end").eval().unwrap();
-        make.call(method.clone()).unwrap()
+        let make: LuaFunction = lua.load("=Test", "return function(m) return setmetatable({}, {__index = function(t, key) return m end}) end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
+        make.call_one(std::slice::from_ref(&method)).unwrap().read().unwrap()
     };
 
     let empty = get("empty");
@@ -227,7 +225,7 @@ fn calibrate_prices_once() {
         Case { name: "table key inserted".into(), slow: Loop::pooled(&get("poolstore"), &get("pool"), roomy.clone()), fast: Loop::pooled(&get("poolstore"), &get("pool"), with_x.clone()), base: "key store" },
         Case { name: "table key metatable_function".into(), slow: lp(&read, vec![by_function.clone()], 8.0), fast: lp(&read, vec![plain.clone()], 8.0), base: "key read" },
         Case { name: "global slot metatable 1".into(), slow: lp(&get("globalmeta"), vec![], 8.0), fast: lp(&get("global"), vec![], 8.0), base: "global read" },
-        Case { name: "global slot absent".into(), slow: lp(&bare_loops.get::<LuaFunction>("absent").unwrap(), vec![], 8.0), fast: lp(&bare_loops.get::<LuaFunction>("global").unwrap(), vec![], 8.0), base: "global read" },
+        Case { name: "global slot absent".into(), slow: lp(&bare_loops.read::<LuaFunction>("absent").unwrap(), vec![], 8.0), fast: lp(&bare_loops.read::<LuaFunction>("global").unwrap(), vec![], 8.0), base: "global read" },
         Case { name: "method slot repredicted".into(), slow: lp(&get("callpair"), vec![object_a.clone(), object_b.clone()], 4.0), fast: lp(&get("callpair"), vec![object_a.clone(), object_a.clone()], 4.0), base: "key read" },
         Case { name: "method slot metatable_function".into(), slow: lp(&call, vec![method_function.clone()], 4.0), fast: lp(&call, vec![object_a.clone()], 4.0), base: "key read" },
     ];

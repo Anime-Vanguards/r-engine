@@ -6,6 +6,8 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
+pub use r_engine_engine::{luau, tags};
+
 use r_engine_vm::{boundary, cost, testing, timing};
 use r_engine_vm::in_base::{default_output_path, default_repo, is_standalone_binary, require_standalone_state};
 #[cfg(feature = "cli")]
@@ -19,7 +21,7 @@ mod launch {
 
 #[cfg(feature = "cli")]
 mod lua {
-    pub(crate) use r_engine_engine::lua::{lua_fn, raw};
+    pub(crate) use r_engine_engine::lua::raw;
     pub(crate) use r_engine_engine::runtime::lua::vector_methods;
 }
 

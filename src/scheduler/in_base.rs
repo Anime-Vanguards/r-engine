@@ -1,7 +1,7 @@
 //! What the crate `vm` has of `scheduler`, which itself is in `engine`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use serde_json::Value as Json;
 use std::cmp::Ordering;
@@ -647,7 +647,6 @@ pub enum ResumeError {
     LogError(String, Option<InstanceId>),
     /// A value that is no string (a table, nil, a datatype), raised in the script's frames
     NonString(Option<InstanceId>),
-    Exhaustion(Option<InstanceId>),
     Other(LuaError),
 }
 
@@ -687,97 +686,29 @@ pub fn pack_outcome_for(lua: &Lua, outcome: Ran) -> LuaResult<LuaTable> {
         Ran::Yielded => (true, LuaMultiValue::new()),
     };
     let packed = lua.create_table_with_capacity(values.len() + 1, 1)?;
-    packed.raw_set(1, ok)?;
+    packed.raw_push(LuaValue::Boolean(ok))?;
     let count = values.len();
     for (index, value) in values.into_iter().enumerate() {
-        packed.raw_set(index + 2, value)?;
+        packed.raw_put(LuaValue::Number((index + 2) as f64), &value)?;
     }
-    packed.raw_set("n", count + 1)?;
+    packed.set_field("n", LuaValue::Number((count + 1) as f64))?;
     Ok(packed)
 }
 
-unsafe extern "C-unwind" {
-    /// Whether `L` has coroutine.finally callbacks it has not run (lua.h)
-    #[doc(hidden)]
-    pub fn lua_hasfinalizers(L: *mut mlua::ffi::lua_State) -> std::ffi::c_int;
-    /// Pushes onto `L` a function that runs `co`'s coroutine.finally callbacks, newest first, given how `co` ended and what it
-    /// returned or raised (taken off `co`'s stack when it runs), and then returns those values or raises that error again (lua.h)
-    #[doc(hidden)]
-    pub fn lua_pushfinalizerfunction(L: *mut mlua::ffi::lua_State, co: *mut mlua::ffi::lua_State, toclose: std::ffi::c_int);
-}
+pub use crate::luau::ffi::{lua_hasfinalizers, lua_pushfinalizerfunction};
 
 /// The values on a stopped thread's stack (what it returned, or its error on top: `top` takes that one alone), copied to the
 /// running thread and left where they are
 #[doc(hidden)]
 pub fn thread_values(lua: &Lua, thread: &LuaThread, top: bool) -> LuaMultiValue {
-    use mlua::ffi;
-    let thread_state = thread.state();
-    // SAFETY: `thread_state` is a live stopped thread of `lua`'s VM.
-    unsafe {
-        let raw_count = ffi::lua_gettop(thread_state);
-        if raw_count == 0 {
-            return LuaMultiValue::new();
-        }
-        let (first, count) = if top { (raw_count, 1) } else { (1, raw_count) };
-        let mut all_prim = true;
-        for index in first..first + count {
-            if !matches!(ffi::lua_type(thread_state, index), ffi::LUA_TNIL | ffi::LUA_TBOOLEAN | ffi::LUA_TNUMBER | ffi::LUA_TVECTOR) {
-                all_prim = false;
-                break;
-            }
-        }
-        if all_prim {
-            let mut out = LuaMultiValue::with_capacity(count as usize);
-            for index in first..first + count {
-                let value = match ffi::lua_type(thread_state, index) {
-                    ffi::LUA_TNIL => LuaValue::Nil,
-                    ffi::LUA_TBOOLEAN => LuaValue::Boolean(ffi::lua_toboolean(thread_state, index) != 0),
-                    ffi::LUA_TNUMBER => {
-                        let n = ffi::lua_tonumber(thread_state, index);
-                        let min = mlua::Integer::MIN as f64;
-                        if n >= min && n < -min {
-                            let i = n as mlua::Integer;
-                            if n.to_bits() == (i as f64).to_bits() {
-                                LuaValue::Integer(i)
-                            } else {
-                                LuaValue::Number(n)
-                            }
-                        } else {
-                            LuaValue::Number(n)
-                        }
-                    }
-                    ffi::LUA_TVECTOR => {
-                        let v = ffi::lua_tovector(thread_state, index);
-                        if v.is_null() {
-                            LuaValue::Nil
-                        } else {
-                            LuaValue::Vector(mlua::Vector::new(*v, *v.add(1), *v.add(2)))
-                        }
-                    }
-                    _ => unreachable!(),
-                };
-                out.push_back(value);
-            }
-            return out;
-        }
-        lua.exec_raw::<LuaMultiValue>((), |state| {
-            if ffi::lua_checkstack(thread_state, count) == 0 || ffi::lua_checkstack(state, count) == 0 {
-                return;
-            }
-            for index in first..first + count {
-                ffi::lua_pushvalue(thread_state, index);
-            }
-            ffi::lua_xmove(thread_state, state, count);
-        })
-        .unwrap_or_default()
-    }
+    thread.values(lua, top).unwrap_or_default()
 }
 
 /// Profile.EndCallback once the handler returned (RunHandler records it after the callback; a
 /// handler that yielded is not sampled here).
 #[doc(hidden)]
 pub fn end_handler_sample(sample: Option<profile::Sample>, thread: &LuaThread) {
-    if sample.is_some() && thread.status() != LuaThreadStatus::Resumable {
+    if sample.is_some() && !matches!(thread.status(), Ok(crate::luau::ffi::LUA_COSUS)) {
         profile::end_callback(sample);
     }
 }

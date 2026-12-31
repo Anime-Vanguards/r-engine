@@ -1,10 +1,10 @@
 use core::fmt;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rand::prelude::*;
 use rbx_dom_weak::types::BrickColor as DomBrickColor;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -30,70 +30,77 @@ pub struct BrickColor {
 impl LuaExportsTable for BrickColor {
     const EXPORT_NAME: &'static str = "BrickColor";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
         // BrickColor.new as a playing client parses it (Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau):
         // 0 args -> Really black (1003); 1 arg -> number/numeric string (truncated u16, else Medium stone grey),
         // non-numeric string (by name), Color3, or invalid argument #1 to 'new' (Color3 expected, got <type>);
         // 2+ args -> (r, g, b) components where non-numbers/missing default to 0.
-        let brick_color_new = |lua: &Lua, args: LuaMultiValue| {
-            super::charge_host_nanos(lua, super::datatype_price::BRICK_COLOR_NEW);
-            let from_f64 = |n: f64| {
-                let t = n.trunc();
-                if t.is_finite() && (0.0..=f64::from(u16::MAX)).contains(&t) {
-                    color_from_number(t as u16)
-                } else {
-                    BrickColor::default()
-                }
-            };
-            match args.len() {
-                0 => Ok(color_from_number(1003)),
-                1 => match &args[0] {
-                    LuaValue::Number(n) => Ok(from_f64(*n)),
-                    LuaValue::Integer(n) => Ok(u16::try_from(*n).map_or_else(|_| BrickColor::default(), color_from_number)),
-                    LuaValue::String(s) => {
-                        if let Some(n) = lua.coerce_number(LuaValue::String(s.clone()))? {
-                            Ok(from_f64(n))
-                        } else {
-                            Ok(color_from_name(s.to_string_lossy()))
-                        }
+        let brick_color_new: Call = |lua, args| {
+            finish(lua, {
+                super::charge_host_nanos(lua, super::datatype_price::BRICK_COLOR_NEW);
+                let from_f64 = |n: f64| {
+                    let t = n.trunc();
+                    if t.is_finite() && (0.0..=f64::from(u16::MAX)).contains(&t) {
+                        color_from_number(t as u16)
+                    } else {
+                        BrickColor::default()
                     }
-                    LuaValue::UserData(ud) => {
-                        if let Ok(color) = ud.borrow::<Color3>() {
-                            Ok(Self::from(*color))
-                        } else {
-                            Err(invalid_argument(1, Some("new"), "Color3", &args[0]))
+                };
+                match args.len() {
+                    0 => Ok(color_from_number(1003)),
+                    1 => match &args[0] {
+                        LuaValue::Number(n) => Ok(from_f64(*n)),
+
+                        LuaValue::String(s) => {
+                            if let Some(n) = lua.coerce_number(&LuaValue::String(s.clone()))? {
+                                Ok(from_f64(n))
+                            } else {
+                                Ok(color_from_name(String::from_utf8_lossy(&s.to_bytes()?)))
+                            }
                         }
+                        LuaValue::UserData(ud) => {
+                            if let Ok(color) = ud.snapshot::<Color3>() {
+                                Ok(Self::from(*color))
+                            } else {
+                                Err(invalid_argument(lua, 1, Some("new"), "Color3", &args[0]))
+                            }
+                        }
+                        other => Err(invalid_argument(lua, 1, Some("new"), "Color3", other)),
+                    },
+                    _ => {
+                        let comp = |i: usize| args.get(i).and_then(|v| luau_number(lua, v)).unwrap_or(0.0) as f32;
+                        Ok(color_from_rgb(comp(0), comp(1), comp(2)))
                     }
-                    other => Err(invalid_argument(1, Some("new"), "Color3", other)),
-                },
-                _ => {
-                    let comp = |i: usize| args.get(i).and_then(|v| luau_number(lua, v)).unwrap_or(0.0) as f32;
-                    Ok(color_from_rgb(comp(0), comp(1), comp(2)))
                 }
-            }
+            })
         };
 
         // Roblox's documentation: a zero-based index (0 through 127); "An error is thrown if the
         // index is out of bounds" (the message is not measured in Studio)
         // (the index as a playing client's reflection casts it to an int: "Argument 1 missing or nil", "Unable to cast
         // string to int", a boolean 1 or 0; Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        let brick_color_palette = |lua: &Lua, args: LuaMultiValue| {
-            let index = match args.front() {
-                None | Some(LuaValue::Nil) => return Err(argument_missing(1)),
-                Some(value) => reflected_float(lua, value).ok_or_else(|| unable_to_cast(value, "int"))?,
-            };
-            let index = index.round(); // (3.7 is index 4: Studio 0.751, r-engine's tools/parity/probes/studio_cframe_color_edges.luau)
-            if index >= 0.0 && index < BRICK_COLOR_PALETTE.len() as f64 {
-                Ok(color_from_number(BRICK_COLOR_PALETTE[index as usize]))
-            } else {
-                // (a playing client's message: Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-                Err(script_error(format!("palette index out of bounds ({})", index as i64), false))
-            }
+        let brick_color_palette: Call = |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let index = match args.first() {
+                        None | Some(LuaValue::Nil) => return Err(argument_missing(1)),
+                        Some(value) => reflected_float(lua, value).ok_or_else(|| unable_to_cast(lua, value, "int"))?,
+                    };
+                    let index = index.round(); // (3.7 is index 4: Studio 0.751, r-engine's tools/parity/probes/studio_cframe_color_edges.luau)
+                    if index >= 0.0 && index < BRICK_COLOR_PALETTE.len() as f64 {
+                        Ok(color_from_number(BRICK_COLOR_PALETTE[index as usize]))
+                    } else {
+                        // (a playing client's message: Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
+                        Err(script_error(format!("palette index out of bounds ({})", index as i64), false))
+                    }
+                })(),
+            )
         };
 
-        let brick_color_random = |_: &Lua, ()| {
+        let brick_color_random: Call = |lua, _| {
             let number = BRICK_COLOR_PALETTE.choose(&mut rand::rng());
-            Ok(color_from_number(*number.unwrap()))
+            (color_from_number(*number.unwrap())).results(lua)
         };
 
         // (a client's library answers New too: measured, r-engine's tools/parity/probes/camelcase.luau)
@@ -104,34 +111,57 @@ impl LuaExportsTable for BrickColor {
             .with_function("random", brick_color_random)?;
 
         for (name, number) in BRICK_COLOR_CONSTRUCTORS {
-            let f = |_: &Lua, ()| Ok(color_from_number(*number));
-            builder = builder.with_function(*name, f)?;
+            let f = builder.lua.create_function(name, move |lua, _| color_from_number(*number).results(lua))?;
+            builder = builder.with_value(name.to_str().expect("ASCII constructor"), LuaValue::Function(f))?;
         }
 
         builder.build_readonly()
     }
 }
 
-impl LuaUserData for BrickColor {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("BrickColor"));
-        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("BrickColor"));
+impl Members for BrickColor {
+    const MEMBERS: &'static [Member] = &[
         // Roblox answers Number / Name and the deprecated number / name, and only the lowercase r / g / b ('R' is not a valid
         // member of BrickColor): measured in a client, r-engine's tools/parity/probes/camelcase.luau
-        fields.add_field_method_get("Number", |_, this| Ok(this.number));
-        fields.add_field_method_get("number", |_, this| Ok(this.number));
-        fields.add_field_method_get("Name", |_, this| Ok(this.name));
-        fields.add_field_method_get("name", |_, this| Ok(this.name));
-        fields.add_field_method_get("r", |_, this| Ok(this.rgb.0 as f32 * (1.0 / 255.0)));
-        fields.add_field_method_get("g", |_, this| Ok(this.rgb.1 as f32 * (1.0 / 255.0)));
-        fields.add_field_method_get("b", |_, this| Ok(this.rgb.2 as f32 * (1.0 / 255.0)));
-        fields.add_field_method_get("Color", |_, this| Ok(Color3::from(*this)));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+        Member::get(&["Number"], |lua, args| {
+            let this = &args.receiver::<BrickColor>()?;
+            (this.number).results(lua)
+        }),
+        Member::get(&["number"], |lua, args| {
+            let this = &args.receiver::<BrickColor>()?;
+            (this.number).results(lua)
+        }),
+        Member::get(&["Name"], |lua, args| {
+            let this = &args.receiver::<BrickColor>()?;
+            (this.name).results(lua)
+        }),
+        Member::get(&["name"], |lua, args| {
+            let this = &args.receiver::<BrickColor>()?;
+            (this.name).results(lua)
+        }),
+        Member::get(&["r"], |lua, args| {
+            let this = &args.receiver::<BrickColor>()?;
+            (this.rgb.0 as f32 * (1.0 / 255.0)).results(lua)
+        }),
+        Member::get(&["g"], |lua, args| {
+            let this = &args.receiver::<BrickColor>()?;
+            (this.rgb.1 as f32 * (1.0 / 255.0)).results(lua)
+        }),
+        Member::get(&["b"], |lua, args| {
+            let this = &args.receiver::<BrickColor>()?;
+            (this.rgb.2 as f32 * (1.0 / 255.0)).results(lua)
+        }),
+        Member::get(&["Color"], |lua, args| {
+            let this = &args.receiver::<BrickColor>()?;
+            (Color3::from(*this)).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<BrickColor>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<BrickColor>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl Default for BrickColor {
@@ -192,11 +222,7 @@ type BrickColorDef = &'static (u16, &'static str, (u8, u8, u8));
 
 impl From<BrickColorDef> for BrickColor {
     fn from(value: BrickColorDef) -> Self {
-        Self {
-            number: value.0,
-            name: value.1,
-            rgb: value.2,
-        }
+        Self { number: value.0, name: value.1, rgb: value.2 }
     }
 }
 
@@ -211,18 +237,15 @@ const BRICK_COLOR_DEFAULT_VALUE: BrickColorDef = {
 };
 
 fn color_from_number(index: u16) -> BrickColor {
-    BRICK_COLOR_VALUES
-        .iter()
-        .find(|color| color.0 == index)
-        .unwrap_or(BRICK_COLOR_DEFAULT_VALUE)
-        .into()
+    BRICK_COLOR_VALUES.iter().find(|color| color.0 == index).unwrap_or(BRICK_COLOR_DEFAULT_VALUE).into()
 }
 
 fn color_from_name(name: impl AsRef<str>) -> BrickColor {
     let name = name.as_ref();
     BRICK_COLOR_VALUES
         .iter()
-        .filter(|color| color.1 == name).min_by_key(|color| !BRICK_COLOR_PALETTE.contains(&color.0)) // (of a name's two colours the palette's, else the first: Gold 333 not 127, Deep orange 1005 not 1017; Studio 0.751, studio_cframe_color_edges.luau)
+        .filter(|color| color.1 == name)
+        .min_by_key(|color| !BRICK_COLOR_PALETTE.contains(&color.0)) // (of a name's two colours the palette's, else the first: Gold 333 not 127, Deep orange 1005 not 1017; Studio 0.751, studio_cframe_color_edges.luau)
         .unwrap_or(BRICK_COLOR_DEFAULT_VALUE)
         .into()
 }
@@ -461,22 +484,21 @@ const BRICK_COLOR_VALUES: &[(u16, &str, (u8, u8, u8))] = &[
 ];
 
 const BRICK_COLOR_PALETTE: &[u16] = &[
-    141, 301, 107, 26, 1012, 303, 1011, 304, 28, 1018, 302, 305, 306, 307, 308, 1021, 309, 310,
-    1019, 135, 102, 23, 1010, 312, 313, 37, 1022, 1020, 1027, 311, 315, 1023, 1031, 316, 151, 317,
-    318, 319, 1024, 314, 1013, 1006, 321, 322, 104, 1008, 119, 323, 324, 325, 320, 11, 1026, 1016,
-    1032, 1015, 327, 1005, 1009, 29, 328, 1028, 208, 45, 329, 330, 331, 1004, 21, 332, 333, 24,
-    334, 226, 1029, 335, 336, 342, 343, 338, 1007, 339, 133, 106, 340, 341, 1001, 1, 9, 1025, 337,
-    344, 345, 1014, 105, 346, 347, 348, 349, 1030, 125, 101, 350, 192, 351, 352, 353, 354, 1002, 5,
-    18, 217, 355, 356, 153, 357, 358, 359, 360, 38, 361, 362, 199, 194, 363, 364, 365, 1003,
+    141, 301, 107, 26, 1012, 303, 1011, 304, 28, 1018, 302, 305, 306, 307, 308, 1021, 309, 310, 1019, 135, 102, 23,
+    1010, 312, 313, 37, 1022, 1020, 1027, 311, 315, 1023, 1031, 316, 151, 317, 318, 319, 1024, 314, 1013, 1006, 321,
+    322, 104, 1008, 119, 323, 324, 325, 320, 11, 1026, 1016, 1032, 1015, 327, 1005, 1009, 29, 328, 1028, 208, 45, 329,
+    330, 331, 1004, 21, 332, 333, 24, 334, 226, 1029, 335, 336, 342, 343, 338, 1007, 339, 133, 106, 340, 341, 1001, 1,
+    9, 1025, 337, 344, 345, 1014, 105, 346, 347, 348, 349, 1030, 125, 101, 350, 192, 351, 352, 353, 354, 1002, 5, 18,
+    217, 355, 356, 153, 357, 358, 359, 360, 38, 361, 362, 199, 194, 363, 364, 365, 1003,
 ];
 
-const BRICK_COLOR_CONSTRUCTORS: &[(&str, u16)] = &[
-    ("Yellow", 24),
-    ("White", 1),
-    ("Black", 26),
-    ("Green", 28),
-    ("Red", 21),
-    ("DarkGray", 199),
-    ("Blue", 23),
-    ("Gray", 194),
+const BRICK_COLOR_CONSTRUCTORS: &[(&std::ffi::CStr, u16)] = &[
+    (c"Yellow", 24),
+    (c"White", 1),
+    (c"Black", 26),
+    (c"Green", 28),
+    (c"Red", 21),
+    (c"DarkGray", 199),
+    (c"Blue", 23),
+    (c"Gray", 194),
 ];

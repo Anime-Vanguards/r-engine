@@ -11,7 +11,7 @@ fn an_engine_on_its_thread_answers_calls_in_order() {
     let thread = EngineThread::spawn("engine test", made).unwrap();
     let caller = std::thread::current().id();
     let first = thread.post(move |_, _| std::thread::current().id() != caller);
-    let second = thread.post(|lua, _| lua.load("return 40 + 2").eval::<i64>().unwrap());
+    let second = thread.post(|lua, _| lua.load("=Test", "return 40 + 2").and_then(|f| f.call_one(&[])).and_then(|v| v.read::<i64>()).unwrap());
     assert!(first.wait());
     assert_eq!(second.wait(), 42);
     let panicked = catch_unwind(AssertUnwindSafe(|| thread.call(|_, _| -> () { panic!("in a call") })));

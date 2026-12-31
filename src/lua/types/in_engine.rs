@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::dom::in_base::InstanceId;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::rc::Weak;

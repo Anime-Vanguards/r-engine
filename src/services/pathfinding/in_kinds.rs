@@ -2,7 +2,7 @@
 
 use super::*;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// A thread waiting for its path
 pub struct Request {

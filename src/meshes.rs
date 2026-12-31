@@ -54,7 +54,7 @@ use std::{
 use std::{path::Path, sync::{Mutex, OnceLock}};
 
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types::{self as dom, Variant};
 use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 
@@ -1248,12 +1248,12 @@ fn vector_value(lua: &Lua, engine: &Engine, v: Vec3) -> LuaResult<LuaValue> {
 }
 
 fn ids_value(lua: &Lua, ids: impl Iterator<Item = f64>) -> LuaResult<LuaValue> {
-    Ok(LuaValue::Table(lua.create_sequence_from(ids)?))
+    Ok(LuaValue::Table(lua.sequence(ids)?))
 }
 
 /// The array part of `table`, 1 to `#table` (a hole is nil).
 fn sequence(table: &LuaTable) -> Vec<LuaValue> {
-    (1..=table.raw_len()).map(|index| table.raw_get::<LuaValue>(index).unwrap_or(LuaValue::Nil)).collect()
+    (1..=table.raw_len().unwrap_or(0)).map(|index| table.raw_lookup(index).unwrap_or(LuaValue::Nil)).collect()
 }
 
 /// The vertex a BatchAdd face names (measured: the client's errors for an id of another kind, a number that is no id,
@@ -1262,7 +1262,6 @@ fn sequence(table: &LuaTable) -> Vec<LuaValue> {
 pub fn face_vertex(m: &Mesh, value: &LuaValue) -> Result<u32, Flow> {
     let id = match value {
         LuaValue::Number(n) => id_of_number(*n),
-        LuaValue::Integer(n) => i64::from(*n),
         _ => 0,
     };
     if parts(id).0 != VERTEX {
@@ -1274,7 +1273,7 @@ pub fn face_vertex(m: &Mesh, value: &LuaValue) -> Result<u32, Flow> {
 /// A table's array part as numbers (other values dropped).
 fn numbers_of(value: &LuaValue) -> Vec<f64> {
     match value {
-        LuaValue::Table(table) => table.sequence_values::<f64>().filter_map(Result::ok).collect(),
+        LuaValue::Table(table) => table.sequence::<f64>().filter_map(Result::ok).collect(),
         _ => Vec::new(),
     }
 }
@@ -1332,9 +1331,8 @@ fn check_kind(id: i64, kind: u64) -> Result<(), Flow> {
 #[doc(hidden)]
 pub fn element_id(lua: &Lua, value: &LuaValue, method: &str, name: &str, index: usize) -> Result<i64, Flow> {
     let number = match value {
-        LuaValue::Integer(n) => return Ok(i64::from(*n)),
         LuaValue::Number(n) => Some(*n),
-        LuaValue::String(_) => lua.coerce_number(value.clone()).ok().flatten(),
+        LuaValue::String(_) => lua.coerce_number(value).ok().flatten(),
         _ => None,
     };
     number.map(id_of_number).ok_or_else(|| err(format!("{method}: {name} at index {index} is not a number")))
@@ -1424,7 +1422,7 @@ fn new_mesh_id(engine: &Engine, mesh: Mesh, fixed_size: Option<bool>) -> Result<
 /// never fixed-size (measured: `{ FixedSize = true }` reads false and takes vertices).
 fn fixed_option(value: &LuaValue) -> bool {
     match value {
-        LuaValue::Table(table) => table.get::<Option<bool>>("FixedSize").ok().flatten().unwrap_or(true),
+        LuaValue::Table(table) => table.read::<Option<bool>>("FixedSize").ok().flatten().unwrap_or(true),
         _ => true,
     }
 }
@@ -1566,7 +1564,7 @@ pub fn reader(_: &Engine, _: &str, _: bool) -> Option<crate::members::fetches::R
 // error messages, delays and blank fallback in each AssetService method.
 fn read_mesh(engine: &Engine, uri: &str, request: &LuaValue) -> Result<Arc<Mesh>, String> {
     if let LuaValue::UserData(data) = request
-        && let Ok(reader) = data.borrow::<crate::members::fetches::Receipt>()
+        && let Ok(reader) = data.view::<crate::members::fetches::Receipt>()
         && let Some(Err(message)) = reader.result()
     {
         crate::members::files::note_unchecked("a mesh failed to load");
@@ -1720,7 +1718,7 @@ fn check_triangle_hull(engine: &Engine, mesh: &Mesh, options: &LuaValue) -> Resu
     let mut triangles = mesh.collision_triangles();
     if let Some([a, b, c]) = triangles.next() && triangles.next().is_none()
         && (a.max(b).max(c) - a.min(b).min(c)).min_element() > 0.0
-        && let LuaValue::Table(options) = options && let Ok(value) = options.get::<LuaValue>("CollisionFidelity")
+        && let LuaValue::Table(options) = options && let Ok(value) = options.lookup("CollisionFidelity")
         && let Value::EnumItem(item) = convert::from_lua(&value) && engine.reflection.enum_item_info(item).name.as_ref() == "Hull" {
         return Err(err("Async physics data generation task failed."));
     }
@@ -1737,7 +1735,7 @@ fn set_fidelities(state: &mut State, reflection: &crate::members::Reflection, ho
     ] {
         let Some(name) = name else { continue };
         let given = match options {
-            LuaValue::Table(table) => table.get::<LuaValue>(key).map_or(Value::Nil, |value| convert::from_lua(&value)),
+            LuaValue::Table(table) => table.lookup(key).map_or(Value::Nil, |value| convert::from_lua(&value)),
             _ => Value::Nil,
         };
         let value = match given {
@@ -1862,7 +1860,7 @@ fn pair_corner(m: &Mesh, method: &str, index: usize, v: i64, f: i64) -> Result<(
 /// Whether the running C function was called by its name (read as a value, `Mesh.AddFace(Mesh, ...)`) rather than through
 /// `__namecall` (`Mesh:AddFace(...)`): a Luau-style argument error names the function only then (lua/services/query.rs).
 fn called_by_name(lua: &Lua, method: &str) -> bool {
-    let frame = |level: usize| lua.inspect_stack(level, |debug| (debug.names().name.map(|name| name.into_owned()), debug.source().what == "C"));
+    let frame = |level: usize| lua.frame_name(level);
     match frame(0) {
         Some((Some(name), _)) if name == method => true,
         Some((Some(name), _)) if name == "__namecall" => false,
@@ -1884,7 +1882,6 @@ fn own_count(args: &Args, count: usize, text: &'static str) -> Result<(), Flow> 
 /// 0.747 client: a numeric string is refused too).
 fn luau_int64(lua: &Lua, engine: &Engine, args: &Args, at: usize, method: &str) -> Result<i64, Flow> {
     match args.get(at) {
-        LuaValue::Integer(n) => Ok(i64::from(*n)),
         LuaValue::Number(n) => Ok(id_of_number(n.round())),
         other => {
             let to = if called_by_name(lua, method) { format!(" to '{method}'") } else { String::new() };
@@ -1913,7 +1910,7 @@ fn datatype_arg<T>(engine: &Engine, args: &Args, at: usize, name: &str, of: fn(&
     let value = args.get(at);
     let read = match value {
         LuaValue::Nil => return Err(err(format!("Argument {at} missing or nil"))),
-        LuaValue::String(text) => of_text(&text.as_bytes()),
+        LuaValue::String(text) => of_text(&text.bytes().expect("live string")),
         value => of(value),
     };
     read.ok_or_else(|| err(format!("Unable to cast {} to {name}", arguments::cast_name(engine, value))))
@@ -1934,9 +1931,8 @@ fn array_arg(engine: &Engine, args: &Args, at: usize) -> Result<Vec<LuaValue>, F
 /// id").
 fn loose_id(lua: &Lua, value: &LuaValue) -> i64 {
     match value {
-        LuaValue::Integer(n) => i64::from(*n),
         LuaValue::Number(n) => id_of_number(*n),
-        LuaValue::String(_) => lua.coerce_number(value.clone()).ok().flatten().map_or(0, id_of_number),
+        LuaValue::String(_) => lua.coerce_number(value).ok().flatten().map_or(0, id_of_number),
         _ => 0,
     }
 }
@@ -2120,7 +2116,6 @@ fn facs_pose(m: &Mesh, ids: &[LuaValue], frames: &[LuaValue]) -> Result<Vec<(u32
     let mut pose: Vec<(u32, [f32; 12])> = Vec::with_capacity(ids.len());
     for (id, frame) in ids.iter().zip(frames) {
         let id = match id {
-            LuaValue::Integer(n) => i64::from(*n),
             LuaValue::Number(n) => id_of_number(n.round()),
             _ => return Err(err("Variant cast failed")),
         };
@@ -2177,8 +2172,8 @@ fn pose_values(lua: &Lua, engine: &Engine, m: &Mesh, pose: Option<&Vec<(u32, [f3
     let ids = lua.create_table()?;
     let frames = lua.create_table()?;
     for (index, (slot, frame)) in pose.into_iter().flatten().enumerate() {
-        ids.raw_set(index + 1, m.bones.id(BONE, *slot))?;
-        frames.raw_set(index + 1, convert::to_lua(lua, engine, &cframe_value(frame))?)?;
+        ids.raw_put(index + 1, m.bones.id(BONE, *slot))?;
+        frames.raw_put(index + 1, convert::to_lua(lua, engine, &cframe_value(frame))?)?;
     }
     Ok(LuaMultiValue::from_iter([LuaValue::Table(ids), LuaValue::Table(frames)]))
 }
@@ -2272,7 +2267,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("AssetService", "CreateEditableMeshAsync", method(|lua, engine, _, args| {
         match args.get(2) {
             LuaValue::Nil => {}
-            LuaValue::Table(options) if options.raw_len() == 0 => {}
+            LuaValue::Table(options) if options.raw_len().unwrap_or(0) == 0 => {}
             other => return Err(err(format!("Unable to cast {} to Dictionary", arguments::cast_name(engine, other)))),
         }
         let fixed_size = fixed_option(args.get(2));
@@ -2294,7 +2289,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         // (an asset's mesh waits for its load: a thread that cannot yield raises before anything is made, by the rule
         // measured for the engine's other yielding calls, lua/mod.rs NOT_YIELDABLE; a client in a place that is not published
         // raises UnpublishedPlaceNotInStudio here instead, which r-engine, a published game's engine, does not)
-        crate::members::lua::refuse_unyieldable(&lua.current_thread(), crate::members::lua::NOT_YIELDABLE)?;
+        crate::members::lua::refuse_unyieldable(&lua.current_thread()?, crate::members::lua::NOT_YIELDABLE)?;
         // (measured in Studio 0.747's client, 2026-11-24: an id of no protocol it knows raises; another it cannot load
         // was refused there for the place, so it is not known what that raises)
         if engine.options.local_file(&uri).is_none() && crate::members::content_id::unknown_protocol(&uri) {
@@ -2311,7 +2306,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         };
         let wait = if first { crate::members::cost::MESH_FETCH } else { mesh.positions.count() as f64 * crate::members::cost::MESH_DECODE_VERTEX };
         let value = new_mesh_id(engine, mesh, Some(fixed_size))?.map_or(Value::Nil, Value::Instance);
-        engine.state.borrow_mut().sched.schedule_call(crate::members::scheduler::TimerKind::Delay, wait, lua.current_thread(), vec![value]);
+        engine.state.borrow_mut().sched.schedule_call(crate::members::scheduler::TimerKind::Delay, wait, lua.current_thread()?, vec![value]);
         Err(Flow::Yield)
     }));
     add("AssetService", "CreateMeshPartAsync", method(|lua, engine, _, args| {
@@ -2486,15 +2481,15 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("AddBone", method(|lua, engine, id, args| {
         let params = match args.get(1) {
             LuaValue::Nil => return Err(err("Argument 1 missing or nil")),
-            LuaValue::Table(params) if params.raw_len() == 0 => params.clone(),
+            LuaValue::Table(params) if params.raw_len().unwrap_or(0) == 0 => params.clone(),
             other => return Err(err(format!("Unable to cast {} to Dictionary", arguments::cast_name(engine, other)))),
         };
         refuse_fixed(engine, id)?;
-        let field = |name: &str| params.raw_get::<LuaValue>(name).unwrap_or(LuaValue::Nil);
+        let field = |name: &str| params.raw_lookup(name).unwrap_or(LuaValue::Nil);
         let missing = |name: &str| err(format!("Missing bone {name} value"));
         let name = match field("Name") {
             LuaValue::Nil => return Err(missing("Name")),
-            LuaValue::String(text) => text.as_bytes().to_vec(),
+            LuaValue::String(text) => text.bytes().expect("live string").to_vec(),
             _ => return Err(err("Variant cast failed")),
         };
         let cframe = match field("CFrame") {
@@ -2506,8 +2501,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             LuaValue::Boolean(value) => value,
             _ => return Err(err("Variant cast failed")),
         };
-        for pair in params.pairs::<LuaValue, LuaValue>() {
-            let (key, _) = pair?;
+        for pair in params.pairs()? {
+            let (key, _) = pair;
             let text = match &key {
                 LuaValue::String(text) => text.to_string_lossy(),
                 other => String::from_utf8_lossy(&convert::cast_text(lua, engine, other)?).into_owned(),
@@ -2519,7 +2514,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let parent = match field("ParentId") {
             LuaValue::Nil => 0,
             LuaValue::Number(n) => id_of_number(n),
-            LuaValue::Integer(n) => convert::integer_i64(n),
             _ => return Err(err("Variant cast failed")),
         };
         with_mesh(engine, id, true, |m| {
@@ -2736,7 +2730,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // SetBoneName(bone, name): the name read as a client reads a string parameter (lua/arguments.rs: nil "Argument 2 missing
     // or nil", a number or another value as its text), then as bone_name takes it (a bone keeps its own name)
     add("SetBoneName", method(|_, engine, id, args| {
-        let name = args.string(2).map(|s| s.as_bytes().to_vec()).ok_or_else(|| err("Argument 2 missing or nil"))?;
+        let name = args.string(2).map(|s| s.bytes().expect("live string").to_vec()).ok_or_else(|| err("Argument 2 missing or nil"))?;
         let b = id_arg(engine, args, 1, BONE)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.bones.at(BONE, b)?;
@@ -2867,7 +2861,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
         let ids = ids_of(args.get(1));
         let items: Vec<LuaValue> = match args.get(2) {
-            LuaValue::Table(items) => items.sequence_values::<LuaValue>().filter_map(Result::ok).collect(),
+            LuaValue::Table(items) => items.sequence::<LuaValue>().filter_map(Result::ok).collect(),
             LuaValue::Nil if ids.first().is_some_and(|&id| parts(id).0 == NORMAL) => vec![LuaValue::Nil; ids.len()],
             _ => return Err(err("BatchSetValues: table of values expected")),
         };
@@ -2907,7 +2901,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                             match (color_of(item), item) {
                                 (Some(c), _) => slot.0 = c,
                                 (None, LuaValue::Number(n)) => slot.1 = alpha(*n),
-                                (None, LuaValue::Integer(n)) => slot.1 = alpha(*n as f64),
                                 _ => {}
                             }
                         }
@@ -2934,7 +2927,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             for (index, &id) in ids.iter().enumerate() {
                 let opacity = m.colors.find(COLOR, id).and_then(|i| m.colors.get(i)).map(|&(_, a)| f64::from(a));
                 if let (Some(alphas), Some(opacity)) = (&alphas, opacity) {
-                    alphas.raw_set(index + 1, opacity)?;
+                    alphas.raw_put(index + 1, opacity)?;
                 }
                 let value = match parts(id).0 {
                     VERTEX => m.positions.find(VERTEX, id).and_then(|i| m.positions.get(i)).map(|p| Value::Vector3(dom::Vector3::new(p.x, p.y, p.z))),
@@ -2944,7 +2937,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     _ => None,
                 };
                 let value = value.ok_or_else(|| err("BatchGetValues: invalid id"))?;
-                out.raw_set(index + 1, convert::to_lua(lua, engine, &value)?)?;
+                out.raw_put(index + 1, convert::to_lua(lua, engine, &value)?)?;
             }
             Ok(())
         })?;
@@ -3031,7 +3024,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                         // (as a number reads it: anything else is 0, unmeasured beyond a string being taken)
                         let opacity = match opacity {
                             LuaValue::Number(n) => *n,
-                            LuaValue::Integer(n) => *n as f64,
                             LuaValue::String(text) => text.to_str().ok().and_then(|text| text.trim().parse::<f64>().ok()).unwrap_or(0.0),
                             _ => 0.0,
                         };
@@ -3114,7 +3106,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 let f = element_id(lua, item, METHOD, "id", index + 1)?;
                 check_kind(f, FACE)?;
                 let face = *m.faces.get(m.faces.at(FACE, f)?).expect("live");
-                out.raw_set(index + 1, ids_value(lua, (0..face.len()).map(|corner| corner_id(m, &face, corner, which as u64 + 1)))?)?;
+                out.raw_put(index + 1, ids_value(lua, (0..face.len()).map(|corner| corner_id(m, &face, corner, which as u64 + 1)))?)?;
             }
             Ok(())
         })?;
@@ -3224,7 +3216,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let out = lua.create_table_with_capacity(vertices.len(), 0)?;
             for (index, v) in vertices.iter().enumerate() {
                 let ids = corners[v].iter().map(|&(f, corner)| vertex_corner_id(m, f, corner, which as u64 + 1));
-                out.raw_set(index + 1, ids_value(lua, ids)?)?;
+                out.raw_put(index + 1, ids_value(lua, ids)?)?;
             }
             Ok(out)
         })?;
@@ -3335,11 +3327,11 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let LuaValue::Table(vertices) = args.get(1) else { return Err(err(format!("{METHOD}: vertexIds must be an array"))) };
         let vertices = sequence(vertices);
         let faces = match args.get(2) {
-            LuaValue::Table(faces) if faces.raw_len() == vertices.len() => sequence(faces),
+            LuaValue::Table(faces) if faces.raw_len().unwrap_or(0) == vertices.len() => sequence(faces),
             _ => return Err(err(format!("{METHOD}: faceIds must be an array the same size as vertexIds"))),
         };
         let attributes = match args.get(3) {
-            LuaValue::Table(ids) if ids.raw_len() == vertices.len() => sequence(ids),
+            LuaValue::Table(ids) if ids.raw_len().unwrap_or(0) == vertices.len() => sequence(ids),
             _ => return Err(err(format!("{METHOD}: attributeIds must be an array the same size as vertexIds"))),
         };
         let Some(first) = attributes.first() else { return Ok(none()) };
@@ -3555,7 +3547,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         engine.state.borrow().sched.charge(map.1 as f64 * crate::members::cost::REMOVE_UNUSED_VERTEX);
         let out = lua.create_table()?;
         for (from, to) in map.0 {
-            out.raw_set(format!("{}", from as i64), to)?;
+            out.raw_put(format!("{}", from as i64), to)?;
         }
         Ok(values([LuaValue::Table(out)]))
     }));
@@ -3658,7 +3650,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let out = lua.create_table()?;
         for (index, action) in actions.into_iter().enumerate() {
             if let Some(item) = facs_item(engine, action) {
-                out.raw_set(index + 1, convert::to_lua(lua, engine, &item)?)?;
+                out.raw_put(index + 1, convert::to_lua(lua, engine, &item)?)?;
             }
         }
         Ok(values([LuaValue::Table(out)]))
@@ -3686,10 +3678,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let list = lua.create_table()?;
             for (at, action) in actions.into_iter().enumerate() {
                 if let Some(item) = facs_item(engine, action) {
-                    list.raw_set(at + 1, convert::to_lua(lua, engine, &item)?)?;
+                    list.raw_put(at + 1, convert::to_lua(lua, engine, &item)?)?;
                 }
             }
-            out.raw_set(index + 1, list)?;
+            out.raw_put(index + 1, list)?;
         }
         Ok(values([LuaValue::Table(out)]))
     }));

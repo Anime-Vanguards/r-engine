@@ -246,11 +246,6 @@ impl Names<'_> {
         self.function(id).is_some_and(vm::Function::exempt)
     }
 
-    /// A helper chunk of the binding (mlua's "=__mlua..."): its work is the calling line's, so tables leave it out
-    fn binding(&self, id: i32) -> bool {
-        self.function(id).is_some_and(|f| f.binding || module_name(&f.source).starts_with("__mlua"))
-    }
-
     /// A Luau function of the harness's own code ([`harness_module`])
     fn harness(&self, id: i32) -> bool {
         self.function(id).is_some_and(|f| !f.exempt() && harness_module(module_name(&f.source)))
@@ -479,13 +474,13 @@ fn tree_model(vm: &vm::Results, engine_exclusive: &FxHashMap<i32, f64>) -> Model
         };
     }
     // the harness's side: a node's own Luau function's module, else its parent's (a parent comes before its children).
-    // The engine's own Luau and mlua's (`__mlua_index`, which runs when a script indexes userdata) work for their caller.
+    // Engine Luau books work to its caller.
     let mut harness_side = vec![false; nodes.len()];
     for (index, node) in nodes.iter().enumerate() {
         let own = (node.function >= 0)
             .then(|| vm.functions.get(node.function as usize))
             .flatten()
-            .filter(|f| !f.exempt() && !f.binding && !module_name(&f.source).starts_with("__mlua"));
+            .filter(|f| !f.exempt());
         harness_side[index] = match own {
             Some(function) => harness_module(module_name(&function.source)),
             None => node.parent >= 0 && harness_side[node.parent as usize],
@@ -3161,7 +3156,7 @@ fn write_work_section<'a>(
     let side_rows = |harness: bool| -> Vec<(i32, f64, f64, u64, u64)> {
         let mut rows: FxHashMap<i32, (f64, f64, u64, u64)> = FxHashMap::default();
         for (&(id, phase, side), &(work, calls, insns)) in &model.phase_self {
-            if side == harness && scope.contains(&phase) && !names.engine(id) && !names.binding(id) {
+            if side == harness && scope.contains(&phase) && !names.engine(id) {
                 let row = rows.entry(id).or_default();
                 row.0 += work;
                 row.2 += calls;
@@ -3239,7 +3234,7 @@ fn write_work_section<'a>(
     let _ = writeln!(summary, "\ntop lines by self work: the game's code, {scope_label}");
     let _ = writeln!(summary, "{:>9} {:>8} {:>11} {:>12}  line  (opcodes)", "self ms", "cold ms", "total ms", "insns");
     let is_game_line = |line: &&ScopedLine| {
-        line.phase.self_work() >= 5e-7 && !names.engine(line.function) && !names.harness(line.function) && !names.binding(line.function)
+        line.phase.self_work() >= 5e-7 && !names.engine(line.function) && !names.harness(line.function)
     };
     for ScopedLine { function, line, figures, phase } in scoped_lines.iter().filter(is_game_line).take(top) {
         let ops: Vec<String> = {

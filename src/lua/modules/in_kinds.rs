@@ -1,8 +1,8 @@
 //! What the crate `kinds` has of `lua::modules`, which itself is in `script`
 
 use super::*;
-use mlua::chunk::Compiler;
-use mlua::prelude::*;
+use crate::luau::Compiler;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use std::rc::Rc;
 
@@ -117,15 +117,14 @@ pub struct ModuleRecords {
     #[doc(hidden)]
     pub script_jit: bool,
     /// Set once `globals::start` has finished loading engine boot chunks and restored the VM's post-boot JIT mode
-    #[cfg_attr(not(feature = "jit"), allow(dead_code))]
+    #[cfg_attr(not(all(feature = "jit", not(target_arch = "wasm32"))), allow(dead_code))]
     #[doc(hidden)]
     pub boot_finished: bool,
     /// The VM's main `lua_State*`, kept by `globals::start` with the VM it belongs to, so the code generator's switches
-    /// ([`set_tiered_load`], [`set_work_clocked`]) are set without `Lua::exec_raw`, whose closure and protected call
-    /// would move the collector's and the C calls' work counts at every module load ([`raw_state`])
-    #[cfg(feature = "jit")]
+    /// ([`set_tiered_load`], [`set_work_clocked`]) are set directly on every module load ([`raw_state`])
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     #[doc(hidden)]
-    pub raw_state: Option<(*mut mlua::ffi::lua_State, mlua::WeakLua)>,
+    pub raw_state: Option<(*mut crate::luau::ffi::lua_State, crate::luau::WeakLua)>,
     /// Whether stored bytecode loads lazily ([`set_lazy_chunks`]); None: as the VM's mode decides ([`lazy_chunks`])
     #[doc(hidden)]
     pub lazy: Option<bool>,
@@ -369,7 +368,7 @@ pub fn load_file(path: &str, lua_source: bool, compile_bytecode: bool, compile_n
         crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
     } else if compile_now && let Ok(compiled) = compiler().compile(&source) {
         crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
-        let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_boxed_slice());
+        let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_bytes().into_boxed_slice());
         if let Some(disk) = disk {
             disk.put(key, arc.clone());
         }
@@ -479,10 +478,15 @@ pub fn compiler() -> Compiler {
     // values as r-engine's typeof does, raw.rs typeof_function; measured in tools/cost-parity's env rows. The compiler leaves the
     // typeof of a constant vector to the VM, which names it Vector3, rather than folding it to "vector": Luau has done so
     // since LuauCompileTypeofFold's behaviour became its only one)
-    FIELD_GLOBALS.iter().fold(
-        Compiler::new().set_optimization_level(2).set_vector_ctor("Vector3.new").set_vector_type("Vector3").add_mutable_global(super::super::float_mode::COMPILE_FLUSH),
-        |compiler, name| compiler.add_mutable_global(*name),
-    )
+    Compiler {
+        optimization: 2,
+        vector_library: Some(c"Vector3".to_owned()),
+        vector_ctor: Some(c"new".to_owned()),
+        vector_type: Some(c"Vector3".to_owned()),
+        mutable_globals: FIELD_GLOBALS.iter().map(|name| std::ffi::CString::new(*name).unwrap()).collect(),
+        flush_floats: true,
+        ..Compiler::default()
+    }
 }
 
 /// The globals whose fields a script reads each time its code runs: the global is resolved when the script loads, as other
@@ -499,20 +503,10 @@ pub const FIELD_GLOBALS: &[&str] = &["@fields:game", "@fields:Game", "@fields:wo
 /// sandboxes can keep `safeenv` (fastcalls, inline `pairs`/`ipairs`, native codegen without deopts)
 /// while still reading live overrides for `require`, `script`, timers, `_G`, and `shared`.
 pub fn loadmodule_compiler() -> Compiler {
-    compiler()
-        .add_mutable_global("require")
-        .add_mutable_global("script")
-        .add_mutable_global("delay")
-        .add_mutable_global("tick")
-        .add_mutable_global("time")
-        .add_mutable_global("DateTime")
-        .add_mutable_global("os")
-        .add_mutable_global("task")
-        .add_mutable_global("_G")
-        .add_mutable_global("shared")
-        .add_mutable_global("print")
-        .add_mutable_global("warn")
-        .add_mutable_global("math")
+    let mut profile = compiler();
+    let overrides = ["require", "script", "delay", "tick", "time", "DateTime", "os", "task", "_G", "shared", "print", "warn", "math"];
+    profile.mutable_globals.extend(overrides.map(|name| std::ffi::CString::new(name).unwrap()));
+    profile
 }
 
 /// Explicit descriptor of [`engine_compiler`]'s options, hashed into both the pack ABI and kind-5 keys.
@@ -521,7 +515,7 @@ pub const ENGINE_COMPILER_OPTIONS_DESCRIPTOR: &str = "engine:opt=2;disabled=type
 
 /// The engine's own Luau (the prelude, services, vector3.luau), whose `Vector3` is Lune's.
 pub fn engine_compiler() -> Compiler {
-    Compiler::new().set_optimization_level(2).set_disabled_builtins(["typeof"]).add_mutable_global(super::super::float_mode::COMPILE_FLUSH)
+    Compiler { optimization: 2, disabled_builtins: vec![c"typeof".to_owned()], flush_floats: true, ..Compiler::default() }
 }
 
 /// What the engine's compiler makes of a probe, hashed together with the pinned Luau compiler/patch
@@ -544,7 +538,7 @@ pub fn engine_compiler_digest() -> &'static [u8; 32] {
         material.extend_from_slice(super::super::float_mode::COMPILE_FLUSH.as_bytes());
         material.push(u8::from(super::super::float_mode::supported()));
         match engine_compiler().compile(probe.as_bytes()) {
-            Ok(bytecode) => material.extend_from_slice(&bytecode),
+            Ok(bytecode) => material.extend_from_slice(bytecode.as_bytes()),
             Err(error) => material.extend_from_slice(error.to_string().as_bytes()),
         }
         store::sha256(&material)

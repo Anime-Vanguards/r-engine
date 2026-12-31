@@ -1,7 +1,7 @@
 //! What the crate `engine` has of `lua::shared_table`, which itself is in `lualib`
 
 use crate::{Engine, cost};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// Runs `work`, a call of the engine's own into the VM (a TweenInfo's copy locking its metatable through a C call, a prelude
 /// proxy's copy calling into the prelude), taking back what the VM's counters priced of it as the script's work (cost.rs

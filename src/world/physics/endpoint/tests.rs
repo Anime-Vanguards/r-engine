@@ -25,7 +25,7 @@ fn retained_visual_endpoints_share_fixed_inertia_and_follow_their_carrier() {
     }
 
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     let samples = Rc::new(RefCell::new(Vec::new()));
     rows::register(&engine, Observer(samples.clone()));

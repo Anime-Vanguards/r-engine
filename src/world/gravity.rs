@@ -67,7 +67,7 @@ pub(super) use compound::CompoundMass;
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use rustc_hash::FxHashMap;

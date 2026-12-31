@@ -297,7 +297,7 @@ pub mod lua {
         pub(crate) use r_engine_vm::value::Value;
         pub(crate) use crate::in_engine::Engine;
         pub(crate) use crate::in_engine::State;
-        pub(crate) use r_engine_luacore::lua::raw::in_luacore::BridgeSlot;
+
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::EMPTY_MEMBER;
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::ENTRY_VALUE;
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::Member;

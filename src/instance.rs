@@ -117,7 +117,7 @@ impl Engine {
     ///
     /// # Safety
     /// `state` must be a live thread of the running VM.
-    pub unsafe fn capabilities_of(&self, state: *mut mlua::ffi::lua_State) -> u64 {
+    pub unsafe fn capabilities_of(&self, state: *mut crate::luau::ffi::lua_State) -> u64 {
         // SAFETY: the caller's
         match self.harness_capabilities() {
             Some(held) if unsafe { crate::scripts::harness_identity(state) } => held,
@@ -127,12 +127,12 @@ impl Engine {
 
     /// Whether the code running on `lua`'s thread holds the Plugin capability: a plugin's or the command bar's (an edit run's code,
     /// the harness's at `--identity 4` or `5`), which `settings()` and the settings services answer (services/settings.rs)
-    pub fn plugin_code(&self, lua: &mlua::Lua) -> bool {
+    pub fn plugin_code(&self, lua: &crate::luau::Lua) -> bool {
         self.capabilities(lua) & 1 != 0
     }
 
     /// [`Engine::capabilities_of`] the running thread of `lua`
-    pub fn capabilities(&self, lua: &mlua::Lua) -> u64 {
+    pub fn capabilities(&self, lua: &crate::luau::Lua) -> u64 {
         // SAFETY: the running thread of `lua`
         if self.harness_capabilities().is_some() { unsafe { self.capabilities_of(lua.state()) } } else { self.script_capabilities() }
     }
@@ -140,7 +140,7 @@ impl Engine {
     /// `name` of `class` as the harness's own code at `--identity 4` or `5` sees it where a game script's view
     /// ([`Engine::resolve_member`]) refuses it for a capability (a read or a write): resolved anew for the harness identity's
     /// capabilities (not kept); None for any other code, or where that identity lacks the capability too
-    pub fn harness_member(&self, lua: &mlua::Lua, class: ClassId, name: NameId) -> Option<Member> {
+    pub fn harness_member(&self, lua: &crate::luau::Lua, class: ClassId, name: NameId) -> Option<Member> {
         let held = self.harness_capabilities()?;
         // SAFETY: the running thread of `lua`
         if !unsafe { crate::scripts::harness_identity(lua.state()) } {
@@ -194,7 +194,7 @@ impl Engine {
     pub fn clear_member_cache(&self) {
         self.member_cache.borrow_mut().clear();
         // and the raw Instance API's dispatch entries built on it (lua/raw.rs)
-        if let Some(api) = self.lua.try_borrow().ok().and_then(|refs| refs.raw.clone()) {
+        if let Some(api) = self.lua.try_borrow().ok().and_then(|refs| refs.raw.as_ref()?.upgrade()) {
             api.clear_members();
         }
     }

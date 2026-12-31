@@ -1,6 +1,6 @@
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::RangesInMotion as _;
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 
 use super::{COPY_BYTES, COPY_VALUES, Key, Sent, Tally, capture, copy_price, push_sent_on_stack, rebuild_in, too_large};
 use crate::{Engine, Options};
@@ -26,7 +26,7 @@ fn a_copy_stops_one_past_rees_guard() {
 #[test]
 fn an_array_of_numbers_arrives_and_costs_as_its_entries() {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     // (each case, and whether it is copied as numbers)
     let cases = [
@@ -41,16 +41,14 @@ fn an_array_of_numbers_arrives_and_costs_as_its_entries() {
         ("{ a = 1 }", false),
     ];
     for (source, numbers) in cases {
-        let value: LuaValue = lua.load(format!("return {source}")).eval().expect(source);
+        let value: LuaValue = lua.load("=Test", &format!("return {source}")).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect(source);
         let sent = capture(&lua, &engine, &value, 1, &mut Tally::default()).unwrap_or_else(|_| panic!("{source} is refused"));
         assert_eq!(matches!(sent, Sent::Numbers(_)), numbers, "{source}");
-        let same: LuaFunction = lua
-            .load("return function(A, B) if A == B then return false end for K, V in A do if B[K] ~= V and V == V then return false end end for K, V in B do if A[K] == nil then return false end end return true end")
-            .eval()
+        let same: LuaFunction = lua.load("=Test", "return function(A, B) if A == B then return false end for K, V in A do if B[K] ~= V and V == V then return false end end for K, V in B do if A[K] == nil then return false end end return true end").and_then(|f| f.call_one(&[])).and_then(|v| v.read())
             .expect("same");
         for (way, crossed) in [("rebuilt", false), ("in another VM", true)] {
             let back = rebuild_in(&lua, &engine, &sent, crossed).expect(source);
-            assert!(same.call::<bool>((&value, back)).expect("compared"), "{source} {way}");
+            assert!(same.call_one(&[(&value).into(), back]).and_then(|v| v.read::<bool>()).expect("compared"), "{source} {way}");
         }
         let entries = match &sent {
             Sent::Numbers(numbers) => Sent::Table(numbers.iter().enumerate().map(|(at, &number)| (Key::Index(at as i64 + 1), Sent::Value(LuaValue::Number(number)))).collect()),
@@ -64,66 +62,56 @@ fn an_array_of_numbers_arrives_and_costs_as_its_entries() {
     }
 }
 
-/// `globals::ReuseBridge` shares ownership of the bridge table's `LuaRegistryKey` via `Rc<BridgeSlot>`,
-/// so dropping `raw::Api` while the VM lives cannot free or recycle the registry slot.
+/// Recycled threads own their handles independently of the raw Instance API.
 #[test]
-fn reuse_bridge_survives_dropping_raw_api() {
+fn thread_reuse_survives_detaching_raw_api() {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
-    let f1: LuaFunction = lua.load("return function(x) return x + 1 end").eval().expect("f1");
-    let f2: LuaFunction = lua.load("return function(x) return x * 10 end").eval().expect("f2");
-    let thread = lua.create_thread(f1).expect("thread");
-    assert_eq!(thread.resume::<i64>(2).expect("first run"), 3);
-    assert_eq!(thread.status(), LuaThreadStatus::Finished);
+    let f1: LuaFunction = lua.load("=Test", "return function(x) return x + 1 end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect("f1");
+    let f2: LuaFunction = lua.load("=Test", "return function(x) return x * 10 end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect("f2");
+    let thread = lua.create_thread(&f1).expect("thread");
+    let crate::luau::Resume::Returned(values) = thread.resume(&[2.into()]).expect("first run") else { panic!("expected return") };
+    assert_eq!(values[0].read::<i64>().unwrap(), 3);
+    assert!(matches!(thread.status(), Ok(crate::luau::ffi::LUA_COFIN)));
 
-    // Drop `raw::Api` while the VM stays alive, then churn registry slots so any unreffed slot would be recycled.
+    // Detach the engine's lookup while the VM stays alive, then churn registry slots so any unreffed slot would be recycled.
     engine.lua.borrow_mut().raw = None;
-    let _decoys: Vec<LuaRegistryKey> = (0..64).map(|n| lua.create_registry_value(n).expect("decoy")).collect();
+    let _decoys: Vec<LuaRegistryKey> = (0..64).map(|n| lua.registry_ref(&LuaValue::Number(n as f64)).expect("decoy")).collect();
 
     assert!(crate::lua::globals::reuse_thread(&lua, &thread, &f2));
-    assert_eq!(thread.resume::<i64>(4).expect("reused run"), 40);
+    let crate::luau::Resume::Returned(values) = thread.resume(&[4.into()]).expect("reused run") else { panic!("expected return") };
+    assert_eq!(values[0].read::<i64>().unwrap(), 40);
 }
 
-/// Dropping `raw::Api` while its VM stays open, as the tests here do, takes the Instance destructor with it (raw.rs `impl
-/// Drop for Api`): the VM frees its Instances (game, workspace) at its close, and their destructor wrote into the freed Api.
+/// Removing the engine's lookup must leave both the destructor and the API alive through VM close.
 #[test]
-fn dropping_raw_api_with_its_vm_open_takes_the_instance_destructor() {
+fn the_vm_owns_the_instance_destructor_and_its_api() {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     let game = crate::lua::instance_value(&lua, &engine, engine.world().game).expect("game");
-    assert!(crate::lua::instance_id(&game).is_some());
-    let destructor = || unsafe { ffi::lua_getuserdatadtor(lua.state(), crate::lua::raw::INSTANCE_TAG) };
-    assert!(destructor().is_some());
-    engine.lua.borrow_mut().raw = None;
-    let detached = destructor().is_none();
-    if !detached {
-        // (closing the VM would free its Instances into the freed Api: the test fails rather than corrupting the heap)
-        std::mem::forget((game, lua));
-        panic!("the Instance destructor outlived its Api");
-    }
+    let api = engine.lua.borrow_mut().raw.take().unwrap();
+    assert!(api.upgrade().is_some());
+    assert!(unsafe { ffi::lua_getuserdatadtor(lua.state(), crate::lua::raw::INSTANCE_TAG) }.is_some());
     drop(game);
     lua.gc_collect().expect("collect");
     drop(lua);
+    assert!(api.upgrade().is_none());
 }
 
-/// When `raw::push_bridged` returns `false`, `push_sent_on_stack` surfaces `StackError` rather than
-/// leaving a table construction one slot short.
+/// A foreign handle fails without leaking a half-built table out of the stack frame.
 #[test]
-fn push_sent_on_stack_surfaces_push_bridged_failure() {
+fn push_sent_on_stack_rejects_foreign_root() {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
+    let foreign = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
-    let f: LuaFunction = lua.load("return function() end").eval().expect("f");
+    let f = foreign.load("=foreign", "return 1").expect("f");
     let sent = Sent::Table(vec![(Key::Index(1), Sent::Value(LuaValue::Function(f)))]);
-
-    // Removing `raw::Api` makes `raw::push_bridged` return `false`.
-    engine.lua.borrow_mut().raw = None;
     let state = lua.state();
     let top = unsafe { ffi::lua_gettop(state) };
-    let result = unsafe { push_sent_on_stack(state, &lua, &engine, &sent, false) };
-    unsafe { ffi::lua_settop(state, top) };
-    assert!(matches!(result, Err(LuaError::StackError)), "expected StackError, got {result:?}");
+    let result = unsafe { lua.with_protected_state(5, |state| push_sent_on_stack(state, &lua, &engine, &sent, false)).unwrap() };
+    assert!(matches!(result, Err(LuaError::WrongVm)), "expected WrongVm, got {result:?}");
     assert_eq!(unsafe { ffi::lua_gettop(state) }, top);
 }

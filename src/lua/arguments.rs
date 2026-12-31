@@ -29,7 +29,7 @@
 //!   `argument #<n> expects a string, but <typeof> was passed` is warned about, unless the method yields (convert.rs string_param).
 
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::ClassId;
 
@@ -298,16 +298,16 @@ pub const LOOSE_ENUMS: &[&str] = &["Button", "HumanoidStateType", "Status"];
 /// A table with an array part, or an empty one
 #[doc(hidden)]
 pub fn array(table: &LuaTable) -> bool {
-    table.raw_len() > 0 || table.is_empty()
+    table.raw_len().is_ok_and(|n| n > 0) || table.pairs().is_ok_and(|pairs| pairs.is_empty())
 }
 
 /// A number, a boolean, or text C's strtod reads a number from: up to the text's end (`whole`), or any at its start
 #[doc(hidden)]
 pub fn number(value: &LuaValue, whole: bool) -> bool {
     match value {
-        LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::Boolean(_) => true,
+        LuaValue::Number(_) | LuaValue::Boolean(_) => true,
         LuaValue::String(text) => {
-            let bytes = text.as_bytes();
+            let Ok(bytes) = text.to_bytes() else { return false };
             // (a C string: what follows a NUL is not looked at)
             let text = bytes.split(|&byte| byte == 0).next().unwrap_or_default();
             match number_length(text) {
@@ -334,7 +334,6 @@ pub fn number_length(text: &[u8]) -> usize {
 pub fn lua_type(value: &LuaValue) -> &'static str {
     match value {
         LuaValue::Vector(_) => "vector",
-        LuaValue::Integer(_) => "number",
         other => other.type_name(),
     }
 }

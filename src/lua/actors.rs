@@ -46,7 +46,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Args, Flow, Ret, raise, values};
 use super::vms::{Vm, vm_key};
@@ -74,7 +74,7 @@ pub fn actor_of(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
 }
 
 fn key(thread: &LuaThread) -> usize {
-    thread.to_pointer() as usize
+    thread.identity() as usize
 }
 
 /// task.synchronize (`to_serial`) or task.desynchronize of the running thread: true when it must yield now, because it is a
@@ -83,7 +83,7 @@ fn key(thread: &LuaThread) -> usize {
 /// yieldable` and stays in its part (by the rule measured for the engine's other yielding calls, lua/mod.rs NOT_YIELDABLE; not
 /// measured in an Actor).
 pub fn park(lua: &Lua, engine: &Engine, to_serial: bool) -> Result<bool, Flow> {
-    let thread = lua.current_thread();
+    let thread = lua.current_thread()?;
     let mut modules = engine.modules.borrow_mut();
     let parallel = &mut modules.parallel;
     let Some(&in_parallel) = parallel.modes.get(&key(&thread)) else {
@@ -123,7 +123,7 @@ pub fn park(lua: &Lua, engine: &Engine, to_serial: bool) -> Result<bool, Flow> {
 
 /// Whether the running thread is in the parallel part of a parallel phase (desynchronized).
 fn in_parallel_part(lua: &Lua, engine: &Engine) -> bool {
-    engine.modules.borrow().parallel.modes.get(&key(&lua.current_thread())).copied().unwrap_or(false)
+    engine.modules.borrow().parallel.modes.get(&(lua.state() as usize)).copied().unwrap_or(false)
 }
 
 /// Whether the thread whose state is `thread` (a C function's own `lua_State`: a thread's pointer, as [`key`] takes it) runs in the
@@ -193,7 +193,7 @@ pub fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, L
 /// only the metatables an engine made), the game's for the game's scripts; None when no script frame runs.
 #[doc(hidden)]
 pub fn caller_vm(lua: &Lua) -> Option<Vm> {
-    use mlua::ffi;
+    use crate::luau::ffi;
     // SAFETY: the running thread's state, valid while the callback runs; each frame's function is pushed and popped again
     unsafe {
         let state = lua.state();
@@ -270,11 +270,11 @@ pub fn across(lua: &Lua, value: Value) -> LuaResult<Value> {
     match &**held {
         LuaValue::Function(_) => Ok(Value::Lua(Box::new(LuaValue::Function(super::vms::foreign(lua)?)))),
         LuaValue::UserData(userdata) => {
-            let sent = match userdata.borrow::<Copied>() {
+            let sent = match userdata.view::<Copied>() {
                 Ok(copied) if has_function(&copied.0) => copied.0.clone(),
                 _ => return Ok(value),
             };
-            let userdata = lua.create_userdata(Copied(Rc::new(replaced(lua, &sent)?)))?;
+            let userdata = lua.create_userdata(crate::tags::COPIED, Copied(Rc::new(replaced(lua, &sent)?)))?;
             Ok(Value::Lua(Box::new(LuaValue::UserData(userdata))))
         }
         _ => Ok(value),
@@ -357,7 +357,7 @@ pub fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member:
     engine.state.borrow_mut().signals.snapshot_label(lua, connection)?;
     // (a new thread of the binding's takes the binding thread's memory category, as a connection's does: lua/globals.rs handler_thread;
     // and a script's thread's owner tag and globals: a stopped script's bindings run nothing, scripts.rs)
-    let thread = lua.current_thread();
+    let thread = lua.current_thread()?;
     let scripted = crate::runtime::scripts::scripted(&thread);
     if super::globals::memory_categories_set() || scripted {
         engine.state.borrow_mut().signals.set_connector(connection, thread);
@@ -365,7 +365,7 @@ pub fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member:
     if scripted {
         crate::runtime::scripts::connected(lua, &mut engine.state.borrow_mut(), connection);
     }
-    let userdata = lua.create_any_userdata(super::types::LConnection(connection))?;
+    let userdata = lua.create_userdata(crate::tags::CONNECTION, super::types::LConnection(connection))?;
     Ok(values([LuaValue::UserData(userdata)]))
 }
 
@@ -410,7 +410,7 @@ pub fn message_price(sent: &[Value]) -> f64 {
     use super::bindable::{Copied, Key, Sent};
     fn walk(sent: &Sent, tables: &mut u32) -> f64 {
         match sent {
-            Sent::Value(LuaValue::String(text)) => bytes_price(text.as_bytes().len(), 1.0),
+            Sent::Value(LuaValue::String(text)) => bytes_price(text.bytes().expect("live string").len(), 1.0),
             Sent::Value(_) => 0.0,
             Sent::Buffer(bytes) => bytes_price(bytes.len(), 1.0),
             Sent::Table(entries) => {
@@ -437,7 +437,7 @@ pub fn message_price(sent: &[Value]) -> f64 {
         price += match value {
             Value::String(text) => bytes_price(text.as_bytes().len(), 2.0),
             Value::Lua(held) => match &**held {
-                LuaValue::UserData(userdata) => userdata.borrow::<Copied>().map(|copied| walk(&copied.0, &mut tables)).unwrap_or(0.0),
+                LuaValue::UserData(userdata) => userdata.view::<Copied>().map(|copied| walk(&copied.0, &mut tables)).unwrap_or(0.0),
                 _ => 0.0,
             },
             _ => 0.0,

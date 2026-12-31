@@ -6,13 +6,13 @@ use std::sync::atomic::Ordering;
 
 /// An Instance API call (its C metamethod's entry and return) while the suite samples host time: the time it took is booked to
 /// its own line, not to the next safepoint after it (a loop's edge took a 3,000-write loop's writes). Off, one atomic load.
-pub struct ApiCall(*mut mlua::ffi::lua_State);
+pub struct ApiCall(*mut crate::luau::ffi::lua_State);
 
 impl ApiCall {
     /// # Safety
     /// `state` is a live thread of the VM the profile runs on, and stays one until the returned ApiCall is dropped.
     #[inline]
-    pub unsafe fn new(state: *mut mlua::ffi::lua_State) -> ApiCall {
+    pub unsafe fn new(state: *mut crate::luau::ffi::lua_State) -> ApiCall {
         if !suite_time_active() {
             return ApiCall(std::ptr::null_mut());
         }
@@ -104,7 +104,7 @@ fn timed_engine_step<R>(name: &str, step: impl FnOnce() -> R) -> R {
     result
 }
 
-unsafe extern "C-unwind" fn sampling_interrupt(state: *mut mlua::ffi::lua_State, gc: i32) {
+unsafe extern "C-unwind" fn sampling_interrupt(state: *mut crate::luau::ffi::lua_State, gc: i32) {
     if gc < 0 {
         sample(state);
         if crate::testing::on() {
@@ -143,7 +143,7 @@ unsafe extern "C-unwind" fn sampling_interrupt(state: *mut mlua::ffi::lua_State,
 /// Makes `lua`'s interrupt sample stacks, and its allocator callback record them, while a profile
 /// is active (the engine CLI; the native app's worker samples from its cancellation interrupt
 /// instead). Nothing without a profile.
-pub fn install(lua: &mlua::Lua) {
+pub fn install(lua: &crate::luau::Lua) {
     let time = LOCAL_ENABLED.with(Cell::get);
     let allocations = LOCAL_ALLOC_ENABLED.with(Cell::get);
     let boundary = crate::boundary::active();
@@ -156,7 +156,7 @@ pub fn install(lua: &mlua::Lua) {
         return;
     }
     if time || boundary || suite_interrupt {
-        unsafe { (*callbacks(lua)).interrupt = Some(sampling_interrupt) };
+        unsafe { lua.set_native_interrupt(sampling_interrupt) };
     }
     if allocations && !suite_allocations {
         hook_allocations(lua);
@@ -172,7 +172,7 @@ pub fn install(lua: &mlua::Lua) {
 /// in a work-clock profile, which reads one VM's clock, the client's; nor beside the profiling suite or a boundary profile, which take one
 /// VM's interrupts. (A server on a thread of its own has its own profile: [`begin_beside`].)
 #[doc(hidden)]
-pub fn install_server(lua: &mlua::Lua) {
+pub fn install_server(lua: &crate::luau::Lua) {
     let (time, allocations) = (LOCAL_ENABLED.with(Cell::get), LOCAL_ALLOC_ENABLED.with(Cell::get));
     if !time && !allocations {
         return;
@@ -181,9 +181,9 @@ pub fn install_server(lua: &mlua::Lua) {
         eprintln!("The Luau profile leaves out the loopback server's scripts: it samples them only on the host's clock, with no other profile");
         return;
     }
-    SERVER_VM.with(|vm| vm.set(unsafe { mlua::ffi::lua_mainthread(lua.state()) }));
+    SERVER_VM.with(|vm| vm.set(unsafe { crate::luau::ffi::lua_mainthread(lua.state()) }));
     if time {
-        unsafe { (*callbacks(lua)).interrupt = Some(sampling_interrupt) };
+        unsafe { lua.set_native_interrupt(sampling_interrupt) };
     }
     if allocations {
         hook_allocations(lua);

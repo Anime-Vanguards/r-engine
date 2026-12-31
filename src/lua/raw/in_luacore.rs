@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::reflection::Reflection;
-use mlua::ffi;
-use mlua::prelude::*;
+use crate::luau::ffi;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use std::cell::Cell;
@@ -15,18 +15,8 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 use super::super::instance as linstance;
 
-/// A tag only used to check the Udata header layout at startup.
-#[doc(hidden)]
-pub const PROBE_TAG: c_int = 74;
-
 #[doc(hidden)]
 pub const REGISTRY: c_int = ffi::LUA_REGISTRYINDEX;
-
-// Udata header (lobject.h): tt, marked, memcat, tag (u8 each), len (int), metatable, data
-#[doc(hidden)]
-pub const TAG_OFFSET: usize = 13;
-#[doc(hidden)]
-pub const LEN_OFFSET: usize = 12;
 
 // Dispatch
 
@@ -261,8 +251,6 @@ pub struct Refs {
     #[doc(hidden)]
     pub resolve_call: c_int,
     #[doc(hidden)]
-    pub bridge: c_int,
-    #[doc(hidden)]
     pub replacements: c_int,
 }
 
@@ -299,100 +287,6 @@ pub fn member_ic_slot(class: ClassId, name: NameId) -> usize {
     ((class as usize).wrapping_mul(0x9e37_79b9) ^ (name as usize)) & MEMBER_IC_MASK
 }
 
-/// Single-ownership handle to the VM's registry-rooted bridge table (slot 1 transfers values between
-/// Rust/mlua and a Luau C stack with zero pcall or closure allocation). Holding an `Rc<BridgeSlot>`
-/// keeps the `LuaRegistryKey` alive so `registry_ref` cannot be unreffed or recycled while any holder
-/// (`Api` or `globals::ReuseBridge`) still uses it.
-#[doc(hidden)]
-pub struct BridgeSlot {
-    #[doc(hidden)]
-    pub table: LuaTable,
-    registry_ref: c_int,
-    _key: LuaRegistryKey,
-}
-
-impl BridgeSlot {
-    #[doc(hidden)]
-    pub fn new(lua: &Lua) -> LuaResult<Self> {
-        let table = lua.create_table_with_capacity(1, 0)?;
-        let key = lua.create_registry_value(table.clone())?;
-        let registry_ref = key.id();
-        Ok(Self { table, registry_ref, _key: key })
-    }
-
-    #[inline]
-    #[doc(hidden)]
-    pub fn registry_ref(&self) -> c_int {
-        self.registry_ref
-    }
-
-    /// Pushes an mlua value onto `state` through the bridge table (zero Luau heap allocations, zero pcall).
-    /// Returns `false` (leaving `state`'s stack height unchanged) if the stack cannot hold 3 slots,
-    /// storing into the bridge slot fails, or the registry slot does not hold a table.
-    ///
-    /// # Safety
-    /// `state` must be a live thread of the VM that created this [`BridgeSlot`]. Stack capacity for
-    /// 3 slots and the registry slot's table type are checked in-code.
-    #[must_use]
-    #[doc(hidden)]
-    pub unsafe fn push<V: mlua::IntoLua>(&self, state: *mut ffi::lua_State, value: V) -> bool {
-        #[cfg(debug_assertions)]
-        let top_before = unsafe { ffi::lua_gettop(state) };
-        if unsafe { ffi::lua_checkstack(state, 3) } == 0 {
-            return false;
-        }
-        if self.table.raw_set(1, value).is_err() {
-            return false;
-        }
-        unsafe {
-            let kind = ffi::lua_rawgeti_(state, REGISTRY, self.registry_ref);
-            if kind != ffi::LUA_TTABLE {
-                ffi::lua_pop(state, 1);
-                let _ = self.table.raw_set(1, LuaValue::Nil);
-                return false;
-            }
-            ffi::lua_rawgeti_(state, -1, 1);
-            ffi::lua_pushnil(state);
-            ffi::lua_rawseti_(state, -3, 1);
-            ffi::lua_remove(state, -2);
-            #[cfg(debug_assertions)]
-            debug_assert_eq!(ffi::lua_gettop(state), top_before + 1, "BridgeSlot::push must grow stack by 1");
-        }
-        true
-    }
-
-    /// Pops the top value from `state` as an mlua value through the bridge table (zero pcall).
-    ///
-    /// # Safety
-    /// `state` must be a live thread of the VM that created this [`BridgeSlot`] with at least 1 value
-    /// on the stack. Stack capacity for 1 free slot and the registry slot's table type are checked in-code.
-    #[doc(hidden)]
-    pub unsafe fn pop(&self, state: *mut ffi::lua_State) -> LuaResult<LuaValue> {
-        #[cfg(debug_assertions)]
-        let top_before = unsafe { ffi::lua_gettop(state) };
-        #[cfg(debug_assertions)]
-        debug_assert!(top_before >= 1, "BridgeSlot::pop requires at least 1 value on the stack");
-        if unsafe { ffi::lua_checkstack(state, 1) } == 0 {
-            return Err(LuaError::StackError);
-        }
-        unsafe {
-            let kind = ffi::lua_rawgeti_(state, REGISTRY, self.registry_ref);
-            if kind != ffi::LUA_TTABLE {
-                ffi::lua_pop(state, 1);
-                return Err(LuaError::runtime("BridgeSlot registry ref does not hold a table"));
-            }
-            ffi::lua_insert(state, -2);
-            ffi::lua_rawseti_(state, -2, 1);
-            ffi::lua_pop(state, 1);
-            #[cfg(debug_assertions)]
-            debug_assert_eq!(ffi::lua_gettop(state), top_before - 1, "BridgeSlot::pop must shrink stack by 1");
-        }
-        let value = self.table.raw_get(1);
-        let _ = self.table.raw_set(1, LuaValue::Nil);
-        value
-    }
-}
-
 #[doc(hidden)]
 pub static ATOM_REFLECTION: OnceLock<Arc<Reflection>> = OnceLock::new();
 
@@ -415,19 +309,19 @@ pub fn registry_table(lua: &Lua, keys: &mut Vec<LuaRegistryKey>, mode: Option<&s
     let table = lua.create_table()?;
     if let Some(mode) = mode {
         let meta = lua.create_table()?;
-        meta.raw_set("__mode", mode)?;
-        table.set_metatable(Some(meta))?;
+        meta.set_field("__mode", LuaValue::String(lua.create_string(mode)?))?;
+        table.set_metatable(Some(&meta))?;
     }
-    let key = lua.create_registry_value(table.clone())?;
-    let id = key.id();
+    let key = lua.registry_ref(&LuaValue::Table(table.clone()))?;
+    let id = key.slot();
     keys.push(key);
     Ok((table, id))
 }
 
 #[doc(hidden)]
 pub fn registry_function(lua: &Lua, keys: &mut Vec<LuaRegistryKey>, function: LuaFunction) -> LuaResult<c_int> {
-    let key = lua.create_registry_value(function)?;
-    let id = key.id();
+    let key = lua.registry_ref(&LuaValue::Function(function))?;
+    let id = key.slot();
     keys.push(key);
     Ok(id)
 }
@@ -450,17 +344,17 @@ pub const ENTRY_VALUE: c_int = 3;
 pub unsafe fn record_call(state: *mut ffi::lua_State, entry: c_int, last: c_int) -> bool {
     unsafe {
         ffi::lua_rawcheckstack(state, 3);
-        let current = ffi::lua_rawgeti_(state, entry, ENTRY_CALLS) == ffi::LUA_TTABLE;
+        let current = ffi::lua_rawgeti(state, entry, ENTRY_CALLS) == ffi::LUA_TTABLE;
         if current {
             ffi::lua_createtable(state, last - 1, 1);
             for index in 2..=last {
                 ffi::lua_pushvalue(state, index);
-                ffi::lua_rawseti_(state, -2, index - 1);
+                ffi::lua_rawseti(state, -2, index - 1);
             }
-            ffi::lua_pushinteger_(state, last - 1);
+            ffi::lua_pushinteger(state, last - 1);
             ffi::lua_rawsetfield(state, -2, c"n".as_ptr());
             let count = ffi::lua_objlen(state, -2) as c_int;
-            ffi::lua_rawseti_(state, -2, count + 1);
+            ffi::lua_rawseti(state, -2, count + 1);
         }
         ffi::lua_pop(state, 1);
         current
@@ -476,7 +370,7 @@ pub unsafe extern "C-unwind" fn replaced_value(state: *mut ffi::lua_State) -> c_
         let top = ffi::lua_gettop(state);
         let entry = ffi::lua_upvalueindex(3);
         let recorded = top >= 1 && ffi::lua_rawequal(state, 1, ffi::lua_upvalueindex(1)) != 0 && record_call(state, entry, top);
-        if !recorded || ffi::lua_rawgeti_(state, entry, ENTRY_HANDLER) != ffi::LUA_TFUNCTION {
+        if !recorded || ffi::lua_rawgeti(state, entry, ENTRY_HANDLER) != ffi::LUA_TFUNCTION {
             if recorded {
                 ffi::lua_pop(state, 1);
             }
@@ -508,7 +402,7 @@ pub enum Out {
     Ret(c_int),
     /// Raise a script error (level 1: prefixed with the calling line's position)
     Raise(String, u8),
-    /// Take the mlua fallback
+    /// Take the typed fallback
     Slow,
     /// (namecall) call the member's function
     General,
@@ -523,7 +417,6 @@ pub enum Out {
 pub fn guard(body: impl FnOnce() -> Out) -> Out {
     match catch_unwind(AssertUnwindSafe(body)) {
         Ok(out) => out,
-        Err(panic) if super::super::refs::is_exhaustion(&*panic) => Out::Raise(super::super::refs::message(), 0),
         Err(panic) => {
             let message = panic
                 .downcast_ref::<&str>()
@@ -551,7 +444,7 @@ pub unsafe fn arg_bytes<'a>(state: *mut ffi::lua_State, index: c_int) -> Option<
 #[inline]
 #[doc(hidden)]
 pub unsafe fn push_bytes(state: *mut ffi::lua_State, bytes: &[u8]) {
-    unsafe { ffi::lua_pushlstring_(state, bytes.as_ptr() as *const c_char, bytes.len()) }
+    unsafe { ffi::lua_pushlstring(state, bytes.as_ptr() as *const c_char, bytes.len()) }
 }
 
 /// What a client spends on a property write it refuses past the error's own price (lua/cfunction.rs charge_raised), told by the
@@ -635,12 +528,7 @@ pub unsafe fn recursive_flag(state: *mut ffi::lua_State) -> Result<bool, Out> {
 
 // typeof
 
-unsafe extern "C-unwind" {
-    #[doc(hidden)]
-    pub fn lua_clonetable(state: *mut ffi::lua_State, index: c_int);
-    #[doc(hidden)]
-    pub fn lua_settypeofnames(state: *mut ffi::lua_State, index: c_int, vectorname: *const c_char);
-}
+pub use ffi::{lua_clonetable, lua_settypeofnames};
 
 #[doc(hidden)]
 pub const UTAG_PROXY: c_int = ffi::LUA_UTAG_LIMIT + 1;
@@ -660,14 +548,14 @@ pub const KEPT_RECHECK_FRAMES: u32 = 120;
 #[inline(always)]
 #[allow(unused_variables)]
 #[doc(hidden)]
-pub unsafe fn stack_checked<R>(state: *mut mlua::ffi::lua_State, pushed: c_int, body: impl FnOnce() -> R) -> R {
+pub unsafe fn stack_checked<R>(state: *mut crate::luau::ffi::lua_State, pushed: c_int, body: impl FnOnce() -> R) -> R {
     let checked = cfg!(debug_assertions) || crate::testing::on();
     // SAFETY: the caller's
-    let expected = if checked { unsafe { mlua::ffi::lua_gettop(state) + pushed } } else { 0 };
+    let expected = if checked { unsafe { crate::luau::ffi::lua_gettop(state) + pushed } } else { 0 };
     let result = body();
     if checked {
         // SAFETY: the caller's
-        let top = unsafe { mlua::ffi::lua_gettop(state) };
+        let top = unsafe { crate::luau::ffi::lua_gettop(state) };
         assert_eq!(top, expected, "a Luau C-API helper left the stack at {top} slots, its contract says {expected}");
     }
     result

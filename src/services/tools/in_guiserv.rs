@@ -1,7 +1,7 @@
 //! The `services::tools` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A loopback run's client (loopback::connect): the grips of its own tools go to its server on `link`, the server's arrive as copies
@@ -364,23 +364,33 @@ pub(crate) fn equip_tool(engine: &Engine, humanoid: InstanceId, tool: Option<Ins
 /// The Lua side: R.ToolEquipped, R.ToolActivate, R.EquipTool, R.UnequipTools (lua/stubs.rs gives them to services.luau)
 #[doc(hidden)]
 pub fn functions(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
-    let id_of = |value: &LuaValue| crate::input::lua::instance_id(value).ok_or_else(|| LuaError::runtime("an Instance expected"));
+    let id_of = |value: &LuaValue| crate::input::lua::instance_id(value).ok_or_else(|| LuaError::message("an Instance expected"));
     let e = engine.clone();
-    r.set("ToolEquipped", crate::input::lua::lua_fn(lua, move |_, tool: LuaValue| Ok(equipped(&e.state.borrow(), id_of(&tool)?)))?)?;
+    r.put("ToolEquipped", lua.create_scalar(c"", move |_, input| {
+        let tool = input.first().cloned().unwrap_or_default();
+        Ok(equipped(&e.state.borrow(), id_of(&tool)?))
+    })?)?;
     let e = engine.clone();
-    r.set("ToolActivate", crate::input::lua::lua_fn(lua, move |_, (tool, event): (LuaValue, String)| Ok(activate(&e, id_of(&tool)?, &event)))?)?;
+    r.put("ToolActivate", lua.create_scalar(c"", move |_, input| {
+        let tool = input.first().cloned().unwrap_or_default();
+        let event = LuaValue::argument::<String>(input, 1)?;
+        Ok(activate(&e, id_of(&tool)?, &event))
+    })?)?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "EquipTool",
-        crate::input::lua::lua_fn(lua, move |_, (humanoid, tool): (LuaValue, LuaValue)| {
+        lua.create_action(c"", move |_, input| {
+            let humanoid = input.first().cloned().unwrap_or_default();
+            let tool = input.get(1).cloned().unwrap_or_default();
             equip_tool(&e, id_of(&humanoid)?, crate::input::lua::instance_id(&tool));
             Ok(())
         })?,
     )?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "UnequipTools",
-        crate::input::lua::lua_fn(lua, move |_, humanoid: LuaValue| {
+        lua.create_action(c"", move |_, input| {
+            let humanoid = input.first().cloned().unwrap_or_default();
             unequip_tools(&e, id_of(&humanoid)?);
             Ok(())
         })?,

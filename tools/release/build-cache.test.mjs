@@ -77,6 +77,9 @@ test("pruning leaves only the dependencies' outputs", () => {
 		const host = path.join(dir, "target/release");
 		const target = path.join(dir, "target/x86_64-pc-windows-msvc/release");
 		const own = [
+			"target/release/build/r-engine-luau-bbbb/build-script-build.exe",
+			"target/release/.fingerprint/r-engine-luau-bbbb/build-script",
+			"target/x86_64-pc-windows-msvc/release/build/r-engine-luau-eeee/out/lvm.o",
 			"target/release/build/r-engine-0a1b/build-script-build.exe",
 			"target/release/.fingerprint/r-engine-0a1b/build-script",
 			"target/x86_64-pc-windows-msvc/release/r-engine.exe",
@@ -89,10 +92,10 @@ test("pruning leaves only the dependencies' outputs", () => {
 		];
 		const kept = [
 			"target/release/deps/serde_derive-aaaa.dll",
-			"target/release/build/mlua-sys-bbbb/build-script-build.exe",
-			"target/release/.fingerprint/mlua-sys-bbbb/build-script",
+			"target/release/build/zstd-sys-bbbb/build-script-build.exe",
+			"target/release/.fingerprint/zstd-sys-bbbb/build-script",
 			"target/x86_64-pc-windows-msvc/release/deps/libserde-cccc.rlib",
-			"target/x86_64-pc-windows-msvc/release/build/mlua-sys-eeee/out/lvm.o",
+			"target/x86_64-pc-windows-msvc/release/build/zstd-sys-eeee/out/zstd.o",
 			"target/x86_64-pc-windows-msvc/release/.fingerprint/serde-ffff/lib-serde",
 		];
 		for (const file of [...own, ...kept]) {

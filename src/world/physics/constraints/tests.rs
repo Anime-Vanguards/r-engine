@@ -692,8 +692,8 @@ fn a_destroy_reuses_its_roots_constraint_pass_for_the_moves_inside() {
                 table.sort(a)
                 shared.Active = table.concat(a, ",")
             "#);
-            let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
-            let active: String = shared.get("Active").unwrap();
+            let shared: crate::luau::Table = engine.lua.borrow().shared.as_ref().unwrap().read("shared").unwrap();
+            let active: String = shared.read("Active").unwrap();
             assert!(active.contains("RopeConstraint=true"), "{frame}: {active}");
             seen.push(format!("{frame} {parts:?} {active}"));
         }
@@ -717,7 +717,7 @@ fn a_moved_assembly_is_regrouped_once_for_all_its_parts() {
         let _here = crate::env_track::enter(Some(job));
         let engine = Engine::new(Options { physics, mode: "play".into(),
             run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
+        let vm = crate::luau::Lua::new().expect("VM");
         crate::lua::start(&vm, &engine).unwrap();
         run(&vm, &engine, r#"
             for i = 1, 3 do

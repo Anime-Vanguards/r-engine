@@ -17,7 +17,7 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-vm/jit", "r-engine-project/jit", "r-engine-solver/jit"]
+jit = ["r-engine-vm/jit", "r-engine-project/jit", "r-engine-solver/jit"]
 bundles = ["r-engine-vm/bundles", "r-engine-project/bundles", "r-engine-solver/bundles"]
 meshes = ["dep:bytemuck", "r-engine-vm/meshes", "r-engine-project/meshes", "r-engine-solver/meshes"]
 cli = ["r-engine-vm/cli", "r-engine-project/cli", "r-engine-solver/cli"]
@@ -30,7 +30,6 @@ r-engine-solver = { path = "../r-engine-solver", default-features = false }
 
 glam = { workspace = true }
 lune-roblox = { workspace = true }
-mlua = { workspace = true }
 rayon = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rbx_reflection = { workspace = true }
@@ -46,4 +45,4 @@ zstd = { workspace = true }
 base64 = { workspace = true }
 
 [dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }

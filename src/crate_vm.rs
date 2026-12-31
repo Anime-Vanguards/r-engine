@@ -6,6 +6,7 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
+pub use r_engine_luau as luau;
 pub use r_engine_base::{alloc, data, env_track, instance, services, sort, testing, timing, world};
 pub mod boundary;
 pub mod census {

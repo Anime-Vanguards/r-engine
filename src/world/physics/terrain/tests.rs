@@ -20,7 +20,7 @@ fn check(case: &str) {
 fn check_on(sides: &[RunContext], case: &str) {
     for &run_context in sides {
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
+        let vm = crate::luau::Lua::new().expect("VM");
         lua::start(&vm, &engine).unwrap();
         run(&vm, &engine, &format!(r#"
                 local terrain, V, M = workspace.Terrain, Vector3.new, Enum.Material
@@ -107,7 +107,7 @@ fn nothing_fast_sinks_into_the_ground() {
 #[test]
 fn the_ground_of_the_terrain_is_no_body_of_its_own() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     run(&vm, &engine, r#"
             workspace.Terrain:FillBlock(CFrame.new(0, -4, 0), Vector3.new(160, 8, 160), Enum.Material.Grass)
@@ -152,7 +152,7 @@ fn a_material_slot_changes_the_ground_that_was_built() {
 #[test]
 fn ground_far_behind_what_moves_is_given_up_and_kept_under_what_sleeps() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     run(&vm, &engine, r#"
             local V, M, terrain = Vector3.new, Enum.Material, workspace.Terrain
@@ -279,7 +279,7 @@ fn pieces(engine: &Engine) -> usize {
 fn ground_deep_under_what_moves_is_not_built() {
     let built = [1, 2, 12].map(|sheets| {
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let vm = mlua::Lua::new();
+        let vm = crate::luau::Lua::new().expect("VM");
         lua::start(&vm, &engine).unwrap();
         run(&vm, &engine, &format!(r#"
                 for i = 0, {sheets} - 1 do workspace.Terrain:FillBlock(CFrame.new(0, 18 - 16 * i, 0), Vector3.new(256, 4, 256), Enum.Material.Brick) end
@@ -437,7 +437,7 @@ fn a_tall_rig_finds_its_floor_and_keeps_it() {
 #[test]
 fn ground_at_the_edge_of_the_grid_is_built() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     run(&vm, &engine, r#"
             local part = Instance.new("Part")

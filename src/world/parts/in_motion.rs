@@ -6,7 +6,7 @@ use crate::startup::services::getter;
 use crate::startup::services::method;
 use glam::Affine3A;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 pub fn install(engine: &Rc<Engine>) {

@@ -277,7 +277,7 @@ pub struct Bridge {
     pub bit: std::cell::Cell<u64>,
     /// The server, as its clients reach it (lazy.rs, bundles): the session's first client holds it ([`super::Link`]), the others
     /// reach it through here
-    pub server: RefCell<Option<(mlua::WeakLua, std::rc::Weak<crate::Engine>)>>,
+    pub server: RefCell<Option<(crate::luau::WeakLua, std::rc::Weak<crate::Engine>)>>,
     /// [server to client, client to server]
     #[doc(hidden)]
     pub streams: [RefCell<Stream>; 2],

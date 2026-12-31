@@ -63,7 +63,7 @@ use std::{
     rc::Rc,
 };
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::FxHashMap;
 
@@ -150,7 +150,6 @@ impl Kind {
         match (self, value) {
             (Kind::Bool | Kind::CFrame, LuaValue::Boolean(on)) => Some(ActionState::Bool(*on)),
             (Kind::Direction1D, LuaValue::Number(n)) => Some(ActionState::Number(*n as f32)),
-            (Kind::Direction1D, LuaValue::Integer(n)) => Some(ActionState::Number(*n as f32)),
             (Kind::Direction2D | Kind::ViewportPosition, value) => match convert::from_lua(value) {
                 Value::Vector2(v) => Some(ActionState::Vector2([v.x, v.y])),
                 _ => None,

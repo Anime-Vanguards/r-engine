@@ -1,7 +1,7 @@
 //! What the crate `kinds` has of `loopback::remotes`, which itself is in `sync`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 #[doc(hidden)]
 pub static LOOPBACK: &str = include_str!("../loopback.luau");

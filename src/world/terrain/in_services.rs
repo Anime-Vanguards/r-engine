@@ -12,7 +12,7 @@ use crate::behaviors::services::in_engine::MethodFn;
 use crate::behaviors::value::Value;
 use glam::IVec3;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::camera;
 use super::super::cframe_arg;
@@ -25,8 +25,8 @@ fn read_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: 
     let (lo, count) = aligned_region(lua, engine, args)?;
     let LuaValue::Table(ids) = args.get(3) else { return raise("Argument 3 missing or nil") };
     let mut wanted = Vec::new();
-    for at in 1..=ids.raw_len() {
-        let id: LuaValue = ids.raw_get(at)?;
+    for at in 1..=ids.raw_len()? {
+        let id: LuaValue = ids.raw_lookup(at)?;
         let name = match &id {
             LuaValue::String(text) => text.to_string_lossy().to_string(),
             _ => String::new(),
@@ -53,17 +53,17 @@ fn read_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: 
                         Channel::SolidOccupancy => LuaValue::Number(channel_occupancy(solid)),
                         Channel::LiquidOccupancy => LuaValue::Number(channel_occupancy(liquid)),
                     };
-                    line.raw_set(z + 1, value)?;
+                    line.raw_put(z + 1, value)?;
                 }
-                plane.raw_set(y + 1, line)?;
+                plane.raw_put(y + 1, line)?;
             }
-            top.raw_set(x + 1, plane)?;
+            top.raw_put(x + 1, plane)?;
         }
-        result.raw_set(name, top)?;
+        result.raw_put(name, top)?;
     }
     // ("The dictionary also contains a `Size` key with a value representing the 3D array size of each channel data")
     let size = Value::Vector3(rbx_dom_weak::types::Vector3::new(count.x as f32, count.y as f32, count.z as f32));
-    result.raw_set("Size", crate::behaviors::lua::convert::to_lua(lua, engine, &size)?)?;
+    result.raw_put("Size", crate::behaviors::lua::convert::to_lua(lua, engine, &size)?)?;
     Ok(values([LuaValue::Table(result)]))
 }
 

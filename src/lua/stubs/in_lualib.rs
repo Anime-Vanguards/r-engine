@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::dom::in_base::InstanceId;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::raw;
 
@@ -11,14 +11,14 @@ use super::super::raw;
 #[doc(hidden)]
 pub fn unshow_image(engine: &Engine, id: InstanceId, names: &[crate::NameId]) -> LuaResult<()> {
     let Some(shown) = shown_images(engine, id)? else { return Ok(()) };
-    names.iter().try_for_each(|&name| shown.raw_set(engine.reflection.name(name), LuaValue::Nil))
+    names.iter().try_for_each(|&name| shown.raw_put(engine.reflection.name(name), LuaValue::Nil))
 }
 
 /// Whether an instance shows an EditableImage kept under one of `names` (services.luau ShownImage)
 pub(crate) fn shows_image(engine: &Engine, id: InstanceId, names: &[crate::NameId]) -> LuaResult<bool> {
     let Some(shown) = shown_images(engine, id)? else { return Ok(false) };
     for &name in names {
-        if !shown.raw_get::<LuaValue>(engine.reflection.name(name))?.is_nil() {
+        if !shown.raw_lookup(engine.reflection.name(name))?.is_nil() {
             return Ok(true);
         }
     }
@@ -29,7 +29,7 @@ pub(crate) fn shows_image(engine: &Engine, id: InstanceId, names: &[crate::NameI
 fn shown_images(engine: &Engine, id: InstanceId) -> LuaResult<Option<LuaTable>> {
     let refs = engine.lua.borrow();
     let Some(kept) = refs.kept.as_ref().filter(|_| refs.shows_image.contains(&id)) else { return Ok(None) };
-    Ok(Some(kept.raw_get::<LuaTable>(id.index as i64 + 1)?.raw_get("Shown")?))
+    Ok(Some(kept.raw_read::<LuaTable>(id.index as i64 + 1)?.raw_read("Shown")?))
 }
 pub(crate) static PROFILE: &str = include_str!("../profile.luau");
 /// How the profile's player answers prompts, and its avatar editor (after profile.luau)
@@ -46,7 +46,7 @@ pub const SET_JOIN_DATA: &str = "r-engine.setjoindata";
 /// server.luau's R.OnRequest (a server run's only): what Context.OnRequest calls to have a harness answer the requests the
 /// server's scripts make of Roblox's services
 pub fn on_request(lua: &Lua) -> Option<LuaFunction> {
-    lua.named_registry_value::<LuaTable>(STUBS).ok()?.raw_get("OnRequest").ok()?
+    lua.named().ok()?.raw_read::<LuaTable>(STUBS).ok()?.raw_read("OnRequest").ok()?
 }
 
 /// The reports the engine's Luau makes, on its `R`:
@@ -62,34 +62,39 @@ pub fn set_missing(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()
     let missing = if strict {
         // (an engine function, so the error reaches the script as a string)
         super::super::library_function(lua, "Missing", move |lua, args| {
-            let (class_name, member) = <(String, String)>::from_lua_multi(args, lua)?;
+            let class_name = LuaValue::argument::<String>(&args, 0)?;
+            let member = LuaValue::argument::<String>(&args, 1)?;
             e.missing(lua, &class_name, &member)?;
             Ok(super::super::none())
         })?
     } else {
-        super::super::lua_fn(lua, move |lua, (class_name, member): (String, String)| {
+        lua.create_action(c"", move |lua, input| {
+            let class_name = LuaValue::argument::<String>(input, 0)?;
+            let member = LuaValue::argument::<String>(input, 1)?;
             // (report mode: always Ok)
             let _ = e.missing(lua, &class_name, &member);
             Ok(())
         })?
     };
-    r.set("Missing", missing)?;
+    r.put("Missing", missing)?;
     let e = engine.clone();
-    r.set(
+    r.put(
         "Note",
-        super::super::lua_fn(lua, move |_, (class_name, member): (String, String)| {
+        lua.create_action(c"", move |_, input| {
+            let class_name = LuaValue::argument::<String>(input, 0)?;
+            let member = LuaValue::argument::<String>(input, 1)?;
             e.missing_unprompted(&class_name, &member);
             Ok(())
         })?,
     )?;
-    r.set("Strict", strict)
+    r.put("Strict", strict)
 }
 
 /// The data of a harness's change to the profile (Context.SetClientProfile, after [`set_profile`]), written to the stores a
 /// script has got (server.luau R.DataChanged); the stores answer a server run alone
 pub fn data_changed(lua: &Lua, patch: &serde_json::Value) -> LuaResult<()> {
-    let changed: LuaFunction = lua.named_registry_value::<LuaTable>(STUBS)?.raw_get("DataChanged")?;
-    changed.call(lua.to_value(patch)?)
+    let changed: LuaFunction = lua.named()?.raw_read::<LuaTable>(STUBS)?.raw_read("DataChanged")?;
+    changed.call_void(&[lua.from_json(patch)?])
 }
 
 /// R.Profile: the client profile's set fields as Luau tables, with its player's `UserId`, when it sets a field the service
@@ -104,17 +109,16 @@ pub fn profile_table(lua: &Lua, engine: &Engine, profile: &crate::client_profile
 
 /// [`profile_table`]'s table, whatever the profile sets
 fn profile_fields(lua: &Lua, profile: &crate::client_profile::ClientProfile) -> LuaResult<LuaValue> {
-    let options = LuaSerializeOptions::new().set_array_metatable(false).serialize_none_to_null(false).serialize_unit_to_null(false);
-    let value = lua.to_value_with(&profile.to_json(), options)?;
+    let value = lua.from_json_plain(&profile.to_json())?;
     if let LuaValue::Table(table) = &value {
         // (its player's id as the engine gives it, set or not; its name too where the profile sets its identity, which the
         // name lookups then answer for it)
         let identity = &profile.identity;
-        table.raw_set("UserId", identity.user_id())?;
+        table.raw_put("UserId", identity.user_id())?;
         if identity != &crate::client_profile::Identity::default() {
-            table.raw_set("Name", identity.name())?;
-            table.raw_set("DisplayName", identity.display_name())?;
-            table.raw_set("HasVerifiedBadge", identity.has_verified_badge == Some(true))?;
+            table.raw_put("Name", identity.name())?;
+            table.raw_put("DisplayName", identity.display_name())?;
+            table.raw_put("HasVerifiedBadge", identity.has_verified_badge == Some(true))?;
         }
     }
     Ok(value)
@@ -130,7 +134,7 @@ pub fn load_profile(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<(
     load_profile_scripts(lua, engine, r)?;
     let now = engine.state.borrow().dom.created();
     if now != made {
-        return Err(LuaError::runtime(format!(
+        return Err(LuaError::message(format!(
             "loading the client profile's answers (profile.luau, prompts.luau) made {} instance(s): look a service up where it is used",
             now - made
         )));
@@ -140,11 +144,13 @@ pub fn load_profile(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<(
 
 /// [`load_profile`]'s loading
 fn load_profile_scripts(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
-    let shared = engine.lua.borrow().shared.clone().ok_or_else(|| LuaError::runtime("shared globals"))?;
+    let shared = engine.lua.borrow().shared.clone().ok_or_else(|| LuaError::message("shared globals"))?;
     let chunk = modules::load_engine_luau_in(lua, engine, PROFILE, "=r-interface.profile", Some(shared.clone()))?;
     let prompts = modules::load_engine_luau_in(lua, engine, PROMPTS, "=r-interface.prompts", Some(shared))?;
     let e = engine.clone();
-    let original = super::super::lua_fn(lua, move |_, (class_name, name): (String, String)| {
+    let original = lua.create_scalar(c"", move |_, input| {
+        let class_name = LuaValue::argument::<String>(input, 0)?;
+        let name = LuaValue::argument::<String>(input, 1)?;
         let (Some(class), Some(name)) = (e.reflection.class_id(&class_name), e.reflection.name_id(&name)) else { return Ok(LuaValue::Nil) };
         let behaviors = e.behaviors.borrow();
         Ok(match behaviors.find_method(&e.reflection, class, name) {
@@ -152,8 +158,8 @@ fn load_profile_scripts(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResu
             _ => LuaValue::Nil,
         })
     })?;
-    let profiles: LuaTable = crate::cost::engine_luau(lua, chunk)?.call((r.clone(), original.clone()))?;
-    crate::cost::engine_luau(lua, prompts)?.call::<()>((r.clone(), original, profiles))?;
+    let profiles: LuaTable = crate::cost::engine_luau(lua, chunk)?.call_one(&[r.into(), original.clone().into()])?.read()?;
+    crate::cost::engine_luau(lua, prompts)?.call_void(&[r.into(), original.into(), profiles.into()])?;
     engine.clear_member_cache();
     Ok(())
 }
@@ -164,11 +170,11 @@ fn load_profile_scripts(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResu
 pub fn set_profile(lua: &Lua, engine: &Rc<Engine>, profile: crate::client_profile::ClientProfile) -> LuaResult<()> {
     let table = profile_table(lua, engine, &profile)?;
     engine.set_profile(profile);
-    if let Ok(r) = lua.named_registry_value::<LuaTable>(STUBS) {
+    if let Ok(r) = lua.named()?.raw_read::<LuaTable>(STUBS) {
         let read = !table.is_nil();
-        r.raw_set("Profile", table)?;
-        match r.raw_get::<LuaValue>("ProfileMethods")? {
-            LuaValue::Function(methods) => methods.call::<()>(())?,
+        r.raw_put("Profile", table)?;
+        match r.raw_lookup("ProfileMethods")? {
+            LuaValue::Function(methods) => methods.call_void(&[])?,
             _ if read => load_profile(lua, engine, &r)?,
             _ => {}
         }
@@ -185,18 +191,18 @@ pub fn add_joined_profile(lua: &Lua, engine: &Rc<Engine>, profile: Rc<crate::cli
     if !profile.read_by_luau(engine.options.server()) {
         return Ok(());
     }
-    let Ok(r) = lua.named_registry_value::<LuaTable>(STUBS) else { return Ok(()) };
-    let joined = match r.raw_get::<LuaValue>("Joined")? {
+    let Ok(r) = lua.named()?.raw_read::<LuaTable>(STUBS) else { return Ok(()) };
+    let joined = match r.raw_lookup("Joined")? {
         LuaValue::Table(joined) => joined,
         _ => {
             let joined = lua.create_table()?;
-            r.raw_set("Joined", joined.clone())?;
+            r.raw_put("Joined", joined.clone())?;
             joined
         }
     };
-    joined.raw_set(profile.identity.user_id(), profile_fields(lua, &profile)?)?;
-    match r.raw_get::<LuaValue>("ProfileMethods")? {
-        LuaValue::Function(methods) => methods.call::<()>(())?,
+    joined.raw_put(profile.identity.user_id(), profile_fields(lua, &profile)?)?;
+    match r.raw_lookup("ProfileMethods")? {
+        LuaValue::Function(methods) => methods.call_void(&[])?,
         _ => load_profile(lua, engine, &r)?,
     }
     engine.clear_member_cache();
@@ -205,7 +211,7 @@ pub fn add_joined_profile(lua: &Lua, engine: &Rc<Engine>, profile: Rc<crate::cli
 
 #[doc(hidden)]
 pub fn instance_of(value: &LuaValue) -> LuaResult<crate::InstanceId> {
-    raw::instance_id(value).ok_or_else(|| LuaError::runtime("Instance expected"))
+    raw::instance_id(value).ok_or_else(|| LuaError::message("Instance expected"))
 }
 
 /// Asset-bearing HumanoidDescription properties checked by `Rigs.FromDescription`: offline none is loaded.
@@ -246,7 +252,7 @@ const DESCRIPTION_ASSETS: &[&str] = &[
 #[doc(hidden)]
 pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaResult<()> {
     let starter_player = crate::services::get_service(engine, engine.world().game, "StarterPlayer")
-        .map_err(|_| LuaError::runtime("no StarterPlayer"))?;
+        .map_err(|_| LuaError::message("no StarterPlayer"))?;
     let joint_prop = engine.reflection.name_id("AvatarJointUpgrade_SerializedRollout");
     let rollout_disabled = engine.reflection.enum_item("RolloutState", "Disabled");
     let avatar_prop = engine.reflection.name_id("GameSettingsAvatar");
@@ -275,18 +281,20 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
     });
     {
         let (e, read) = (engine.clone(), read_settings.clone());
-        stubs.raw_set(
+        stubs.raw_put(
             "JointUpgraded",
-            super::super::lua_fn(lua, move |_, ()| Ok(read(&e).upgraded))?,
+            lua.create_scalar(c"", move |_, _| Ok(read(&e).upgraded))?,
         )?;
     }
     // R.DefaultAnimate(Template, Rigged6): the default Animate's code, Roblox's (player_scripts.rs), in a run that has the
     // default player scripts; else it holds none
     {
         let e = engine.clone();
-        stubs.raw_set(
+        stubs.raw_put(
             "DefaultAnimate",
-            super::super::lua_fn(lua, move |_, (script, r6): (LuaValue, bool)| {
+            lua.create_action(c"", move |_, input| {
+                let script = input.first().cloned().unwrap_or_default();
+                let r6 = LuaValue::argument::<bool>(input, 1)?;
                 if let Some(source) = crate::player_scripts::animate(&e, r6) {
                     let id = instance_of(&script)?;
                     e.state.borrow_mut().dom.at_mut(id).set_pinned_source(Some(source));
@@ -297,11 +305,11 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
     }
     {
         let (e, read) = (engine.clone(), read_settings);
-        stubs.raw_set(
+        stubs.raw_put(
             "StarterAvatarSettings",
-            super::super::lua_fn(lua, move |_, ()| {
+            lua.create_function(c"", move |_, _| {
                 let s = read(&e);
-                Ok((s.r6, s.load_appearance))
+                Ok(LuaMultiValue::from([s.r6.into(), s.load_appearance.into()]))
             })?,
         )?;
     }
@@ -311,28 +319,31 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
         .filter_map(|&name| engine.reflection.name_id(name).map(|id| (id, name)))
         .collect();
     let parts = engine.hooks.borrow().derived.description.clone();
-    stubs.raw_set("ModelLevel", crate::cost::MODEL_LEVEL)?;
+    stubs.raw_put("ModelLevel", crate::cost::MODEL_LEVEL)?;
     let e = engine.clone();
-    stubs.raw_set(
+    stubs.raw_put(
         "DescriptionHumanoid",
-        super::super::lua_fn(lua, move |_, target: LuaValue| {
+        lua.create_action(c"", move |_, input| {
+            let target = input.first().cloned().unwrap_or_default();
             let id = instance_of(&target)?;
             e.state.borrow_mut().humanoids.kept.entry(id).or_default().replaces_animator = true;
             Ok(())
         })?,
     )?;
     let e = engine.clone();
-    stubs.raw_set(
+    stubs.raw_put(
         "DescendantCount",
-        super::super::lua_fn(lua, move |_, target: LuaValue| {
+        lua.create_scalar(c"", move |_, input| {
+            let target = input.first().cloned().unwrap_or_default();
             let root = instance_of(&target)?;
             Ok(e.state.borrow().dom.descendants(root).len())
         })?,
     )?;
     let e = engine.clone();
-    stubs.raw_set(
+    stubs.raw_put(
         "DescriptionAssets",
-        super::super::lua_fn(lua, move |lua, target: LuaValue| {
+        lua.create_scalar(c"", move |lua, input| {
+            let target = input.first().cloned().unwrap_or_default();
             let id = instance_of(&target)?;
             super::super::instance::materialize(&e, id);
             let state = e.state.borrow();
@@ -376,9 +387,11 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
     // properties directly (avoiding Luau CFrame/Vector3 allocations). When DirectPartsOnly is true, also
     // returns the direct BasePart list and total descendant count for PivotParts / PivotCharge.
     let e = engine.clone();
-    stubs.raw_set(
+    stubs.raw_put(
         "PlaceBox",
-        super::super::lua_fn(lua, move |lua, (target, direct_only): (LuaValue, bool)| {
+        lua.create_function(c"", move |lua, input| {
+            let target = input.first().cloned().unwrap_or_default();
+            let direct_only = LuaValue::argument::<bool>(input, 1)?;
             let root = instance_of(&target)?;
             let mut bottom = f64::INFINITY;
             let mut upper = f64::NEG_INFINITY;
@@ -432,20 +445,21 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
             let parts = if direct_only {
                 let table = lua.create_table_with_capacity(direct_parts.len(), 0)?;
                 for id in direct_parts {
-                    table.raw_push(instance_value(lua, &e, id)?)?;
+                    table.raw_push(&instance_value(lua, &e, id)?)?;
                 }
                 LuaValue::Table(table)
             } else {
                 LuaValue::Nil
             };
-            Ok((bottom, upper, left, right, parts, desc_count))
+            Ok(LuaMultiValue::from([bottom.into(), upper.into(), left.into(), right.into(), parts, desc_count.into()]))
         })?,
     )?;
     // R.PartCount(Model): number of descendant BaseParts without allocating a Luau descendants table.
     let e = engine.clone();
-    stubs.raw_set(
+    stubs.raw_put(
         "PartCount",
-        super::super::lua_fn(lua, move |_, target: LuaValue| {
+        lua.create_scalar(c"", move |_, input| {
+            let target = input.first().cloned().unwrap_or_default();
             let root = instance_of(&target)?;
             let is_part = |inst: &crate::dom::Instance| e.reflection.class(inst.class).flags & crate::reflection::class_flags::BASE_PART != 0;
             Ok(e.state.borrow().dom.descendants_where(root, is_part).len())
@@ -482,25 +496,23 @@ fn part_xy_span(dom: &crate::dom::Dom, instance: &crate::dom::Instance, cframe_p
     (x, y, half_x, half_y)
 }
 
-/// R.DrawImageTransformed's arguments: the target's pixels, width and combine type's name, the clipped area (x1, y1, x2, y2), the
-/// image's pixels, width and height, whether it samples the nearest pixel, and the transform's numbers
-#[doc(hidden)]
-pub type TransformedDraw = (mlua::Buffer, usize, LuaString, f64, f64, f64, f64, mlua::Buffer, usize, usize, bool, mlua::Variadic<f64>);
-
 /// Runs `draw` over the bytes of the buffer `target` and of `source` (None when the two are one buffer: an image drawn into
 /// itself reads what the draw has written). Luau never moves a buffer and the handles keep both alive; nothing here
 /// allocates on the VM's heap while the slices are in use.
 #[doc(hidden)]
-pub fn with_pixels<T>(lua: &Lua, target: &mlua::Buffer, source: &mlua::Buffer, draw: impl FnOnce(&mut [u8], Option<&[u8]>) -> T) -> LuaResult<T> {
+pub fn with_pixels<T>(lua: &Lua, target: &crate::luau::Buffer, source: &crate::luau::Buffer, draw: impl FnOnce(&mut [u8], Option<&[u8]>) -> T) -> LuaResult<T> {
     let mut parts = [(0usize, 0usize); 2];
     unsafe {
-        lua.exec_raw::<()>((target.clone(), source.clone()), |state| {
+        lua.with_state(2, |state| {
+            lua.push_value(&LuaValue::from(target))?;
+            lua.push_value(&LuaValue::from(source))?;
             for (index, part) in parts.iter_mut().enumerate() {
                 let mut len = 0usize;
-                let data = mlua::ffi::lua_tobuffer(state, index as std::ffi::c_int + 1, &mut len);
+                let data = crate::luau::ffi::lua_tobuffer(state, index as std::ffi::c_int - 2, &mut len);
                 *part = (data as usize, if data.is_null() { 0 } else { len });
             }
-        })?;
+            Ok::<_, LuaError>(())
+        })??;
     }
     let [(target_data, target_len), (source_data, source_len)] = parts;
     let target = if target_len == 0 { &mut [][..] } else { unsafe { std::slice::from_raw_parts_mut(target_data as *mut u8, target_len) } };

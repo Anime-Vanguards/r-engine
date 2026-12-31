@@ -1,9 +1,9 @@
 use core::fmt;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_dom_weak::types::{Content as DomContent, ContentType};
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::{exports::LuaExportsTable, instance::Instance};
 
@@ -20,25 +20,32 @@ pub struct Content(ContentType);
 impl LuaExportsTable for Content {
     const EXPORT_NAME: &'static str = "Content";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let from_uri = |_: &Lua, uri: String| Ok(Self(ContentType::Uri(uri)));
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let from_uri: Call = |lua, args| {
+            let uri: String = args.read(lua, 1)?;
+            (Self(ContentType::Uri(uri))).results(lua)
+        };
 
-        let from_object = |_: &Lua, obj: LuaUserDataRef<Instance>| {
-            let database = rbx_reflection_database::get().unwrap();
-            let instance_descriptor = database
-                .classes
-                .get("Instance")
-                .expect("the reflection database should always have Instance in it");
-            let param_descriptor = database.classes.get(obj.get_class_name()).expect(
-                "you should not be able to construct an Instance that is not known to Lune",
-            );
-            if database.has_superclass(param_descriptor, instance_descriptor) {
-                Err(LuaError::runtime(
-                    "the provided object is a descendant class of 'Instance', expected one that was only an 'Object'",
-                ))
-            } else {
-                Ok(Content(ContentType::Object(obj.dom_ref)))
-            }
+        let from_object: Call = |lua, args| {
+            let obj: Snapshot<Instance> = args.read(lua, 1)?;
+            finish(lua, {
+                let database = rbx_reflection_database::get().unwrap();
+                let instance_descriptor = database
+                    .classes
+                    .get("Instance")
+                    .expect("the reflection database should always have Instance in it");
+                let param_descriptor = database
+                    .classes
+                    .get(obj.get_class_name())
+                    .expect("you should not be able to construct an Instance that is not known to Lune");
+                if database.has_superclass(param_descriptor, instance_descriptor) {
+                    Err(LuaError::message(
+                        "the provided object is a descendant class of 'Instance', expected one that was only an 'Object'",
+                    ))
+                } else {
+                    Ok(Content(ContentType::Object(obj.dom_ref)))
+                }
+            })
         };
 
         TableBuilder::new(lua)?
@@ -49,44 +56,44 @@ impl LuaExportsTable for Content {
     }
 }
 
-impl LuaUserData for Content {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("SourceType", |_, this| {
-            let variant_name = match &this.0 {
-                ContentType::None => "None",
-                ContentType::Uri(_) => "Uri",
-                ContentType::Object(_) => "Object",
-                other => {
-                    return Err(LuaError::runtime(format!(
-                        "cannot get SourceType: unknown ContentType variant '{other:?}'"
-                    )));
-                }
-            };
-            Ok(EnumItem::from_enum_name_and_name(
-                "ContentSourceType",
-                variant_name,
-            ))
-        });
-        fields.add_field_method_get("Uri", |_, this| {
-            if let ContentType::Uri(uri) = &this.0 {
-                Ok(Some(uri.to_owned()))
-            } else {
-                Ok(None)
-            }
-        });
-        fields.add_field_method_get("Object", |_, this| {
-            if let ContentType::Object(referent) = &this.0 {
-                Ok(Instance::new_opt(*referent))
-            } else {
-                Ok(None)
-            }
-        });
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+impl Members for Content {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["SourceType"], |lua, args| {
+            let this = &args.receiver::<Content>()?;
+            finish(
+                lua,
+                (|| {
+                    let variant_name = match &this.0 {
+                        ContentType::None => "None",
+                        ContentType::Uri(_) => "Uri",
+                        ContentType::Object(_) => "Object",
+                        other => {
+                            return Err(LuaError::message(format!(
+                                "cannot get SourceType: unknown ContentType variant '{other:?}'"
+                            )));
+                        }
+                    };
+                    Ok(EnumItem::from_enum_name_and_name("ContentSourceType", variant_name))
+                })(),
+            )
+        }),
+        Member::get(&["Uri"], |lua, args| {
+            let this = &args.receiver::<Content>()?;
+            if let ContentType::Uri(uri) = &this.0 { uri.as_str().results(lua) } else { LuaValue::Nil.results(lua) }
+        }),
+        Member::get(&["Object"], |lua, args| {
+            let this = &args.receiver::<Content>()?;
+            finish(lua, {
+                if let ContentType::Object(referent) = &this.0 { Ok(Instance::new_opt(*referent)) } else { Ok(None) }
+            })
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Content>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Content>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Content {

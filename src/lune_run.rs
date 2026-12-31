@@ -24,7 +24,7 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 use serde_json::{Map as JsonMap, Value as Json, json};
@@ -45,7 +45,7 @@ unsafe extern "C-unwind" {
 /// Lightweight userdata wrapper for `@lune/roblox`'s reflection database.
 ///
 /// Returning `lune_roblox::reflection::Database` directly instantiates `lune-roblox`'s
-/// `DomValueToLua` and `mlua::UserDataRegistry` for every Roblox datatype inside this crate.
+/// `DomValueToLua` and `crate::luau::UserDataRegistry` for every Roblox datatype inside this crate.
 /// Delegating to `lune-roblox`'s compiled database methods and `lune_roblox::datatypes::create`
 /// preserves the exact Lua API while instantiating only this single userdata type.
 #[derive(Clone)]
@@ -61,23 +61,22 @@ fn lune_enum_value(enums: &LuaValue, enum_name: &str, value: u32) -> Option<LuaV
     let desc = db.enums.get(enum_name)?;
     let (item_name, _) = desc.items.iter().find(|(_, v)| **v == value)?;
     let enum_val: LuaValue = match enums {
-        LuaValue::UserData(ud) => ud.get(enum_name).ok()?,
-        LuaValue::Table(tbl) => tbl.get(enum_name).ok()?,
+        LuaValue::UserData(ud) => ud.field(enum_name).ok()?,
+        LuaValue::Table(tbl) => tbl.lookup(enum_name).ok()?,
         _ => return None,
     };
     match enum_val {
-        LuaValue::UserData(ud) => ud.get(*item_name).ok(),
-        LuaValue::Table(tbl) => tbl.get(*item_name).ok(),
+        LuaValue::UserData(ud) => ud.field(item_name).ok(),
+        LuaValue::Table(tbl) => tbl.lookup(*item_name).ok(),
         _ => None,
     }
 }
 
 fn lune_dom_variant_to_lua(lua: &Lua, enums: &LuaValue, variant: &rbx_dom_weak::types::Variant) -> Option<LuaValue> {
-    use lune_roblox::datatypes::create as lune_create;
     use rbx_dom_weak::types::{self as dom, Variant as DomVariant};
 
     let result: LuaResult<LuaValue> = match variant {
-        DomVariant::Vector3(v) => Ok(LuaValue::Vector(mlua::Vector::new(v.x, v.y, v.z))),
+        DomVariant::Vector3(v) => Ok(LuaValue::Vector([v.x, v.y, v.z])),
         DomVariant::Bool(b) => Ok(LuaValue::Boolean(*b)),
         DomVariant::Int64(i) => Ok(LuaValue::Number(*i as f64)),
         DomVariant::Int32(i) => Ok(LuaValue::Number(*i as f64)),
@@ -91,42 +90,42 @@ fn lune_dom_variant_to_lua(lua: &Lua, enums: &LuaValue, variant: &rbx_dom_weak::
             None => Ok(LuaValue::Nil),
         },
         DomVariant::OptionalCFrame(None) | DomVariant::PhysicalProperties(dom::PhysicalProperties::Default) => Ok(LuaValue::Nil),
-        DomVariant::Axes(v) => lune_create::axes(lua, rbx_types::Axes::from(*v)).map(LuaValue::UserData),
-        DomVariant::BrickColor(v) => lune_create::brick_color(lua, rbx_types::BrickColor::from(*v)).map(LuaValue::UserData),
+        DomVariant::Axes(v) => lune_roblox::Datatype::store(rbx_types::Axes::from(*v), lua).map(LuaValue::UserData),
+        DomVariant::BrickColor(v) => lune_roblox::Datatype::store(rbx_types::BrickColor::from(*v), lua).map(LuaValue::UserData),
         DomVariant::CFrame(v) | DomVariant::OptionalCFrame(Some(v)) => {
-            lune_create::cframe(lua, rbx_types::CFrame::from(*v)).map(LuaValue::UserData)
+            lune_roblox::Datatype::store(rbx_types::CFrame::from(*v), lua).map(LuaValue::UserData)
         }
-        DomVariant::Color3(v) => lune_create::color3(lua, rbx_types::Color3::from(*v)).map(LuaValue::UserData),
-        DomVariant::Color3uint8(v) => lune_create::color3(lua, rbx_types::Color3::from(*v)).map(LuaValue::UserData),
+        DomVariant::Color3(v) => lune_roblox::Datatype::store(rbx_types::Color3::from(*v), lua).map(LuaValue::UserData),
+        DomVariant::Color3uint8(v) => lune_roblox::Datatype::store(rbx_types::Color3::from(*v), lua).map(LuaValue::UserData),
         DomVariant::ColorSequence(v) => {
-            lune_create::color_sequence(lua, rbx_types::ColorSequence::from(v.clone())).map(LuaValue::UserData)
+            lune_roblox::Datatype::store(rbx_types::ColorSequence::from(v.clone()), lua).map(LuaValue::UserData)
         }
-        DomVariant::Content(v) => lune_create::content(lua, rbx_types::Content::from(v.clone())).map(LuaValue::UserData),
+        DomVariant::Content(v) => lune_roblox::Datatype::store(rbx_types::Content::from(v.clone()), lua).map(LuaValue::UserData),
         DomVariant::EnumItem(v) => return lune_enum_value(enums, &v.ty, v.value),
-        DomVariant::Faces(v) => lune_create::faces(lua, rbx_types::Faces::from(*v)).map(LuaValue::UserData),
-        DomVariant::Font(v) => lune_create::font(lua, rbx_types::Font::from(v.clone())).map(LuaValue::UserData),
-        DomVariant::NumberRange(v) => lune_create::number_range(lua, rbx_types::NumberRange::from(*v)).map(LuaValue::UserData),
+        DomVariant::Faces(v) => lune_roblox::Datatype::store(rbx_types::Faces::from(*v), lua).map(LuaValue::UserData),
+        DomVariant::Font(v) => lune_roblox::Datatype::store(rbx_types::Font::from(v.clone()), lua).map(LuaValue::UserData),
+        DomVariant::NumberRange(v) => lune_roblox::Datatype::store(rbx_types::NumberRange::from(*v), lua).map(LuaValue::UserData),
         DomVariant::NumberSequence(v) => {
-            lune_create::number_sequence(lua, rbx_types::NumberSequence::from(v.clone())).map(LuaValue::UserData)
+            lune_roblox::Datatype::store(rbx_types::NumberSequence::from(v.clone()), lua).map(LuaValue::UserData)
         }
         DomVariant::PhysicalProperties(dom::PhysicalProperties::Custom(v)) => {
-            lune_create::physical_properties(lua, rbx_types::PhysicalProperties::from(*v)).map(LuaValue::UserData)
+            lune_roblox::Datatype::store(rbx_types::PhysicalProperties::from(*v), lua).map(LuaValue::UserData)
         }
-        DomVariant::Ray(v) => lune_create::ray(lua, rbx_types::Ray::from(*v)).map(LuaValue::UserData),
-        DomVariant::Rect(v) => lune_create::rect(lua, rbx_types::Rect::from(*v)).map(LuaValue::UserData),
-        DomVariant::Region3(v) => lune_create::region3(lua, rbx_types::Region3::from(*v)).map(LuaValue::UserData),
+        DomVariant::Ray(v) => lune_roblox::Datatype::store(rbx_types::Ray::from(*v), lua).map(LuaValue::UserData),
+        DomVariant::Rect(v) => lune_roblox::Datatype::store(rbx_types::Rect::from(*v), lua).map(LuaValue::UserData),
+        DomVariant::Region3(v) => lune_roblox::Datatype::store(rbx_types::Region3::from(*v), lua).map(LuaValue::UserData),
         DomVariant::Region3int16(v) => {
-            lune_create::region3int16(lua, rbx_types::Region3int16::from(*v)).map(LuaValue::UserData)
+            lune_roblox::Datatype::store(rbx_types::Region3int16::from(*v), lua).map(LuaValue::UserData)
         }
-        DomVariant::UDim(v) => lune_create::udim(lua, rbx_types::UDim::from(*v)).map(LuaValue::UserData),
-        DomVariant::UDim2(v) => lune_create::udim2(lua, rbx_types::UDim2::from(*v)).map(LuaValue::UserData),
-        DomVariant::UniqueId(v) => lune_create::unique_id(lua, rbx_types::UniqueId::from(*v)).map(LuaValue::UserData),
-        DomVariant::Vector2(v) => lune_create::vector2(lua, rbx_types::Vector2::from(*v)).map(LuaValue::UserData),
+        DomVariant::UDim(v) => lune_roblox::Datatype::store(rbx_types::UDim::from(*v), lua).map(LuaValue::UserData),
+        DomVariant::UDim2(v) => lune_roblox::Datatype::store(rbx_types::UDim2::from(*v), lua).map(LuaValue::UserData),
+        DomVariant::UniqueId(v) => lune_roblox::Datatype::store(rbx_types::UniqueId::from(*v), lua).map(LuaValue::UserData),
+        DomVariant::Vector2(v) => lune_roblox::Datatype::store(rbx_types::Vector2::from(*v), lua).map(LuaValue::UserData),
         DomVariant::Vector2int16(v) => {
-            lune_create::vector2int16(lua, rbx_types::Vector2int16::from(*v)).map(LuaValue::UserData)
+            lune_roblox::Datatype::store(rbx_types::Vector2int16::from(*v), lua).map(LuaValue::UserData)
         }
         DomVariant::Vector3int16(v) => {
-            lune_create::vector3int16(lua, rbx_types::Vector3int16::from(*v)).map(LuaValue::UserData)
+            lune_roblox::Datatype::store(rbx_types::Vector3int16::from(*v), lua).map(LuaValue::UserData)
         }
         _ => return None,
     };
@@ -153,66 +152,98 @@ fn lune_default_properties(lua: &Lua, class: DatabaseClass, enums: &LuaValue) ->
             lune_dom_variant_to_lua(lua, enums, &prop)
         };
         if let Some(value) = value {
-            out.raw_set(name, value)?;
+            out.raw_put(name, value)?;
         }
     }
     Ok(out)
 }
 
-impl LuaUserData for ReflHandle {
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, |_, this, other: LuaAnyUserData| {
-            let Ok(other) = other.borrow::<ReflHandle>() else {
+const REFLECTION: u8 = 54;
+
+fn install_reflection(lua: &Lua) -> LuaResult<()> {
+    use crate::luau::Scalar;
+    let mt = lua.create_table()?;
+    mt.raw_put("__metatable", "The metatable is locked")?;
+    mt.raw_put("__eq", lua.create_scalar(c"__eq", |_, args| {
+            let this = args[0].as_userdata()?.view::<ReflHandle>()?;
+            let other = args[1].as_userdata()?;
+            let Ok(other) = other.view::<ReflHandle>() else {
                 return Ok(false);
             };
-            Ok(match (this, &*other) {
+            Ok(match (&*this, &*other) {
                 (ReflHandle::Db(_, _), ReflHandle::Db(_, _)) => true,
                 (ReflHandle::Class(a, _), ReflHandle::Class(b, _)) => a == b,
                 (ReflHandle::Enum(a), ReflHandle::Enum(b)) => a == b,
                 (ReflHandle::Prop(a), ReflHandle::Prop(b)) => a == b,
                 _ => false,
             })
-        });
-        methods.add_meta_method(LuaMetaMethod::ToString, |_, this, ()| {
-            Ok(match this {
+        })?)?;
+    mt.raw_put("__tostring", lua.create_scalar(c"__tostring", |_, args| {
+            let this = args[0].as_userdata()?.view::<ReflHandle>()?;
+            Ok(match &*this {
                 ReflHandle::Db(db, _) => db.to_string(),
                 ReflHandle::Class(c, _) => c.to_string(),
                 ReflHandle::Enum(e) => e.to_string(),
                 ReflHandle::Prop(p) => p.to_string(),
             })
-        });
-        methods.add_meta_method(LuaMetaMethod::Index, |lua, this, key: String| match this {
+        })?)?;
+    mt.raw_put("__index", lua.create_function_one(c"__index", |lua, args| {
+        let this = args[0].as_userdata()?.view::<ReflHandle>()?;
+        let key = LuaValue::argument::<String>(args, 1)?;
+        match &*this {
             ReflHandle::Db(db, enums) => {
                 let db = *db;
                 match key.as_str() {
-                    "Version" => db.get_version().into_lua(lua),
-                    "GetEnumNames" => crate::lua::lua_fn(lua, move |lua, _self: LuaValue| db.get_enum_names().into_lua(lua))
+                    "Version" => db.get_version().value(lua),
+                    "GetEnumNames" => lua.create_scalar(c"", move |lua, input| {
+                        let _self = input.first().cloned().unwrap_or_default();
+                        lua.sequence(db.get_enum_names()).map(LuaValue::Table)
+                    })
                         .map(LuaValue::Function),
-                    "GetClassNames" => crate::lua::lua_fn(lua, move |lua, _self: LuaValue| db.get_class_names().into_lua(lua))
+                    "GetClassNames" => lua.create_scalar(c"", move |lua, input| {
+                        let _self = input.first().cloned().unwrap_or_default();
+                        lua.sequence(db.get_class_names()).map(LuaValue::Table)
+                    })
                         .map(LuaValue::Function),
-                    "GetEnum" => crate::lua::lua_fn(lua, move |lua, (_self, name): (LuaValue, String)| match db.get_enum(name) {
-                        Some(e) => lua.create_userdata(ReflHandle::Enum(e)).map(LuaValue::UserData),
+                    "GetEnum" => lua.create_scalar(c"", move |lua, input| {
+                        let _self = input.first().cloned().unwrap_or_default();
+                        let name = LuaValue::argument::<String>(input, 1)?;
+                        match db.get_enum(name) {
+                        Some(e) => lua.create_userdata(REFLECTION, ReflHandle::Enum(e)).map(LuaValue::UserData),
                         None => Ok(LuaValue::Nil),
+                    }
                     })
                     .map(LuaValue::Function),
                     "GetClass" => {
                         let enums = enums.clone();
-                        crate::lua::lua_fn(lua, move |lua, (_self, name): (LuaValue, String)| match db.get_class(name) {
-                            Some(c) => lua.create_userdata(ReflHandle::Class(c, enums.clone())).map(LuaValue::UserData),
+                        lua.create_scalar(c"", move |lua, input| {
+                            let _self = input.first().cloned().unwrap_or_default();
+                            let name = LuaValue::argument::<String>(input, 1)?;
+                            match db.get_class(name) {
+                            Some(c) => lua.create_userdata(REFLECTION, ReflHandle::Class(c, enums.clone())).map(LuaValue::UserData),
                             None => Ok(LuaValue::Nil),
+                        }
                         })
                         .map(LuaValue::Function)
                     }
-                    "FindEnum" => crate::lua::lua_fn(lua, move |lua, (_self, name): (LuaValue, String)| match db.find_enum(name) {
-                        Some(e) => lua.create_userdata(ReflHandle::Enum(e)).map(LuaValue::UserData),
+                    "FindEnum" => lua.create_scalar(c"", move |lua, input| {
+                        let _self = input.first().cloned().unwrap_or_default();
+                        let name = LuaValue::argument::<String>(input, 1)?;
+                        match db.find_enum(name) {
+                        Some(e) => lua.create_userdata(REFLECTION, ReflHandle::Enum(e)).map(LuaValue::UserData),
                         None => Ok(LuaValue::Nil),
+                    }
                     })
                     .map(LuaValue::Function),
                     "FindClass" => {
                         let enums = enums.clone();
-                        crate::lua::lua_fn(lua, move |lua, (_self, name): (LuaValue, String)| match db.find_class(name) {
-                            Some(c) => lua.create_userdata(ReflHandle::Class(c, enums.clone())).map(LuaValue::UserData),
+                        lua.create_scalar(c"", move |lua, input| {
+                            let _self = input.first().cloned().unwrap_or_default();
+                            let name = LuaValue::argument::<String>(input, 1)?;
+                            match db.find_class(name) {
+                            Some(c) => lua.create_userdata(REFLECTION, ReflHandle::Class(c, enums.clone())).map(LuaValue::UserData),
                             None => Ok(LuaValue::Nil),
+                        }
                         })
                         .map(LuaValue::Function)
                     }
@@ -220,26 +251,26 @@ impl LuaUserData for ReflHandle {
                 }
             }
             ReflHandle::Enum(e) => match key.as_str() {
-                "Name" => e.get_name().into_lua(lua),
+                "Name" => e.get_name().value(lua),
                 "Items" => {
                     let items = e.get_items();
                     let tbl = lua.create_table_with_capacity(0, items.len())?;
                     for (name, val) in items {
-                        tbl.raw_set(name, val)?;
+                        tbl.raw_put(name, val)?;
                     }
                     Ok(LuaValue::Table(tbl))
                 }
                 _ => Ok(LuaValue::Nil),
             },
             ReflHandle::Class(c, enums) => match key.as_str() {
-                "Name" => c.get_name().into_lua(lua),
-                "Superclass" => c.get_superclass().into_lua(lua),
-                "Tags" => c.get_tags_str().into_lua(lua),
+                "Name" => c.get_name().value(lua),
+                "Superclass" => c.get_superclass().value(lua),
+                "Tags" => lua.sequence(c.get_tags_str()).map(LuaValue::Table),
                 "Properties" => {
                     let props = c.get_properties();
                     let tbl = lua.create_table_with_capacity(0, props.len())?;
                     for (name, prop) in props {
-                        tbl.raw_set(name, lua.create_userdata(ReflHandle::Prop(prop))?)?;
+                        tbl.raw_put(name, lua.create_userdata(REFLECTION, ReflHandle::Prop(prop))?)?;
                     }
                     Ok(LuaValue::Table(tbl))
                 }
@@ -247,14 +278,15 @@ impl LuaUserData for ReflHandle {
                 _ => Ok(LuaValue::Nil),
             },
             ReflHandle::Prop(p) => match key.as_str() {
-                "Name" => p.get_name().into_lua(lua),
-                "Datatype" => p.get_datatype_name().into_lua(lua),
-                "Scriptability" => p.get_scriptability_str().into_lua(lua),
-                "Tags" => p.get_tags_str().into_lua(lua),
+                "Name" => p.get_name().value(lua),
+                "Datatype" => p.get_datatype_name().value(lua),
+                "Scriptability" => p.get_scriptability_str().value(lua),
+                "Tags" => lua.sequence(p.get_tags_str()).map(LuaValue::Table),
                 _ => Ok(LuaValue::Nil),
             },
-        });
-    }
+        }
+    })?)?;
+    lua.register_userdata::<ReflHandle>(REFLECTION, &mt)
 }
 
 // Process-wide shared caches across `--batch` workers
@@ -483,12 +515,8 @@ fn compile_cached(source: &[u8], opt: u8, dbg: u8, cov: u8) -> LuaResult<Arc<[u8
     {
         return Ok(entry.bytecode.clone());
     }
-    let compiled = mlua::chunk::Compiler::new()
-        .set_optimization_level(opt)
-        .set_debug_level(dbg)
-        .set_coverage_level(cov)
-        .compile(source)?;
-    let bytecode: Arc<[u8]> = Arc::from(compiled.as_slice());
+    let compiled = crate::luau::Compiler { optimization: opt, debug: dbg, coverage: cov, ..Default::default() }.compile(source)?;
+    let bytecode: Arc<[u8]> = compiled.into_bytes().into();
     let entry = CachedBytecode {
         source: Arc::from(source),
         opt,
@@ -513,15 +541,8 @@ fn apply_codegen(lua: &Lua, func: &LuaFunction, enabled: bool) {
     if !enabled {
         return;
     }
-    #[cfg(feature = "jit")]
-    unsafe {
-        if ffi::luau_codegen_supported() != 0 {
-            let _ = lua.exec_raw::<()>(func, |state| {
-                ffi::luau_codegen_compile(state, -1);
-            });
-        }
-    }
-    #[cfg(not(feature = "jit"))]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    let _ = func.compile_native();
     let _ = (lua, func);
 }
 
@@ -881,12 +902,21 @@ impl TaskQueue {
     }
 }
 
+struct EntryFailure {
+    error: LuaError,
+    /// A yielding finalizer rethrows the entry error when its runner finishes.
+    runner: Option<LuaThread>,
+    deadline: Instant,
+}
+
 struct LuneRuntime {
     trace: RefCell<TraceState>,
     pub output: OutputSink,
     exit_code: Cell<Option<i32>>,
     /// A thread raised an error nothing caught: the run exits 1 unless the script names a code ([`LuneRuntime::code`])
     errored: Cell<bool>,
+    entry: OnceCell<LuaThread>,
+    entry_failure: OnceCell<EntryFailure>,
     tasks: RefCell<TaskQueue>,
     require_factory: OnceCell<LuaFunction>,
     env_helpers: RefCell<Option<Rc<EnvHelpers>>>,
@@ -961,18 +991,38 @@ impl LuneRuntime {
     /// printed and counted, and the other tasks go on; a thread that runs or has ended is passed over. Lune 0.10.2 does the same
     /// (lune-org/lune v0.10.2: the error callback of crates/lune/src/rt/runtime.rs).
     /// Err only for `process.exit`, which ends the threads waiting for this one too.
-    fn run_thread(&self, thread: &LuaThread, args: LuaMultiValue) -> LuaResult<()> {
-        if thread.status() != LuaThreadStatus::Resumable
-            || self.tasks.borrow_mut().cancelled.remove(&thread.to_pointer()).is_some()
+    fn run_thread(&self, lua: &Lua, thread: &LuaThread, args: LuaMultiValue) -> LuaResult<()> {
+        if !matches!(thread.status(), Ok(crate::luau::ffi::LUA_COSUS))
+            || self.tasks.borrow_mut().cancelled.remove(&thread.identity()).is_some()
         {
             return Ok(());
         }
-        let Err(err) = thread.resume::<LuaMultiValue>(args) else { return Ok(()) };
+        let is_entry = self.entry.get() == Some(thread);
+        let mut runner = None;
+        let result = if is_entry { thread.resume_tracking_error(&args, &mut runner) } else { thread.resume(&args) };
+        let Err(err) = result else { return Ok(()) };
         if self.exit_code.get().is_some() {
             return Err(err);
         }
+        if is_entry {
+            self.fail_entry(lua, err, runner);
+            return Ok(());
+        }
+        if let Some(EntryFailure { runner: Some(runner), error: LuaError::Raised(original), .. }) = self.entry_failure.get()
+            && runner == thread && matches!(&err, LuaError::Raised(value) if original == value)
+        {
+            return Ok(());
+        }
         self.uncaught(&err);
         Ok(())
+    }
+
+    fn fail_entry(&self, lua: &Lua, error: LuaError, runner: Option<LuaThread>) {
+        // Bound both the scheduler's waits and cleanup tasks that never yield.
+        let end = Instant::now() + Duration::from_secs_f64(r_engine_vm::watchdog::DEFAULT_SCRIPT_TIMEOUT);
+        let interrupt = lua.set_interrupt(move || (Instant::now() >= end).then_some(r_engine_vm::watchdog::TIMEOUT_MESSAGE));
+        let deadline = if interrupt.is_ok() { end } else { Instant::now() };
+        let _ = self.entry_failure.set(EntryFailure { error, runner, deadline });
     }
 
     fn uncaught(&self, err: &LuaError) {
@@ -1020,44 +1070,46 @@ impl std::error::Error for ExitSignal {}
 fn install_typeof(lua: &Lua) -> LuaResult<()> {
     let registry = lua.create_table()?;
     let typeof_fn = crate::lua::raw::typeof_function(lua, registry)?;
-    lua.globals().raw_set("typeof", typeof_fn)?;
+    lua.globals()?.raw_put("typeof", typeof_fn)?;
     Ok(())
 }
 
 fn install_native_vector3(lua: &Lua, roblox: &LuaTable) -> LuaResult<()> {
     let methods = crate::lua::vector_methods::methods(lua)?;
 
-    let fuzzy_eq = crate::lua::lua_fn(lua, |lua, args: LuaMultiValue| {
-        let Some(LuaValue::Vector(a)) = args.front() else {
-            return Err(LuaError::runtime("invalid argument #1 to 'FuzzyEq' (Vector3 expected)"));
+    let fuzzy_eq = lua.create_scalar(c"", |lua, input| {
+        let args = input.iter().cloned().collect::<LuaMultiValue>();
+        let Some(LuaValue::Vector(a)) = args.first() else {
+            return Err(LuaError::message("invalid argument #1 to 'FuzzyEq' (Vector3 expected)"));
         };
         let Some(LuaValue::Vector(b)) = args.get(1) else {
-            return Err(LuaError::runtime("invalid argument #2 to 'FuzzyEq' (Vector3 expected)"));
+            return Err(LuaError::message("invalid argument #2 to 'FuzzyEq' (Vector3 expected)"));
         };
         let eps = match args.get(2) {
             None | Some(LuaValue::Nil) => 1e-5f32,
-            Some(v) => lua.coerce_number(v.clone())?.unwrap_or(1e-5) as f32,
+            Some(v) => lua.coerce_number(v)?.unwrap_or(1e-5) as f32,
         };
-        Ok((a.x() - b.x()).abs() <= eps
-            && (a.y() - b.y()).abs() <= eps
-            && (a.z() - b.z()).abs() <= eps)
+        Ok((a[0] - b[0]).abs() <= eps
+            && (a[1] - b[1]).abs() <= eps
+            && (a[2] - b[2]).abs() <= eps)
     })?;
 
-    let angle = crate::lua::lua_fn(lua, |_, args: LuaMultiValue| {
+    let angle = lua.create_scalar(c"", |_, input| {
+        let args = input.iter().cloned().collect::<LuaMultiValue>();
         if args.len() < 2 {
-            return Err(LuaError::runtime(format!(
+            return Err(LuaError::message(format!(
                 "Invalid number of arguments: {}, Vector3.Angle expect 2 or 3",
                 args.len()
             )));
         }
-        let Some(LuaValue::Vector(a)) = args.front() else {
-            return Err(LuaError::runtime("invalid argument #1 to 'Angle' (Vector3 expected)"));
+        let Some(LuaValue::Vector(a)) = args.first() else {
+            return Err(LuaError::message("invalid argument #1 to 'Angle' (Vector3 expected)"));
         };
         let Some(LuaValue::Vector(b)) = args.get(1) else {
-            return Err(LuaError::runtime("invalid argument #2 to 'Angle' (Vector3 expected)"));
+            return Err(LuaError::message("invalid argument #2 to 'Angle' (Vector3 expected)"));
         };
-        let (ax, ay, az) = (a.x(), a.y(), a.z());
-        let (bx, by, bz) = (b.x(), b.y(), b.z());
+        let (ax, ay, az) = (a[0], a[1], a[2]);
+        let (bx, by, bz) = (b[0], b[1], b[2]);
         let cx = ay * bz - az * by;
         let cy = az * bx - ax * bz;
         let cz = ax * by - ay * bx;
@@ -1065,137 +1117,144 @@ fn install_native_vector3(lua: &Lua, roblox: &LuaTable) -> LuaResult<()> {
         let dot = ax * bx + ay * by + az * bz;
         let mut rad = cross_mag.atan2(dot);
         if let Some(LuaValue::Vector(axis)) = args.get(2)
-            && cx * axis.x() + cy * axis.y() + cz * axis.z() < 0.0
+            && cx * axis[0] + cy * axis[1] + cz * axis[2] < 0.0
         {
             rad = -rad;
         }
         Ok(f64::from(rad))
     })?;
 
-    methods.raw_set("FuzzyEq", fuzzy_eq.clone())?;
-    methods.raw_set("Angle", angle.clone())?;
+    methods.raw_put("FuzzyEq", fuzzy_eq.clone())?;
+    methods.raw_put("Angle", angle.clone())?;
 
     let extras = lua.create_table()?;
-    extras.raw_set("FuzzyEq", fuzzy_eq)?;
-    extras.raw_set("Angle", angle)?;
+    extras.raw_put("FuzzyEq", fuzzy_eq)?;
+    extras.raw_put("Angle", angle)?;
 
     let methods_mt = lua.create_table()?;
-    methods_mt.raw_set(
+    methods_mt.raw_put(
         "__index",
-        crate::lua::lua_fn(lua, |_, (_, key): (LuaValue, LuaValue)| -> LuaResult<LuaValue> {
+        lua.create_action(c"", |_, input| {
+            let key = input.get(1).cloned().unwrap_or_default();
             match key {
-                LuaValue::String(s) => Err(LuaError::runtime(format!(
+                LuaValue::String(s) => Err(LuaError::message(format!(
                     "{} is not a valid member of Vector3",
                     s.to_string_lossy()
                 ))),
-                other => Err(LuaError::runtime(format!(
+                other => Err(LuaError::message(format!(
                     "invalid argument #2 (string expected, got {})",
                     other.type_name()
                 ))),
             }
         })?,
     )?;
-    methods.set_metatable(Some(methods_mt))?;
+    methods.set_metatable(Some(&methods_mt))?;
 
     let vec_mt = lua.create_table()?;
-    vec_mt.raw_set("__index", methods)?;
-    vec_mt.raw_set("__namecall", crate::lua::vector_methods::namecall(lua, extras)?)?;
-    vec_mt.raw_set(
+    vec_mt.raw_put("__index", methods)?;
+    vec_mt.raw_put("__namecall", crate::lua::vector_methods::namecall(lua, extras)?)?;
+    vec_mt.raw_put(
         "__newindex",
-        crate::lua::lua_fn(lua, |_, (_, key): (LuaValue, LuaValue)| -> LuaResult<()> {
-            Err(LuaError::runtime(format!("{} cannot be assigned to", key.to_string()?)))
+        lua.create_action(c"", |_, input| {
+            let key = input.get(1).cloned().unwrap_or_default();
+            Err(LuaError::message(format!("{} cannot be assigned to", key.to_str()?)))
         })?,
     )?;
-    vec_mt.raw_set("__metatable", "The metatable is locked")?;
-    vec_mt.raw_set("__type", "Vector3")?;
-    lua.set_type_metatable::<mlua::Vector>(Some(vec_mt));
+    vec_mt.raw_put("__metatable", "The metatable is locked")?;
+    vec_mt.raw_put("__type", "Vector3")?;
+    lua.set_vector_metatable(&vec_mt)?;
 
-    let vector_lib: LuaTable = lua.globals().get("vector")?;
+    let vector_lib: LuaTable = lua.globals()?.read("vector")?;
     let v3 = lua.create_table()?;
-    v3.raw_set(
+    v3.raw_put(
         "new",
-        crate::lua::lua_fn(lua, |_, (x, y, z): (Option<f32>, Option<f32>, Option<f32>)| {
-            Ok(LuaValue::Vector(mlua::Vector::new(
+        lua.create_scalar(c"", |_, input| {
+            let x = LuaValue::argument::<Option<f32>>(input, 0)?;
+            let y = LuaValue::argument::<Option<f32>>(input, 1)?;
+            let z = LuaValue::argument::<Option<f32>>(input, 2)?;
+            Ok(LuaValue::Vector([
                 x.unwrap_or(0.0),
                 y.unwrap_or(0.0),
                 z.unwrap_or(0.0),
-            )))
+            ]))
         })?,
     )?;
-    v3.raw_set("zero", LuaValue::Vector(mlua::Vector::new(0.0, 0.0, 0.0)))?;
-    v3.raw_set("one", LuaValue::Vector(mlua::Vector::new(1.0, 1.0, 1.0)))?;
-    v3.raw_set("xAxis", LuaValue::Vector(mlua::Vector::new(1.0, 0.0, 0.0)))?;
-    v3.raw_set("yAxis", LuaValue::Vector(mlua::Vector::new(0.0, 1.0, 0.0)))?;
-    v3.raw_set("zAxis", LuaValue::Vector(mlua::Vector::new(0.0, 0.0, 1.0)))?;
-    v3.raw_set("min", vector_lib.get::<LuaValue>("min")?)?;
-    v3.raw_set("max", vector_lib.get::<LuaValue>("max")?)?;
+    v3.raw_put("zero", LuaValue::Vector([0.0, 0.0, 0.0]))?;
+    v3.raw_put("one", LuaValue::Vector([1.0, 1.0, 1.0]))?;
+    v3.raw_put("xAxis", LuaValue::Vector([1.0, 0.0, 0.0]))?;
+    v3.raw_put("yAxis", LuaValue::Vector([0.0, 1.0, 0.0]))?;
+    v3.raw_put("zAxis", LuaValue::Vector([0.0, 0.0, 1.0]))?;
+    v3.raw_put("min", vector_lib.lookup("min")?)?;
+    v3.raw_put("max", vector_lib.lookup("max")?)?;
 
-    let from_normal_id = crate::lua::lua_fn(lua, |lua, arg: LuaValue| {
+    let from_normal_id = lua.create_scalar(c"", |_lua, input| {
+        let arg = input.first().cloned().unwrap_or_default();
         let name: String = match &arg {
             LuaValue::UserData(ud) => {
-                let dom: rbx_dom_weak::types::EnumItem = ud.borrow::<rbx_types::EnumItem>()?.clone().into();
+                let dom: rbx_dom_weak::types::EnumItem = ud.view::<rbx_types::EnumItem>()?.clone().into();
                 if dom.ty != "NormalId" {
-                    return Err(LuaError::runtime(format!("Unable to cast {} to NormalId", dom.ty)));
+                    return Err(LuaError::message(format!("Unable to cast {} to NormalId", dom.ty)));
                 }
-                ud.get::<String>("Name")?
+                ud.field("Name")?.to_str()?
             }
-            LuaValue::Number(_) | LuaValue::Integer(_) => match f64::from_lua(arg.clone(), lua)?.trunc() as i64 {
+            LuaValue::Number(_) => match arg.as_number()?.trunc() as i64 {
                 0 => "Right".into(),
                 1 => "Top".into(),
                 2 => "Back".into(),
                 3 => "Left".into(),
                 4 => "Bottom".into(),
                 5 => "Front".into(),
-                _ => return Err(LuaError::runtime("Invalid NormalId")),
+                _ => return Err(LuaError::message("Invalid NormalId")),
             },
             LuaValue::String(s) => s.to_str()?.to_string(),
-            _ => return Err(LuaError::runtime("invalid argument #1 to 'FromNormalId' (NormalId expected)")),
+            _ => return Err(LuaError::message("invalid argument #1 to 'FromNormalId' (NormalId expected)")),
         };
         let v = match name.as_str() {
-            "Right" => mlua::Vector::new(1.0, 0.0, 0.0),
-            "Left" => mlua::Vector::new(-1.0, 0.0, 0.0),
-            "Top" => mlua::Vector::new(0.0, 1.0, 0.0),
-            "Bottom" => mlua::Vector::new(0.0, -1.0, 0.0),
-            "Back" => mlua::Vector::new(0.0, 0.0, 1.0),
-            "Front" => mlua::Vector::new(0.0, 0.0, -1.0),
-            _ => return Err(LuaError::runtime(format!("Invalid NormalId '{name}'"))),
+            "Right" => [1.0, 0.0, 0.0],
+            "Left" => [-1.0, 0.0, 0.0],
+            "Top" => [0.0, 1.0, 0.0],
+            "Bottom" => [0.0, -1.0, 0.0],
+            "Back" => [0.0, 0.0, 1.0],
+            "Front" => [0.0, 0.0, -1.0],
+            _ => return Err(LuaError::message(format!("Invalid NormalId '{name}'"))),
         };
         Ok(LuaValue::Vector(v))
     })?;
-    v3.raw_set("FromNormalId", from_normal_id.clone())?;
-    v3.raw_set("fromNormalId", from_normal_id)?;
+    v3.raw_put("FromNormalId", from_normal_id.clone())?;
+    v3.raw_put("fromNormalId", from_normal_id)?;
 
-    let from_axis = crate::lua::lua_fn(lua, |lua, arg: LuaValue| {
+    let from_axis = lua.create_scalar(c"", |_lua, input| {
+        let arg = input.first().cloned().unwrap_or_default();
         let name: String = match &arg {
             LuaValue::UserData(ud) => {
-                let dom: rbx_dom_weak::types::EnumItem = ud.borrow::<rbx_types::EnumItem>()?.clone().into();
+                let dom: rbx_dom_weak::types::EnumItem = ud.view::<rbx_types::EnumItem>()?.clone().into();
                 if dom.ty != "Axis" {
-                    return Err(LuaError::runtime(format!("Unable to cast {} to Axis", dom.ty)));
+                    return Err(LuaError::message(format!("Unable to cast {} to Axis", dom.ty)));
                 }
-                ud.get::<String>("Name")?
+                ud.field("Name")?.to_str()?
             }
-            LuaValue::Number(_) | LuaValue::Integer(_) => match f64::from_lua(arg.clone(), lua)?.trunc() as i64 {
+            LuaValue::Number(_) => match arg.as_number()?.trunc() as i64 {
                 0 => "X".into(),
                 1 => "Y".into(),
                 2 => "Z".into(),
-                _ => return Err(LuaError::runtime("Invalid Axis")),
+                _ => return Err(LuaError::message("Invalid Axis")),
             },
             LuaValue::String(s) => s.to_str()?.to_string(),
-            _ => return Err(LuaError::runtime("invalid argument #1 to 'FromAxis' (Axis expected)")),
+            _ => return Err(LuaError::message("invalid argument #1 to 'FromAxis' (Axis expected)")),
         };
         let v = match name.as_str() {
-            "X" => mlua::Vector::new(1.0, 0.0, 0.0),
-            "Y" => mlua::Vector::new(0.0, 1.0, 0.0),
-            "Z" => mlua::Vector::new(0.0, 0.0, 1.0),
-            _ => return Err(LuaError::runtime(format!("Invalid Axis '{name}'"))),
+            "X" => [1.0, 0.0, 0.0],
+            "Y" => [0.0, 1.0, 0.0],
+            "Z" => [0.0, 0.0, 1.0],
+            _ => return Err(LuaError::message(format!("Invalid Axis '{name}'"))),
         };
         Ok(LuaValue::Vector(v))
     })?;
-    v3.raw_set("FromAxis", from_axis.clone())?;
-    v3.raw_set("fromAxis", from_axis)?;
-    v3.set_readonly(true);
+    v3.raw_put("FromAxis", from_axis.clone())?;
+    v3.raw_put("fromAxis", from_axis)?;
+    v3.set_readonly(true)?;
 
-    roblox.raw_set("Vector3", v3)?;
+    roblox.raw_put("Vector3", v3)?;
     Ok(())
 }
 
@@ -1214,18 +1273,18 @@ fn unwrap_archive(bytes: Vec<u8>, function: &str) -> LuaResult<Vec<u8>> {
         }
         // (not a Roblox file or an archive: the parser's error says so)
         Err(r_object_archive::Error::NotArchive) => None,
-        Err(error) => return Err(LuaError::runtime(format!("roblox.{function}: Roblox archive: {error}"))),
+        Err(error) => return Err(LuaError::message(format!("roblox.{function}: Roblox archive: {error}"))),
     };
     let bytes = flattened.unwrap_or(bytes);
-    crate::project::check_binary(&bytes).map_err(|error| LuaError::runtime(format!("roblox.{function}: {error}")))?;
+    crate::project::check_binary(&bytes).map_err(|error| LuaError::message(format!("roblox.{function}: {error}")))?;
     Ok(bytes)
 }
 
 fn bytes_from_lua(val: &LuaValue) -> LuaResult<Vec<u8>> {
     match val {
-        LuaValue::String(s) => Ok(s.as_bytes().to_vec()),
-        LuaValue::Buffer(b) => Ok(b.to_vec()),
-        other => Err(LuaError::runtime(format!(
+        LuaValue::String(s) => Ok(s.bytes()?.to_vec()),
+        LuaValue::Buffer(b) => b.to_bytes(),
+        other => Err(LuaError::message(format!(
             "expected string or buffer, got {}",
             other.type_name()
         ))),
@@ -1243,108 +1302,119 @@ fn engine_item_value(enum_name: &str, item_name: &str) -> Option<u32> {
 }
 
 fn build_roblox_module(lua: &Lua) -> LuaResult<LuaTable> {
+    install_reflection(lua)?;
     rbx_types::EnumItem::set_host_names(engine_item_value);
     InstanceRegistry::set_host_query(query::descendants);
-    let base = lune_roblox::module(lua.clone())?;
+    let base = lune_roblox::module(lua)?;
     let module = lua.create_table()?;
-    for pair in base.pairs::<LuaValue, LuaValue>() {
-        let (k, v) = pair?;
-        module.raw_set(k, v)?;
+    for (k, v) in base.pairs()? {
+        module.raw_put(k, v)?;
     }
 
     install_native_vector3(lua, &module)?;
 
-    module.raw_set(
+    module.raw_put(
         "deserializeModel",
-        crate::lua::lua_fn(lua, |lua, data: LuaValue| {
+        lua.create_scalar(c"", |lua, input| {
+            let data = input.first().cloned().unwrap_or_default();
             let bytes = unwrap_archive(bytes_from_lua(&data)?, "deserializeModel")?;
-            let doc = Document::from_bytes(bytes, DocumentKind::Model).map_err(LuaError::external)?;
-            let instances = doc.into_instance_array().map_err(LuaError::external)?;
+            let doc = Document::from_bytes(bytes, DocumentKind::Model).map_err(|error| LuaError::message(error.to_string()))?;
+            let instances = doc.into_instance_array().map_err(|error| LuaError::message(error.to_string()))?;
             RbxInstance::vec_into_cached_lua(instances, lua)
         })?,
     )?;
-    module.raw_set(
+    module.raw_put(
         "deserializePlace",
-        crate::lua::lua_fn(lua, |lua, data: LuaValue| {
+        lua.create_scalar(c"", |lua, input| {
+            let data = input.first().cloned().unwrap_or_default();
             let bytes = unwrap_archive(bytes_from_lua(&data)?, "deserializePlace")?;
-            let doc = Document::from_bytes(bytes, DocumentKind::Place).map_err(LuaError::external)?;
-            let dm = doc.into_data_model_instance().map_err(LuaError::external)?;
+            let doc = Document::from_bytes(bytes, DocumentKind::Place).map_err(|error| LuaError::message(error.to_string()))?;
+            let dm = doc.into_data_model_instance().map_err(|error| LuaError::message(error.to_string()))?;
             dm.into_cached_lua(lua)
         })?,
     )?;
-    module.raw_set(
+    module.raw_put(
         "serializeModel",
-        crate::lua::lua_fn(lua, |lua, (instances_tbl, xml): (LuaTable, Option<bool>)| {
+        lua.create_scalar(c"", |lua, input| {
+            let instances_tbl = LuaValue::argument::<LuaTable>(input, 0)?;
+            let xml = LuaValue::argument::<Option<bool>>(input, 1)?;
             let mut instances = Vec::new();
-            for item in instances_tbl.sequence_values::<LuaAnyUserData>() {
+            for item in instances_tbl.sequence::<LuaAnyUserData>() {
                 let ud = item?;
-                instances.push(*ud.borrow::<RbxInstance>()?);
+                instances.push(*ud.view::<RbxInstance>()?);
             }
-            let doc = Document::from_instance_array(instances).map_err(LuaError::external)?;
+            let doc = Document::from_instance_array(instances).map_err(|error| LuaError::message(error.to_string()))?;
             let fmt = if xml.unwrap_or(false) { DocumentFormat::Xml } else { DocumentFormat::Binary };
-            let bytes = doc.to_bytes_with_format(fmt).map_err(LuaError::external)?;
+            let bytes = doc.to_bytes_with_format(fmt).map_err(|error| LuaError::message(error.to_string()))?;
             lua.create_string(&bytes)
         })?,
     )?;
-    module.raw_set(
+    module.raw_put(
         "serializePlace",
-        crate::lua::lua_fn(lua, |lua, (dm_ud, xml): (LuaAnyUserData, Option<bool>)| {
-            let dm = *dm_ud.borrow::<RbxInstance>()?;
-            let doc = Document::from_data_model_instance(dm).map_err(LuaError::external)?;
+        lua.create_scalar(c"", |lua, input| {
+            let dm_ud = LuaValue::argument::<LuaAnyUserData>(input, 0)?;
+            let xml = LuaValue::argument::<Option<bool>>(input, 1)?;
+            let dm = *dm_ud.view::<RbxInstance>()?;
+            let doc = Document::from_data_model_instance(dm).map_err(|error| LuaError::message(error.to_string()))?;
             let fmt = if xml.unwrap_or(false) { DocumentFormat::Xml } else { DocumentFormat::Binary };
-            let bytes = doc.to_bytes_with_format(fmt).map_err(LuaError::external)?;
+            let bytes = doc.to_bytes_with_format(fmt).map_err(|error| LuaError::message(error.to_string()))?;
             lua.create_string(&bytes)
         })?,
     )?;
-    let raw_enums: LuaValue = base.raw_get("Enum")?;
-    module.raw_set(
+    let raw_enums: LuaValue = base.raw_lookup("Enum")?;
+    module.raw_put(
         "getReflectionDatabase",
-        crate::lua::lua_fn(lua, move |lua, ()| {
-            lua.create_userdata(ReflHandle::Db(ReflectionDatabase::new(), raw_enums.clone())).map(LuaValue::UserData)
-        })?,
+        lua.create_scalar(c"", move |lua, _| lua.create_userdata(REFLECTION, ReflHandle::Db(ReflectionDatabase::new(), raw_enums.clone())).map(LuaValue::UserData))?,
     )?;
-    module.raw_set(
+    module.raw_put(
         "implementMethod",
-        crate::lua::lua_fn(lua, |lua, (class_name, method_name, callback): (String, String, LuaFunction)| {
+        lua.create_action(c"", |lua, input| {
+            let class_name = LuaValue::argument::<String>(input, 0)?;
+            let method_name = LuaValue::argument::<String>(input, 1)?;
+            let callback = LuaValue::argument::<LuaFunction>(input, 2)?;
             InstanceRegistry::insert_method(lua, &class_name, &method_name, callback)
-                .map_err(LuaError::external)
+                .map_err(|error| LuaError::message(error.to_string()))
         })?,
     )?;
-    module.raw_set(
+    module.raw_put(
         "implementProperty",
-        crate::lua::lua_fn(lua, 
-            |lua, (class_name, prop_name, getter, setter): (String, String, LuaFunction, Option<LuaFunction>)| {
-                InstanceRegistry::insert_property_getter(lua, &class_name, &prop_name, getter)
-                    .map_err(LuaError::external)?;
+        lua.create_action(c"", |lua, input| {
+            let class_name = LuaValue::argument::<String>(input, 0)?;
+            let prop_name = LuaValue::argument::<String>(input, 1)?;
+            let getter = LuaValue::argument::<LuaFunction>(input, 2)?;
+            let setter = LuaValue::argument::<Option<LuaFunction>>(input, 3)?;
+            InstanceRegistry::insert_property_getter(lua, &class_name, &prop_name, getter)
+                    .map_err(|error| LuaError::message(error.to_string()))?;
                 if let Some(setter) = setter {
                     InstanceRegistry::insert_property_setter(lua, &class_name, &prop_name, setter)
-                        .map_err(LuaError::external)?;
+                        .map_err(|error| LuaError::message(error.to_string()))?;
                 }
                 Ok(())
-            },
-        )?,
+        })?,
     )?;
 
     // Lune 0.10.5 NumberRange.new(min, max) swaps reversed bounds rather than raising.
     let nr_tbl = lua.create_table_with_capacity(0, 1)?;
-    let orig_nr: LuaTable = module.raw_get("NumberRange")?;
-    let orig_nr_new: LuaFunction = orig_nr.raw_get("new")?;
-    nr_tbl.raw_set(
+    let orig_nr: LuaTable = module.raw_read("NumberRange")?;
+    let orig_nr_new: LuaFunction = orig_nr.raw_read("new")?;
+    nr_tbl.raw_put(
         "new",
-        crate::lua::lua_fn(lua, move |_, (a, b): (f64, Option<f64>)| -> LuaResult<LuaValue> {
+        lua.create_scalar(c"", move |_, input| {
+            let a = LuaValue::argument::<f64>(input, 0)?;
+            let b = LuaValue::argument::<Option<f64>>(input, 1)?;
             match b {
-                Some(b_val) if a > b_val => orig_nr_new.call((b_val, a)),
-                Some(b_val) => orig_nr_new.call((a, b_val)),
-                None => orig_nr_new.call((a,)),
+                Some(b_val) if a > b_val => orig_nr_new.call_one(&[b_val.into(), a.into()]),
+                Some(b_val) => orig_nr_new.call_one(&[a.into(), b_val.into()]),
+                None => orig_nr_new.call_one(&[a.into()]),
             }
         })?,
     )?;
-    nr_tbl.set_readonly(true);
-    module.raw_set("NumberRange", nr_tbl)?;
+    nr_tbl.set_readonly(true)?;
+    module.raw_put("NumberRange", nr_tbl)?;
 
-    let real_enums: LuaValue = module.raw_get("Enum")?;
+    let real_enums: LuaValue = module.raw_lookup("Enum")?;
     let enum_wrapper: LuaValue = lua
-        .load(
+        .load("=lune",
             r#"
             local real = ...
             return setmetatable({}, {
@@ -1365,11 +1435,11 @@ fn build_roblox_module(lua: &Lua) -> LuaResult<LuaTable> {
                 end,
             })
             "#,
-        )
-        .call(real_enums)?;
-    module.raw_set("Enum", enum_wrapper)?;
+        )?
+        .call_one(&[real_enums])?;
+    module.raw_put("Enum", enum_wrapper)?;
 
-    module.set_readonly(true);
+    module.set_readonly(true)?;
     Ok(module)
 }
 
@@ -1405,7 +1475,7 @@ fn overwrite_option(val: Option<LuaValue>) -> LuaResult<bool> {
     match val {
         None | Some(LuaValue::Nil) => Ok(false),
         Some(LuaValue::Boolean(b)) => Ok(b),
-        Some(LuaValue::Table(t)) => Ok(t.get::<Option<bool>>("overwrite")?.unwrap_or(false)),
+        Some(LuaValue::Table(t)) => Ok(t.read::<Option<bool>>("overwrite")?.unwrap_or(false)),
         _ => Ok(false),
     }
 }
@@ -1414,35 +1484,38 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     let m = lua.create_table()?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "readFile",
-        crate::lua::lua_fn(lua, move |lua, path: String| {
+        lua.create_scalar(c"", move |lua, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
             let (_, bytes) = r
                 .cached_read_file(&path)
-                .map_err(|e| LuaError::runtime(format!("fs.readFile({path}): {e}")))?;
+                .map_err(|e| LuaError::message(format!("fs.readFile({path}): {e}")))?;
             lua.create_string(&*bytes)
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "readDir",
-        crate::lua::lua_fn(lua, move |lua, path: String| {
+        lua.create_scalar(c"", move |lua, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
             let entries = r
                 .cached_read_dir(&path)
-                .map_err(|e| LuaError::runtime(format!("fs.readDir({path}): {e}")))?;
+                .map_err(|e| LuaError::message(format!("fs.readDir({path}): {e}")))?;
             let tbl = lua.create_table_with_capacity(entries.len(), 0)?;
             for (idx, name) in entries.iter().enumerate() {
-                tbl.raw_set(idx + 1, name.as_str())?;
+                tbl.raw_put(idx + 1, name.as_str())?;
             }
             Ok(tbl)
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "isFile",
-        crate::lua::lua_fn(lua, move |_, path: String| {
+        lua.create_scalar(c"", move |_, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
             let (norm, kind) = r.cached_stat(&path);
             r.trace.borrow_mut().record_stat_known(norm, kind);
             Ok(matches!(kind, CachedStat::File))
@@ -1450,9 +1523,10 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "isDir",
-        crate::lua::lua_fn(lua, move |_, path: String| {
+        lua.create_scalar(c"", move |_, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
             let (norm, kind) = r.cached_stat(&path);
             r.trace.borrow_mut().record_stat_known(norm, kind);
             Ok(matches!(kind, CachedStat::Dir))
@@ -1460,9 +1534,10 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "metadata",
-        crate::lua::lua_fn(lua, move |lua, path: String| {
+        lua.create_scalar(c"", move |lua, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
             let meta = fs::metadata(&path);
             r.trace.borrow_mut().record_stat_known(normalize_path(&path), stat_kind(&meta));
             let tbl = lua.create_table()?;
@@ -1470,7 +1545,7 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
                 Ok(meta) => {
                     // (its times and its read-only flag, which the trace does not hold)
                     r.trace.borrow_mut().taint();
-                    tbl.raw_set("exists", true)?;
+                    tbl.raw_put("exists", true)?;
                     let kind = if meta.is_file() {
                         LuaValue::String(lua.create_string("file")?)
                     } else if meta.is_dir() {
@@ -1478,24 +1553,24 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
                     } else {
                         LuaValue::Nil
                     };
-                    tbl.raw_set("kind", kind)?;
+                    tbl.raw_put("kind", kind)?;
                     let secs = |res: std::io::Result<std::time::SystemTime>| -> LuaValue {
                         res.ok()
                             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                             .map_or(LuaValue::Nil, |d| LuaValue::Number(d.as_secs_f64()))
                     };
-                    tbl.raw_set("createdAt", secs(meta.created()))?;
-                    tbl.raw_set("modifiedAt", secs(meta.modified()))?;
-                    tbl.raw_set("accessedAt", secs(meta.accessed()))?;
+                    tbl.raw_put("createdAt", secs(meta.created()))?;
+                    tbl.raw_put("modifiedAt", secs(meta.modified()))?;
+                    tbl.raw_put("accessedAt", secs(meta.accessed()))?;
                     let perms = lua.create_table()?;
-                    perms.raw_set("readOnly", meta.permissions().readonly())?;
-                    tbl.raw_set("permissions", perms)?;
+                    perms.raw_put("readOnly", meta.permissions().readonly())?;
+                    tbl.raw_put("permissions", perms)?;
                 }
                 Err(_) => {
-                    tbl.raw_set("exists", false)?;
+                    tbl.raw_put("exists", false)?;
                     let perms = lua.create_table()?;
-                    perms.raw_set("readOnly", false)?;
-                    tbl.raw_set("permissions", perms)?;
+                    perms.raw_put("readOnly", false)?;
+                    tbl.raw_put("permissions", perms)?;
                 }
             }
             Ok(tbl)
@@ -1503,68 +1578,79 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "writeFile",
-        crate::lua::lua_fn(lua, move |_, (path, contents): (String, LuaValue)| {
+        lua.create_action(c"", move |_, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
+            let contents = input.get(1).cloned().unwrap_or_default();
             r.wrote(&path);
             let bytes = bytes_from_lua(&contents)?;
-            fs::write(&path, &bytes).map_err(|e| LuaError::runtime(format!("fs.writeFile({path}): {e}")))?;
+            fs::write(&path, &bytes).map_err(|e| LuaError::message(format!("fs.writeFile({path}): {e}")))?;
             Ok(())
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "writeDir",
-        crate::lua::lua_fn(lua, move |_, path: String| {
+        lua.create_action(c"", move |_, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
             r.wrote(&path);
-            fs::create_dir_all(&path).map_err(|e| LuaError::runtime(format!("fs.writeDir({path}): {e}")))?;
+            fs::create_dir_all(&path).map_err(|e| LuaError::message(format!("fs.writeDir({path}): {e}")))?;
             Ok(())
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "removeFile",
-        crate::lua::lua_fn(lua, move |_, path: String| {
+        lua.create_action(c"", move |_, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
             r.wrote(&path);
-            fs::remove_file(&path).map_err(|e| LuaError::runtime(format!("fs.removeFile({path}): {e}")))?;
+            fs::remove_file(&path).map_err(|e| LuaError::message(format!("fs.removeFile({path}): {e}")))?;
             Ok(())
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "removeDir",
-        crate::lua::lua_fn(lua, move |_, path: String| {
+        lua.create_action(c"", move |_, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
             r.wrote(&path);
-            fs::remove_dir_all(&path).map_err(|e| LuaError::runtime(format!("fs.removeDir({path}): {e}")))?;
+            fs::remove_dir_all(&path).map_err(|e| LuaError::message(format!("fs.removeDir({path}): {e}")))?;
             Ok(())
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "copy",
-        crate::lua::lua_fn(lua, move |_, (from, to, opts): (String, String, Option<LuaValue>)| {
+        lua.create_action(c"", move |_, input| {
+            let from = LuaValue::argument::<String>(input, 0)?;
+            let to = LuaValue::argument::<String>(input, 1)?;
+            let opts = LuaValue::argument::<Option<LuaValue>>(input, 2)?;
             r.wrote(&to);
             let overwrite = overwrite_option(opts)?;
             copy_recursive(Path::new(&from), Path::new(&to), overwrite)
-                .map_err(|e| LuaError::runtime(format!("fs.copy({from} -> {to}): {e}")))?;
+                .map_err(|e| LuaError::message(format!("fs.copy({from} -> {to}): {e}")))?;
             Ok(())
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "move",
-        crate::lua::lua_fn(lua, move |_, (from, to, opts): (String, String, Option<LuaValue>)| {
+        lua.create_action(c"", move |_, input| {
+            let from = LuaValue::argument::<String>(input, 0)?;
+            let to = LuaValue::argument::<String>(input, 1)?;
+            let opts = LuaValue::argument::<Option<LuaValue>>(input, 2)?;
             r.wrote(&from);
             r.wrote(&to);
             let overwrite = overwrite_option(opts)?;
             let to_path = Path::new(&to);
             if !overwrite && to_path.exists() {
-                return Err(LuaError::runtime(format!("fs.move: destination exists: {to}")));
+                return Err(LuaError::message(format!("fs.move: destination exists: {to}")));
             }
             if overwrite && to_path.exists() {
                 if to_path.is_dir() {
@@ -1573,12 +1659,12 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
                     let _ = fs::remove_file(to_path);
                 }
             }
-            fs::rename(&from, &to).map_err(|e| LuaError::runtime(format!("fs.move({from} -> {to}): {e}")))?;
+            fs::rename(&from, &to).map_err(|e| LuaError::message(format!("fs.move({from} -> {to}): {e}")))?;
             Ok(())
         })?,
     )?;
 
-    m.set_readonly(true);
+    m.set_readonly(true)?;
     Ok(m)
 }
 
@@ -1586,7 +1672,7 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
 
 /// Runs a program to its end, `stdin` written to its standard input
 fn output_of(cmd: &mut Command, program: &str, stdin: Option<Vec<u8>>) -> LuaResult<CachedProcessOutput> {
-    let failed = |e: std::io::Error| LuaError::runtime(format!("process({program}): {e}"));
+    let failed = |e: std::io::Error| LuaError::message(format!("process({program}): {e}"));
     let mut child = cmd
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
@@ -1655,11 +1741,11 @@ fn run_subprocess(
 
 /// An option of `process.exec` or `process.create`, Nil without one
 fn option(options: Option<&LuaTable>, name: &str) -> LuaResult<LuaValue> {
-    options.map_or(Ok(LuaValue::Nil), |options| options.get(name))
+    options.map_or(Ok(LuaValue::Nil), |options| options.lookup(name))
 }
 
 fn wrong_option(name: &str, expected: &str, got: &LuaValue) -> LuaError {
-    LuaError::runtime(format!("Invalid type for option '{name}' - expected {expected}, got '{}'", got.type_name()))
+    LuaError::message(format!("Invalid type for option '{name}' - expected {expected}, got '{}'", got.type_name()))
 }
 
 /// Lune's kinds of `stdio`, for one of a program's outputs. What a script's own output gets of it comes once the program has ended.
@@ -1678,7 +1764,7 @@ enum Captured {
 impl Captured {
     fn of(options: Option<&LuaTable>, stream: &str) -> LuaResult<Self> {
         let kind = match option(options, "stdio")? {
-            LuaValue::Table(streams) => streams.get(stream)?,
+            LuaValue::Table(streams) => streams.lookup(stream)?,
             kind => kind,
         };
         match &kind {
@@ -1688,7 +1774,7 @@ impl Captured {
                 "forward" => Ok(Self::Forward),
                 "inherit" => Ok(Self::Inherit),
                 "none" => Ok(Self::None),
-                other => Err(LuaError::runtime(format!("Invalid value for option 'stdio' - '{other}' is not default, forward, inherit or none"))),
+                other => Err(LuaError::message(format!("Invalid value for option 'stdio' - '{other}' is not default, forward, inherit or none"))),
             },
             other => Err(wrong_option("stdio", "string or table", other)),
         }
@@ -1754,9 +1840,8 @@ fn command(rt: &LuneRuntime, program: &str, args: &[String], options: Option<&Lu
     match option(options, "env")? {
         LuaValue::Nil => {}
         LuaValue::Table(env) => {
-            for pair in env.pairs::<String, String>() {
-                let (name, value) = pair?;
-                cmd.env(name, value);
+            for (name, value) in env.pairs()? {
+                cmd.env(name.to_str()?, value.to_str()?);
             }
         }
         other => return Err(wrong_option("env", "table", &other)),
@@ -1791,25 +1876,26 @@ impl ChildOutput {
     fn reader(self: Arc<Self>, lua: &Lua, waiting: &LuaFunction) -> LuaResult<LuaTable> {
         let reader = lua.create_table()?;
         let output = self.clone();
-        let read = crate::lua::lua_fn(lua, move |lua, (_, size): (LuaValue, Option<usize>)| {
+        let read = lua.create_function(c"", move |lua, input| {
+            let size = LuaValue::argument::<Option<usize>>(input, 1)?;
             let mut state = output.0.lock().unwrap();
             if state.0.is_empty() {
-                return Ok((state.1, LuaValue::Nil));
+                return Ok(LuaMultiValue::from([LuaValue::Boolean(state.1), LuaValue::Nil]));
             }
             let count = size.unwrap_or(usize::MAX).min(state.0.len());
             let bytes: Vec<u8> = state.0.drain(..count).collect();
-            Ok((true, LuaValue::String(lua.create_string(&bytes)?)))
+            Ok(LuaMultiValue::from([LuaValue::Boolean(true), LuaValue::String(lua.create_string(&bytes)?)]))
         })?;
-        reader.raw_set("read", waiting.call::<LuaFunction>(read)?)?;
-        let read_to_end = crate::lua::lua_fn(lua, move |lua, _: LuaMultiValue| {
+        reader.raw_put("read", waiting.call_one(&[read.into()])?)?;
+        let read_to_end = lua.create_function(c"", move |lua, _| {
             let mut state = self.0.lock().unwrap();
             if !state.1 {
-                return Ok((false, LuaValue::Nil));
+                return Ok(LuaMultiValue::from([LuaValue::Boolean(false), LuaValue::Nil]));
             }
             let bytes = std::mem::take(&mut state.0);
-            Ok((true, LuaValue::String(lua.create_string(&bytes)?)))
+            Ok(LuaMultiValue::from([LuaValue::Boolean(true), LuaValue::String(lua.create_string(&bytes)?)]))
         })?;
-        reader.raw_set("readToEnd", waiting.call::<LuaFunction>(read_to_end)?)?;
+        reader.raw_put("readToEnd", waiting.call_one(&[read_to_end.into()])?)?;
         Ok(reader)
     }
 }
@@ -1822,52 +1908,53 @@ fn create_process(lua: &Lua, rt: &Rc<LuneRuntime>, waiting: &LuaFunction, progra
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| LuaError::runtime(format!("process({program}): {e}")))?;
+        .map_err(|e| LuaError::message(format!("process({program}): {e}")))?;
     let table = lua.create_table()?;
-    table.raw_set("pid", running.id())?;
+    table.raw_put("pid", running.id())?;
     if let Some(pipe) = running.stdout.take() {
-        table.raw_set("stdout", ChildOutput::of(pipe).reader(lua, waiting)?)?;
+        table.raw_put("stdout", ChildOutput::of(pipe).reader(lua, waiting)?)?;
     }
     if let Some(pipe) = running.stderr.take() {
-        table.raw_set("stderr", ChildOutput::of(pipe).reader(lua, waiting)?)?;
+        table.raw_put("stderr", ChildOutput::of(pipe).reader(lua, waiting)?)?;
     }
     let stdin = lua.create_table()?;
     let pipe = Rc::new(RefCell::new(running.stdin.take()));
     let writes = pipe.clone();
-    stdin.raw_set(
+    stdin.raw_put(
         "write",
-        crate::lua::lua_fn(lua, move |_, (_, data): (LuaValue, LuaValue)| {
+        lua.create_action(c"", move |_, input| {
+            let data = input.get(1).cloned().unwrap_or_default();
             let bytes = bytes_from_lua(&data)?;
             match writes.borrow_mut().as_mut() {
-                Some(pipe) => pipe.write_all(&bytes).and_then(|()| pipe.flush()).map_err(LuaError::external),
-                None => Err(LuaError::runtime("stdin is closed")),
+                Some(pipe) => pipe.write_all(&bytes).and_then(|()| pipe.flush()).map_err(|error| LuaError::message(error.to_string())),
+                None => Err(LuaError::message("stdin is closed")),
             }
         })?,
     )?;
-    stdin.raw_set(
+    stdin.raw_put(
         "close",
-        crate::lua::lua_fn(lua, move |_, _: LuaMultiValue| {
+        lua.create_action(c"", move |_, _| {
             pipe.borrow_mut().take();
             Ok(())
         })?,
     )?;
-    table.raw_set("stdin", stdin)?;
+    table.raw_put("stdin", stdin)?;
     let child = Rc::new(RefCell::new(running));
     rt.children.borrow_mut().push(child.clone());
     let ended = child.clone();
-    let status = crate::lua::lua_fn(lua, move |lua, _: LuaMultiValue| {
-        let Some(status) = ended.borrow_mut().try_wait().map_err(LuaError::external)? else {
-            return Ok((false, LuaValue::Nil));
+    let status = lua.create_function(c"", move |lua, _| {
+        let Some(status) = ended.borrow_mut().try_wait().map_err(|error| LuaError::message(error.to_string()))? else {
+            return Ok(LuaMultiValue::from([LuaValue::Boolean(false), LuaValue::Nil]));
         };
         let result = lua.create_table_with_capacity(0, 2)?;
-        result.raw_set("ok", status.success())?;
-        result.raw_set("code", status.code().unwrap_or(1))?;
-        Ok((true, LuaValue::Table(result)))
+        result.raw_put("ok", status.success())?;
+        result.raw_put("code", status.code().unwrap_or(1))?;
+        Ok(LuaMultiValue::from([LuaValue::Boolean(true), LuaValue::Table(result)]))
     })?;
-    table.raw_set("status", waiting.call::<LuaFunction>(status)?)?;
-    table.raw_set(
+    table.raw_put("status", waiting.call_one(&[status.into()])?)?;
+    table.raw_put(
         "kill",
-        crate::lua::lua_fn(lua, move |_, _: LuaMultiValue| child.borrow_mut().kill().map_err(LuaError::external))?,
+        lua.create_action(c"", move |_, _| child.borrow_mut().kill().map_err(|error| LuaError::message(error.to_string())))?,
     )?;
     Ok(table)
 }
@@ -1877,12 +1964,12 @@ fn parse_string_args(val: Option<LuaValue>) -> LuaResult<Vec<String>> {
         None | Some(LuaValue::Nil) => Ok(Vec::new()),
         Some(LuaValue::Table(t)) => {
             let mut out = Vec::new();
-            for item in t.sequence_values::<String>() {
+            for item in t.sequence::<String>() {
                 out.push(item?);
             }
             Ok(out)
         }
-        Some(other) => Err(LuaError::runtime(format!(
+        Some(other) => Err(LuaError::message(format!(
             "expected table of strings for process args, got {}",
             other.type_name()
         ))),
@@ -1898,11 +1985,11 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
     let m = lua.create_table()?;
     let args_tbl = lua.create_table_with_capacity(rt.args.len(), 0)?;
     for (idx, arg) in rt.args.iter().enumerate() {
-        args_tbl.raw_set(idx + 1, arg.as_str())?;
+        args_tbl.raw_put(idx + 1, arg.as_str())?;
     }
-    m.raw_set("args", args_tbl)?;
-    m.raw_set("cwd", rt.cwd.as_str())?;
-    m.raw_set(
+    m.raw_put("args", args_tbl)?;
+    m.raw_put("cwd", rt.cwd.as_str())?;
+    m.raw_put(
         "os",
         if cfg!(target_os = "windows") {
             "windows"
@@ -1912,7 +1999,7 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
             "linux"
         },
     )?;
-    m.raw_set(
+    m.raw_put(
         "arch",
         if cfg!(target_arch = "x86_64") {
             "x86_64"
@@ -1922,7 +2009,7 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
             std::env::consts::ARCH
         },
     )?;
-    m.raw_set(
+    m.raw_put(
         "endianness",
         if cfg!(target_endian = "little") { "little" } else { "big" },
     )?;
@@ -1931,9 +2018,10 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
     let env_proxy = lua.create_table()?;
     let env_mt = lua.create_table()?;
     let r = rt.clone();
-    env_mt.raw_set(
+    env_mt.raw_put(
         "__index",
-        crate::lua::lua_fn(lua, move |lua, (_, key): (LuaValue, LuaValue)| -> LuaResult<LuaValue> {
+        lua.create_scalar(c"", move |lua, input| {
+            let key = input.get(1).cloned().unwrap_or_default();
             match key {
                 LuaValue::String(s) => {
                     let k = s.to_str()?;
@@ -1956,74 +2044,78 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
         })?,
     )?;
     let r = rt.clone();
-    env_mt.raw_set(
+    env_mt.raw_put(
         "__newindex",
-        crate::lua::lua_fn(lua, move |_, (_, name, value): (LuaValue, String, Option<String>)| -> LuaResult<()> {
+        lua.create_action(c"", move |_, input| {
+            let name = LuaValue::argument::<String>(input, 1)?;
+            let value = LuaValue::argument::<Option<String>>(input, 2)?;
             r.trace.borrow_mut().taint();
             // (what the system refuses, which Lune refuses too)
             if name.is_empty() || name.contains(['=', '\0']) || value.as_ref().is_some_and(|value| value.contains('\0')) {
-                return Err(LuaError::runtime(format!("process.env: '{name}' cannot be set: a name is not empty and holds no '=', and neither holds a NUL character")));
+                return Err(LuaError::message(format!("process.env: '{name}' cannot be set: a name is not empty and holds no '=', and neither holds a NUL character")));
             }
             r.env.borrow_mut().insert(env_key(&name), (name, value));
             Ok(())
         })?,
     )?;
     let r = rt.clone();
-    env_mt.raw_set(
+    env_mt.raw_put(
         "__iter",
-        crate::lua::lua_fn(lua, move |lua, _: LuaValue| -> LuaResult<LuaMultiValue> {
+        lua.create_function(c"", move |lua, _| {
             r.trace.borrow_mut().taint();
             let snapshot = lua.create_table()?;
             let set = r.env.borrow();
             for (k, v) in std::env::vars().filter(|(k, _)| !set.contains_key(&env_key(k))) {
-                snapshot.raw_set(k, v)?;
+                snapshot.raw_put(k, v)?;
             }
             for (k, v) in set.values() {
-                snapshot.raw_set(k.as_str(), v.as_deref())?;
+                snapshot.raw_put(k.as_str(), v.as_deref())?;
             }
-            let next_fn: LuaFunction = lua.globals().get("next")?;
+            let next_fn: LuaFunction = lua.globals()?.read("next")?;
             let mut out = LuaMultiValue::new();
-            out.push_back(LuaValue::Function(next_fn));
-            out.push_back(LuaValue::Table(snapshot));
-            out.push_back(LuaValue::Nil);
+            out.push(LuaValue::Function(next_fn));
+            out.push(LuaValue::Table(snapshot));
+            out.push(LuaValue::Nil);
             Ok(out)
         })?,
     )?;
-    env_proxy.set_metatable(Some(env_mt))?;
-    m.raw_set("env", env_proxy)?;
+    env_proxy.set_metatable(Some(&env_mt))?;
+    m.raw_put("env", env_proxy)?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "exit",
-        crate::lua::lua_fn(lua, move |lua, code: Option<i32>| -> LuaResult<()> {
+        lua.create_action(c"", move |lua, input| {
+            let code = LuaValue::argument::<Option<i32>>(input, 0)?;
             let code = r.exit_code.get().or(code).unwrap_or(0);
             r.exit_code.set(Some(code));
             // (the script never runs on after it, as in Lune: a pcall that catches the error gets no further than its next call or
             // loop, where the interrupt raises it again)
-            lua.set_interrupt(move |_| Err(LuaError::external(ExitSignal(code))));
-            Err(LuaError::external(ExitSignal(code)))
+            lua.set_interrupt(|| Some("process.exit"))?;
+            Err(LuaError::message(ExitSignal(code).to_string()))
         })?,
     )?;
 
     let r = rt.clone();
-    let exec_fn = crate::lua::lua_fn(lua, 
-        move |lua, (program, args, opts): (String, Option<LuaValue>, Option<LuaTable>)| {
-            let argv = parse_string_args(args)?;
+    let exec_fn = lua.create_scalar(c"", move |lua, input| {
+        let program = LuaValue::argument::<String>(input, 0)?;
+        let args = LuaValue::argument::<Option<LuaValue>>(input, 1)?;
+        let opts = LuaValue::argument::<Option<LuaTable>>(input, 2)?;
+        let argv = parse_string_args(args)?;
             let out = run_subprocess(&r, &program, &argv, opts.as_ref())?;
             let tbl = lua.create_table_with_capacity(0, 4)?;
-            tbl.raw_set("ok", out.ok)?;
-            tbl.raw_set("code", out.code)?;
-            tbl.raw_set("stdout", lua.create_string(&*out.stdout)?)?;
-            tbl.raw_set("stderr", lua.create_string(&*out.stderr)?)?;
+            tbl.raw_put("ok", out.ok)?;
+            tbl.raw_put("code", out.code)?;
+            tbl.raw_put("stdout", lua.create_string(&*out.stdout)?)?;
+            tbl.raw_put("stderr", lua.create_string(&*out.stderr)?)?;
             Ok(tbl)
-        },
-    )?;
-    m.raw_set("exec", exec_fn.clone())?;
-    m.raw_set("spawn", exec_fn)?;
+    })?;
+    m.raw_put("exec", exec_fn.clone())?;
+    m.raw_put("spawn", exec_fn)?;
 
     // (waiting(poll): a function that asks poll, given its own arguments, until its first result is true, and returns the second)
     let waiting_factory: LuaFunction = lua
-        .load(
+        .load("=lune",
             r#"
             local wait = ...
             return function(poll)
@@ -2037,21 +2129,21 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
                 end
             end
             "#,
-        )
-        .into_function()?;
-    let waiting: LuaFunction = waiting_factory.call(wait_function(lua, rt)?)?;
+        )?;
+    let waiting: LuaFunction = waiting_factory.call_one(&[wait_function(lua, rt)?.into()])?.read()?;
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "create",
-        crate::lua::lua_fn(lua, 
-            move |lua, (program, args, opts): (String, Option<LuaValue>, Option<LuaTable>)| {
-                let argv = parse_string_args(args)?;
+        lua.create_scalar(c"", move |lua, input| {
+            let program = LuaValue::argument::<String>(input, 0)?;
+            let args = LuaValue::argument::<Option<LuaValue>>(input, 1)?;
+            let opts = LuaValue::argument::<Option<LuaTable>>(input, 2)?;
+            let argv = parse_string_args(args)?;
                 create_process(lua, &r, &waiting, &program, &argv, opts.as_ref())
-            },
-        )?,
+        })?,
     )?;
 
-    m.set_readonly(true);
+    m.set_readonly(true)?;
     Ok(m)
 }
 
@@ -2063,9 +2155,38 @@ struct EnvHelpers {
     clone_table: LuaFunction,
 }
 
+/// Standalone Lune scripts can drive collection. The Roblox environment
+/// installs its own count-only function.
+unsafe extern "C-unwind" fn collect_garbage(state: *mut ffi::lua_State) -> i32 {
+    // SAFETY: the VM owns this call frame. Argument checks can raise before
+    // we change the collector, and no Rust values require cleanup on error.
+    unsafe {
+        let option = ffi::luaL_optlstring(state, 1, c"collect".as_ptr(), std::ptr::null_mut());
+        let amount = ffi::luaL_optinteger(state, 2, 0);
+        let operation = match std::ffi::CStr::from_ptr(option).to_bytes() {
+            b"count" => {
+                ffi::lua_pushnumber(state, ffi::lua_totalbytes(state, -1) as f64 / 1024.0);
+                return 1;
+            }
+            b"stop" => ffi::LUA_GCSTOP,
+            b"restart" => ffi::LUA_GCRESTART,
+            b"collect" => ffi::LUA_GCCOLLECT,
+            b"step" => ffi::LUA_GCSTEP,
+            b"isrunning" => ffi::LUA_GCISRUNNING,
+            _ => ffi::luaL_error(state, c"collectgarbage called with invalid option".as_ptr()),
+        };
+        let result = ffi::lua_gc(state, operation, amount);
+        if matches!(operation, ffi::LUA_GCSTEP | ffi::LUA_GCISRUNNING) {
+            ffi::lua_pushboolean(state, result);
+            return 1;
+        }
+        0
+    }
+}
+
 fn create_env_helpers(lua: &Lua, globals_mt: LuaTable) -> LuaResult<EnvHelpers> {
     let factory: LuaFunction = lua
-        .load(
+        .load("=lune",
             r#"
             local globals, globals_mt = ...
             local clone = table.clone
@@ -2084,11 +2205,11 @@ fn create_env_helpers(lua: &Lua, globals_mt: LuaTable) -> LuaResult<EnvHelpers> 
             end
             return merge_with_globals, clone
             "#,
-        )
-        .into_function()?;
+        )?;
     apply_codegen(lua, &factory, true);
-    let (merge_with_globals, clone_table): (LuaFunction, LuaFunction) =
-        factory.call((lua.globals(), globals_mt.clone()))?;
+    let helpers = factory.call(&[lua.globals()?.into(), (&globals_mt).into()])?;
+    let merge_with_globals = LuaValue::argument(&helpers, 0)?;
+    let clone_table = LuaValue::argument(&helpers, 1)?;
     Ok(EnvHelpers {
         globals_mt,
         merge_with_globals,
@@ -2097,63 +2218,61 @@ fn create_env_helpers(lua: &Lua, globals_mt: LuaTable) -> LuaResult<EnvHelpers> 
 }
 
 fn build_chunk_env(lua: &Lua, env: LuaTable, inject_globals: bool, helpers: &EnvHelpers) -> LuaResult<LuaTable> {
-    let env_mt = env.metatable();
-    let (has_fn_index, parent_tbl) = match env_mt.as_ref().and_then(|mt| mt.raw_get::<LuaValue>("__index").ok()) {
+    let env_mt = env.metatable()?;
+    let (has_fn_index, parent_tbl) = match env_mt.as_ref().and_then(|mt| mt.raw_lookup("__index").ok()) {
         Some(LuaValue::Function(_)) => (true, None),
         Some(LuaValue::Table(parent)) => (false, Some(parent)),
         _ => (false, None),
     };
     let has_custom_iter = env_mt
         .as_ref()
-        .and_then(|mt| mt.raw_get::<LuaValue>("__iter").ok())
+        .and_then(|mt| mt.raw_lookup("__iter").ok())
         .is_some_and(|v| !matches!(v, LuaValue::Nil));
 
     if inject_globals && has_fn_index {
         let merged = lua.create_table_with_capacity(0, 16)?;
-        for pair in env.pairs::<LuaValue, LuaValue>() {
-            let (k, v) = pair?;
-            merged.raw_set(k, v)?;
+        for (k, v) in env.pairs()? {
+            merged.raw_put(k, v)?;
         }
-        let globals = lua.globals();
+        let globals = lua.globals()?;
         let chain_mt = lua.create_table_with_capacity(0, 1)?;
-        chain_mt.raw_set(
+        chain_mt.raw_put(
             "__index",
-            crate::lua::lua_fn(lua, move |_, (_, key): (LuaValue, LuaValue)| -> LuaResult<LuaValue> {
-                let v: LuaValue = env.get(key.clone())?;
+            lua.create_scalar(c"", move |_, input| {
+                let key = input.get(1).cloned().unwrap_or_default();
+                let v: LuaValue = env.get(&key)?;
                 if !matches!(v, LuaValue::Nil) {
                     return Ok(v);
                 }
-                globals.raw_get(key)
+                globals.raw_lookup(key)
             })?,
         )?;
-        merged.set_metatable(Some(chain_mt))?;
+        merged.set_metatable(Some(&chain_mt))?;
         return Ok(merged);
     }
 
     if inject_globals && !has_custom_iter {
         let parent_val = parent_tbl.map_or(LuaValue::Nil, LuaValue::Table);
-        return helpers.merge_with_globals.call((env, parent_val));
+        return helpers.merge_with_globals.call_one(&[env.into(), parent_val])?.read();
     }
 
     if inject_globals {
-        let merged: LuaTable = helpers.clone_table.call(lua.globals())?;
+        let merged: LuaTable = helpers.clone_table.call_one(&[lua.globals()?.into()])?.read()?;
         if let Some(parent) = parent_tbl {
-            for pair in parent.pairs::<LuaValue, LuaValue>() {
-                let (k, v) = pair?;
-                merged.raw_set(k, v)?;
+            for (k, v) in parent.pairs()? {
+                merged.raw_put(k, v)?;
             }
         }
-        for pair in env.pairs::<LuaValue, LuaValue>() {
-            let (k, v) = pair?;
-            merged.raw_set(k, v)?;
+        for (k, v) in env.pairs()? {
+            merged.raw_put(k, v)?;
         }
-        merged.set_metatable(Some(helpers.globals_mt.clone()))?;
+        merged.set_metatable(Some(&helpers.globals_mt))?;
         return Ok(merged);
     }
 
-    let merged: LuaTable = helpers.clone_table.call(env)?;
+    let merged: LuaTable = helpers.clone_table.call_one(&[env.into()])?.read()?;
     if let Some(mt) = env_mt {
-        merged.set_metatable(Some(mt))?;
+        merged.set_metatable(Some(&mt))?;
     }
     Ok(merged)
 }
@@ -2161,53 +2280,61 @@ fn build_chunk_env(lua: &Lua, env: LuaTable, inject_globals: bool, helpers: &Env
 fn build_luau_module(lua: &Lua, helpers: Rc<EnvHelpers>, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     let m = lua.create_table()?;
 
-    m.raw_set(
+    m.raw_put(
         "compile",
-        crate::lua::lua_fn(lua, |lua, (source, options): (LuaString, Option<LuaTable>)| {
+        lua.create_scalar(c"", |lua, input| {
+            let source = LuaValue::argument::<LuaString>(input, 0)?;
+            let options = LuaValue::argument::<Option<LuaTable>>(input, 1)?;
             let (mut opt, mut dbg, mut cov) = (1u8, 1u8, 0u8);
             if let Some(opts) = options {
-                if let Some(v) = opts.get::<Option<u8>>("optimizationLevel")? {
+                if let Some(v) = opts.read::<Option<u8>>("optimizationLevel")? {
                     opt = v;
                 }
-                if let Some(v) = opts.get::<Option<u8>>("debugLevel")? {
+                if let Some(v) = opts.read::<Option<u8>>("debugLevel")? {
                     dbg = v;
                 }
-                if let Some(v) = opts.get::<Option<u8>>("coverageLevel")? {
+                if let Some(v) = opts.read::<Option<u8>>("coverageLevel")? {
                     cov = v;
                 }
             }
-            let bc = compile_cached(&source.as_bytes(), opt, dbg, cov)?;
+            let bc = compile_cached(&source.bytes()?, opt, dbg, cov)?;
             lua.create_string(&*bc)
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "load",
-        crate::lua::lua_fn(lua, move |lua, (chunk, options): (LuaString, Option<LuaTable>)| {
-            let bytes = chunk.as_bytes();
+        lua.create_scalar(c"", move |lua, input| {
+            let chunk = LuaValue::argument::<LuaString>(input, 0)?;
+            let options = LuaValue::argument::<Option<LuaTable>>(input, 1)?;
+            let bytes = chunk.bytes()?;
             let mut debug_name = String::from("luau.load(...)");
             let mut env: Option<LuaTable> = None;
             let mut inject_globals = true;
             let mut codegen_opt: Option<bool> = None;
             if let Some(opts) = options {
-                if let Some(name) = opts.get::<Option<String>>("debugName")? {
+                if let Some(name) = opts.read::<Option<String>>("debugName")? {
                     debug_name = name;
                 }
-                if let Some(e) = opts.get::<Option<LuaTable>>("environment")? {
+                if let Some(e) = opts.read::<Option<LuaTable>>("environment")? {
                     env = Some(e);
                 }
-                if let Some(ig) = opts.get::<Option<bool>>("injectGlobals")? {
+                if let Some(ig) = opts.read::<Option<bool>>("injectGlobals")? {
                     inject_globals = ig;
                 }
-                if let Some(cg) = opts.get::<Option<bool>>("codegenEnabled")? {
+                if let Some(cg) = opts.read::<Option<bool>>("codegenEnabled")? {
                     codegen_opt = Some(cg);
                 }
             }
 
             let compiled_buf;
             let bc: &[u8] = if is_luau_bytecode(&bytes) {
-                &bytes
+                // A version header alone cannot establish that an input is valid bytecode.
+                compiled_buf = BYTECODE_CACHE.get().and_then(|cache| cache.read().ok()).and_then(|cache| {
+                    cache.values().flatten().find(|entry| entry.bytecode.as_ref() == &*bytes).map(|entry| entry.bytecode.clone())
+                }).ok_or_else(|| LuaError::message("untrusted Luau bytecode"))?;
+                &compiled_buf
             } else {
                 compiled_buf = compile_cached(&bytes, 1, 1, 0)?;
                 &compiled_buf
@@ -2233,26 +2360,28 @@ fn build_luau_module(lua: &Lua, helpers: Rc<EnvHelpers>, rt: &Rc<LuneRuntime>) -
                 }
             };
 
-            let loaded = lua.load(bc).set_mode(mlua::chunk::ChunkMode::Binary).set_name(debug_name);
+            let load = |env: Option<&LuaTable>| unsafe { lua.load_trusted(&debug_name, bc, env) };
             let func = match env {
                 Some(e) => {
                     let target = build_chunk_env(lua, e, inject_globals, &helpers)?;
-                    loaded.set_environment(target).into_function()?
+                    load(Some(&target))?
                 }
-                None if codegen_opt == Some(true) => loaded.into_function()?,
+                None if codegen_opt == Some(true) => load(None)?,
                 None => {
                     // Fresh isolated environment inheriting globals so getfenv(fn).x = ... mutates
                     // only this chunk's env (matching Lune 0.10.5) without clobbering lua.globals().
                     let child_env = lua.create_table()?;
-                    child_env.set_metatable(Some(helpers.globals_mt.clone()))?;
+                    child_env.set_metatable(Some(&helpers.globals_mt))?;
                     if should_codegen {
                         unsafe {
-                            let _ = lua.exec_raw::<()>(child_env.clone(), |state| {
+                            lua.with_state(1, |state| {
+                                lua.push_value(&LuaValue::from(&child_env))?;
                                 ffi::lua_setsafeenv(state, -1, 1);
-                            });
+                                Ok::<_, LuaError>(())
+                            })??;
                         }
                     }
-                    loaded.set_environment(child_env).into_function()?
+                    load(Some(&child_env))?
                 }
             };
             apply_codegen(lua, &func, should_codegen);
@@ -2260,7 +2389,7 @@ fn build_luau_module(lua: &Lua, helpers: Rc<EnvHelpers>, rt: &Rc<LuneRuntime>) -
         })?,
     )?;
 
-    m.set_readonly(true);
+    m.set_readonly(true)?;
     Ok(m)
 }
 
@@ -2275,14 +2404,14 @@ fn json_to_lua(lua: &Lua, val: &Json) -> LuaResult<LuaValue> {
         Json::Array(arr) => {
             let tbl = lua.create_table_with_capacity(arr.len(), 0)?;
             for (i, item) in arr.iter().enumerate() {
-                tbl.raw_set(i + 1, json_to_lua(lua, item)?)?;
+                tbl.raw_put(i + 1, json_to_lua(lua, item)?)?;
             }
             Ok(LuaValue::Table(tbl))
         }
         Json::Object(map) => {
             let tbl = lua.create_table_with_capacity(0, map.len())?;
             for (k, v) in map {
-                tbl.raw_set(k.as_str(), json_to_lua(lua, v)?)?;
+                tbl.raw_put(k.as_str(), json_to_lua(lua, v)?)?;
             }
             Ok(LuaValue::Table(tbl))
         }
@@ -2291,52 +2420,40 @@ fn json_to_lua(lua: &Lua, val: &Json) -> LuaResult<LuaValue> {
 
 fn lua_to_json(val: &LuaValue, depth: usize) -> LuaResult<Json> {
     if depth > 128 {
-        return Err(LuaError::runtime("serde.encode: recursion limit exceeded"));
+        return Err(LuaError::message("serde.encode: recursion limit exceeded"));
     }
     match val {
         LuaValue::Nil => Ok(Json::Null),
         LuaValue::Boolean(b) => Ok(Json::Bool(*b)),
-        LuaValue::Integer(i) => Ok(Json::Number((*i).into())),
+        LuaValue::Number(n) if n.fract() == 0.0 && *n >= i64::MIN as f64 && *n < -(i64::MIN as f64) => Ok(Json::Number((*n as i64).into())),
         LuaValue::Number(n) => Ok(serde_json::Number::from_f64(*n).map_or(Json::Null, Json::Number)),
         LuaValue::String(s) => Ok(Json::String(s.to_string_lossy())),
         LuaValue::Table(t) => {
-            let len = t.raw_len();
-            let mut count = 0usize;
-            let mut all_array = true;
-            for pair in t.pairs::<LuaValue, LuaValue>() {
-                let (k, _) = pair?;
-                count += 1;
-                match k {
-                    LuaValue::Integer(i) if i >= 1 && (i as usize) <= len => {}
-                    _ => all_array = false,
-                }
-            }
-            if count == 0 {
-                return Ok(Json::Array(Vec::new()));
-            }
+            let len = t.raw_len()?;
+            let pairs = t.pairs()?;
+            let count = pairs.len();
+            let all_array = pairs.iter().all(|(key, _)| matches!(key, LuaValue::Number(n) if n.fract() == 0.0 && *n >= 1.0 && *n <= len as f64));
             if all_array && count == len {
                 let mut arr = Vec::with_capacity(len);
                 for i in 1..=len {
-                    let v: LuaValue = t.raw_get(i)?;
+                    let v: LuaValue = t.raw_lookup(i)?;
                     arr.push(lua_to_json(&v, depth + 1)?);
                 }
                 Ok(Json::Array(arr))
             } else {
                 let mut map = JsonMap::with_capacity(count);
-                for pair in t.pairs::<LuaValue, LuaValue>() {
-                    let (k, v) = pair?;
+                for (k, v) in pairs {
                     let key_str = match k {
                         LuaValue::String(s) => s.to_string_lossy(),
-                        LuaValue::Integer(i) => i.to_string(),
                         LuaValue::Number(n) => n.to_string(),
-                        other => return Err(LuaError::runtime(format!("serde.encode: unsupported key type {}", other.type_name()))),
+                        other => return Err(LuaError::message(format!("serde.encode: unsupported key type {}", other.type_name()))),
                     };
                     map.insert(key_str, lua_to_json(&v, depth + 1)?);
                 }
                 Ok(Json::Object(map))
             }
         }
-        other => Err(LuaError::runtime(format!(
+        other => Err(LuaError::message(format!(
             "serde.encode: unsupported value type {}",
             other.type_name()
         ))),
@@ -2346,69 +2463,83 @@ fn lua_to_json(val: &LuaValue, depth: usize) -> LuaResult<Json> {
 fn build_serde_module(lua: &Lua) -> LuaResult<LuaTable> {
     let m = lua.create_table()?;
 
-    m.raw_set(
+    m.raw_put(
         "encode",
-        crate::lua::lua_fn(lua, |_, (fmt, val, pretty): (String, LuaValue, Option<bool>)| match fmt.as_str() {
+        lua.create_scalar(c"", |_, input| {
+            let fmt = LuaValue::argument::<String>(input, 0)?;
+            let val = input.get(1).cloned().unwrap_or_default();
+            let pretty = LuaValue::argument::<Option<bool>>(input, 2)?;
+            match fmt.as_str() {
             "json" => {
                 let json = lua_to_json(&val, 0)?;
                 if pretty.unwrap_or(false) {
-                    serde_json::to_string_pretty(&json).map_err(LuaError::external)
+                    serde_json::to_string_pretty(&json).map_err(|error| LuaError::message(error.to_string()))
                 } else {
-                    serde_json::to_string(&json).map_err(LuaError::external)
+                    serde_json::to_string(&json).map_err(|error| LuaError::message(error.to_string()))
                 }
             }
-            other => Err(LuaError::runtime(format!("serde.encode: unsupported format '{other}'"))),
+            other => Err(LuaError::message(format!("serde.encode: unsupported format '{other}'"))),
+        }
         })?,
     )?;
 
-    m.raw_set(
+    m.raw_put(
         "decode",
-        crate::lua::lua_fn(lua, |lua, (fmt, text): (String, LuaValue)| {
+        lua.create_scalar(c"", |lua, input| {
+            let fmt = LuaValue::argument::<String>(input, 0)?;
+            let text = input.get(1).cloned().unwrap_or_default();
             let bytes = bytes_from_lua(&text)?;
-            let s = String::from_utf8(bytes).map_err(|e| LuaError::runtime(format!("serde.decode: invalid utf-8: {e}")))?;
+            let s = String::from_utf8(bytes).map_err(|e| LuaError::message(format!("serde.decode: invalid utf-8: {e}")))?;
             match fmt.as_str() {
                 "json" => {
                     let parsed = crate::lune_json::decode(&s)
-                        .map_err(|e| LuaError::runtime(format!("serde.decode(json): {e}")))?;
+                        .map_err(|e| LuaError::message(format!("serde.decode(json): {e}")))?;
                     json_to_lua(lua, &parsed)
                 }
-                other => Err(LuaError::runtime(format!("serde.decode: unsupported format '{other}'"))),
+                other => Err(LuaError::message(format!("serde.decode: unsupported format '{other}'"))),
             }
         })?,
     )?;
 
-    m.raw_set(
+    m.raw_put(
         "compress",
-        crate::lua::lua_fn(lua, |lua, (fmt, data, level): (String, LuaValue, Option<i32>)| {
+        lua.create_scalar(c"", |lua, input| {
+            let fmt = LuaValue::argument::<String>(input, 0)?;
+            let data = input.get(1).cloned().unwrap_or_default();
+            let level = LuaValue::argument::<Option<i32>>(input, 2)?;
             let bytes = bytes_from_lua(&data)?;
             match fmt.as_str() {
                 "zstd" => {
                     let lvl = level.unwrap_or(0);
-                    let compressed = zstd::bulk::compress(&bytes, lvl).map_err(LuaError::external)?;
+                    let compressed = zstd::bulk::compress(&bytes, lvl).map_err(|error| LuaError::message(error.to_string()))?;
                     lua.create_string(&compressed)
                 }
-                other => Err(LuaError::runtime(format!("serde.compress: unsupported format '{other}'"))),
+                other => Err(LuaError::message(format!("serde.compress: unsupported format '{other}'"))),
             }
         })?,
     )?;
 
-    m.raw_set(
+    m.raw_put(
         "decompress",
-        crate::lua::lua_fn(lua, |lua, (fmt, data): (String, LuaValue)| {
+        lua.create_scalar(c"", |lua, input| {
+            let fmt = LuaValue::argument::<String>(input, 0)?;
+            let data = input.get(1).cloned().unwrap_or_default();
             let bytes = bytes_from_lua(&data)?;
             match fmt.as_str() {
                 "zstd" => {
-                    let decompressed = zstd::stream::decode_all(&bytes[..]).map_err(LuaError::external)?;
+                    let decompressed = zstd::stream::decode_all(&bytes[..]).map_err(|error| LuaError::message(error.to_string()))?;
                     lua.create_string(&decompressed)
                 }
-                other => Err(LuaError::runtime(format!("serde.decompress: unsupported format '{other}'"))),
+                other => Err(LuaError::message(format!("serde.decompress: unsupported format '{other}'"))),
             }
         })?,
     )?;
 
-    m.raw_set(
+    m.raw_put(
         "hash",
-        crate::lua::lua_fn(lua, |_, (algo, data): (String, LuaValue)| {
+        lua.create_scalar(c"", |_, input| {
+            let algo = LuaValue::argument::<String>(input, 0)?;
+            let data = input.get(1).cloned().unwrap_or_default();
             let bytes = bytes_from_lua(&data)?;
             match algo.as_str() {
                 "sha1" => Ok(crate::serve::token::hex(&crate::services::encoding::digest::sha1(&bytes))),
@@ -2416,12 +2547,12 @@ fn build_serde_module(lua: &Lua) -> LuaResult<LuaTable> {
                     use sha2::Digest;
                     Ok(crate::serve::token::hex(&sha2::Sha256::digest(&bytes)))
                 }
-                other => Err(LuaError::runtime(format!("serde.hash: unsupported algorithm '{other}'"))),
+                other => Err(LuaError::message(format!("serde.hash: unsupported algorithm '{other}'"))),
             }
         })?,
     )?;
 
-    m.set_readonly(true);
+    m.set_readonly(true)?;
     Ok(m)
 }
 
@@ -2430,24 +2561,26 @@ fn build_serde_module(lua: &Lua) -> LuaResult<LuaTable> {
 fn build_stdio_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     let m = lua.create_table()?;
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "write",
-        crate::lua::lua_fn(lua, move |_, text: LuaString| {
-            r.output.write_stdout(text.as_bytes());
+        lua.create_action(c"", move |_, input| {
+            let text = LuaValue::argument::<LuaString>(input, 0)?;
+            r.output.write_stdout(text.bytes()?);
             Ok(())
         })?,
     )?;
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "ewrite",
-        crate::lua::lua_fn(lua, move |_, text: LuaString| {
-            r.output.write_stderr(text.as_bytes());
+        lua.create_action(c"", move |_, input| {
+            let text = LuaValue::argument::<LuaString>(input, 0)?;
+            r.output.write_stderr(text.bytes()?);
             Ok(())
         })?,
     )?;
-    m.raw_set("color", crate::lua::lua_fn(lua, |_, _: String| Ok(""))?)?;
-    m.raw_set("style", crate::lua::lua_fn(lua, |_, _: String| Ok(""))?)?;
-    m.set_readonly(true);
+    m.raw_put("color", lua.create_scalar(c"", |_, _| Ok(""))?)?;
+    m.raw_put("style", lua.create_scalar(c"", |_, _| Ok(""))?)?;
+    m.set_readonly(true)?;
     Ok(m)
 }
 
@@ -2455,9 +2588,9 @@ fn build_stdio_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
 
 fn to_thread(lua: &Lua, val: LuaValue, fn_name: &str) -> LuaResult<LuaThread> {
     match val {
-        LuaValue::Function(f) => lua.create_thread(f),
+        LuaValue::Function(f) => lua.create_thread(&f),
         LuaValue::Thread(t) => Ok(t),
-        other => Err(LuaError::runtime(format!(
+        other => Err(LuaError::message(format!(
             "invalid argument #1 to 'task.{fn_name}' (function or thread expected, got {})",
             other.type_name()
         ))),
@@ -2473,7 +2606,9 @@ fn due(now: Instant, secs: f64) -> Option<Instant> {
 /// `task.wait`
 fn wait_function(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaFunction> {
     let r = rt.clone();
-    let register_wait = crate::lua::lua_fn(lua, move |_, (thread, secs): (LuaThread, Option<f64>)| {
+    let register_wait = lua.create_action(c"", move |_, input| {
+        let thread = LuaValue::argument::<LuaThread>(input, 0)?;
+        let secs = LuaValue::argument::<Option<f64>>(input, 1)?;
         let now = Instant::now();
         if let Some(deadline) = due(now, secs.unwrap_or(0.0).max(0.0)) {
             r.tasks.borrow_mut().timers.push(TimerEntry {
@@ -2487,7 +2622,7 @@ fn wait_function(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaFunction> {
         Ok(())
     })?;
     let wait_factory: LuaFunction = lua
-        .load(
+        .load("=lune",
             r#"
             local reg = ...
             local running, yieldable, yield = coroutine.running, coroutine.isyieldable, coroutine.yield
@@ -2496,33 +2631,34 @@ fn wait_function(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaFunction> {
                 return yield()
             end
             "#,
-        )
-        .into_function()?;
-    wait_factory.call(register_wait)
+        )?;
+    wait_factory.call_one(&[register_wait.into()])?.read()
 }
 
 fn build_task_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     let m = lua.create_table()?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "spawn",
-        crate::lua::lua_fn(lua, move |lua, mut args: LuaMultiValue| {
-            let Some(target) = args.pop_front() else {
-                return Err(LuaError::runtime("missing argument #1 to 'task.spawn'"));
+        lua.create_scalar(c"", move |lua, input| {
+            let mut args = input.iter().cloned();
+            let Some(target) = args.next() else {
+                return Err(LuaError::message("missing argument #1 to 'task.spawn'"));
             };
             let thread = to_thread(lua, target, "spawn")?;
-            r.run_thread(&thread, args)?;
+            r.run_thread(lua, &thread, args.collect())?;
             Ok(thread)
         })?,
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "defer",
-        crate::lua::lua_fn(lua, move |lua, mut args: LuaMultiValue| {
-            let Some(target) = args.pop_front() else {
-                return Err(LuaError::runtime("missing argument #1 to 'task.defer'"));
+        lua.create_scalar(c"", move |lua, input| {
+            let mut args = input.iter().cloned();
+            let Some(target) = args.next() else {
+                return Err(LuaError::message("missing argument #1 to 'task.defer'"));
             };
             let thread = to_thread(lua, target, "defer")?;
             let rest: Vec<LuaValue> = args.into_iter().collect();
@@ -2532,22 +2668,22 @@ fn build_task_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     )?;
 
     let r = rt.clone();
-    m.raw_set(
+    m.raw_put(
         "delay",
-        crate::lua::lua_fn(lua, move |lua, mut args: LuaMultiValue| {
-            let secs = match args.pop_front() {
+        lua.create_scalar(c"", move |lua, input| {
+            let mut args = input.iter().cloned();
+            let secs = match args.next() {
                 Some(LuaValue::Number(n)) => n.max(0.0),
-                Some(LuaValue::Integer(n)) => (n as f64).max(0.0),
                 Some(LuaValue::Nil) | None => 0.0,
                 Some(other) => {
-                    return Err(LuaError::runtime(format!(
+                    return Err(LuaError::message(format!(
                         "invalid argument #1 to 'task.delay' (number expected, got {})",
                         other.type_name()
                     )));
                 }
             };
-            let Some(target) = args.pop_front() else {
-                return Err(LuaError::runtime("missing argument #2 to 'task.delay'"));
+            let Some(target) = args.next() else {
+                return Err(LuaError::message("missing argument #2 to 'task.delay'"));
             };
             let thread = to_thread(lua, target, "delay")?;
             let now = Instant::now();
@@ -2565,15 +2701,16 @@ fn build_task_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
         })?,
     )?;
 
-    m.raw_set("wait", wait_function(lua, rt)?)?;
+    m.raw_put("wait", wait_function(lua, rt)?)?;
 
     let r = rt.clone();
-    let cancel_mark = crate::lua::lua_fn(lua, move |_, thread: LuaThread| {
-        r.tasks.borrow_mut().cancelled.insert(thread.to_pointer(), thread);
+    let cancel_mark = lua.create_action(c"", move |_, input| {
+        let thread = LuaValue::argument::<LuaThread>(input, 0)?;
+        r.tasks.borrow_mut().cancelled.insert(thread.identity(), thread);
         Ok(())
     })?;
     let cancel_factory: LuaFunction = lua
-        .load(
+        .load("=lune",
             r#"
             local mark = ...
             return function(th)
@@ -2585,31 +2722,34 @@ fn build_task_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
                 end
             end
             "#,
-        )
-        .into_function()?;
-    let cancel_fn: LuaFunction = cancel_factory.call(cancel_mark)?;
-    m.raw_set("cancel", cancel_fn)?;
+        )?;
+    let cancel_fn: LuaFunction = cancel_factory.call_one(&[cancel_mark.into()])?.read()?;
+    m.raw_put("cancel", cancel_fn)?;
 
-    m.set_readonly(true);
+    m.set_readonly(true)?;
     Ok(m)
 }
 
-fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
+fn drain_tasks(lua: &Lua, rt: &LuneRuntime) -> LuaResult<()> {
     loop {
-        if rt.exit_code.get().is_some() {
+        let deadline = rt.entry_failure.get().map(|failure| failure.deadline);
+        if rt.exit_code.get().is_some() || deadline.is_some_and(|end| Instant::now() >= end) {
             return Ok(());
         }
         let next_deferred = rt.tasks.borrow_mut().deferred.pop_front();
         if let Some((thread, args)) = next_deferred {
-            rt.run_thread(&thread, LuaMultiValue::from_vec(args))?;
+            rt.run_thread(lua, &thread, LuaMultiValue::from(args))?;
             continue;
         }
         let next_timer = rt.tasks.borrow_mut().timers.pop();
         let Some(timer) = next_timer else {
             break;
         };
-        let cancelled = rt.tasks.borrow_mut().cancelled.remove(&timer.thread.to_pointer()).is_some();
-        if cancelled || timer.thread.status() != LuaThreadStatus::Resumable {
+        if deadline.is_some_and(|end| timer.deadline > end) {
+            break;
+        }
+        let cancelled = rt.tasks.borrow_mut().cancelled.remove(&timer.thread.identity()).is_some();
+        if cancelled || !matches!(timer.thread.status(), Ok(crate::luau::ffi::LUA_COSUS)) {
             continue;
         }
         let now = Instant::now();
@@ -2618,12 +2758,12 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
         }
         let mv = if timer.is_wait {
             let mut v = LuaMultiValue::new();
-            v.push_back(LuaValue::Number(timer.started.elapsed().as_secs_f64()));
+            v.push(LuaValue::Number(timer.started.elapsed().as_secs_f64()));
             v
         } else {
-            LuaMultiValue::from_vec(timer.args)
+            LuaMultiValue::from(timer.args)
         };
-        rt.run_thread(&timer.thread, mv)?;
+        rt.run_thread(lua, &timer.thread, mv)?;
     }
     Ok(())
 }
@@ -2771,7 +2911,7 @@ fn resolve_relative_module(rt: &LuneRuntime, base_dir: &str, target: &str) -> Lu
             return Ok(candidate.clone());
         }
     }
-    Err(LuaError::runtime(format!(
+    Err(LuaError::message(format!(
         "could not resolve module '{target}' from '{base_dir}'"
     )))
 }
@@ -2779,7 +2919,8 @@ fn resolve_relative_module(rt: &LuneRuntime, base_dir: &str, target: &str) -> Lu
 /// Resolution and compilation stay here. Calling a module that might yield belongs to the task library.
 fn require_factory(lua: &Lua, rt: &Rc<LuneRuntime>, builtins: LuaTable) -> LuaResult<LuaFunction> {
     let rt = rt.clone();
-    let load = crate::lua::lua_fn(lua, move |lua, path: String| {
+    let load = lua.create_scalar(c"", move |lua, input| {
+        let path = LuaValue::argument::<String>(input, 0)?;
         if path == "@r-engine/testing" {
             compile_chunk(lua, &rt, &path, include_str!("lune_run/testing.luau"))
         } else {
@@ -2787,17 +2928,15 @@ fn require_factory(lua: &Lua, rt: &Rc<LuneRuntime>, builtins: LuaTable) -> LuaRe
         }
     })?;
     let bc = compile_cached(include_bytes!("lune_run/require.luau"), 2, 1, 0)?;
-    lua.load(&*bc)
-        .set_mode(mlua::chunk::ChunkMode::Binary)
-        .set_name("=require")
-        .call((builtins, load))
+    unsafe { lua.load_trusted("=require", &bc, None) }?.call_one(&[builtins.into(), load.into()])?.read()
 }
 
 fn make_require(lua: &Lua, rt: &Rc<LuneRuntime>, module_path: String) -> LuaResult<LuaFunction> {
     let (parent_dir, self_dir) = module_bases(&module_path);
     let factory = rt.require_factory.get().expect("require factory initialized");
     let rt = rt.clone();
-    let resolve = crate::lua::lua_fn(lua, move |_, target: String| {
+    let resolve = lua.create_scalar(c"", move |_, input| {
+        let target = LuaValue::argument::<String>(input, 0)?;
         if target == "@r-engine/testing" {
             Ok(target)
         } else if target.starts_with("./") || target.starts_with("../") {
@@ -2807,16 +2946,16 @@ fn make_require(lua: &Lua, rt: &Rc<LuneRuntime>, module_path: String) -> LuaResu
         } else if let Some(rest) = target.strip_prefix("@self/") {
             resolve_relative_module(&rt, &self_dir, rest)
         } else {
-            Err(LuaError::runtime(format!("unsupported module '{target}'")))
+            Err(LuaError::message(format!("unsupported module '{target}'")))
         }
     })?;
-    factory.call(resolve)
+    factory.call_one(&[resolve.into()])?.read()
 }
 
 fn load_file_chunk(lua: &Lua, rt: &Rc<LuneRuntime>, file_path: &str) -> LuaResult<LuaFunction> {
     let (norm, raw_bytes) = rt
         .cached_read_file(file_path)
-        .map_err(|e| LuaError::runtime(format!("cannot read '{file_path}': {e}")))?;
+        .map_err(|e| LuaError::message(format!("cannot read '{file_path}': {e}")))?;
     compile_chunk(lua, rt, &norm, &String::from_utf8_lossy(&raw_bytes))
 }
 
@@ -2830,29 +2969,20 @@ fn compile_chunk(lua: &Lua, rt: &Rc<LuneRuntime>, norm: &str, source: &str) -> L
             sanitize_for_wrapper(source)
         );
         if let Ok(bc) = compile_cached(wrapped.as_bytes(), 2, 1, 0)
-            && let Ok(factory) = lua
-                .load(&*bc)
-                .set_mode(mlua::chunk::ChunkMode::Binary)
-                .set_name(format!("={norm}"))
-                .into_function()
+            && let Ok(factory) = unsafe { lua.load_trusted(&format!("={norm}"), &bc, None) }
         {
             apply_codegen(lua, &factory, true);
-            let chunk: LuaFunction = factory.call(child_require.clone())?;
+            let chunk: LuaFunction = factory.call_one(&[child_require.clone().into()])?.read()?;
             return Ok(chunk);
         }
     }
 
     let bc = compile_cached(source.as_bytes(), 2, 1, 0)?;
     let env = lua.create_table_with_capacity(0, 1)?;
-    env.raw_set("require", child_require)?;
+    env.raw_put("require", child_require)?;
     let env_helpers = rt.env_helpers.borrow().clone().expect("env_helpers initialized");
     let merged = build_chunk_env(lua, env, true, &env_helpers)?;
-    let chunk = lua
-        .load(&*bc)
-        .set_mode(mlua::chunk::ChunkMode::Binary)
-        .set_name(format!("={norm}"))
-        .set_environment(merged)
-        .into_function()?;
+    let chunk = unsafe { lua.load_trusted(&format!("={norm}"), &bc, Some(&merged)) }?;
     apply_codegen(lua, &chunk, true);
     Ok(chunk)
 }
@@ -2861,11 +2991,11 @@ fn run_entry(lua: &Lua, rt: &Rc<LuneRuntime>, script: &str) -> LuaResult<()> {
     let chunk = load_file_chunk(lua, rt, script)?;
     let mut args = LuaMultiValue::new();
     for a in &rt.args {
-        args.push_back(LuaValue::String(lua.create_string(a)?));
+        args.push(LuaValue::String(lua.create_string(a)?));
     }
-    let thread = lua.create_thread(chunk)?;
-    let _ = thread.resume::<LuaMultiValue>(args)?;
-    Ok(())
+    let thread = lua.create_thread(&chunk)?;
+    rt.entry.set(thread.clone()).expect("one entry per job");
+    rt.run_thread(lua, &thread, args)
 }
 
 // Single script execution
@@ -2880,19 +3010,19 @@ pub struct RunOutcome {
     pub trace: Option<Json>,
 }
 
-fn format_print_args(lua: &Lua, args: &LuaMultiValue) -> String {
+fn format_print_args(lua: &Lua, args: &[LuaValue]) -> String {
     let mut line = String::new();
-    let tostring_fn: Option<LuaFunction> = lua.globals().get("tostring").ok();
+    let tostring_fn: Option<LuaFunction> = lua.globals().ok().and_then(|g| g.read("tostring").ok());
     for (idx, val) in args.iter().enumerate() {
         if idx > 0 {
             line.push('\t');
         }
         if let Some(ref f) = tostring_fn
-            && let Ok(s) = f.call::<LuaString>(val.clone())
+            && let Ok(s) = f.call_one(std::slice::from_ref(val)).and_then(|v| v.read::<LuaString>())
         {
             line.push_str(&s.to_string_lossy());
         } else {
-            line.push_str(&val.to_string().unwrap_or_else(|_| val.type_name().to_string()));
+            line.push_str(&LuaError::Raised(val.clone()).to_string());
         }
     }
     line.push('\n');
@@ -2916,6 +3046,8 @@ pub fn run_one(
         output: OutputSink::new(capture_output),
         exit_code: Cell::new(None),
         errored: Cell::new(false),
+        entry: OnceCell::new(),
+        entry_failure: OnceCell::new(),
         tasks: RefCell::new(TaskQueue::new()),
         require_factory: OnceCell::new(),
         env_helpers: RefCell::new(None),
@@ -2928,79 +3060,90 @@ pub fn run_one(
         children: RefCell::new(Vec::new()),
     });
 
-    let lua = Lua::new();
+    let lua = match Lua::new() {
+        Ok(lua) => lua,
+        Err(error) => {
+            rt.uncaught(&error);
+            return RunOutcome { code: 1, output: rt.output.take(), trace: None };
+        }
+    };
     // Disable implicit JIT on every lua.load() call so throwaway luau.load chunks with custom
     // environments do not pay x86-64 codegen cost; entry files and codegenEnabled=true chunks
     // explicitly invoke apply_codegen().
-    #[cfg(feature = "jit")]
-    lua.enable_jit(false);
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    lua.set_eager_jit(false);
     unsafe {
-        let _ = lua.exec_raw::<()>((), |state| {
+        let _ = lua.with_state(16, |state| {
             lua_setworkcounting(state, 0);
         });
     }
 
     let setup_result: LuaResult<()> = (|| {
         install_typeof(&lua)?;
-        let globals = lua.globals();
+        let globals = lua.globals()?;
+        // SAFETY: collect_garbage is a native callback with no upvalues.
+        let collector = unsafe { lua.create_c_function(c"collectgarbage", collect_garbage, &[], None)? };
+        globals.raw_put("collectgarbage", collector)?;
 
         // Clear safeenv on any environment returned by getfenv(fn) so post-load monkey-patching
         // like `getfenv(mod.Fn).os = { clock = ... }` takes effect on GETIMPORT sites.
-        let orig_getfenv: LuaFunction = globals.raw_get("getfenv")?;
-        let wrapped_getfenv = crate::lua::lua_fn(&lua, move |lua, args: LuaMultiValue| -> LuaResult<LuaValue> {
-            let env: LuaValue = orig_getfenv.call(args)?;
+        let orig_getfenv: LuaFunction = globals.raw_read("getfenv")?;
+        let wrapped_getfenv = lua.create_function_one(c"getfenv", move |lua, args| {
+            let env: LuaValue = orig_getfenv.call_one(args)?;
             if let LuaValue::Table(ref tbl) = env {
                 unsafe {
-                    let _ = lua.exec_raw::<()>(tbl.clone(), |state| {
+                    lua.with_state(1, |state| {
+                        lua.push_value(&LuaValue::from(tbl))?;
                         ffi::lua_setsafeenv(state, -1, 0);
-                    });
+                        Ok::<_, LuaError>(())
+                    })??;
                 }
             }
             Ok(env)
         })?;
-        globals.raw_set("getfenv", wrapped_getfenv)?;
+        globals.raw_put("getfenv", wrapped_getfenv)?;
 
         let globals_mt = lua.create_table_with_capacity(0, 1)?;
-        globals_mt.raw_set("__index", globals.clone())?;
-        globals_mt.set_readonly(true);
+        globals_mt.raw_put("__index", globals.clone())?;
+        globals_mt.set_readonly(true)?;
         let env_helpers = Rc::new(create_env_helpers(&lua, globals_mt)?);
         *rt.env_helpers.borrow_mut() = Some(env_helpers.clone());
 
         let r = rt.clone();
-        globals.raw_set(
+        globals.raw_put(
             "print",
-            crate::lua::lua_fn(&lua, move |lua, args: LuaMultiValue| {
-                r.output.write_stdout(format_print_args(lua, &args));
+            lua.create_action(c"", move |lua, args| {
+                r.output.write_stdout(format_print_args(lua, args));
                 Ok(())
             })?,
         )?;
         let r = rt.clone();
-        globals.raw_set(
+        globals.raw_put(
             "warn",
-            crate::lua::lua_fn(&lua, move |lua, args: LuaMultiValue| {
-                r.output.write_stderr(format_print_args(lua, &args));
+            lua.create_action(c"", move |lua, args| {
+                r.output.write_stderr(format_print_args(lua, args));
                 Ok(())
             })?,
         )?;
 
         let builtins = lua.create_table()?;
-        builtins.raw_set("@lune/fs", build_fs_module(&lua, &rt)?)?;
-        builtins.raw_set("@lune/luau", build_luau_module(&lua, env_helpers, &rt)?)?;
-        builtins.raw_set("@lune/process", build_process_module(&lua, &rt)?)?;
-        builtins.raw_set("@lune/roblox", build_roblox_module(&lua)?)?;
-        builtins.raw_set("@lune/serde", build_serde_module(&lua)?)?;
-        builtins.raw_set("@lune/stdio", build_stdio_module(&lua, &rt)?)?;
-        builtins.raw_set("@lune/task", build_task_module(&lua, &rt)?)?;
-        builtins.set_readonly(true);
+        builtins.raw_put("@lune/fs", build_fs_module(&lua, &rt)?)?;
+        builtins.raw_put("@lune/luau", build_luau_module(&lua, env_helpers, &rt)?)?;
+        builtins.raw_put("@lune/process", build_process_module(&lua, &rt)?)?;
+        builtins.raw_put("@lune/roblox", build_roblox_module(&lua)?)?;
+        builtins.raw_put("@lune/serde", build_serde_module(&lua)?)?;
+        builtins.raw_put("@lune/stdio", build_stdio_module(&lua, &rt)?)?;
+        builtins.raw_put("@lune/task", build_task_module(&lua, &rt)?)?;
+        builtins.set_readonly(true)?;
         rt.require_factory.set(require_factory(&lua, &rt, builtins)?).expect("set once per job");
 
         let entry_norm = normalize_path(script);
         let root_require = make_require(&lua, &rt, entry_norm)?;
-        globals.raw_set("require", root_require)?;
+        globals.raw_put("require", root_require)?;
 
         // Enable safeenv on the globals table so wrapped chunks run with VM fastcalls + native codegen.
         unsafe {
-            lua.exec_raw::<()>((), |state| {
+            lua.with_state(16, |state| {
                 ffi::lua_setsafeenv(state, ffi::LUA_GLOBALSINDEX, 1);
             })?;
         }
@@ -3014,17 +3157,22 @@ pub fn run_one(
         }
         Ok(()) => {
             // Run entry script inside a coroutine so top-level `task.wait()` works cleanly.
-            let run_res = (|| -> LuaResult<()> {
-                run_entry(&lua, &rt, script)?;
-                drain_tasks(&rt)?;
-                Ok(())
-            })();
-            if let Err(err) = run_res
+            if let Err(err) = run_entry(&lua, &rt, script)
+                && rt.exit_code.get().is_none()
+            {
+                rt.fail_entry(&lua, err, None);
+            }
+            if let Err(err) = drain_tasks(&lua, &rt)
                 && rt.exit_code.get().is_none()
             {
                 rt.uncaught(&err);
             }
-            rt.code()
+            if let Some(failure) = rt.entry_failure.get() {
+                rt.uncaught(&failure.error);
+                1
+            } else {
+                rt.code()
+            }
         }
     };
 

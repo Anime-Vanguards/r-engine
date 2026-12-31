@@ -6,14 +6,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 
 use super::Engine;
 use super::in_lualib::instance_of;
 use crate::dom::Dom;
 use crate::dom::in_base::InstanceId;
-use crate::lua::{convert, lua_fn};
+use crate::lua::convert;
 use crate::value::Value;
 
 /// One property of an instance, by services.luau's number for it
@@ -108,27 +108,39 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaResult<()
         hooks.instance_freed.push(Box::new(move |_, id| freed.borrow_mut().forget(id)));
     }
     let reset = kept.clone();
-    stubs.raw_set(
+    stubs.raw_put(
         "ForgetScale",
-        lua_fn(lua, move |_, instance: LuaValue| {
+        lua.create_action(c"", move |_, input| {
+            let instance = input.first().cloned().unwrap_or_default();
             reset.borrow_mut().forget(instance_of(&instance)?);
             Ok(())
         })?,
     )?;
     let values = kept.clone();
-    stubs.raw_set(
+    stubs.raw_put(
         "AtScaleOne",
-        lua_fn(lua, move |_, (model, instance, slot, read): (LuaValue, LuaValue, u32, LuaValue)| {
+        lua.create_function(c"", move |_, input| {
+            let model = input.first().cloned().unwrap_or_default();
+            let instance = input.get(1).cloned().unwrap_or_default();
+            let slot = LuaValue::argument::<u32>(input, 2)?;
+            let read = input.get(3).cloned().unwrap_or_default();
             let (by, id) = (instance_of(&model)?, instance_of(&instance)?);
             Ok(match values.borrow().get(by, id, slot, &convert::from_lua(&read)) {
-                Some([x, y, z]) => (Some(x), Some(y), Some(z)),
-                None => (None, None, None),
+                Some([x, y, z]) => LuaMultiValue::from([x.into(), y.into(), z.into()]),
+                None => LuaMultiValue::from([LuaValue::Nil, LuaValue::Nil, LuaValue::Nil]),
             })
         })?,
     )?;
-    stubs.raw_set(
+    stubs.raw_put(
         "KeepAtScaleOne",
-        lua_fn(lua, move |_, (model, instance, slot, read, x, y, z): (LuaValue, LuaValue, u32, LuaValue, f64, f64, f64)| {
+        lua.create_action(c"", move |_, input| {
+            let model = input.first().cloned().unwrap_or_default();
+            let instance = input.get(1).cloned().unwrap_or_default();
+            let slot = LuaValue::argument::<u32>(input, 2)?;
+            let read = input.get(3).cloned().unwrap_or_default();
+            let x = LuaValue::argument::<f64>(input, 4)?;
+            let y = LuaValue::argument::<f64>(input, 5)?;
+            let z = LuaValue::argument::<f64>(input, 6)?;
             let (by, id) = (instance_of(&model)?, instance_of(&instance)?);
             let value = AtOne { slot, value: [x, y, z], read: convert::from_lua(&read) };
             kept.borrow_mut().keep(by, id, value);

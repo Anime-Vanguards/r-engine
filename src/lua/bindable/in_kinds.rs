@@ -1,6 +1,6 @@
 //! What the crate `kinds` has of `lua::bindable`, which itself is in `anim`
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A sent value as its receivers rebuild it.

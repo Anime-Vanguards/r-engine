@@ -8,7 +8,7 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::lua::shared_table::TrieInLualib as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::{
     InstanceBuilder, WeakDom,
     types::{Attributes, ContentId, UDim, Variant, VariantType},
@@ -25,7 +25,7 @@ use super::{
 #[inline(never)]
 fn start() -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -74,7 +74,7 @@ fn load(engine: &Engine, model: &WeakDom, top: rbx_dom_weak::types::Ref, tag: &s
 /// `name` as a global of the tests' scripts
 fn share(lua: &Lua, engine: &Engine, name: &str, id: InstanceId) {
     let value = engine_lua::instance_value(lua, engine, id).unwrap();
-    engine.lua.borrow().shared.as_ref().unwrap().raw_set(name, value).unwrap();
+    engine.lua.borrow().shared.as_ref().unwrap().raw_put(name, value).unwrap();
 }
 
 fn child(engine: &Engine, parent: InstanceId, name: &str) -> InstanceId {

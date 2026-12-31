@@ -22,12 +22,10 @@ fn merge_vertices_moves_each_corner_one_step_in_slot_order() {
     assert_eq!(mesh.corners_of(a), [(f, 2), (g, 2), (g, 1), (f, 1), (g, 0), (f, 0)]);
 }
 
-/// mlua hands a whole Luau number over as its Integer when it fits one, else as a Number. Its Integer is 64 bits on
-/// most targets but 32 on wasm32 (a browser build), where every id past 2^31 (each EditableMesh id) arrives as a
-/// Number: the id readers give the same id from either.
+/// Engine IDs must preserve every bit representable in a Luau double, including on wasm.
 #[test]
 fn mesh_ids_read_the_same_from_an_integer_or_a_number() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let engine = Engine::new(crate::Options::default()).expect("engine");
     let mut mesh = Mesh::default();
     let vertex = mesh.positions.add(Vec3::ZERO);
@@ -41,14 +39,13 @@ fn mesh_ids_read_the_same_from_an_integer_or_a_number() {
         assert_eq!(element_id(&lua, &number, "M", "ids", 1).ok(), Some(id), "element {id}");
         let vertex_of_number = face_vertex(&mesh, &number).ok();
         assert_eq!(vertex_of_number, (id == vertex_id).then_some(vertex), "face vertex {id}");
-        // (the Integer arm only where this target's Integer holds the id)
-        let Some(integer) = id.try_into().ok().map(LuaValue::Integer) else { continue };
+        let integer = LuaValue::from(id);
         integers += 1;
         assert_eq!(int64_arg(&engine, &Args::new(LuaMultiValue::from_iter([integer.clone()])), 0).ok(), Some(id), "int64 {id}");
         assert_eq!(element_id(&lua, &integer, "M", "ids", 1).ok(), Some(id), "element {id}");
         assert_eq!(face_vertex(&mesh, &integer).ok(), vertex_of_number, "face vertex {id}");
     }
-    assert!(integers >= 5, "{integers} ids as Integers");
+    assert_eq!(integers, ids.len());
 }
 
 #[cfg(feature = "meshes")]

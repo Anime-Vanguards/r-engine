@@ -14,7 +14,7 @@
 
 use std::{cell::RefCell, ffi::{c_int, c_void}, time::Instant};
 
-use mlua::ffi::lua_State;
+use crate::luau::ffi::lua_State;
 use rustc_hash::FxHashMap;
 
 use super::vm;
@@ -451,7 +451,7 @@ pub unsafe fn start(state: *mut lua_State, step: u64, track_live: bool, resolver
         unsafe { vm::set_freed(state, Some(freed), std::ptr::null_mut()) };
     }
     unsafe { vm::set_rehash(state, Some(rehashing), std::ptr::null_mut()) };
-    unsafe { (*mlua::ffi::lua_callbacks(state)).onallocate = Some(allocating) };
+    unsafe { (*crate::luau::ffi::lua_callbacks(state)).onallocate = Some(allocating) };
 }
 
 /// Ends it: the profile so far (the callback is removed)
@@ -459,7 +459,7 @@ pub unsafe fn start(state: *mut lua_State, step: u64, track_live: bool, resolver
 /// # Safety
 /// `state` is a live thread of the VM the profile runs on.
 pub unsafe fn stop(state: *mut lua_State) -> Option<Allocations> {
-    unsafe { (*mlua::ffi::lua_callbacks(state)).onallocate = None };
+    unsafe { (*crate::luau::ffi::lua_callbacks(state)).onallocate = None };
     unsafe { vm::set_freed(state, None, std::ptr::null_mut()) };
     unsafe { vm::set_rehash(state, None, std::ptr::null_mut()) };
     ALLOCATIONS.with(|cell| {

@@ -1,9 +1,9 @@
 use core::fmt;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_dom_weak::types::CustomPhysicalProperties as DomCustomPhysicalProperties;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -40,84 +40,102 @@ impl PhysicalProperties {
     }
 
     pub(crate) fn from_material(material_enum_item: &EnumItem) -> Option<PhysicalProperties> {
-        MATERIAL_ENUM_MAP
-            .iter()
-            .find(|props| props.0 == material_enum_item.name)
-            .map(|props| PhysicalProperties {
-                density: props.1,
-                friction: props.2,
-                elasticity: props.3,
-                friction_weight: props.4,
-                elasticity_weight: props.5,
-                acoustic_absorption: props.6,
-                default: false,
-            })
+        MATERIAL_ENUM_MAP.iter().find(|props| props.0 == material_enum_item.name).map(|props| PhysicalProperties {
+            density: props.1,
+            friction: props.2,
+            elasticity: props.3,
+            friction_weight: props.4,
+            elasticity_weight: props.5,
+            acoustic_absorption: props.6,
+            default: false,
+        })
     }
 }
 
 impl LuaExportsTable for PhysicalProperties {
     const EXPORT_NAME: &'static str = "PhysicalProperties";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let physical_properties_new = |lua: &Lua, args: LuaMultiValue| {
-            match args.len() {
-                1 => {
-                    if let Some(LuaValue::UserData(ud)) = args.front()
-                        && let Ok(value) = ud.borrow::<EnumItem>()
-                    {
-                        if value.parent.desc.name == "Material" {
-                            Ok(PhysicalProperties::from_material(&value).unwrap_or_else(PhysicalProperties::default_value))
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let physical_properties_new: Call = |lua, args| {
+            finish(lua, {
+                match args.len() {
+                    1 => {
+                        if let Some(LuaValue::UserData(ud)) = args.first()
+                            && let Ok(value) = ud.snapshot::<EnumItem>()
+                        {
+                            if value.parent.desc.name == "Material" {
+                                Ok(PhysicalProperties::from_material(&value)
+                                    .unwrap_or_else(PhysicalProperties::default_value))
+                            } else {
+                                Err(script_error(
+                                    "PhysicalProperties.new with 1 argument expects Enum.Material inputs",
+                                    false,
+                                ))
+                            }
                         } else {
-                            Err(script_error("PhysicalProperties.new with 1 argument expects Enum.Material inputs", false))
+                            Ok(PhysicalProperties::default_value())
                         }
-                    } else {
-                        Ok(PhysicalProperties::default_value())
                     }
+                    3 | 5 | 6 => {
+                        let num = |i: usize| args.get(i).and_then(|v| luau_number(lua, v)).unwrap_or(0.0) as f32;
+                        let opt = |i: usize| args.get(i).map_or(1.0, |v| luau_number(lua, v).unwrap_or(0.0) as f32);
+                        Ok(PhysicalProperties {
+                            density: num(0).clamp(0.0001, 100.0),
+                            friction: num(1).clamp(0.0, 2.0),
+                            elasticity: num(2).clamp(0.0, 1.0),
+                            friction_weight: opt(3).clamp(0.0, 100.0),
+                            elasticity_weight: opt(4).clamp(0.0, 100.0),
+                            acoustic_absorption: opt(5).clamp(0.0, 1.0),
+                            default: false,
+                        })
+                    }
+                    count => Err(script_error(
+                        format!(
+                            "Invalid number of arguments: {count}. Four ways to call PhysicalProperties.new:\n\t\t\t\t\t1. new(material: Material)  -- returns default properties for the given material\n\t\t\t\t\t2. new(density: number, friction: number, elasticity: number)\n\t\t\t\t\t3. new(density: number, friction: number, elasticity: number, frictionWeight: number, elasticityWeight: number)\n\t\t\t\t\t4. new(density: number, friction: number, elasticity: number, frictionWeight: number, elasticityWeight: number, acousticAbsorption: number)\n"
+                        ),
+                        false,
+                    )),
                 }
-                3 | 5 | 6 => {
-                    let num = |i: usize| args.get(i).and_then(|v| luau_number(lua, v)).unwrap_or(0.0) as f32;
-                    let opt = |i: usize| args.get(i).map_or(1.0, |v| luau_number(lua, v).unwrap_or(0.0) as f32);
-                    Ok(PhysicalProperties {
-                        density: num(0).clamp(0.0001, 100.0),
-                        friction: num(1).clamp(0.0, 2.0),
-                        elasticity: num(2).clamp(0.0, 1.0),
-                        friction_weight: opt(3).clamp(0.0, 100.0),
-                        elasticity_weight: opt(4).clamp(0.0, 100.0),
-                        acoustic_absorption: opt(5).clamp(0.0, 1.0),
-                        default: false,
-                    })
-                }
-                count => Err(script_error(
-                    format!(
-                        "Invalid number of arguments: {count}. Four ways to call PhysicalProperties.new:\n\t\t\t\t\t1. new(material: Material)  -- returns default properties for the given material\n\t\t\t\t\t2. new(density: number, friction: number, elasticity: number)\n\t\t\t\t\t3. new(density: number, friction: number, elasticity: number, frictionWeight: number, elasticityWeight: number)\n\t\t\t\t\t4. new(density: number, friction: number, elasticity: number, frictionWeight: number, elasticityWeight: number, acousticAbsorption: number)\n"
-                    ),
-                    false,
-                )),
-            }
+            })
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", physical_properties_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", physical_properties_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for PhysicalProperties {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("PhysicalProperties"));
-        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("PhysicalProperties"));
-        fields.add_field_method_get("Density", |_, this| Ok(this.density));
-        fields.add_field_method_get("Friction", |_, this| Ok(this.friction));
-        fields.add_field_method_get("FrictionWeight", |_, this| Ok(this.friction_weight));
-        fields.add_field_method_get("Elasticity", |_, this| Ok(this.elasticity));
-        fields.add_field_method_get("ElasticityWeight", |_, this| Ok(this.elasticity_weight));
-        fields.add_field_method_get("AcousticAbsorption", |_, this| Ok(this.acoustic_absorption));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+impl Members for PhysicalProperties {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Density"], |lua, args| {
+            let this = &args.receiver::<PhysicalProperties>()?;
+            (this.density).results(lua)
+        }),
+        Member::get(&["Friction"], |lua, args| {
+            let this = &args.receiver::<PhysicalProperties>()?;
+            (this.friction).results(lua)
+        }),
+        Member::get(&["FrictionWeight"], |lua, args| {
+            let this = &args.receiver::<PhysicalProperties>()?;
+            (this.friction_weight).results(lua)
+        }),
+        Member::get(&["Elasticity"], |lua, args| {
+            let this = &args.receiver::<PhysicalProperties>()?;
+            (this.elasticity).results(lua)
+        }),
+        Member::get(&["ElasticityWeight"], |lua, args| {
+            let this = &args.receiver::<PhysicalProperties>()?;
+            (this.elasticity_weight).results(lua)
+        }),
+        Member::get(&["AcousticAbsorption"], |lua, args| {
+            let this = &args.receiver::<PhysicalProperties>()?;
+            (this.acoustic_absorption).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<PhysicalProperties>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<PhysicalProperties>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for PhysicalProperties {

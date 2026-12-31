@@ -364,7 +364,7 @@ pub mod wireframe {
 use std::rc::Rc;
 
 use glam::{Affine3A, Vec3};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     Engine, InstanceId, NameId, State, instance as core, lua::{Args, Flow, convert, raise}, services::MethodFn,
@@ -450,10 +450,10 @@ pub fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<cra
     };
     let cframes = array_arg(engine, args.get(2), 2)?;
     let parts = objects_arg(args, 1)?;
-    let count = parts.raw_len();
+    let count = parts.raw_len().unwrap_or(0);
     let mut listed: Vec<(usize, InstanceId)> = Vec::new();
     for index in 1..=count {
-        let part: LuaValue = parts.raw_get(index).map_err(Flow::from)?;
+        let part: LuaValue = parts.raw_lookup(index).map_err(Flow::from)?;
         if part.is_nil() {
             continue;
         }
@@ -466,7 +466,7 @@ pub fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<cra
         }
     }
     let (read, holes) = (count as f64 * crate::scene::cost::BULK_LISTED, count - listed.len());
-    let frames = cframes.raw_len();
+    let frames = cframes.raw_len().unwrap_or(0);
     if count != frames {
         query::charge_query(engine, read);
         return raise(format!("Length of part list ({count}) and length of CFrame list ({frames}) do not match."));
@@ -480,7 +480,7 @@ pub fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<cra
             query::charge_query(engine, read);
             return raise(format!("Can only call BulkMoveTo on BaseParts, partList[{index}] is a {}.", info.name));
         }
-        let frame: LuaValue = cframes.raw_get(index).map_err(Flow::from)?;
+        let frame: LuaValue = cframes.raw_lookup(index).map_err(Flow::from)?;
         let Some(target) = cframe_arg(&frame) else {
             query::charge_query(engine, read);
             return raise(format!("CFrame list must only contain CFrames, cframeList[{index}] is a {}.", camera::cast_name(engine, &frame)));
@@ -507,7 +507,7 @@ pub struct BulkMoves {
 fn array_arg(engine: &Engine, value: &LuaValue, index: usize) -> Result<LuaTable, Flow> {
     match value {
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
-        LuaValue::Table(table) if table.raw_len() > 0 || table.clone().pairs::<LuaValue, LuaValue>().next().is_none() => Ok(table.clone()),
+        LuaValue::Table(table) if table.raw_len().unwrap_or(0) > 0 || table.is_empty().unwrap_or(false) => Ok(table.clone()),
         LuaValue::Table(_) => raise("Unable to cast Dictionary to Array"),
         other => raise(format!("Unable to cast {} to Array", camera::cast_name(engine, other))),
     }
@@ -522,9 +522,9 @@ fn array_arg(engine: &Engine, value: &LuaValue, index: usize) -> Result<LuaTable
 pub fn joints_list(engine: &Engine, args: &Args) -> Result<Vec<InstanceId>, Flow> {
     let objects = objects_arg(args, 1)?;
     let mut listed = Vec::new();
-    let length = objects.raw_len();
+    let length = objects.raw_len().unwrap_or(0);
     for index in 1..=length {
-        let entry: LuaValue = objects.raw_get(index).map_err(Flow::from)?;
+        let entry: LuaValue = objects.raw_lookup(index).map_err(Flow::from)?;
         if entry.is_nil() {
             continue;
         }
@@ -565,8 +565,8 @@ pub struct IgnoreList {
 pub fn ordered_ignore_list(engine: &Engine, args: &Args, index: usize) -> Result<IgnoreList, Flow> {
     let table = objects_arg(args, index)?;
     let (mut pairs, mut holes) = (Vec::new(), 0usize);
-    for at in 1..=table.raw_len() {
-        let item: LuaValue = table.raw_get(at).map_err(Flow::from)?;
+    for at in 1..=table.raw_len().unwrap_or(0) {
+        let item: LuaValue = table.raw_lookup(at).map_err(Flow::from)?;
         if item.is_nil() {
             holes += 1;
             continue;

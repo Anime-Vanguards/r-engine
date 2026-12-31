@@ -1,8 +1,8 @@
 use std::fmt;
 
-use lune_utils::TableBuilder;
-use mlua::BString;
-use mlua::prelude::*;
+use crate::exports::TableBuilder;
+
+use crate::bindings::*;
 
 use super::super::*;
 use crate::exports::LuaExportsTable;
@@ -24,27 +24,31 @@ pub struct UniqueId {
 impl LuaExportsTable for UniqueId {
     const EXPORT_NAME: &'static str = "UniqueId";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let from_string = |_: &Lua, input: BString| {
-            if input.len() == 16 {
-                let mut bytes = [0; 16];
-                bytes.copy_from_slice(&input);
-                Ok(UniqueId {
-                    id: u128::from_be_bytes(bytes),
-                })
-            } else {
-                Err(LuaError::RuntimeError(format!(
-                    "UniqueId.fromString expects 16 bytes but {} bytes were provided",
-                    input.len()
-                )))
-            }
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let from_string: Call = |lua, args| {
+            let input: Vec<u8> = args.read(lua, 1)?;
+            finish(lua, {
+                if input.len() == 16 {
+                    let mut bytes = [0; 16];
+                    bytes.copy_from_slice(&input);
+                    Ok(UniqueId { id: u128::from_be_bytes(bytes) })
+                } else {
+                    Err(LuaError::Message(format!(
+                        "UniqueId.fromString expects 16 bytes but {} bytes were provided",
+                        input.len()
+                    )))
+                }
+            })
         };
 
-        let new = |_: &Lua, ()| match DomUniqueId::now() {
-            Ok(uid) => Ok(UniqueId::from(uid)),
-            Err(err) => Err(LuaError::RuntimeError(format!(
-                "UniqueId.new encountered an error: {err}"
-            ))),
+        let new: Call = |lua, _| {
+            finish(
+                lua,
+                match DomUniqueId::now() {
+                    Ok(uid) => Ok(UniqueId::from(uid)),
+                    Err(err) => Err(LuaError::Message(format!("UniqueId.new encountered an error: {err}"))),
+                },
+            )
         };
 
         TableBuilder::new(lua)?
@@ -55,11 +59,15 @@ impl LuaExportsTable for UniqueId {
     }
 }
 
-impl LuaUserData for UniqueId {
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+impl Members for UniqueId {
+    const MEMBERS: &'static [Member] = &[
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<UniqueId>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<UniqueId>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for UniqueId {
@@ -77,9 +85,7 @@ impl From<DomUniqueId> for UniqueId {
         bytes[0..8].copy_from_slice(&value.random().to_be_bytes());
         bytes[8..12].copy_from_slice(&value.time().to_be_bytes());
         bytes[12..16].copy_from_slice(&value.index().to_be_bytes());
-        Self {
-            id: u128::from_be_bytes(bytes),
-        }
+        Self { id: u128::from_be_bytes(bytes) }
     }
 }
 

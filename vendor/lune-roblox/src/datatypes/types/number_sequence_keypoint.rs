@@ -1,9 +1,9 @@
 use core::fmt;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_dom_weak::types::NumberSequenceKeypoint as DomNumberSequenceKeypoint;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -25,11 +25,11 @@ pub struct NumberSequenceKeypoint {
 impl LuaExportsTable for NumberSequenceKeypoint {
     const EXPORT_NAME: &'static str = "NumberSequenceKeypoint";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
         // (time and value checked as a client's Luau checks them, naming the constructor; an envelope that is no number is
         // 0: Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        let number_sequence_keypoint_new =
-            |lua: &Lua, args: LuaMultiValue| {
+        let number_sequence_keypoint_new: Call = |lua, args| {
+            finish(lua, {
                 let time = ctor_number(lua, &args, 1, "new")? as f32;
                 let value = ctor_number(lua, &args, 2, "new")? as f32;
                 let envelope = args.get(2).and_then(|value| luau_number(lua, value)).map(|envelope| envelope as f32);
@@ -37,32 +37,35 @@ impl LuaExportsTable for NumberSequenceKeypoint {
                 // (a negative envelope is kept, though Roblox's documentation says it "must be a non-negative number":
                 // -1 reads -1 in Studio 0.747, r-engine's datatype_edges.luau)
                 let envelope = envelope.unwrap_or_default();
-                Ok(NumberSequenceKeypoint {
-                    time,
-                    value,
-                    envelope,
-                })
-            };
+                Ok(NumberSequenceKeypoint { time, value, envelope })
+            })
+        };
 
-        TableBuilder::new(lua)?
-            .with_function("new", number_sequence_keypoint_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", number_sequence_keypoint_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for NumberSequenceKeypoint {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("NumberSequenceKeypoint"));
-        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("NumberSequenceKeypoint"));
-        fields.add_field_method_get("Time", |_, this| Ok(this.time));
-        fields.add_field_method_get("Value", |_, this| Ok(this.value));
-        fields.add_field_method_get("Envelope", |_, this| Ok(this.envelope));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+impl Members for NumberSequenceKeypoint {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Time"], |lua, args| {
+            let this = &args.receiver::<NumberSequenceKeypoint>()?;
+            (this.time).results(lua)
+        }),
+        Member::get(&["Value"], |lua, args| {
+            let this = &args.receiver::<NumberSequenceKeypoint>()?;
+            (this.value).results(lua)
+        }),
+        Member::get(&["Envelope"], |lua, args| {
+            let this = &args.receiver::<NumberSequenceKeypoint>()?;
+            (this.envelope).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<NumberSequenceKeypoint>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<NumberSequenceKeypoint>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for NumberSequenceKeypoint {
@@ -75,20 +78,12 @@ impl fmt::Display for NumberSequenceKeypoint {
 
 impl From<DomNumberSequenceKeypoint> for NumberSequenceKeypoint {
     fn from(v: DomNumberSequenceKeypoint) -> Self {
-        Self {
-            time: v.time,
-            value: v.value,
-            envelope: v.envelope,
-        }
+        Self { time: v.time, value: v.value, envelope: v.envelope }
     }
 }
 
 impl From<NumberSequenceKeypoint> for DomNumberSequenceKeypoint {
     fn from(v: NumberSequenceKeypoint) -> Self {
-        Self {
-            time: v.time,
-            value: v.value,
-            envelope: v.envelope,
-        }
+        Self { time: v.time, value: v.value, envelope: v.envelope }
     }
 }

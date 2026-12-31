@@ -1,30 +1,30 @@
 //! Patched Luau VM behaviour (patches/luau/, applied to luau0-src via [patch.crates-io]).
 //!
-//! The Luau sources live in tests/luau/ and run through mlua directly, so they exercise the same VM
+//! The Luau sources live in tests/luau/ and run through r-engine-luau directly, so they exercise the same VM
 //! build the engine links.
 
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
-use mlua::{chunk::Compiler, Function, Lua, LuaSerdeExt, Result, Table, Value};
+use r_engine::luau::{self, Compiler, Function, Lua, Result, Table, Value, ffi};
 
 const TABLE_FIND: &str = include_str!("../luau/table_find.luau");
 const NATIVE_BUILTINS: &str = include_str!("../luau/native_builtins.luau");
 
 fn codegen_supported() -> bool {
-    #[cfg(feature = "jit")]
-    unsafe { mlua::ffi::luau_codegen_supported() != 0 }
-    #[cfg(not(feature = "jit"))]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    unsafe { ffi::luau_codegen_supported() != 0 }
+    #[cfg(not(all(feature = "jit", not(target_arch = "wasm32"))))]
     { false }
 }
 
 /// A fresh interpreter, then a fresh VM with native code when both the build and CPU support it.
 fn vms() -> impl Iterator<Item = (bool, Lua)> {
     std::iter::once(false).chain(codegen_supported().then_some(true)).map(|jit| {
-        let lua = Lua::new();
-        #[cfg(feature = "jit")]
-        lua.enable_jit(jit);
+        let lua = Lua::new().unwrap();
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        lua.set_eager_jit(jit);
         (jit, lua)
     })
 }
@@ -35,22 +35,21 @@ fn vms() -> impl Iterator<Item = (bool, Lua)> {
 #[test]
 fn table_find_fast_path() -> Result<()> {
     for (_, lua) in vms() {
-        lua.load(TABLE_FIND).set_name("table_find").exec()?;
+        lua.load("table_find", TABLE_FIND)?.call_void(&[])?;
     }
     Ok(())
 }
 
 /// The buffer library has readvectorf32x2/x3 and writevectorf32x2/x3 and no x4 ones, as Roblox's reference lists them and a Studio
 /// 0.751 play test has them (tools/parity/expected/server/docs_buffer_vector.txt); the integer type and
-/// library are gone, and mlua's default libraries open none; mlua reads every value type by 0.747's tags
-/// (patches/mlua-sys.patch: 0.747 moved each tag after LUA_TNUMBER down by one). Interpreted, and in native code when the
+/// library are gone, and the binding's default libraries open none; the binding reads every value type by 0.747's tags
+/// (patches/the binding.patch: 0.747 moved each tag after LUA_TNUMBER down by one). Interpreted, and in native code when the
 /// CPU supports it.
 #[test]
 fn release_747_library_and_type_tags_follow_the_client() -> Result<()> {
     for (_, lua) in vms() {
         let report: String = lua
-            .load(
-                r#"
+            .load("release_747", r#"
                 local Names = {}
                 for _, Name in { "readvectorf32x2", "readvectorf32x3", "readvectorf32x4", "writevectorf32x2", "writevectorf32x3", "writevectorf32x4" } do
                     table.insert(Names, Name .. "=" .. type(buffer[Name]))
@@ -59,12 +58,9 @@ fn release_747_library_and_type_tags_follow_the_client() -> Result<()> {
                 buffer.writevectorf32x3(Held, 0, vector.create(1, 2.5, -3))
                 local Called = tostring(buffer.readvectorf32x3(Held, 0) == vector.create(1, 2.5, -3))
                 return table.concat(Names, " ") .. " | " .. Called .. " | integer=" .. tostring(integer)
-            "#,
-            )
-            .set_name("release_747")
-            .eval()?;
+            "#)?.call_one(&[])?.read()?;
         assert_eq!(report, "readvectorf32x2=function readvectorf32x3=function readvectorf32x4=nil writevectorf32x2=function writevectorf32x3=function writevectorf32x4=nil | true | integer=nil");
-        let values: mlua::MultiValue = lua.load("return nil, true, 1.5, vector.create(1, 2, 3), 'text', {}, print, coroutine.create(print), buffer.create(2)").eval()?;
+        let values: luau::MultiValue = lua.load("=values", "return nil, true, 1.5, vector.create(1, 2, 3), 'text', {}, print, coroutine.create(print), buffer.create(2)")?.call(&[])?;
         let kinds: Vec<&str> = values.iter().map(|value| value.type_name()).collect();
         assert_eq!(kinds, ["nil", "boolean", "number", "vector", "string", "table", "function", "thread", "buffer"]);
     }
@@ -79,16 +75,12 @@ fn release_747_library_and_type_tags_follow_the_client() -> Result<()> {
 fn release_749_errors_follow_the_client_and_while_local_does_not_parse() -> Result<()> {
     for (_, lua) in vms() {
         let report: String = lua
-            .load(
-                r#"
+            .load("release_749", r#"
                 local Ok, Message = pcall(buffer.create, 2 ^ 30 + 1)
                 return tostring(Ok) .. " " .. Message
-            "#,
-            )
-            .set_name("release_749")
-            .eval()?;
+            "#)?.call_one(&[])?.read()?;
         assert_eq!(report, "false memory allocation error: block too big");
-        assert!(lua.load("while local Item = nil do end").exec().is_err());
+        assert!(lua.load("=syntax", "while local Item = nil do end").is_err());
     }
     Ok(())
 }
@@ -97,13 +89,13 @@ fn release_749_errors_follow_the_client_and_while_local_does_not_parse() -> Resu
 #[test]
 fn release_750_wrapped_coroutine_refuses_finalizers() -> Result<()> {
     for (_, lua) in vms() {
-        lua.load(r#"
+        lua.load("release_750", r#"
             local run = coroutine.wrap(function()
                 coroutine.finally(coroutine.running(), function() end)
             end)
             local ok, err = pcall(run)
             assert(not ok and string.find(err, "cannot run finalizers from a wrapped coroutine", 1, true))
-        "#).set_name("release_750").exec()?;
+        "#)?.call_void(&[])?;
     }
     Ok(())
 }
@@ -116,7 +108,7 @@ fn release_750_wrapped_coroutine_refuses_finalizers() -> Result<()> {
 fn c_functions_stop_at_luaus_8000_stack_slots() -> Result<()> {
     for (jit, lua) in vms() {
         let report: String = lua
-            .load(r##"
+            .load("cstack", r##"
                 local Big = table.create(9000, 0)
                 local Text = string.rep("a", 9000)
                 local function Edge(Function)
@@ -136,9 +128,7 @@ fn c_functions_stop_at_luaus_8000_stack_slots() -> Result<()> {
                         return if Ok then Result else error(Result, 0)
                     end),
                 }, "\n")
-            "##)
-            .set_name("cstack")
-            .eval()?;
+            "##)?.call_one(&[])?.read()?;
         assert_eq!(
             report,
             "7997,7998,7999,too many results to unpack\n\
@@ -152,28 +142,30 @@ fn c_functions_stop_at_luaus_8000_stack_slots() -> Result<()> {
 }
 
 /// The host keeps its own stack limit (patches/luau/39-host-stack-limit.patch), above the 8,000 slots a C function may
-/// use: mlua holds every value Rust keeps on one thread's stack, and a Rust function may return more than a library
-/// function can. The Rust pseudo-indices are the C ones (mlua-sys takes both limits from the build): the registry and the
+/// use: Rust may keep many registry roots, and a Rust function may return more than a library
+/// function can. The Rust pseudo-indices are the C ones (the binding takes both limits from the build): the registry and the
 /// globals read through them.
 #[test]
 fn the_host_keeps_its_own_stack_limit_past_luaus() -> Result<()> {
-    assert_eq!(mlua::ffi::LUAI_MAXCSTACK, 8000);
-    assert_eq!(mlua::ffi::LUAI_MAXHOSTCSTACK, 1_000_000);
-    assert_eq!(mlua::ffi::LUA_REGISTRYINDEX, -mlua::ffi::LUAI_MAXHOSTCSTACK - 2000);
-    let lua = Lua::new();
-    let held = (0..20_000).map(|index| lua.create_table_from([(1, index)])).collect::<Result<Vec<Table>>>()?;
-    assert_eq!(held[19_999].get::<i64>(1)?, 19_999);
-    let many = lua.create_function(|_, count: usize| Ok(mlua::Variadic::from_iter(std::iter::repeat_n(0, count))))?;
-    lua.globals().set("many", many)?;
-    assert_eq!(lua.load("return select('#', many(20000))").eval::<i64>()?, 20_000);
-    lua.set_named_registry_value("stack_limit_probe", 42)?;
+    assert_eq!(ffi::LUAI_MAXCSTACK, 8000);
+    assert_eq!(ffi::LUAI_MAXHOSTCSTACK, 1_000_000);
+    assert_eq!(ffi::LUA_REGISTRYINDEX, -ffi::LUAI_MAXHOSTCSTACK - 2000);
+    let lua = Lua::new().unwrap();
+    let held = (0..20_000).map(|index| lua.sequence([index])).collect::<Result<Vec<Table>>>()?;
+    assert_eq!(held[19_999].read::<i64>(1)?, 19_999);
+    let many = lua.create_host_function(c"many", |_, args| Ok(std::iter::repeat_n(Value::Number(0.0), Value::argument(args, 0)?).collect()))?;
+    lua.globals()?.put("many", many)?;
+    assert_eq!(lua.load("=many", "return select('#', many(20000))")?.call_one(&[])?.read::<i64>()?, 20_000);
     let (globals, registered): (Table, i64) = unsafe {
-        lua.exec_raw((), |state| {
-            mlua::ffi::lua_pushvalue(state, mlua::ffi::LUA_GLOBALSINDEX);
-            mlua::ffi::lua_getfield(state, mlua::ffi::LUA_REGISTRYINDEX, c"stack_limit_probe".as_ptr());
-        })?
+        lua.with_protected_state(3, |state| {
+            ffi::lua_pushinteger(state, 42);
+            ffi::lua_setfield(state, ffi::LUA_REGISTRYINDEX, c"stack_limit_probe".as_ptr());
+            ffi::lua_pushvalue(state, ffi::LUA_GLOBALSINDEX);
+            ffi::lua_getfield(state, ffi::LUA_REGISTRYINDEX, c"stack_limit_probe".as_ptr());
+            Ok::<_, luau::Error>((lua.stack_value(-2)?.read()?, lua.stack_value(-1)?.read()?))
+        })??
     };
-    assert_eq!(globals, lua.globals());
+    assert_eq!(globals, lua.globals()?);
     assert_eq!(registered, 42);
     Ok(())
 }
@@ -183,30 +175,29 @@ fn the_host_keeps_its_own_stack_limit_past_luaus() -> Result<()> {
 /// changed (as in Lune).
 fn fresh_environment(lua: &Lua, custom: &Table) -> Result<Table> {
     let environment = lua.create_table()?;
-    environment.set_metatable(custom.metatable())?;
-    for pair in custom.pairs::<Value, Value>() {
-        let (key, value) = pair?;
-        environment.raw_set(key, value)?;
+    environment.set_metatable(custom.metatable()?.as_ref())?;
+    for (key, value) in custom.pairs()? {
+        environment.raw_set(&key, &value)?;
     }
     Ok(environment)
 }
 
 /// Global names reachable from `table` and its `__index` chain.
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 fn collect_names(table: &Table, names: &mut std::collections::BTreeSet<String>, depth: usize) -> Result<()> {
     if depth > 16 {
-        return Err(mlua::Error::runtime("environment chain too deep"));
+        return Err(luau::Error::message("environment chain too deep"));
     }
-    for pair in table.pairs::<Value, Value>() {
-        if let (Value::String(key), _) = pair? {
+    for pair in table.pairs()? {
+        if let (Value::String(key), _) = pair {
             names.insert(key.to_str()?.to_string());
         }
     }
-    if let Some(meta) = table.metatable() {
-        match meta.raw_get::<Value>("__index")? {
+    if let Some(meta) = table.metatable()? {
+        match meta.raw_lookup("__index")? {
             Value::Nil => (),
             Value::Table(parent) => collect_names(&parent, names, depth + 1)?,
-            _ => return Err(mlua::Error::runtime("native environment requires table __index")),
+            _ => return Err(luau::Error::message("native environment requires table __index")),
         }
     }
     Ok(())
@@ -216,77 +207,84 @@ fn collect_names(table: &Table, names: &mut std::collections::BTreeSet<String>, 
 /// Luau.loadNative and Serde.encode('json').
 fn install_host(lua: &Lua) -> Result<()> {
     let luau = lua.create_table()?;
-    luau.set(
+    let emitted = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let compiled = emitted.clone();
+    luau.put(
         "compile",
-        lua.create_function(|lua, (source, options): (mlua::LuaString, Table)| {
-            let level: u8 = options.get("optimizationLevel")?;
-            let bytes = Compiler::new().set_optimization_level(level).compile(source.as_bytes())?;
-            lua.create_string(bytes)
+        lua.create_scalar(c"compile", move |lua, args| {
+            let source = Value::argument::<luau::LuaString>(args, 0)?;
+            let options = Value::argument::<Table>(args, 1)?;
+            let bytes = Compiler { optimization: options.read("optimizationLevel")?, ..Compiler::default() }.compile(source.to_bytes()?)?;
+            let result = lua.create_string(bytes.as_bytes())?;
+            compiled.borrow_mut().push(bytes);
+            Ok(result)
         })?,
     )?;
-    luau.set(
+    luau.put(
         "load",
-        lua.create_function(|lua, (bytecode, options): (mlua::LuaString, Table)| -> Result<Function> {
-            let custom: Table = options.get("environment")?;
-            assert!(!options.get::<bool>("injectGlobals")?, "harness supports injectGlobals=false only");
+        lua.create_scalar(c"load", move |lua, args| {
+            let bytecode = Value::argument::<luau::LuaString>(args, 0)?.to_bytes()?;
+            let options = Value::argument::<Table>(args, 1)?;
+            let custom: Table = options.read("environment")?;
+            assert!(!options.read::<bool>("injectGlobals")?, "harness supports injectGlobals=false only");
             let environment = fresh_environment(lua, &custom)?;
-            #[cfg(feature = "jit")]
-            lua.enable_jit(false);
-            lua.load(bytecode.as_bytes().to_vec())
-                .set_name(options.get::<String>("debugName")?)
-                .set_environment(environment)
-                .into_function()
+            #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+            lua.set_eager_jit(false);
+            let emitted = emitted.borrow();
+            let bytes = emitted.iter().find(|code| code.as_bytes() == bytecode).expect("compiler output");
+            lua.load_bytecode(&options.read::<String>("debugName")?, bytes, Some(&environment))
         })?,
     )?;
-    #[cfg(feature = "jit")]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     if codegen_supported() {
-        luau.set(
+        luau.put(
             "loadNative",
-            lua.create_function(|lua, (source, options): (mlua::LuaString, Table)| -> Result<Function> {
-                let custom: Table = options.get("environment")?;
+            lua.create_scalar(c"loadNative", |lua, args| -> Result<Function> {
+                let source = Value::argument::<luau::LuaString>(args, 0)?;
+                let options = Value::argument::<Table>(args, 1)?;
+                let custom: Table = options.read("environment")?;
                 let environment = fresh_environment(lua, &custom)?;
                 let mut names = std::collections::BTreeSet::new();
                 collect_names(&environment, &mut names, 0)?;
-                collect_names(&lua.globals(), &mut names, 0)?;
-                let bytes = Compiler::new()
-                    .set_optimization_level(2)
-                    .set_mutable_globals(names)
-                    .compile(source.as_bytes())?;
-                environment.set_safeenv(true);
-                let previous = lua.globals();
-                unsafe {
-                    lua.exec_raw::<()>((environment.clone(),), |state| {
-                        mlua::ffi::lua_replace(state, mlua::ffi::LUA_GLOBALSINDEX);
-                    })?;
-                }
-                lua.enable_jit(true);
-                let loaded = lua
-                    .load(bytes)
-                    .set_name(options.get::<String>("debugName")?)
-                    .set_environment(environment)
-                    .into_function();
-                unsafe {
-                    lua.exec_raw::<()>((previous,), |state| {
-                        mlua::ffi::lua_replace(state, mlua::ffi::LUA_GLOBALSINDEX);
-                    })?;
-                }
-                lua.enable_jit(false);
+                collect_names(&lua.globals()?, &mut names, 0)?;
+                let bytes = Compiler {
+                    optimization: 2,
+                    mutable_globals: names.into_iter().map(|name| std::ffi::CString::new(name).unwrap()).collect(),
+                    ..Compiler::default()
+                }.compile(source.to_bytes()?)?;
+                let previous = lua.globals()?;
+                let replace = |env: &Table| unsafe {
+                    lua.with_state(1, |state| {
+                        lua.push_value(&env.into())?;
+                        ffi::lua_replace(state, ffi::LUA_GLOBALSINDEX);
+                        Ok::<_, luau::Error>(())
+                    })?
+                };
+                let name = options.read::<String>("debugName")?;
+                replace(&environment)?;
+                unsafe { ffi::lua_setsafeenv(lua.state(), ffi::LUA_GLOBALSINDEX, 1); }
+                lua.set_eager_jit(true);
+                let loaded = lua.load_bytecode(&name, &bytes, Some(&environment));
+                replace(&previous)?;
+                lua.set_eager_jit(false);
                 loaded
             })?,
         )?;
     }
-    lua.globals().set("Luau", luau)?;
+    lua.globals()?.put("Luau", luau)?;
 
     let serde = lua.create_table()?;
-    serde.set(
+    serde.put(
         "encode",
-        lua.create_function(|lua, (format, value): (String, Value)| {
+        lua.create_scalar(c"encode", |lua, args| {
+            let format = Value::argument::<String>(args, 0)?;
+            let value = Value::argument::<Value>(args, 1)?;
             assert_eq!(format, "json", "harness supports json only");
-            let json: serde_json::Value = lua.from_value(value)?;
-            Ok(serde_json::to_string(&json).map_err(mlua::Error::external)?)
+            let json: serde_json::Value = lua.to_json(&value)?;
+            serde_json::to_string(&json).map_err(|error| luau::Error::message(error.to_string()))
         })?,
     )?;
-    lua.globals().set("Serde", serde)?;
+    lua.globals()?.put("Serde", serde)?;
     Ok(())
 }
 
@@ -298,12 +296,12 @@ fn install_host(lua: &Lua) -> Result<()> {
 /// (Luau.loadNative is nil) only the interpreted run and its assertions execute.
 #[test]
 fn native_builtins_guarded_fast_paths() -> Result<()> {
-    let lua = Lua::new();
+    let lua = Lua::new().unwrap();
     install_host(&lua)?;
     if !codegen_supported() {
         eprintln!("luau_vm: native codegen unsupported on this build/CPU; interpreter-only comparison");
     }
-    lua.load(NATIVE_BUILTINS).set_name("native_builtins").exec()
+    lua.load("native_builtins", NATIVE_BUILTINS)?.call_void(&[])
 }
 
 /// The interpreter runs a Luau iterator of a generic for as one of its frames (LUA_CALLINFO_FORGLOOP), so the iterator can
@@ -311,12 +309,11 @@ fn native_builtins_guarded_fast_paths() -> Result<()> {
 /// keeps the stock C call. `const Name = value` parses as a local, as Roblox's Luau does.
 #[test]
 fn an_interpreted_iterator_yields_and_const_declares_a_local() -> Result<()> {
-    let lua = Lua::new();
-    #[cfg(feature = "jit")]
-    lua.enable_jit(false);
+    let lua = Lua::new().unwrap();
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    lua.set_eager_jit(false);
     let result: String = lua
-        .load(
-            r#"
+        .load("iterator_yield", r#"
             const Limit = 3
             local function Count(State, Index)
                 coroutine.yield("pause")
@@ -340,10 +337,7 @@ fn an_interpreted_iterator_yields_and_const_declares_a_local() -> Result<()> {
             end
             local const = 2
             return `{Value} {Pauses} {const}`
-            "#,
-        )
-        .set_name("iterator_yield")
-        .eval()?;
+            "#)?.call_one(&[])?.read()?;
     assert_eq!(result, "1/0 2/2 3/4 4 2");
     Ok(())
 }
@@ -355,8 +349,7 @@ fn an_interpreted_iterator_yields_and_const_declares_a_local() -> Result<()> {
 fn math_number_classifiers_answer_as_luau_does() -> Result<()> {
     for (jit, lua) in vms() {
         let result: String = lua
-            .load(
-                r##"
+            .load("classifiers", r##"
                 local K = { Zero = 0, One = 1, Huge = math.huge }
                 local Field = { isnan = math.isnan, isinf = math.isinf, isfinite = math.isfinite }
                 local Out = {}
@@ -380,10 +373,7 @@ fn math_number_classifiers_answer_as_luau_does() -> Result<()> {
                 table.insert(Out, Error(math.isfinite, "abc"))
                 table.insert(Out, Error(math.isnan, {}))
                 return table.concat(Out, "|")
-                "##,
-            )
-            .set_name("classifiers")
-            .eval()?;
+                "##)?.call_one(&[])?.read()?;
         assert_eq!(
             result,
             "false false true|false false true|false false true|false false true|false false true|false true false|false true false|\
@@ -398,7 +388,7 @@ fn math_number_classifiers_answer_as_luau_does() -> Result<()> {
 }
 
 unsafe extern "C-unwind" {
-    fn lua_setfloatmode(state: *mut mlua::ffi::lua_State, mode: std::ffi::c_int) -> std::ffi::c_int;
+    fn lua_setfloatmode(state: *mut ffi::lua_State, mode: std::ffi::c_int) -> std::ffi::c_int;
 }
 
 /// The smallest subnormal double times one, in the host's own arithmetic (never folded): 0 if the host ran in a flushing mode.
@@ -427,16 +417,21 @@ fn the_float_mode_flushes_subnormal_results_inside_the_interpreter_only() -> Res
     let flushes = cfg!(target_arch = "x86_64");
     let subnormal_f32 = (1e-39_f32) as f64;
     for (jit, lua) in vms() {
-        let state = lua.current_thread().state();
-        lua.globals().set("HostProduct", lua.create_function(|_, x: f64| Ok(std::hint::black_box(x) * std::hint::black_box(3.0)))?)?;
+        let state = lua.current_thread()?.state();
+        lua.globals()?.put("HostProduct", lua.create_scalar(c"HostProduct", |_, args| Ok(std::hint::black_box(Value::argument::<f64>(args, 0)?) * std::hint::black_box(3.0)))?)?;
         type Probe = (f64, u32, f64, bool, f64, f64, f64, f64);
+        let probe = || -> Result<Probe> {
+            let values = lua.load("=probe", PROBE)?.call(&[])?;
+            assert_eq!(values.len(), 8);
+            Ok((values[0].read()?, values[1].read()?, values[2].read()?, values[3].read()?, values[4].read()?, values[5].read()?, values[6].read()?, values[7].read()?))
+        };
         // the default leaves the thread's mode as it is: kept
-        let kept: Probe = lua.load(PROBE).eval()?;
+        let kept: Probe = probe()?;
         let three = 3.0 * 5e-324;
         assert_eq!(kept, (three, 0x000AE398, subnormal_f32, true, 5e-324 * 2f64.powi(60), three, three, three), "jit {jit}");
 
         assert_eq!(unsafe { lua_setfloatmode(state, 1) } != 0, flushes);
-        let flushed: Probe = lua.load(PROBE).eval()?;
+        let flushed: Probe = probe()?;
         if flushes {
             // (a caught error inside the interpreter keeps the mode for what runs after it)
             assert_eq!(flushed, (0.0, 0, 0.0, true, 5e-324 * 2f64.powi(60), 0.0, 0.0, 0.0), "jit {jit}");
@@ -445,27 +440,48 @@ fn the_float_mode_flushes_subnormal_results_inside_the_interpreter_only() -> Res
         }
         assert_eq!(host_product(), 5e-324, "the mode stays inside the interpreter (jit {jit})");
         // an error that unwinds out of the interpreter, from a nested entry too (a Rust function's call back into Luau)
-        lua.globals().set("Reenter", lua.create_function(|lua, ()| lua.load("local B = buffer.create(8) buffer.writeu32(B, 0, 1) error(buffer.readf64(B, 0) * 3)").exec())?)?;
-        assert!(lua.load("Reenter()").exec().is_err());
+        lua.globals()?.put("Reenter", lua.create_action(c"Reenter", |lua, _| lua.load("=error", "local B = buffer.create(8) buffer.writeu32(B, 0, 1) error(buffer.readf64(B, 0) * 3)")?.call_void(&[]))?)?;
+        assert!(lua.load("=error", "Reenter()")?.call_void(&[]).is_err());
         assert_eq!(host_product(), 5e-324, "the mode stays inside the interpreter after an error (jit {jit})");
-        lua.globals().set("Fail", lua.create_function(|_, ()| -> Result<()> { Err(mlua::Error::runtime("a Rust function's error")) })?)?;
-        assert!(lua.load("Fail()").exec().is_err());
+        lua.globals()?.put("Fail", lua.create_action(c"Fail", |_, _| -> Result<()> { Err(luau::Error::message("a Rust function's error")) })?)?;
+        assert!(lua.load("=error", "Fail()")?.call_void(&[]).is_err());
         assert_eq!(host_product(), 5e-324, "after a Rust function's error (jit {jit})");
-        let resumed: Result<()> = lua.load("coroutine.wrap(function() error('in a coroutine') end)()").exec();
+        let resumed: Result<()> = lua.load("=error", "coroutine.wrap(function() error('in a coroutine') end)()")?.call_void(&[]);
         assert!(resumed.is_err());
         assert_eq!(host_product(), 5e-324, "after an error in a coroutine (jit {jit})");
 
         unsafe { lua_setfloatmode(state, 2) };
-        let kept_again: Probe = lua.load(PROBE).eval()?;
+        let kept_again: Probe = probe()?;
         assert_eq!(kept_again, kept, "the keep mode (jit {jit})");
 
         // constants fold in the flushing mode when the compile asks, whatever mode they then run in
-        let folded: (f64, f64, f64) = lua.load("return 2 ^ -1074, 5e-324 * 1, vector.create(1e-45, 0, 0).X").set_compiler(Compiler::new().set_optimization_level(2).add_mutable_global("@floatmode:flush")).eval()?;
+        let values = lua.load_bytecode("=fold", &Compiler { optimization: 2, flush_floats: true, ..Compiler::default() }.compile("return 2 ^ -1074, 5e-324 * 1, vector.create(1e-45, 0, 0).X")?, None)?.call(&[])?;
+        let folded = (values[0].read::<f64>()?, values[1].read::<f64>()?, values[2].read::<f64>()?);
         assert_eq!(folded, if flushes { (0.0, 0.0, 0.0) } else { (5e-324, 5e-324, (1e-45_f32) as f64) }, "jit {jit}");
-        let unfolded: (f64, f64) = lua.load("return 2 ^ -1074, 5e-324 * 1").set_compiler(Compiler::new().set_optimization_level(2)).eval()?;
+        let values = lua.load_bytecode("=fold", &Compiler { optimization: 2, flush_floats: false, ..Compiler::default() }.compile("return 2 ^ -1074, 5e-324 * 1")?, None)?.call(&[])?;
+        let unfolded = (values[0].read::<f64>()?, values[1].read::<f64>()?);
         assert_eq!(unfolded, (5e-324, 5e-324), "jit {jit}");
         assert_eq!(host_product(), 5e-324, "the mode stays inside the compile (jit {jit})");
     }
     Ok(())
 }
 
+#[test]
+fn host_handle_and_reference_limits_keep_their_public_types() {
+    use r_engine::lua::{light_keys, refs, types::LInstanceHandle};
+    let LInstanceHandle(target) = LInstanceHandle(None);
+    assert!(target.is_none());
+    let _: fn() = light_keys::keys_registered;
+    let limits: [i32; 3] = [refs::WORK_LIMIT, refs::WAIT_LIMIT, refs::SLOTS];
+    assert_eq!(limits, [900_000, 950_000, 1_000_000]);
+    let engine = r_engine::Engine::new(Default::default()).unwrap();
+    assert!(!refs::at_capacity(&engine));
+    let lua = Lua::new().unwrap();
+    engine.lua.borrow_mut().admission = Some(refs::Admission::new(&lua));
+    assert!(!refs::at_capacity(&engine));
+    lua.limit_references(1024, "test");
+    assert!(refs::at_capacity(&engine));
+    drop(lua);
+    assert!(!refs::at_capacity(&engine));
+    engine.teardown();
+}

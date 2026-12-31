@@ -25,11 +25,10 @@ unexpected_cfgs = "deny"
 r-engine = { path = "../.." }
 r-engine-test-mode = { path = "../../tests/mode" }
 # (the VM's own checks, as every test build of r-engine has them)
-mlua-sys = { workspace = true, features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }
 r-engine-test-help = { path = "../r-engine-test-help" }
 base64 = { workspace = true }
 glam = { workspace = true }
-mlua = { workspace = true }
 png = { workspace = true }
 rbx_binary = { workspace = true }
 rbx_dom_weak = { workspace = true }

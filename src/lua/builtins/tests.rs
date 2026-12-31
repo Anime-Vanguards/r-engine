@@ -15,17 +15,17 @@ fn cached_long_string_require_reuses_interned_string_via_bridge() {
     let workspace = engine.world().workspace;
     let env = crate::lua::modules::environment_in(lua, engine, workspace, crate::lua::vms::Vm::Game).unwrap();
     let api = crate::lua::raw::api(engine).expect("raw api");
-    let api_val = LuaValue::LightUserData(mlua::LightUserData(std::rc::Rc::as_ptr(&api) as *mut std::ffi::c_void));
-    let fail = lua.create_function(|_, _: LuaMultiValue| -> LuaResult<()> { Err(LuaError::runtime("fell back to require_ask")) }).unwrap();
-    let upvalues = LuaMultiValue::from_vec(vec![LuaValue::Nil, LuaValue::Nil, LuaValue::Function(fail), LuaValue::Nil, api_val]);
+    let api_val = LuaValue::LightUserData(std::rc::Rc::as_ptr(&api) as *mut std::ffi::c_void);
+    let fail = lua.create_action(c"", |_, _| Err(LuaError::message("fell back to require_ask"))).unwrap();
+    let upvalues = LuaMultiValue::from(vec![LuaValue::Nil, LuaValue::Nil, LuaValue::Function(fail), LuaValue::Nil, api_val]);
     // SAFETY: all five upvalues match `require_function_for` and are consumed by `lua_pushcclosurek`.
-    let probe: LuaFunction = unsafe { lua.exec_raw(upvalues, |s| { ffi::lua_pushcclosurek(s, probe_require, c"require_probe".as_ptr(), 5, None); }) }.unwrap();
-    let real: LuaFunction = lua.load("return require").set_environment(env.clone()).eval().unwrap();
-    let loop_req: LuaFunction = lua.load("return function(req, m, n) local out for _ = 1, n do out = req(m) end return out end").set_name("=test").set_environment(env.clone()).eval().unwrap();
+    let probe: LuaFunction = unsafe { lua.create_c_function(c"require_probe", probe_require, &upvalues, None) }.unwrap();
+    let real: LuaFunction = lua.load_in("=Test", "return require", &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
+    let loop_req: LuaFunction = lua.load_in("=test", "return function(req, m, n) local out for _ = 1, n do out = req(m) end return out end", &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
     let strbytes = || -> u64 {
         let mut total = 0;
         // SAFETY: reads the VM's global work counters without changing the stack.
-        unsafe { lua.exec_raw::<()>((), |s| total = (*crate::cost::lua_workcounters(s)).hostops[crate::cost::STRBYTES_SLOT]).unwrap() };
+        unsafe { lua.with_state(1, |s| total = (*crate::cost::lua_workcounters(s)).hostops[crate::cost::STRBYTES_SLOT]).unwrap() };
         total
     };
     for (name, len, per_call) in [("BelowCutoff", BRIDGED_STRING_MIN - 1, (BRIDGED_STRING_MIN - 1) as u64), ("AtCutoff", BRIDGED_STRING_MIN, 0)] {
@@ -38,13 +38,15 @@ fn cached_long_string_require_reuses_interned_string_via_bridge() {
         crate::instance::set_parent(&mut state, &engine.reflection, &engine.hooks.borrow(), id, Some(workspace)).unwrap();
         drop(state);
         let module = crate::lua::instance_value(lua, engine, id).unwrap();
-        let thread = lua.create_thread(loop_req.clone()).unwrap();
+        let thread = lua.create_thread(&loop_req).unwrap();
         crate::scripts::set_thread(lua, &thread, Some(&env), 0);
-        let first: LuaString = thread.resume((real.clone(), module.clone(), 1usize)).unwrap();
-        assert_eq!(&*first.as_bytes(), expected.as_slice(), "{name} first bytes");
+        let crate::luau::Resume::Returned(values) = thread.resume(&[real.clone().into(), module.clone(), 1usize.into()]).unwrap() else { panic!("no result") };
+            let first: LuaString = values[0].read().unwrap();
+        assert_eq!(&*first.bytes().unwrap(), expected.as_slice(), "{name} first bytes");
         for (kind, req, expected_strbytes) in [("real", real.clone(), 0), ("probe", probe.clone(), per_call * 16)] {
             let before = strbytes();
-            let got: LuaString = lua.create_thread(loop_req.clone()).unwrap().resume((req, module.clone(), 16usize)).unwrap();
+            let crate::luau::Resume::Returned(values) = lua.create_thread(&loop_req).unwrap().resume(&[req.into(), module.clone(), 16usize.into()]).unwrap() else { panic!("no result") };
+            let got: LuaString = values[0].read().unwrap();
             assert_eq!(strbytes() - before, expected_strbytes, "{name} {kind} STRBYTES");
             assert_eq!(got, first, "{name} {kind} equality");
         }

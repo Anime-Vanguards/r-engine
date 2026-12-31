@@ -5,7 +5,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Layout, pass::Pass};
 use crate::{ClassId, Engine, InstanceId, NameId, services::GetterFn, value::Value};

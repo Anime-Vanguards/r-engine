@@ -1,11 +1,11 @@
 use core::fmt;
 use std::ops;
 
+use crate::bindings::*;
 use glam::IVec3;
-use mlua::prelude::*;
 use rbx_dom_weak::types::Vector3int16 as DomVector3int16;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -35,88 +35,118 @@ pub(crate) fn int16_component(value: Option<f64>) -> i32 {
 impl LuaExportsTable for Vector3int16 {
     const EXPORT_NAME: &'static str = "Vector3int16";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
         // (each component read as a client reads it: a number or a string Luau reads as one, anything else 0;
         // Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        let vector3int16_new = |lua: &Lua, args: LuaMultiValue| {
-            let x = args.get(0).and_then(|value| luau_number(lua, value));
+        let vector3int16_new: Call = |lua, args| {
+            let x = args.first().and_then(|value| luau_number(lua, value));
             let y = args.get(1).and_then(|value| luau_number(lua, value));
             let z = args.get(2).and_then(|value| luau_number(lua, value));
-            Ok(Vector3int16(IVec3 {
-                x: int16_component(x),
-                y: int16_component(y),
-                z: int16_component(z),
-            }))
+            (Vector3int16(IVec3 { x: int16_component(x), y: int16_component(y), z: int16_component(z) })).results(lua)
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", vector3int16_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", vector3int16_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for Vector3int16 {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Vector3int16"));
-        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("Vector3int16"));
-        fields.add_field_method_get("X", |_, this| Ok(this.0.x));
-        fields.add_field_method_get("Y", |_, this| Ok(this.0.y));
-        fields.add_field_method_get("Z", |_, this| Ok(this.0.z));
+impl Members for Vector3int16 {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["X"], |lua, args| {
+            let this = &args.receiver::<Vector3int16>()?;
+            (this.0.x).results(lua)
+        }),
+        Member::get(&["Y"], |lua, args| {
+            let this = &args.receiver::<Vector3int16>()?;
+            (this.0.y).results(lua)
+        }),
+        Member::get(&["Z"], |lua, args| {
+            let this = &args.receiver::<Vector3int16>()?;
+            (this.0.z).results(lua)
+        }),
         // (Roblox's lowercase names, measured in a client: r-engine's tools/parity/probes/camelcase.luau)
-        fields.add_field_method_get("x", |_, this| Ok(this.0.x));
-        fields.add_field_method_get("y", |_, this| Ok(this.0.y));
-        fields.add_field_method_get("z", |_, this| Ok(this.0.z));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-        methods.add_meta_method(LuaMetaMethod::Unm, userdata_impl_unm);
+        Member::get(&["x"], |lua, args| {
+            let this = &args.receiver::<Vector3int16>()?;
+            (this.0.x).results(lua)
+        }),
+        Member::get(&["y"], |lua, args| {
+            let this = &args.receiver::<Vector3int16>()?;
+            (this.0.y).results(lua)
+        }),
+        Member::get(&["z"], |lua, args| {
+            let this = &args.receiver::<Vector3int16>()?;
+            (this.0.z).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Vector3int16>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Vector3int16>()?, ())?.results(lua)
+        }),
+        Member::meta(&["__unm"], |lua, args| {
+            userdata_impl_unm(lua, &args.receiver::<Vector3int16>()?, ())?.results(lua)
+        }),
         // (two Vector3int16s, whichever side: a client raises "invalid argument #2 (Vector3int16 expected, got number)" from the
         // calling line, Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        methods.add_meta_function(LuaMetaMethod::Add, |_, (lhs, rhs): (LuaValue, LuaValue)| {
-            let (a, b) = same_operands::<Vector3int16>(&lhs, &rhs, "Vector3int16")?;
-            Ok(a + b)
-        });
-        methods.add_meta_function(LuaMetaMethod::Sub, |_, (lhs, rhs): (LuaValue, LuaValue)| {
-            let (a, b) = same_operands::<Vector3int16>(&lhs, &rhs, "Vector3int16")?;
-            Ok(a - b)
-        });
+        Member::meta(&["__add"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+
+            let (a, b) = same_operands::<Vector3int16>(lua, &lhs, &rhs, "Vector3int16")?;
+            (a + b).results(lua)
+        }),
+        Member::meta(&["__sub"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+
+            let (a, b) = same_operands::<Vector3int16>(lua, &lhs, &rhs, "Vector3int16")?;
+            (a - b).results(lua)
+        }),
         // * and / take a number on either side (truncated to an integer first, then each component multiplied in 32 bits
         // and wrapped to 16) or another Vector3int16 (component by component); an operand of any other kind reads as 0,
         // without an error. A Vector3int16 divided by a number divides each component in doubles (x86's conversion: by 0
         // it is 0); a division by a Vector3int16 is an integer one, which raises the client's 'Divide by zero exception'
         // for a zero component (Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        methods.add_meta_function(LuaMetaMethod::Mul, |lua, (lhs, rhs): (LuaValue, LuaValue)| {
+        Member::meta(&["__mul"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+
             let scale = |v: Vector3int16, n: f64| {
                 let k = x86_i32(n);
                 Vector3int16(v.0.map(|c| c.wrapping_mul(k) as i16 as i32))
             };
-            Ok(match (userdata_of::<Vector3int16>(Some(&lhs)), userdata_of::<Vector3int16>(Some(&rhs))) {
+            (match (userdata_of::<Vector3int16>(Some(&lhs)), userdata_of::<Vector3int16>(Some(&rhs))) {
                 (Some(a), Some(b)) => *a * *b,
                 (Some(a), None) => scale(*a, operand_number(lua, &rhs)),
                 (None, Some(b)) => scale(*b, operand_number(lua, &lhs)),
                 (None, None) => unreachable!("a Vector3int16's * has one"),
             })
-        });
-        methods.add_meta_function(LuaMetaMethod::Div, |lua, (lhs, rhs): (LuaValue, LuaValue)| {
-            let divided = |a: IVec3, b: IVec3| -> LuaResult<Vector3int16> {
-                if b.x == 0 || b.y == 0 || b.z == 0 {
-                    return Err(divide_by_zero());
+            .results(lua)
+        }),
+        Member::meta(&["__div"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+            finish(lua, {
+                let divided = |a: IVec3, b: IVec3| -> LuaResult<Vector3int16> {
+                    if b.x == 0 || b.y == 0 || b.z == 0 {
+                        return Err(divide_by_zero());
+                    }
+                    Ok(Vector3int16(
+                        IVec3::new(a.x.wrapping_div(b.x), a.y.wrapping_div(b.y), a.z.wrapping_div(b.z))
+                            .map(|c| c as i16 as i32),
+                    ))
+                };
+                match (userdata_of::<Vector3int16>(Some(&lhs)), userdata_of::<Vector3int16>(Some(&rhs))) {
+                    (Some(a), Some(b)) => divided(a.0, b.0),
+                    (Some(a), None) => {
+                        let n = operand_number(lua, &rhs);
+                        Ok(Vector3int16(a.0.map(|c| x86_i32(f64::from(c) / n) as i16 as i32)))
+                    }
+                    (None, Some(b)) => divided(IVec3::splat(x86_i32(operand_number(lua, &lhs))), b.0),
+                    (None, None) => unreachable!("a Vector3int16's / has one"),
                 }
-                Ok(Vector3int16(IVec3::new(a.x.wrapping_div(b.x), a.y.wrapping_div(b.y), a.z.wrapping_div(b.z)).map(|c| c as i16 as i32)))
-            };
-            match (userdata_of::<Vector3int16>(Some(&lhs)), userdata_of::<Vector3int16>(Some(&rhs))) {
-                (Some(a), Some(b)) => divided(a.0, b.0),
-                (Some(a), None) => {
-                    let n = operand_number(lua, &rhs);
-                    Ok(Vector3int16(a.0.map(|c| x86_i32(f64::from(c) / n) as i16 as i32)))
-                }
-                (None, Some(b)) => divided(IVec3::splat(x86_i32(operand_number(lua, &lhs))), b.0),
-                (None, None) => unreachable!("a Vector3int16's / has one"),
-            }
-        });
-    }
+            })
+        }),
+    ];
 }
 
 impl fmt::Display for Vector3int16 {

@@ -1,7 +1,7 @@
 //! What the crate `vm` has of `profiler`, which itself is in `engine`
 
 use super::*;
-use mlua::ffi::lua_State;
+use crate::luau::ffi::lua_State;
 use rustc_hash::FxHashMap;
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -346,7 +346,7 @@ pub struct Row {
     /// 0 for a whole frame; 1, 2, ... for the parts of a frame its phase marks split, in order
     pub part: u8,
     /// The work booked to the game's code and to the harness's in the row, in ms: each call tree node's work on its side
-    /// (a C function, the engine's Luau and mlua's helpers on their caller's), as the summary splits a phase. None when
+    /// (a C function, the engine's Luau on their caller's), as the summary splits a phase. None when
     /// the VM does not step (no work kind); the rest of `work_ms` was charged outside any instruction
     pub sides: Option<(f64, f64)>,
     /// Every script function's work in the row, heaviest first: (function id as profile.json names it, ms, on the
@@ -395,7 +395,7 @@ pub struct NodeWork {
     /// Each node's owner: its nearest script function (-1: none, the engine's own nodes)
     owner: Vec<i32>,
     /// Each function's own side: Some(harness) for a script's Luau, None for one whose work goes with its caller's (the
-    /// engine's own Luau, mlua's helpers), as report.rs's tree_model puts them; C functions have no entry
+    /// engine's own Luau), as report.rs's tree_model puts them; C functions have no entry
     functions: Vec<Option<bool>>,
     /// The work clock at the last reading: while it stands still nothing was booked, and the walk is skipped
     clock: Option<f64>,
@@ -440,7 +440,7 @@ impl NodeWork {
         let functions = &mut self.functions;
         vm::walk_functions(state, functions.len(), |_, source, flags| {
             let module = report::module_name(source);
-            let is_script = flags & vm::EXEMPT == 0 && !module.starts_with("__mlua");
+            let is_script = flags & vm::EXEMPT == 0;
             functions.push(is_script.then(|| report::harness_module(module)));
         });
     }

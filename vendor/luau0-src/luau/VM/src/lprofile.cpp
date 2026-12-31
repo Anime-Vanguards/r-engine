@@ -106,9 +106,6 @@ struct ProfFunction
     int lastphaseline = -1;
     // the phase id held at `lastphaseline`, so hot stepping avoids touching `phaselines` on every step
     int cachedphase = -1;
-    // a helper chunk of the host's binding (mlua's "=__mlua..."): its instructions are a script's but its work is booked to the
-    // script instruction that called it, as an engine call's is
-    bool binding = false;
 };
 
 // a cold charge for an object in the frame now (luaP_cold): who paid it (function, instruction, tree node) and the object's name for
@@ -757,7 +754,6 @@ static int functionof(lua_ProfileState* s, Proto* p)
         f.name = getstr(p->debugname);
     f.linedefined = p->linedefined;
     f.flags = ((p->flags & LUAU_PROTO_WORK_EXEMPT) ? LUA_PROFILE_EXEMPT : 0) | (p->execdata ? LUA_PROFILE_NATIVE : 0);
-    f.binding = p->source && p->source->len >= 7 && memcmp(getstr(p->source), "=__mlua", 7) == 0;
     f.code.assign(p->code, p->code + p->sizecode);
     for (int pc = 0; pc < p->sizecode; pc += Luau::getOpLength(LuauOpcode(LUAU_INSN_OP(f.code[pc]))))
         f.code[pc] &= ~Instruction(LUAU_INSN_COLD);
@@ -1192,7 +1188,7 @@ static void reconcile(lua_ProfileState* s, lua_State* L)
     {
         CallInfo* ci = L->base_ci + it->depth;
         Proto* p = ci->p;
-        if (!p || (p->flags & LUAU_PROTO_WORK_EXEMPT) || s->functions[functionof(s, p)].binding)
+        if (!p || (p->flags & LUAU_PROTO_WORK_EXEMPT))
             continue;
         s->hosttarget = functionof(s, p);
         s->hosttargetpc = (ci->flags & LUA_CALLINFO_NATIVE) ? -1 : pcRel(ci->savedpc, p);
@@ -2355,8 +2351,6 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
     ProfFunction& f = s->functions[function];
     int node = s->lastnode;
     bool exempt = (p->flags & LUAU_PROTO_WORK_EXEMPT) != 0;
-    // (the binding's helper chunks book like the host's own Luau, though their instructions count as a script's)
-    bool booksbelow = exempt || s->functions[function].binding;
     int at = -1;
 
     if (op == LOP_NATIVECALL)
@@ -2443,7 +2437,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
         }
     }
 
-    if (booksbelow)
+    if (exempt)
     {
         s->target = s->hosttarget;
         s->targetpc = s->hosttargetpc;
@@ -2535,8 +2529,8 @@ void luaP_nativeenter(lua_State* L, Closure* cl)
     f.nativeentries++;
     f.flags |= LUA_PROFILE_NATIVE;
     s->nativeseen = true;
-    // (the host's own Luau and the binding's helper chunks, natively compiled too, book to the script line that called them)
-    if ((L->ci->p->flags & LUAU_PROTO_WORK_EXEMPT) || f.binding)
+    // (engine chunks, natively compiled too, book to the script line that called them)
+    if ((L->ci->p->flags & LUAU_PROTO_WORK_EXEMPT))
     {
         s->target = s->hosttarget;
         s->targetpc = s->hosttargetpc;
@@ -2875,7 +2869,7 @@ void lua_profilebooknext(lua_State* L, lua_State* co)
             continue;
         reconcile(s, co);
         Proto* p = ci->p;
-        if ((p->flags & LUAU_PROTO_WORK_EXEMPT) || s->functions[functionof(s, p)].binding)
+        if ((p->flags & LUAU_PROTO_WORK_EXEMPT))
         {
             s->target = s->hosttarget;
             s->targetpc = s->hosttargetpc;
@@ -3025,7 +3019,6 @@ int lua_profilefunctions(lua_State* L, void (*each)(void* ud, int id, const lua_
         }
         out.nphaselines = int(lined.phaselines.size());
         out.phaselines = lined.phaselines.empty() ? NULL : lined.phaselines.data();
-        out.binding = f.binding ? 1 : 0;
         each(ud, int(i), &out);
     }
     return int(s->functions.size());
@@ -3223,7 +3216,7 @@ int lua_profilestack(lua_State* L, int* functions, int* lines, int max)
         if (cl->isC)
         {
             int function = cfunctionof(s, cl, ci, L->base_ci);
-            // (one nothing names that the host itself called, nothing below it, as mlua runs the host's own Rust: the engine's,
+            // (one nothing names that the host itself called, nothing below it, as the binding runs the host's own Rust: the engine's,
             // where the stack ends)
             if (ci - 1 == L->base_ci && s->names[s->cfunctions[function]] == "?")
                 continue;

@@ -3,8 +3,7 @@
 # What it does: a CALL and a RETURN are counted as the instructions they are, but a metamethod, an __iter and a loop's own iterator
 # function at each step are called by the VM with no CALL instruction, so only their RETURN was. hostops slot 229 (LUA_WORK_VMCALLS,
 # LUA_WORK_FIRSTSLOT 230 -> 229) counts each such call of a script's Luau function, in the interpreter and the code generator's helpers.
-# A C function called so is counted as a C call where it was before, and the host binding's own helpers (mlua's "=__mlua..." chunks, a
-# userdata's __index) are not counted: the host prices what they serve. A profile books each to the function called, as its first run is.
+# C functions and the engine's own Luau are counted where they run.
 #
 # Why upstream lacks it: it has no work counters (02).
 
@@ -61,21 +60,16 @@ diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
 index fe3e1f9..e6607d5 100644
 --- a/luau/VM/src/lstate.h
 +++ b/luau/VM/src/lstate.h
-@@ -556,6 +556,23 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
+@@ -556,6 +556,18 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
          } \
      } while (0)
  
-+// whether p is a helper chunk of the host's binding (mlua's "=__mlua..."), whose calls the host prices where they serve a script
-+#define luaE_bindingproto(p) ((p)->source && (p)->source->len >= 7 && memcmp(getstr((p)->source), "=__mlua", 7) == 0)
-+
-+// a call of `f` the VM makes itself for a script's instruction (lua.h LUA_WORK_VMCALLS): counted for a script's Luau function (a C
-+// function's call and the host's own Luau are counted where they run; a userdata's member read goes through the binding's helper,
-+// which is no call a client makes)
++// A direct VM invocation of script Luau has no CALL instruction.
 +#define luaE_workvmcall(L, f) \
 +    do \
 +    { \
 +        if (ttisfunction(f) && !clvalue(f)->isC && (clvalue(f)->l.p->flags & LUAU_PROTO_WORK_EXEMPT) == 0 && \
-+            !luaE_bindingproto(clvalue(f)->l.p) && luaE_scriptwork(L)) \
++            luaE_scriptwork(L)) \
 +        { \
 +            (L)->global->work.hostops[LUA_WORK_VMCALLS]++; \
 +            luaE_workmarkhostop((L)->global, LUA_WORK_VMCALLS); \

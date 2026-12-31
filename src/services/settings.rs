@@ -24,7 +24,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, FIRST, find_service, getter, method, strings};
 use crate::dispatch::{
@@ -431,7 +431,7 @@ fn install_themes(behaviors: &mut Behaviors, reflection: &Reflection, studio: Cl
     let list = themes.clone();
     behaviors.add_method(studio, available, method(move |lua, engine, id, _| {
         let [light, dark] = list(engine, id);
-        let table = lua.create_sequence_from([instance_value(lua, engine, light)?, instance_value(lua, engine, dark)?])?;
+        let table = lua.sequence([instance_value(lua, engine, light)?, instance_value(lua, engine, dark)?])?;
         Ok(values([LuaValue::Table(table)]))
     }));
     let get = themes.clone();

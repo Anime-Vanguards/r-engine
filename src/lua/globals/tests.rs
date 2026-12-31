@@ -41,11 +41,11 @@ fn engine_boot_locks_string_metatable_and_runs_client_server_and_native() {
 }
 
 /// The instructions counted so far: the engine's Luau and the scripts'
-#[cfg(feature = "jit")]
-fn read_counts(lua: &mlua::Lua) -> (u64, u64) {
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+fn read_counts(lua: &crate::luau::Lua) -> (u64, u64) {
     let mut out = (0u64, 0u64);
     unsafe {
-        lua.exec_raw::<()>((), |state| {
+        lua.with_state(16, |state| {
             let c = &*crate::cost::lua_workcounters(state);
             out = (crate::cost::host_instructions(c), c.ops.iter().sum::<u64>());
         })
@@ -54,10 +54,10 @@ fn read_counts(lua: &mlua::Lua) -> (u64, u64) {
     out
 }
 
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[test]
 fn engine_luau_tiers_up_natively_in_default_and_native_modes_without_jitting_interpreted_user_modules() {
-    if unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+    if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
         return;
     }
     let workload = r#"
@@ -103,7 +103,7 @@ fn engine_luau_tiers_up_natively_in_default_and_native_modes_without_jitting_int
                 id
             };
             let func = crate::lua::modules::compile_in(&emulator.lua, &emulator.engine, script, workload.as_bytes(), crate::lua::vms::Vm::Game).unwrap();
-            crate::lua::globals::call(&emulator.lua, &emulator.engine, func, mlua::MultiValue::new()).unwrap();
+            crate::lua::globals::call(&emulator.lua, &emulator.engine, func, crate::luau::MultiValue::new()).unwrap();
         } else {
             emulator.run("LongEngineCheck", workload).unwrap();
         }
@@ -127,7 +127,7 @@ fn engine_luau_tiers_up_natively_in_default_and_native_modes_without_jitting_int
         "default mode with interpret_modules must keep module script interpreted (got {default_mod_user} user instructions)"
     );
 
-    // 2) Default mode direct chunk load (Emulator::run without interpret_all): lua.enable_jit(true)
+    // 2) Default mode direct chunk load (Emulator::run without interpret_all): lua.set_eager_jit(true)
     //    was restored after boot so direct chunks compile natively (fails if restore is removed).
     let (direct_host, direct_user) = run_case(false, false, false, false);
     assert!(
@@ -154,10 +154,10 @@ fn engine_luau_tiers_up_natively_in_default_and_native_modes_without_jitting_int
     );
 }
 
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[test]
 fn late_engine_chunks_arm_for_tiered_jit_without_eager_codegen_and_restore_post_boot_mode() {
-    if unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+    if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
         return;
     }
     static LATE_PROBE: &str = "return function(n) local s = 0 for i = 1, n do s += i end return s end";
@@ -167,43 +167,37 @@ fn late_engine_chunks_arm_for_tiered_jit_without_eager_codegen_and_restore_post_
     crate::cost::set_work_counting(&emulator.lua, true);
     let read_host = || read_counts(&emulator.lua).0;
     let chunk = crate::lua::modules::load_tiny_engine_luau(&emulator.lua, &emulator.engine, LATE_PROBE, "=r-engine.lateprobe", None).unwrap();
-    let func: mlua::Function = crate::cost::engine_luau(&emulator.lua, chunk).unwrap().call(()).unwrap();
+    let func: crate::luau::Function = crate::cost::engine_luau(&emulator.lua, chunk).unwrap().call_one(&[]).unwrap().read().unwrap();
     // First call must run interpreted (not eagerly JIT-compiled), counting host instructions
     let b1 = read_host();
-    assert_eq!(func.call::<i64>(100).unwrap(), 5050);
+    assert_eq!(func.call_one(&[(100).into()]).and_then(|v| v.read::<i64>()).unwrap(), 5050);
     let first_call = read_host().saturating_sub(b1);
     assert!(first_call > 50, "late engine chunk must start interpreted before tiering (got {first_call} host instructions)");
     // Warm up past the 16-call tier threshold; hot calls must run natively (0 host instructions)
     for _ in 0..20 {
-        assert_eq!(func.call::<i64>(10).unwrap(), 55);
+        assert_eq!(func.call_one(&[(10).into()]).and_then(|v| v.read::<i64>()).unwrap(), 55);
     }
     let b2 = read_host();
-    assert_eq!(func.call::<i64>(500).unwrap(), 125250);
+    assert_eq!(func.call_one(&[(500).into()]).and_then(|v| v.read::<i64>()).unwrap(), 125250);
     let hot_call = read_host().saturating_sub(b2);
     assert_eq!(hot_call, 0, "hot late engine chunk must tier-compile natively (got {hot_call} host instructions)");
     // Post-boot JIT mode must be restored so direct user chunks still compile eagerly
-    let direct: mlua::Function = emulator.lua.load("local s = 0 for i = 1, 500 do s += i end return s").into_function().unwrap();
+    let direct: crate::luau::Function = emulator.lua.load("=Test", "local s = 0 for i = 1, 500 do s += i end return s").unwrap();
     let read_user = || read_counts(&emulator.lua).1;
     let u0 = read_user();
-    assert_eq!(direct.call::<i64>(()).unwrap(), 125250);
+    assert_eq!(direct.call_one(&[]).and_then(|v| v.read::<i64>()).unwrap(), 125250);
     assert_eq!(read_user().saturating_sub(u0), 0, "direct chunk after late engine load must still compile eagerly");
 }
 
-#[cfg(feature = "jit")]
-fn is_native(lua: &mlua::Lua, function: &mlua::Function) -> bool {
-    unsafe extern "C" {
-        fn luau_codegen_is_native(state: *mut mlua::ffi::lua_State, idx: std::ffi::c_int) -> std::ffi::c_int;
-    }
-    let mut native = false;
-    // SAFETY: the function is the one argument exec_raw pushed, on top of the stack
-    unsafe { lua.exec_raw::<()>(function.clone(), |state| native = luau_codegen_is_native(state, -1) != 0).unwrap() };
-    native
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+fn is_native(_: &crate::luau::Lua, function: &crate::luau::Function) -> bool {
+    function.is_native().unwrap()
 }
 
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[test]
 fn tiered_jit_call_threshold_follows_each_native_job() {
-    if unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+    if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
         return;
     }
     for (value, threshold) in [(Some(" 32 "), 32), (None, 16), (Some("1"), 1), (Some("0"), 16), (Some("bad"), 16)] {
@@ -212,20 +206,20 @@ fn tiered_jit_call_threshold_follows_each_native_job() {
         let engine = Engine::new(Options { native: true, ..Options::default() }).unwrap();
         let emulator = Emulator::start(engine, &ProjectSpec::default()).unwrap();
         let lua = &emulator.lua;
-        let step = lua.load("return function(n) return n * 2 + 1 end").eval::<mlua::Function>().unwrap();
+        let step = lua.load("=Test", "return function(n) return n * 2 + 1 end").unwrap().call_one(&[]).unwrap().read::<crate::luau::Function>().unwrap();
         assert!(!is_native(lua, &step));
         for n in 1..=threshold + 1 {
-            assert_eq!(step.call::<i32>(n).unwrap(), n * 2 + 1);
+            assert_eq!(step.call_one(&[(n).into()]).and_then(|v| v.read::<i32>()).unwrap(), n * 2 + 1);
             assert_eq!(is_native(lua, &step), n >= threshold, "override {value:?}, call {n}");
         }
     }
 }
 
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[test]
 fn tiered_jit_call_threshold_keeps_work_counting_and_respects_disabled_jit() {
     use crate::lua::modules;
-    if unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+    if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
         return;
     }
     for disabled in [false, true] {
@@ -238,12 +232,12 @@ fn tiered_jit_call_threshold_keeps_work_counting_and_respects_disabled_jit() {
         modules::interpret_modules(&engine);
         let emulator = Emulator::start(engine, &ProjectSpec::default()).unwrap();
         let lua = &emulator.lua;
-        let chunk = modules::load(lua, &emulator.engine, lua.load("return function(n) return n * 2 + 1 end")).unwrap();
-        let step = chunk.call::<mlua::Function>(()).unwrap();
+        let chunk = modules::load(lua, &emulator.engine, || lua.load("=Test", "return function(n) return n * 2 + 1 end")).unwrap();
+        let step = chunk.call_one(&[]).and_then(|v| v.read::<crate::luau::Function>()).unwrap();
         crate::cost::set_work_counting(lua, true);
         for n in 1..=3 {
             let before = read_counts(lua).1;
-            assert_eq!(step.call::<i32>(n).unwrap(), n * 2 + 1);
+            assert_eq!(step.call_one(&[(n).into()]).and_then(|v| v.read::<i32>()).unwrap(), n * 2 + 1);
             assert!(read_counts(lua).1 > before);
             assert_eq!(is_native(lua, &step), !disabled && !cfg!(target_arch = "aarch64") && n >= 2);
         }
@@ -252,30 +246,30 @@ fn tiered_jit_call_threshold_keeps_work_counting_and_respects_disabled_jit() {
 
 // For e = 2^-27 in double precision and 2^-13 in single, (1+e)*(1-e) rounds to 1.
 // Fusing the addition of -1 would give -e² instead of zero. Arguments keep both lerps out of constant folding.
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[test]
 fn exact_native_lerps_round_the_product_as_the_interpreter_does() {
     for jit in [false, true] {
-        if jit && unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+        if jit && unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
             continue;
         }
-        let lua = mlua::Lua::new();
-        lua.sandbox(true).unwrap();
+        let lua = crate::luau::Lua::new().expect("VM");
+        lua.sandbox().unwrap();
         crate::cost::set_work_counting(&lua, true);
-        lua.enable_jit(jit);
+        lua.set_eager_jit(jit);
         // The compiler marks a top-level chunk without loops cold. Check the function it returns.
-        let lerp = lua.load(r#"
+        let lerp = lua.load("=Test", r#"
                 return function(a, b, t, va, vb, vt)
                     local n = math.lerp(a, b, t)
                     local v = vector.lerp(va, vb, vt)
                     return n, v.X
                 end
-            "#).eval::<mlua::Function>().unwrap();
+            "#).and_then(|f| f.call_one(&[])).and_then(|v| v.read::<crate::luau::Function>()).unwrap();
         let e = 2.0_f64.powi(-27);
         let ve = 2.0_f32.powi(-13);
-        let va = mlua::Vector::new(-1.0, 0.0, 0.0);
-        let vb = mlua::Vector::new(ve, 0.0, 0.0);
-        let (n, v) = lerp.call::<(f64, f64)>((-1.0, e, 1.0 - e, va, vb, 1.0 - ve)).unwrap();
+        let va = [-1.0, 0.0, 0.0];
+        let vb = [ve, 0.0, 0.0];
+        let (n, v) = lerp.call(&[(-1.0).into(), (e).into(), (1.0 - e).into(), (va).into(), (vb).into(), (1.0 - ve).into()]).and_then(|v| Ok((v[0].read::<f64>()?, v[1].read::<f64>()?))).unwrap();
         assert_eq!(is_native(&lua, &lerp), jit);
         assert_eq!(n.to_bits(), 0, "math.lerp, jit {jit}");
         assert_eq!(v.to_bits(), 0, "vector.lerp, jit {jit}");
@@ -288,15 +282,13 @@ fn exact_native_lerps_round_the_product_as_the_interpreter_does() {
     #[test]
     fn what_the_vm_reaches_for_a_script_is_counted_once_a_frame_and_its_calls_each() {
         let frames = {
-        let lua = mlua::Lua::new();
-        lua.sandbox(true).unwrap();
+        let lua = crate::luau::Lua::new().expect("VM");
+        lua.sandbox().unwrap();
         crate::cost::set_work_counting(&lua, true);
         crate::cost::cold_tracking(&lua, true);
-        #[cfg(feature = "jit")]
-        lua.enable_jit(false);
-        let frame = lua
-            .load(
-                r##"
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        lua.set_eager_jit(false);
+        let frame = lua.load("=Test", r##"
                 local Meta = {
                     __len = function() return 7 end, __add = function() return 8 end, __eq = function() return true end,
                     __lt = function() return true end, __concat = function() return "9" end, __call = function() return 9 end,
@@ -321,19 +313,17 @@ fn exact_native_lerps_round_the_product_as_the_interpreter_does() {
                     Sum += #table.clone(Other) + (if next(Other) then 1 else 0) + (if getmetatable(Object) then 1 else 0)
                     return Sum
                 end
-                "##,
-            )
-            .eval::<mlua::Function>()
+                "##).and_then(|f| f.call_one(&[])).and_then(|v| v.read::<crate::luau::Function>())
             .unwrap();
         let mut frames = Vec::new();
         for number in 0..4 {
             crate::cost::cold_frame(&lua);
             for _ in 0..2 {
-                frame.call::<f64>(number).unwrap();
+                frame.call_one(&[(number).into()]).and_then(|v| v.read::<f64>()).unwrap();
             }
             // SAFETY: the counters live as long as the VM
             unsafe {
-                lua.exec_raw::<()>((), |state| {
+                lua.with_state(16, |state| {
                     let c = &*crate::cost::lua_workcounters(state);
                     frames.push((c.coldtables, c.hostops[crate::cost::VM_CALLS_SLOT]));
                 })
@@ -350,10 +340,10 @@ fn exact_native_lerps_round_the_product_as_the_interpreter_does() {
         }
     }
 
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[test]
 fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
-    if unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+    if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
         return;
     }
     // Synthetic workload covering:
@@ -554,7 +544,7 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
             let mut snap = None;
             emulator
                 .lua
-                .exec_raw::<()>((), |state| {
+                .with_state(16, |state| {
                     let c = &*crate::cost::lua_workcounters(state);
                     snap = Some((
                         c.ops.to_vec(),
@@ -579,20 +569,17 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
             snap.unwrap()
         };
         let chunk = func.clone();
-        let call = crate::lua::globals::call(&emulator.lua, &emulator.engine, func, mlua::MultiValue::new()).unwrap();
-        let (res, functions, round_trips): (f64, [mlua::Function; 4], f64) = match call.outcome().unwrap() {
+        let call = crate::lua::globals::call(&emulator.lua, &emulator.engine, func, crate::luau::MultiValue::new()).unwrap();
+        let (res, functions, round_trips): (f64, [crate::luau::Function; 4], f64) = match call.outcome().unwrap() {
             crate::lua::globals::CallOutcome::Finished(vals) => {
                 let mut vals = vals.into_iter();
-                // (mlua returns an integral number as Value::Integer, which as_number refuses: float_acc is 0 when
-                // the round trip flushes)
-                let number = |v: Option<mlua::Value>| match v {
-                    Some(mlua::Value::Number(n)) => Some(n),
-                    Some(mlua::Value::Integer(i)) => Some(i as f64),
+                let number = |v: Option<crate::luau::Value>| match v {
+                    Some(crate::luau::Value::Number(n)) => Some(n),
                     _ => None,
                 };
                 let res = number(vals.next()).expect("workload must return a number");
                 let functions = ["hot_step", "typed_read", "typed_write", "float_round_trip"].map(|name| {
-                    let function = vals.next().and_then(|v| v.as_function().cloned());
+                    let function = vals.next().and_then(|v| v.as_function().ok().cloned());
                     function.unwrap_or_else(|| panic!("workload must return {name}"))
                 });
                 let round_trips = number(vals.next()).expect("workload must return float_acc");
@@ -610,7 +597,7 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
             let mut out = None;
             emulator
                 .lua
-                .exec_raw::<()>((), |state| {
+                .with_state(16, |state| {
                     let c = &*crate::cost::lua_workcounters(state);
                     out = Some(Snapshot {
                         result_bits: res.to_bits(),

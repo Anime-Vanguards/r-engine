@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::members::dom::flags;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::Ret;
 use super::super::convert;
@@ -40,7 +40,7 @@ pub trait StandInInAnim: ::core::marker::Sized {
 impl StandInInAnim for StandIn {
     fn answer(self: &Rc<Self>, lua: &Lua, engine: &Engine) -> Ret {
         if self.waits {
-            engine.state.borrow_mut().sched.stand_ins.push(Waiting { thread: lua.current_thread(), stand_in: self.clone() });
+            engine.state.borrow_mut().sched.stand_ins.push(Waiting { thread: lua.current_thread()?, stand_in: self.clone() });
             return Err(Flow::Yield);
         }
         Ok(self.values(lua, engine)?)

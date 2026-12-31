@@ -62,7 +62,7 @@ pub fn take_all(engine: &Engine, count: usize) -> Vec<Arrival> {
 pub mod world {
     pub use r_engine::world::*;
     pub mod tests {
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 #[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -75,7 +75,7 @@ use crate::{
 #[inline(never)]
 pub fn start() -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -95,16 +95,16 @@ pub fn compile(lua: &Lua, engine: &Rc<Engine>, source: &str) -> LuaFunction {
     // (a play run's game script, which a test's Luau is, may not write or read Source: __setSource and __readSource do)
     engine_lua::instance::install_test_source_access(lua, engine);
     let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile")
+    lua.load_in("=Test", source, &env).expect("compile")
 }
 
 /// Runs a compiled function to its end through the scheduler, stepping frames while it waits.
-pub fn call(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction, args: impl IntoLuaMulti) {
-    call_multi(lua, engine, function, args.into_lua_multi(lua).expect("args"));
+pub fn call(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction, arg: impl crate::luau::Scalar) {
+    call_multi(lua, engine, function, LuaMultiValue::from([arg.value(lua).expect("argument")]));
 }
 
 #[inline(never)]
-fn call_multi(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction, args: LuaMultiValue) {
+pub fn call_multi(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction, args: LuaMultiValue) {
     let running = engine_lua::globals::call(lua, engine, function.clone(), args).expect("call");
     let mut frames = 0;
     loop {
@@ -126,7 +126,7 @@ fn call_multi(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction, args: LuaM
 #[inline(never)]
 pub fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) {
     let function = compile(lua, engine, source);
-    call(lua, engine, &function, ());
+    call_multi(lua, engine, &function, LuaMultiValue::new());
 }
 
 /// Runs `source` in an engine of `options` for `seconds` of frames; panics unless it finished cleanly.
@@ -137,7 +137,7 @@ pub fn check_with(options: Options, source: &str, seconds: f64) {
 
 pub fn check_with_phase(options: Options, phase: Option<u8>, source: &str, seconds: f64) {
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     if let Some(phase) = phase { super::physics::set_test_clock(&engine, Some(phase), None); }
     let script = {
@@ -147,9 +147,9 @@ pub fn check_with_phase(options: Options, phase: Option<u8>, source: &str, secon
     };
     let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
     // (a test script lets its players in as a harness does: Context.Join, record/run.rs)
-    env.set("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
+    env.put("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
     let prelude = "local function near(a, b) return (a.Position - b.Position).Magnitude < 1e-3 and a.XVector:Dot(b.XVector) > 0.99999 and a.YVector:Dot(b.YVector) > 0.99999 end\n";
-    let function = lua.load(format!("{prelude}{source}")).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Test", &format!("{prelude}{source}"), &env).expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     crate::scheduler::run_until(&lua, &engine, seconds).expect("run");
     match call.outcome().unwrap() {
@@ -163,7 +163,7 @@ pub fn check_with_phase(options: Options, phase: Option<u8>, source: &str, secon
 #[inline(never)]
 pub fn scene(context: crate::RunContext) -> (Rc<Engine>, Lua) {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: context, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     (engine, lua)
 }
@@ -172,7 +172,7 @@ pub fn scene(context: crate::RunContext) -> (Rc<Engine>, Lua) {
 #[inline(never)]
 pub fn start_play() -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -185,7 +185,7 @@ pub mod meshes_collision {
 use crate::Options;
 use crate::lua;
 use crate::world::physics::collide::Pose;
-use mlua::Lua;
+use crate::luau::Lua;
 use rbx_dom_weak::InstanceBuilder;
 use rbx_dom_weak::WeakDom;
 use rbx_dom_weak::types as dom;

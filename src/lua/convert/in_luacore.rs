@@ -1,27 +1,27 @@
 //! What the crate `luacore` has of `lua::convert`, which itself is in `engine`
 
 use super::*;
-use lune_roblox::datatypes::create as lune_create;
+use lune_roblox::Datatype;
 use lune_roblox::datatypes::types as lune;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rbx_dom_weak::types::Variant;
 
 /// Other rbx-dom datatypes as Lune userdata.
 pub fn dom_to_lua(lua: &Lua, variant: &Variant) -> LuaResult<LuaValue> {
     Ok(match variant {
-        Variant::Axes(v) => LuaValue::UserData(lune_create::axes(lua, lune::Axes::from(*v))?),
-        Variant::BrickColor(v) => LuaValue::UserData(lune_create::brick_color(lua, lune::BrickColor::from(*v))?),
-        Variant::CFrame(v) => LuaValue::UserData(lune_create::cframe(lua, lune::CFrame::from(*v))?),
-        Variant::Faces(v) => LuaValue::UserData(lune_create::faces(lua, lune::Faces::from(*v))?),
-        Variant::Ray(v) => LuaValue::UserData(lune_create::ray(lua, lune::Ray::from(*v))?),
-        Variant::Region3(v) => LuaValue::UserData(lune_create::region3(lua, lune::Region3::from(*v))?),
-        Variant::Region3int16(v) => LuaValue::UserData(lune_create::region3int16(lua, lune::Region3int16::from(*v))?),
-        Variant::UniqueId(v) => LuaValue::UserData(lune_create::unique_id(lua, lune::UniqueId::from(*v))?),
-        Variant::Vector2int16(v) => LuaValue::UserData(lune_create::vector2int16(lua, lune::Vector2int16::from(*v))?),
-        Variant::Vector3int16(v) => LuaValue::UserData(lune_create::vector3int16(lua, lune::Vector3int16::from(*v))?),
+        Variant::Axes(v) => LuaValue::UserData(lune::Axes::from(*v).store(lua)?),
+        Variant::BrickColor(v) => LuaValue::UserData(lune::BrickColor::from(*v).store(lua)?),
+        Variant::CFrame(v) => LuaValue::UserData(lune::CFrame::from(*v).store(lua)?),
+        Variant::Faces(v) => LuaValue::UserData(lune::Faces::from(*v).store(lua)?),
+        Variant::Ray(v) => LuaValue::UserData(lune::Ray::from(*v).store(lua)?),
+        Variant::Region3(v) => LuaValue::UserData(lune::Region3::from(*v).store(lua)?),
+        Variant::Region3int16(v) => LuaValue::UserData(lune::Region3int16::from(*v).store(lua)?),
+        Variant::UniqueId(v) => LuaValue::UserData(lune::UniqueId::from(*v).store(lua)?),
+        Variant::Vector2int16(v) => LuaValue::UserData(lune::Vector2int16::from(*v).store(lua)?),
+        Variant::Vector3int16(v) => LuaValue::UserData(lune::Vector3int16::from(*v).store(lua)?),
         Variant::PhysicalProperties(dom::PhysicalProperties::Custom(v)) => {
-            LuaValue::UserData(lune_create::physical_properties(lua, lune::PhysicalProperties::from(*v))?)
+            LuaValue::UserData(lune::PhysicalProperties::from(*v).store(lua)?)
         }
         _ => LuaValue::Nil,
     })
@@ -130,9 +130,9 @@ pub fn cast_number_text(number: f64) -> String {
 /// A Vector3 as a method's string parameter reads it: each component with nine significant digits, NaN and the infinities
 /// as `NAN`, `INF` and `-INF`, as a Vector2's tostring writes its own (measured, Studio 0.748 on a playing client:
 /// `0.100000001, 0.333333343, 2` where tostring gives `0.10000000149011612, 0.3333333432674408, 2`, and `NAN, INF, -INF`).
-pub fn cast_vector_text(vector: mlua::Vector) -> String {
+pub fn cast_vector_text(vector: [f32; 3]) -> String {
     let digits = |component: f32| lune_roblox::datatypes::types::format_g(component as f64, 9);
-    format!("{}, {}, {}", digits(vector.x()), digits(vector.y()), digits(vector.z()))
+    format!("{}, {}, {}", digits(vector[0]), digits(vector[1]), digits(vector[2]))
 }
 
 fn c_space(byte: u8) -> bool {

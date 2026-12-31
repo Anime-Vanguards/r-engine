@@ -84,7 +84,7 @@ pub struct PhaseFigures {
     pub calls: f64,
     pub insns: f64,
     /// The part of the self work done for the harness's code: all of a harness function's, and a C function's, the
-    /// engine's Luau's or mlua's helpers' when the harness called them
+    /// engine's Luau's or legacy binding helpers' when the harness called them
     pub harness_self_work_ms: f64,
     /// Of the self work, the cold and first-use charges (the work clock's split; absent where the profile does not split them)
     pub cold_work_ms: Option<f64>,
@@ -889,7 +889,7 @@ pub struct Func {
     pub calls: u64,
     pub own: Figures,
     /// The harness's own code: a Luau function whose module is under [`HARNESS_FOLDER`] (a C function, the engine's
-    /// Luau and mlua's helpers are never the harness's themselves: their work goes with their caller's side)
+    /// Luau and legacy binding helpers are never the harness's themselves: their work goes with their caller's side)
     pub harness: bool,
     /// r-engine's own code: profile.json's `tool`, else a script function of the engine's own chunks (r-interface.*, r-engine.*). Never an
     /// issue, whatever the game's share
@@ -1099,7 +1099,7 @@ impl Profile {
             // (the JSON's module is already the chunk's module name)
             let module = function.module.clone().unwrap_or_default();
             let kind = match function.kind.as_str() {
-                // (mlua's own chunks, a userdata's __index and __newindex in Luau: the engine's, though the profile
+                // (legacy binding chunks, a userdata's __index and __newindex in Luau: the engine's, though the profile
                 // names them Luau)
                 "Luau" if module.starts_with("__mlua") => Kind::Engine,
                 "Luau" => Kind::Script,

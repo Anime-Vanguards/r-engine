@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::members::in_engine::Engine;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use super::super::Args;
 use super::super::Flow;
 use super::super::bindable::Tally;
@@ -35,8 +35,8 @@ impl Copy {
 
 /// A list of Instances: every entry one, or null
 fn objects(lua: &Lua, engine: &Engine, list: &LuaTable, copy: &mut Copy) -> Result<(), Flow> {
-    for index in 1..=list.raw_len() {
-        let value: LuaValue = list.raw_get(index)?;
+    for index in 1..=list.raw_len().unwrap_or(0) {
+        let value: LuaValue = list.raw_lookup(index)?;
         copy.table(lua, engine, &value)?;
         if !value.is_nil() && super::super::instance_id(&value).is_none() && !null(engine, &value) {
             return raise("Unable to cast value to Object");
@@ -138,8 +138,8 @@ impl SignatureInAnim for Signature {
             Kind::Number(name) => (number(value, false), name),
             Kind::Bool => (
                 match value {
-                    LuaValue::Boolean(_) | LuaValue::Number(_) | LuaValue::Integer(_) => true,
-                    LuaValue::String(text) => text.as_bytes().eq_ignore_ascii_case(b"true") || text.as_bytes().eq_ignore_ascii_case(b"false"),
+                    LuaValue::Boolean(_) | LuaValue::Number(_) => true,
+                    LuaValue::String(text) => text.bytes().expect("live string").eq_ignore_ascii_case(b"true") || text.bytes().expect("live string").eq_ignore_ascii_case(b"false"),
                     _ => false,
                 },
                 "bool",
@@ -147,13 +147,13 @@ impl SignatureInAnim for Signature {
             Kind::Enum(id) => (convert::coerce_enum_arg(lua, engine, id, value).is_some(), &*engine.reflection.enums[id as usize].name),
             Kind::LooseEnum(id) => (matches!(value, LuaValue::String(_)) || convert::coerce_enum_arg(lua, engine, id, value).is_some(), &*engine.reflection.enums[id as usize].name),
             Kind::Array => (matches!(value, LuaValue::Table(table) if array(table)), "Array"),
-            Kind::Dictionary => (matches!(value, LuaValue::Table(table) if table.raw_len() == 0), "Dictionary"),
+            Kind::Dictionary => (matches!(value, LuaValue::Table(table) if table.raw_len().unwrap_or(0) == 0), "Dictionary"),
             Kind::Function => (matches!(value, LuaValue::Function(_)) || null(engine, value), "Function"),
             Kind::ContentId => (matches!(value, LuaValue::String(_)), "ContentId"),
             Kind::Content => (
                 match value {
                     LuaValue::String(_) => true,
-                    LuaValue::Number(_) | LuaValue::Integer(_) => !self.yields,
+                    LuaValue::Number(_) => !self.yields,
                     _ => is_datatype(engine, value, "Content"),
                 },
                 "Content",
@@ -164,7 +164,7 @@ impl SignatureInAnim for Signature {
             },
             Kind::Datatype(of, name, text) => (
                 match value {
-                    LuaValue::String(value) => text.takes(&value.as_bytes()),
+                    LuaValue::String(value) => text.takes(&value.bytes().expect("live string")),
                     _ => is_datatype(engine, value, of),
                 },
                 name,

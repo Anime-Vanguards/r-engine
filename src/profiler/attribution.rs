@@ -11,7 +11,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use mlua::ffi::lua_State;
+use crate::luau::ffi::lua_State;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::vm::{self, Booking, Payer};
@@ -265,12 +265,11 @@ pub fn engine_step() {
 /// it, by the runs of its function that read it (a call, or what is left of one after its thread yielded), and with the clock's advance
 /// between two reads by one run (a budget loop's check reads it once an iteration, so that advance is an iteration's work, its callees'
 /// included; across a yield it would be whatever else ran meanwhile, so a read after one starts a run of its own)
-pub fn clock_read(lua: &mlua::Lua, clock: f64) {
+pub fn clock_read(lua: &crate::luau::Lua, clock: f64) {
     let Some(booking) = vm::current() else { return };
-    let thread = lua.current_thread();
-    // (the running thread is live)
-    let resumes = unsafe { vm::resumes(thread.state()) };
-    let thread = thread.to_pointer() as usize;
+    let state = lua.state();
+    let resumes = unsafe { vm::resumes(state) };
+    let thread = state as usize;
     with(|state| {
         let frame = state.frames + 1;
         let line = (booking.function, booking.pc);

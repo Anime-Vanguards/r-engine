@@ -22,7 +22,7 @@
 
 use std::{collections::HashMap, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::typeof_value;
 use crate::runtime::Engine;
@@ -89,14 +89,14 @@ impl LSecret {
 #[doc(hidden)]
 pub fn of(value: &LuaValue) -> Option<LSecret> {
     match value {
-        LuaValue::UserData(ud) => ud.borrow::<LSecret>().ok().map(|secret| secret.clone()),
+        LuaValue::UserData(ud) => ud.view::<LSecret>().ok().map(|secret| secret.clone()),
         _ => None,
     }
 }
 
 #[doc(hidden)]
 pub fn value(lua: &Lua, secret: LSecret) -> LuaResult<LuaValue> {
-    Ok(LuaValue::UserData(lua.create_any_userdata(secret)?))
+    Ok(LuaValue::UserData(lua.create_userdata(crate::tags::SECRET, secret)?))
 }
 
 /// A new Secret that sends as `held` does, if `held` is one: what a bindable delivers (lua/bindable.rs)
@@ -110,15 +110,15 @@ pub fn copy(lua: &Lua, held: &LuaValue) -> LuaResult<Option<LuaValue>> {
 pub fn request_refusal(url: &LuaValue, headers: &LuaValue, body: &LuaValue) -> LuaResult<Option<&'static str>> {
     let mut held: Vec<LSecret> = of(url).into_iter().chain(of(body)).collect();
     if let LuaValue::Table(headers) = headers {
-        for pair in headers.pairs::<LuaValue, LuaValue>() {
-            held.extend(of(&pair?.1));
+        for pair in headers.pairs()? {
+            held.extend(of(&pair.1));
         }
     }
     if held.is_empty() {
         return Ok(None);
     }
     let url = match url {
-        LuaValue::String(text) => text.as_bytes().to_vec(),
+        LuaValue::String(text) => text.bytes().expect("live string").to_vec(),
         LuaValue::Nil => return Ok(Some("Invalid request options, Url is empty")),
         other => match of(other) {
             Some(secret) => secret.revealed(),
@@ -138,7 +138,7 @@ struct Named(HashMap<Rc<[u8]>, LSecret>);
 /// HttpService:GetSecret(name) on a server: a new Secret of the secret Context.Secret last made with that name, or nil
 pub fn named(lua: &Lua, name: &LuaValue) -> LuaResult<LuaValue> {
     let LuaValue::String(name) = name else { return Ok(LuaValue::Nil) };
-    let found = lua.app_data_ref::<Named>().and_then(|named| named.0.get(&*name.as_bytes()).cloned());
+    let found = lua.app_data_ref::<Named>().and_then(|named| named.0.get(&*name.bytes().expect("live string")).cloned());
     found.map_or(Ok(LuaValue::Nil), |secret| value(lua, secret))
 }
 
@@ -146,20 +146,23 @@ pub fn named(lua: &Lua, name: &LuaValue) -> LuaResult<LuaValue> {
 /// and the secret a server's GetSecret(name) finds from then on. The domain is required: a host, `*.` and a host, or `*` for any (an
 /// empty one, which Roblox's secrets settings refuse, raises).
 pub fn make_function(lua: &Lua) -> LuaResult<LuaFunction> {
-    super::lua_fn(lua, |lua, (name, secret, domain): (LuaValue, LuaValue, LuaValue)| {
+    lua.create_scalar(c"", |lua, input| {
+        let name = input.first().cloned().unwrap_or_default();
+        let secret = input.get(1).cloned().unwrap_or_default();
+        let domain = input.get(2).cloned().unwrap_or_default();
         let text = |value: &LuaValue| match value {
-            LuaValue::String(text) => Some(text.as_bytes().to_vec()),
+            LuaValue::String(text) => Some(text.bytes().expect("live string").to_vec()),
             _ => None,
         };
-        let Some(name) = text(&name) else { return Err(LuaError::runtime("Context.Secret: a name (a string) expected")) };
-        let Some(secret) = text(&secret) else { return Err(LuaError::runtime("Context.Secret: a value (a string) expected")) };
+        let Some(name) = text(&name) else { return Err(LuaError::message("Context.Secret: a name (a string) expected")) };
+        let Some(secret) = text(&secret) else { return Err(LuaError::message("Context.Secret: a value (a string) expected")) };
         let Some(domain) = text(&domain).filter(|domain| !domain.is_empty()) else {
-            return Err(LuaError::runtime("Context.Secret: a domain (a host, *.host or *) expected"));
+            return Err(LuaError::message("Context.Secret: a domain (a host, *.host or *) expected"));
         };
         let domain = String::from_utf8_lossy(&domain).to_ascii_lowercase();
         let made = LSecret { name: name.into(), value: secret.into(), domain: domain.into(), prefix: Vec::new(), suffix: Vec::new() };
         if lua.app_data_ref::<Named>().is_none() {
-            lua.set_app_data(Named::default());
+            lua.set_app_data(Named::default())?;
         }
         lua.app_data_mut::<Named>().expect("named secrets").0.insert(made.name.clone(), made.clone());
         value(lua, made)
@@ -169,8 +172,11 @@ pub fn make_function(lua: &Lua) -> LuaResult<LuaFunction> {
 /// Context.RevealSecret(secret): what a request sends for it, the prefixes, the value and the suffixes
 pub fn reveal_function(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction> {
     let e = engine.clone();
-    super::lua_fn(lua, move |lua, secret: LuaValue| match of(&secret) {
+    lua.create_scalar(c"", move |lua, input| {
+        let secret = input.first().cloned().unwrap_or_default();
+        match of(&secret) {
         Some(secret) => lua.create_string(secret.revealed()),
-        None => Err(LuaError::runtime(format!("Context.RevealSecret: a Secret expected, got {}", typeof_value(&e, &secret)))),
+        None => Err(LuaError::message(format!("Context.RevealSecret: a Secret expected, got {}", typeof_value(&e, &secret)))),
+    }
     })
 }

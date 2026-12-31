@@ -7,8 +7,8 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-#[cfg(feature = "mlua")]
-use mlua::prelude::*;
+#[cfg(feature = "luau")]
+use crate::bindings::*;
 
 use rbx_dom_weak::{
     Instance as DomInstance, InstanceBuilder as DomInstanceBuilder, Ustr, WeakDom,
@@ -16,24 +16,24 @@ use rbx_dom_weak::{
     ustr,
 };
 
-#[cfg(feature = "mlua")]
-use lune_utils::TableBuilder;
+#[cfg(feature = "luau")]
+use crate::exports::TableBuilder;
 
 use crate::shared::instance::class_is_a;
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 use crate::{exports::LuaExportsTable, shared::instance::class_exists};
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 pub(crate) mod base;
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 pub(crate) mod data_model;
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 pub(crate) mod terrain;
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 pub(crate) mod workspace;
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 pub mod registry;
 
 const PROPERTY_NAME_ATTRIBUTES: &str = "Attributes";
@@ -52,6 +52,7 @@ fn with_dom_mut<R>(f: impl FnOnce(&mut WeakDom) -> R) -> R {
     INTERNAL_DOM.with(|cell| f(&mut cell.borrow_mut()))
 }
 
+#[cfg(feature = "luau")]
 fn instance_id_for_ref(dom_ref: DomRef) -> i64 {
     INSTANCE_IDS.with(|cell| {
         let mut state = cell.borrow_mut();
@@ -108,15 +109,9 @@ impl Instance {
     pub fn new_opt(dom_ref: DomRef) -> Option<Self> {
         with_dom(|dom| {
             if let Some(instance) = dom.get_by_ref(dom_ref) {
-                assert!(
-                    !(instance.referent() == dom.root_ref()),
-                    "Instances can not be created from dom roots"
-                );
+                assert!(!(instance.referent() == dom.root_ref()), "Instances can not be created from dom roots");
 
-                Some(Self {
-                    dom_ref,
-                    class_name: instance.class,
-                })
+                Some(Self { dom_ref, class_name: instance.class })
             } else {
                 None
             }
@@ -140,10 +135,7 @@ impl Instance {
             dom.insert(dom_root, instance)
         });
 
-        Self {
-            dom_ref,
-            class_name: ustr(class_name),
-        }
+        Self { dom_ref, class_name: ustr(class_name) }
     }
 
     /**
@@ -183,10 +175,7 @@ impl Instance {
         This will place the instances as children of the
         root of the weak dom, and return their referents.
     */
-    pub fn clone_multiple_into_external_dom(
-        referents: &[DomRef],
-        external_dom: &mut WeakDom,
-    ) -> Vec<DomRef> {
+    pub fn clone_multiple_into_external_dom(referents: &[DomRef], external_dom: &mut WeakDom) -> Vec<DomRef> {
         with_dom(|dom| {
             let cloned = dom.clone_multiple_into_external(referents, external_dom);
 
@@ -256,9 +245,7 @@ impl Instance {
     */
     pub fn clear_all_children(&mut self) {
         with_dom_mut(|dom| {
-            let instance = dom
-                .get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document");
+            let instance = dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document");
 
             let child_refs = instance.children().to_vec();
             for child_ref in child_refs {
@@ -300,12 +287,7 @@ impl Instance {
           on the Roblox Developer Hub
     */
     pub fn get_name(&self) -> String {
-        with_dom(|dom| {
-            dom.get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document")
-                .name
-                .clone()
-        })
+        with_dom(|dom| dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document").name.clone())
     }
 
     /**
@@ -318,9 +300,7 @@ impl Instance {
     pub fn set_name(&self, name: impl Into<String>) {
         let name = name.into();
         with_dom_mut(|dom| {
-            dom.get_by_ref_mut(self.dom_ref)
-                .expect("Failed to find instance in document")
-                .name = name;
+            dom.get_by_ref_mut(self.dom_ref).expect("Failed to find instance in document").name = name;
         });
     }
 
@@ -334,11 +314,7 @@ impl Instance {
     pub fn get_parent(&self) -> Option<Instance> {
         let parent_ref = with_dom(|dom| {
             let parent_ref = dom.get_by_ref(self.dom_ref)?.parent();
-            if parent_ref == dom.root_ref() {
-                None
-            } else {
-                Some(parent_ref)
-            }
+            if parent_ref == dom.root_ref() { None } else { Some(parent_ref) }
         })?;
         Some(Self::new(parent_ref))
     }
@@ -367,11 +343,7 @@ impl Instance {
     pub fn get_property(&self, name: impl AsRef<str>) -> Option<DomValue> {
         let key = ustr(name.as_ref());
         with_dom(|dom| {
-            dom.get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document")
-                .properties
-                .get(&key)
-                .cloned()
+            dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document").properties.get(&key).cloned()
         })
     }
 
@@ -400,12 +372,8 @@ impl Instance {
     */
     pub fn get_attribute(&self, name: impl AsRef<str>) -> Option<DomValue> {
         with_dom(|dom| {
-            let inst = dom
-                .get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document");
-            if let Some(DomValue::Attributes(attributes)) =
-                inst.properties.get(&ustr(PROPERTY_NAME_ATTRIBUTES))
-            {
+            let inst = dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document");
+            if let Some(DomValue::Attributes(attributes)) = inst.properties.get(&ustr(PROPERTY_NAME_ATTRIBUTES)) {
                 attributes.get(name.as_ref()).cloned()
             } else {
                 None
@@ -422,12 +390,8 @@ impl Instance {
     */
     pub fn get_attributes(&self) -> BTreeMap<String, DomValue> {
         with_dom(|dom| {
-            let inst = dom
-                .get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document");
-            if let Some(DomValue::Attributes(attributes)) =
-                inst.properties.get(&ustr(PROPERTY_NAME_ATTRIBUTES))
-            {
+            let inst = dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document");
+            if let Some(DomValue::Attributes(attributes)) = inst.properties.get(&ustr(PROPERTY_NAME_ATTRIBUTES)) {
                 attributes.clone().into_iter().collect()
             } else {
                 BTreeMap::new()
@@ -444,26 +408,19 @@ impl Instance {
     */
     pub fn set_attribute(&self, name: impl AsRef<str>, value: DomValue) {
         with_dom_mut(|dom| {
-            let inst = dom
-                .get_by_ref_mut(self.dom_ref)
-                .expect("Failed to find instance in document");
+            let inst = dom.get_by_ref_mut(self.dom_ref).expect("Failed to find instance in document");
             // NOTE: Attributes do not support integers, only floats
             let value = match value {
                 DomValue::Int32(i) => DomValue::Float32(i as f32),
                 DomValue::Int64(i) => DomValue::Float64(i as f64),
                 value => value,
             };
-            if let Some(DomValue::Attributes(attributes)) =
-                inst.properties.get_mut(&ustr(PROPERTY_NAME_ATTRIBUTES))
-            {
+            if let Some(DomValue::Attributes(attributes)) = inst.properties.get_mut(&ustr(PROPERTY_NAME_ATTRIBUTES)) {
                 attributes.insert(name.as_ref().to_string(), value);
             } else {
                 let mut attributes = DomAttributes::new();
                 attributes.insert(name.as_ref().to_string(), value);
-                inst.properties.insert(
-                    ustr(PROPERTY_NAME_ATTRIBUTES),
-                    DomValue::Attributes(attributes),
-                );
+                inst.properties.insert(ustr(PROPERTY_NAME_ATTRIBUTES), DomValue::Attributes(attributes));
             }
         });
     }
@@ -478,12 +435,8 @@ impl Instance {
     */
     pub fn remove_attribute(&self, name: impl AsRef<str>) {
         with_dom_mut(|dom| {
-            let inst = dom
-                .get_by_ref_mut(self.dom_ref)
-                .expect("Failed to find instance in document");
-            if let Some(DomValue::Attributes(attributes)) =
-                inst.properties.get_mut(&ustr(PROPERTY_NAME_ATTRIBUTES))
-            {
+            let inst = dom.get_by_ref_mut(self.dom_ref).expect("Failed to find instance in document");
+            if let Some(DomValue::Attributes(attributes)) = inst.properties.get_mut(&ustr(PROPERTY_NAME_ATTRIBUTES)) {
                 attributes.remove(name.as_ref());
                 if attributes.is_empty() {
                     inst.properties.remove(&ustr(PROPERTY_NAME_ATTRIBUTES));
@@ -501,16 +454,12 @@ impl Instance {
     */
     pub fn add_tag(&self, name: impl AsRef<str>) {
         with_dom_mut(|dom| {
-            let inst = dom
-                .get_by_ref_mut(self.dom_ref)
-                .expect("Failed to find instance in document");
+            let inst = dom.get_by_ref_mut(self.dom_ref).expect("Failed to find instance in document");
             if let Some(DomValue::Tags(tags)) = inst.properties.get_mut(&ustr(PROPERTY_NAME_TAGS)) {
                 tags.push(name.as_ref());
             } else {
-                inst.properties.insert(
-                    ustr(PROPERTY_NAME_TAGS),
-                    DomValue::Tags(vec![name.as_ref().to_string()].into()),
-                );
+                inst.properties
+                    .insert(ustr(PROPERTY_NAME_TAGS), DomValue::Tags(vec![name.as_ref().to_string()].into()));
             }
         });
     }
@@ -524,9 +473,7 @@ impl Instance {
     */
     pub fn get_tags(&self) -> Vec<String> {
         with_dom(|dom| {
-            let inst = dom
-                .get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document");
+            let inst = dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document");
             if let Some(DomValue::Tags(tags)) = inst.properties.get(&ustr(PROPERTY_NAME_TAGS)) {
                 tags.iter().map(ToString::to_string).collect()
             } else {
@@ -544,9 +491,7 @@ impl Instance {
     */
     pub fn has_tag(&self, name: impl AsRef<str>) -> bool {
         with_dom(|dom| {
-            let inst = dom
-                .get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document");
+            let inst = dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document");
             if let Some(DomValue::Tags(tags)) = inst.properties.get(&ustr(PROPERTY_NAME_TAGS)) {
                 let name = name.as_ref();
                 tags.iter().any(|tag| tag == name)
@@ -565,15 +510,12 @@ impl Instance {
     */
     pub fn remove_tag(&self, name: impl AsRef<str>) {
         with_dom_mut(|dom| {
-            let inst = dom
-                .get_by_ref_mut(self.dom_ref)
-                .expect("Failed to find instance in document");
+            let inst = dom.get_by_ref_mut(self.dom_ref).expect("Failed to find instance in document");
             if let Some(DomValue::Tags(tags)) = inst.properties.get_mut(&ustr(PROPERTY_NAME_TAGS)) {
                 let name = name.as_ref();
                 let mut new_tags = tags.iter().map(ToString::to_string).collect::<Vec<_>>();
                 new_tags.retain(|tag| tag != name);
-                inst.properties
-                    .insert(ustr(PROPERTY_NAME_TAGS), DomValue::Tags(new_tags.into()));
+                inst.properties.insert(ustr(PROPERTY_NAME_TAGS), DomValue::Tags(new_tags.into()));
             }
         });
     }
@@ -590,10 +532,7 @@ impl Instance {
     */
     pub fn get_children(&self) -> Vec<Instance> {
         let children = with_dom(|dom| {
-            dom.get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document")
-                .children()
-                .to_vec()
+            dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document").children().to_vec()
         });
         children.into_iter().map(Self::new).collect()
     }
@@ -612,9 +551,7 @@ impl Instance {
         let descendants = with_dom(|dom| {
             let mut descendants = Vec::new();
             let mut queue = VecDeque::from_iter(
-                dom.get_by_ref(self.dom_ref)
-                    .expect("Failed to find instance in document")
-                    .children(),
+                dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document").children(),
             );
 
             while let Some(queue_ref) = queue.pop_front() {
@@ -675,18 +612,11 @@ impl Instance {
         F: Fn(&DomInstance) -> bool,
     {
         let found_ref = with_dom(|dom| {
-            let children = dom
-                .get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document")
-                .children()
-                .to_vec();
+            let children =
+                dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document").children().to_vec();
 
             children.into_iter().find(|child_ref| {
-                if let Some(child_inst) = dom.get_by_ref(*child_ref) {
-                    predicate(child_inst)
-                } else {
-                    false
-                }
+                if let Some(child_inst) = dom.get_by_ref(*child_ref) { predicate(child_inst) } else { false }
             })
         });
         found_ref.map(Self::new)
@@ -705,10 +635,7 @@ impl Instance {
         F: Fn(&DomInstance) -> bool,
     {
         let found_ref = with_dom(|dom| {
-            let mut ancestor_ref = dom
-                .get_by_ref(self.dom_ref)
-                .expect("Failed to find instance in document")
-                .parent();
+            let mut ancestor_ref = dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document").parent();
 
             while let Some(ancestor) = dom.get_by_ref(ancestor_ref) {
                 if predicate(ancestor) {
@@ -735,15 +662,10 @@ impl Instance {
     {
         let found_ref = with_dom(|dom| {
             let mut queue = VecDeque::from_iter(
-                dom.get_by_ref(self.dom_ref)
-                    .expect("Failed to find instance in document")
-                    .children(),
+                dom.get_by_ref(self.dom_ref).expect("Failed to find instance in document").children(),
             );
 
-            while let Some(queue_item) = queue
-                .pop_front()
-                .and_then(|queue_ref| dom.get_by_ref(*queue_ref))
-            {
+            while let Some(queue_item) = queue.pop_front().and_then(|queue_ref| dom.get_by_ref(*queue_ref)) {
                 if predicate(queue_item) {
                     return Some(queue_item.referent());
                 }
@@ -756,29 +678,29 @@ impl Instance {
     }
 }
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 impl Instance {
     /// Returns the canonical interned Lua userdata for this instance (preserving Lua table-key identity
     /// across `FindFirstChild`, `GetChildren`, `Parent`, `GetDescendants`, and `DomValue::Ref`).
     pub fn into_cached_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
-        const CACHE_KEY: &str = "__lune_instance_ud_cache";
-        let cache: LuaTable = match lua.named_registry_value(CACHE_KEY) {
-            Ok(tbl) => tbl,
-            Err(_) => {
-                let tbl = lua.create_table()?;
-                let mt = lua.create_table_with_capacity(0, 1)?;
-                mt.raw_set("__mode", "v")?;
-                tbl.set_metatable(Some(mt))?;
-                lua.set_named_registry_value(CACHE_KEY, tbl.clone())?;
-                tbl
-            }
+        struct WeakInstances(LuaTable);
+        let cached = lua.app_data_ref::<WeakInstances>().map(|c| c.0.clone());
+        let cache = if let Some(cache) = cached {
+            cache
+        } else {
+            let table = lua.create_table()?;
+            let mt = lua.create_table()?;
+            mt.set_field("__mode", "v".into_value(lua)?)?;
+            table.set_metatable(Some(&mt))?;
+            lua.set_app_data(WeakInstances(table.clone()))?;
+            table
         };
-        let id = instance_id_for_ref(self.dom_ref);
-        if let Ok(existing @ LuaValue::UserData(_)) = cache.raw_get::<LuaValue>(id) {
+        let id = LuaValue::Number(instance_id_for_ref(self.dom_ref) as f64);
+        if let existing @ LuaValue::UserData(_) = cache.raw_get(&id)? {
             return Ok(existing);
         }
-        let ud = LuaValue::UserData(lua.create_userdata(self)?);
-        cache.raw_set(id, ud.clone())?;
+        let ud = LuaValue::UserData(lua.create_userdata(tags::DOM_INSTANCE, self)?);
+        cache.raw_set(&id, &ud)?;
         Ok(ud)
     }
 
@@ -791,31 +713,32 @@ impl Instance {
 
     pub fn vec_into_cached_lua(items: Vec<Self>, lua: &Lua) -> LuaResult<LuaTable> {
         let tbl = lua.create_table_with_capacity(items.len(), 0)?;
-        for (idx, inst) in items.into_iter().enumerate() {
-            tbl.raw_set(idx + 1, inst.into_cached_lua(lua)?)?;
+        for inst in items {
+            tbl.raw_push(&inst.into_cached_lua(lua)?)?;
         }
         Ok(tbl)
     }
 }
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 impl LuaExportsTable for Instance {
     const EXPORT_NAME: &'static str = "Instance";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let instance_new = |lua: &Lua, class_name: String| {
-            if class_exists(&class_name) {
-                Instance::new_orphaned(class_name).into_cached_lua(lua)
-            } else {
-                Err(LuaError::RuntimeError(format!(
-                    "Failed to create Instance - '{class_name}' is not a valid class name",
-                )))
-            }
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let instance_new: Call = |lua, args| {
+            let class_name: String = args.read(lua, 1)?;
+            finish(lua, {
+                if class_exists(&class_name) {
+                    Instance::new_orphaned(class_name).into_cached_lua(lua)
+                } else {
+                    Err(LuaError::Message(format!(
+                        "Failed to create Instance - '{class_name}' is not a valid class name",
+                    )))
+                }
+            })
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", instance_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", instance_new)?.build_readonly()
     }
 }
 
@@ -831,19 +754,6 @@ impl LuaExportsTable for Instance {
     If a user wants to replicate Roblox engine behavior, they can use the
     instance registry, and register properties + methods from the lua side
 */
-#[cfg(feature = "mlua")]
-impl LuaUserData for Instance {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        data_model::add_fields(fields);
-        workspace::add_fields(fields);
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        base::add_methods(methods);
-        data_model::add_methods(methods);
-        terrain::add_methods(methods);
-    }
-}
 
 impl Hash for Instance {
     fn hash<H: Hasher>(&self, state: &mut H) {
@@ -853,15 +763,7 @@ impl Hash for Instance {
 
 impl fmt::Display for Instance {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}",
-            if self.is_destroyed() {
-                "<<DESTROYED>>".to_string()
-            } else {
-                self.get_name()
-            }
-        )
+        write!(f, "{}", if self.is_destroyed() { "<<DESTROYED>>".to_string() } else { self.get_name() })
     }
 }
 

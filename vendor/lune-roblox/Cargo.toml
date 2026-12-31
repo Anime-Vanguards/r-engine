@@ -11,11 +11,11 @@ path = "src/lib.rs"
 
 
 [features]
-default = ["mlua"]
-mlua = ["dep:mlua", "dep:lune-utils"]
+default = ["luau"]
+luau = ["dep:r-engine-luau"]
 
 [dependencies]
-mlua = { version = "=0.12.2", optional = true, features = ["luau"] }
+r-engine-luau = { path = "../../crates/r-engine-luau", optional = true, default-features = false }
 
 glam = "0.30"
 rand = "0.9"
@@ -26,5 +26,3 @@ rbx_dom_weak = "4.0"
 rbx_reflection = "7.0"
 rbx_reflection_database = "3.0"
 rbx_xml = "3.0"
-
-lune-utils = { version = "0.3.4", optional = true, path = "../lune-utils" }

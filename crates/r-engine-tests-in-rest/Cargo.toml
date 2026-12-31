@@ -24,6 +24,6 @@ r-engine-test-mode = { path = "../../tests/mode" }
 r-engine-base = { path = "../r-engine-base" }
 r-engine-vm = { path = "../r-engine-vm" }
 r-engine-project = { path = "../r-engine-project" }
-mlua-sys = { workspace = true, features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }
 rustc-hash = { workspace = true }
 serde_json = { workspace = true }

@@ -18,7 +18,7 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{
     Engine, Options,
@@ -32,7 +32,7 @@ mod cold;
 #[inline(never)]
 fn start() -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     // (interpreted, as `r-engine run` and `r-engine record` run modules: every instruction is the interpreter's)
     engine_lua::modules::interpret_all(&lua, &engine);
@@ -49,7 +49,7 @@ pub(crate) fn run(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str) -> V
 fn run_with(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str, functions: &[(&str, &LuaFunction)]) -> Vec<String> {
     let env = crate::test_script::environment(lua, engine);
     for (name, function) in functions {
-        env.raw_set(*name, *function).expect("a function of the test's");
+        env.raw_put(*name, *function).expect("a function of the test's");
     }
     run_in(lua, engine, name, source, env)
 }
@@ -57,7 +57,7 @@ fn run_with(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str, functions:
 /// [`run`] in the environment `env`
 #[inline(never)]
 pub(crate) fn run_in(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str, env: LuaTable) -> Vec<String> {
-    let function = lua.load(source).set_name(format!("={name}")).set_environment(env).into_function().expect("compile");
+    let function = lua.load_in(&format!("={name}"), source, &env).expect("compile");
     let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     if let Err(message) = call.finish(lua, engine) {
         panic!("test script failed: {message}");
@@ -65,8 +65,8 @@ pub(crate) fn run_in(lua: &Lua, engine: &Rc<Engine>, name: &str, source: &str, e
     engine.state.borrow().output.entries.iter().map(|entry| entry.message.clone()).collect()
 }
 
-fn main_state(lua: &Lua) -> *mut mlua::ffi::lua_State {
-    unsafe { mlua::ffi::lua_mainthread(lua.current_thread().state()) }
+fn main_state(lua: &Lua) -> *mut crate::luau::ffi::lua_State {
+    unsafe { crate::luau::ffi::lua_mainthread(lua.state()) }
 }
 
 fn ops(lua: &Lua) -> (u64, u64) {
@@ -115,7 +115,7 @@ fn a_handler_queued_before_a_profile_keeps_its_price_provenance() {
         Part:GetPropertyChangedSignal("Transparency"):Connect(function() end)
         Part.Transparency = 0.5
     "#;
-    lua.load(source).set_name("=queue-before-profile").set_environment(env).exec().unwrap();
+    lua.load_in("=queue-before-profile", source, &env).and_then(|f| f.call_void(&[])).unwrap();
     assert!(engine.state.borrow().sched.kinds.is_none());
 
     let profile_dir = crate::test_temp::Temp::new("queued-before-profile");
@@ -143,20 +143,20 @@ fn a_handler_queued_before_a_profile_keeps_its_price_provenance() {
 /// a loop's lines carry its iterations, calls are counted per callee, and the call tree's totals hold the callees'.
 #[test]
 fn the_instruction_profile_counts_every_instruction_the_vm_counts() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     // (interpreted: a natively compiled chunk dispatches no instruction)
-    lua.enable_jit(false);
+    lua.set_eager_jit(false);
     let state = main_state(&lua);
     let source = "local function leaf(x)\n\treturn x * 2\nend\nlocal function middle(n)\n\tlocal total = 0\n\tfor i = 1, n do\n\t\ttotal += leaf(i)\n\tend\n\treturn total\nend\nlocal sum = 0\nfor round = 1, 10 do\n\tsum += middle(100)\nend\nresult = sum\n";
-    let function = lua.load(source).set_name("=probe").into_function().unwrap();
+    let function = lua.load("=probe", source).unwrap();
     let before = ops(&lua);
     assert!(unsafe { vm::start(state, true, None, None) });
-    function.call::<()>(()).unwrap();
+    function.call_void(&[]).unwrap();
     unsafe { vm::stop(state) };
     let after = ops(&lua);
     let results = unsafe { vm::results(state) };
     unsafe { vm::free(state) };
-    assert_eq!(lua.globals().get::<f64>("result").unwrap(), 10.0 * 2.0 * 5050.0);
+    assert_eq!(lua.globals().unwrap().read::<f64>("result").unwrap(), 10.0 * 2.0 * 5050.0);
     let counted: u64 = results.functions.iter().filter(|f| !f.exempt()).flat_map(|f| f.counts.iter()).sum();
     assert_eq!(counted, after.0 - before.0, "the profile counts what the VM's counters count");
     let by_name = |name: &str| results.functions.iter().position(|f| f.name == name).unwrap_or_else(|| panic!("{name} in {:?}", results.functions.iter().map(|f| &f.name).collect::<Vec<_>>()));
@@ -239,13 +239,13 @@ fn booked_work_adds_up_to_the_work_clock_and_leaves_it_unchanged() {
 /// that a constructor built and nothing changes as constants.)
 #[test]
 fn inline_caches_tell_what_each_lookup_did() {
-    let lua = Lua::new();
-    lua.enable_jit(false);
+    let lua = Lua::new().expect("VM");
+    lua.set_eager_jit(false);
     let state = main_state(&lua);
     let source = "local same = table.clone({a = 1, b = 2, c = 3})\nlocal x = 0\nfor i = 1, 100 do\n\tx += same.c\nend\nlocal empty = {}\nfor i = 1, 100 do\n\tx += empty.c or 0\nend\nlocal inherited = setmetatable({}, {__index = {c = 1}})\nfor i = 1, 100 do\n\tx += inherited.c\nend\nG = 0\nfor i = 1, 100 do\n\tG += 1\nend\nresult = x\n";
-    let function = lua.load(source).set_name("=caches").into_function().unwrap();
+    let function = lua.load("=caches", source).unwrap();
     assert!(unsafe { vm::start(state, true, None, None) });
-    function.call::<()>(()).unwrap();
+    function.call_void(&[]).unwrap();
     unsafe { vm::stop(state) };
     let results = unsafe { vm::results(state) };
     unsafe { vm::free(state) };
@@ -288,7 +288,7 @@ fn opcode_names_and_type_tags_follow_the_vendored_headers() {
     let opcodes = &opcodes[..opcodes.find("};").unwrap()];
     let names: Vec<String> = opcodes.lines().filter_map(|line| line.trim().strip_prefix("LOP_")).map(identifier).filter(|name| name != "_COUNT").collect();
     assert_eq!(names, vm::OPCODES, "src/profiler/vm.rs OPCODES");
-    // lua.h's lua_Type with float vectors (LUA_VECTOR_DOUBLE 0, the layout mlua-sys binds)
+    // lua.h's lua_Type with float vectors (LUA_VECTOR_DOUBLE 0, the layout the binding binds)
     let header = include_str!("../vendor/luau0-src/luau/VM/include/lua.h");
     let types = &header[header.find("enum lua_Type").unwrap()..];
     let types = &types[..types.find("};").unwrap()];
@@ -309,12 +309,12 @@ fn opcode_names_and_type_tags_follow_the_vendored_headers() {
     }
     let tag = |name: &str| tags.iter().position(|found| found == name).unwrap_or_else(|| panic!("LUA_T{name} in {tags:?}")) as i32;
     let ours = [
-        // (the value types as mlua binds them: mlua-sys's tags, patched where the vendored release moved them)
-        ("NIL", mlua::ffi::LUA_TNIL),
-        ("BOOLEAN", mlua::ffi::LUA_TBOOLEAN),
-        ("LIGHTUSERDATA", mlua::ffi::LUA_TLIGHTUSERDATA),
-        ("NUMBER", mlua::ffi::LUA_TNUMBER),
-        ("VECTOR", mlua::ffi::LUA_TVECTOR),
+        // Value tags are the ones in this VM release's lua.h.
+        ("NIL", crate::luau::ffi::LUA_TNIL),
+        ("BOOLEAN", crate::luau::ffi::LUA_TBOOLEAN),
+        ("LIGHTUSERDATA", crate::luau::ffi::LUA_TLIGHTUSERDATA),
+        ("NUMBER", crate::luau::ffi::LUA_TNUMBER),
+        ("VECTOR", crate::luau::ffi::LUA_TVECTOR),
         ("STRING", vm::T_STRING),
         ("TABLE", vm::T_TABLE),
         ("FUNCTION", vm::T_FUNCTION),
@@ -402,7 +402,7 @@ thread_local! {
     static LAST_ALLOCATION: std::cell::Cell<(usize, i32)> = const { std::cell::Cell::new((0, -1)) };
 }
 
-unsafe extern "C-unwind" fn keep_allocation(state: *mut mlua::ffi::lua_State, _block: *mut std::ffi::c_void, _old: usize, _new: usize, _memcat: u8, _tt: i32, _tag: i32) {
+unsafe extern "C-unwind" fn keep_allocation(state: *mut crate::luau::ffi::lua_State, _block: *mut std::ffi::c_void, _old: usize, _new: usize, _memcat: u8, _tt: i32, _tag: i32) {
     let (block, kind) = unsafe { vm::alloc_block(state) };
     LAST_ALLOCATION.with(|last| last.set((block as usize, kind)));
 }
@@ -423,53 +423,53 @@ fn an_allocation_callback_is_told_its_own_threads_allocation() {
     let other = {
         let (stop, rounds) = (stop.clone(), rounds.clone());
         std::thread::spawn(move || {
-            let lua = Lua::new();
+            let lua = Lua::new().expect("VM");
             let state = main_state(&lua);
             unsafe {
-                (*mlua::ffi::lua_callbacks(state)).onallocate = Some(keep_allocation);
+                (*crate::luau::ffi::lua_callbacks(state)).onallocate = Some(keep_allocation);
                 // (a round allocates a table, then its array part: the object and the kind both change)
-                lua.exec_raw::<()>((), |state| {
+                lua.with_protected_state(16, |state| {
                     while !stop.load(Ordering::Relaxed) {
-                        mlua::ffi::lua_createtable(state, 4, 0);
-                        mlua::ffi::lua_pop(state, 1);
+                        crate::luau::ffi::lua_createtable(state, 4, 0);
+                        crate::luau::ffi::lua_pop(state, 1);
                         rounds.fetch_add(1, Ordering::Relaxed);
                     }
                 })
                 .unwrap();
-                (*mlua::ffi::lua_callbacks(state)).onallocate = None;
+                (*crate::luau::ffi::lua_callbacks(state)).onallocate = None;
             }
         })
     };
     while rounds.load(Ordering::Relaxed) == 0 {
         std::thread::yield_now();
     }
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let state = main_state(&lua);
     let (mut checked, mut wrong_object, mut wrong_kind) = (0u64, 0u64, 0u64);
     let started = rounds.load(Ordering::Relaxed);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     unsafe {
-        (*mlua::ffi::lua_callbacks(state)).onallocate = Some(keep_allocation);
-        lua.exec_raw::<()>((), |state| {
+        (*crate::luau::ffi::lua_callbacks(state)).onallocate = Some(keep_allocation);
+        lua.with_protected_state(16, |state| {
             // 100,000 rounds here, and until the other thread has made as many beside them
             while checked < 100_000 || (rounds.load(Ordering::Relaxed) - started < 100_000 && std::time::Instant::now() < deadline) {
                 // a table with no parts is one allocation: the table, an object
-                mlua::ffi::lua_createtable(state, 0, 0);
-                if LAST_ALLOCATION.with(|last| last.get()) != (mlua::ffi::lua_topointer(state, -1) as usize, vm::ALLOC_OBJECT) {
+                crate::luau::ffi::lua_createtable(state, 0, 0);
+                if LAST_ALLOCATION.with(|last| last.get()) != (crate::luau::ffi::lua_topointer(state, -1) as usize, vm::ALLOC_OBJECT) {
                     wrong_object += 1;
                 }
-                mlua::ffi::lua_pop(state, 1);
+                crate::luau::ffi::lua_pop(state, 1);
                 // with an array part, the last allocation is the array's storage
-                mlua::ffi::lua_createtable(state, 8, 0);
+                crate::luau::ffi::lua_createtable(state, 8, 0);
                 if LAST_ALLOCATION.with(|last| last.get()) != (0, vm::ALLOC_TABLE) {
                     wrong_kind += 1;
                 }
-                mlua::ffi::lua_pop(state, 1);
+                crate::luau::ffi::lua_pop(state, 1);
                 checked += 1;
             }
         })
         .unwrap();
-        (*mlua::ffi::lua_callbacks(state)).onallocate = None;
+        (*crate::luau::ffi::lua_callbacks(state)).onallocate = None;
     }
     stop.store(true, Ordering::Relaxed);
     other.join().unwrap();
@@ -519,7 +519,7 @@ fn heap_profile_with_garbage(churn: u32) -> serde_json::Value {
     let config = Config::new(Kinds::HEAP, profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
-    unsafe { mlua::ffi::lua_gc(main_state(&lua), mlua::ffi::LUA_GCSTOP, 0) };
+    unsafe { crate::luau::ffi::lua_gc(main_state(&lua), crate::luau::ffi::LUA_GCSTOP, 0) };
     run(&lua, &engine, "held", "local held = {}\nfor i = 1, 2000 do\n\theld[i] = {i, tostring(i)}\nend\n_G.Held = held\n");
     run(&lua, &engine, "churn", &format!("for i = 1, {churn} do\n\tlocal _ = {{i, tostring(i)}}\nend\n"));
     profiler::collect(&lua);
@@ -578,7 +578,7 @@ fn a_heap_snapshots_reachable_heap_is_what_a_full_collection_keeps() {
     let config = Config::new(Kinds::HEAP.with(Kinds::ALLOC), profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
-    unsafe { mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSTOP, 0) };
+    unsafe { crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCSTOP, 0) };
     run(
         &lua,
         &engine,
@@ -603,7 +603,7 @@ fn a_heap_snapshots_reachable_heap_is_what_a_full_collection_keeps() {
         end["by_type"].as_array().unwrap().iter().map(|row| (row["type"].as_str().unwrap().to_string(), (row["count"].as_u64().unwrap(), row["bytes"].as_u64().unwrap()))).collect();
     let total_before = unsafe { vm::total_bytes(state) };
     // the collector itself
-    unsafe { mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCCOLLECT, 0) };
+    unsafe { crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCCOLLECT, 0) };
     let resolver = memory::resolver(Rc::downgrade(&engine));
     let collected = unsafe { memory::snapshot(state, "collected", 0, 0.0, Some(&*resolver), 5) };
     let kept = objects_by_type(&collected);
@@ -632,7 +632,7 @@ fn a_heap_snapshots_reachable_heap_is_what_a_full_collection_keeps() {
         if settled.unswept == (0, 0) {
             break;
         }
-        unsafe { mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCCOLLECT, 0) };
+        unsafe { crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCCOLLECT, 0) };
         settled = unsafe { memory::snapshot(state, "settled", 0, 0.0, Some(&*resolver), 5) };
     }
     assert_eq!(settled.unswept, (0, 0), "{:?}", settled.unswept_by_type);
@@ -652,18 +652,18 @@ fn a_heap_snapshot_during_a_sweep_counts_the_objects_it_has_yet_to_free() {
     let config = Config::new(Kinds::HEAP.with(Kinds::ALLOC), profile_dir.join("out"));
     let session = profiler::Session::begin(config.clone());
     crate::luau_profile::install(&lua);
-    unsafe { mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCCOLLECT, 0) };
+    unsafe { crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCCOLLECT, 0) };
     run(&lua, &engine, "sweep", "local kept = {}\nfor i = 1, 500 do\n\tkept[i] = {i}\nend\n_G.Kept = kept\nfor i = 1, 20000 do\n\tlocal _ = {i}\nend\n");
     // the collector steps into its sweep: the loop's tables are found dead, and many are not freed yet
     let mut steps = 0;
     while unsafe { vm::gc_state(state) } != 4 {
-        unsafe { mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSTEP, 0) };
+        unsafe { crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCSTEP, 0) };
         steps += 1;
         assert!(steps < 1_000_000, "the collector never reached its sweep");
     }
     profiler::phase("sweeping");
     let followed = memory::with(|allocations| allocations.live.len()).unwrap();
-    unsafe { mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCCOLLECT, 0) };
+    unsafe { crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCCOLLECT, 0) };
     let freed = followed - memory::with(|allocations| allocations.live.len()).unwrap();
     profiler::collect(&lua);
     let (_, json) = finished(session, &config, profiler::Run { command: "test".into(), status: "ok".into(), ..Default::default() });
@@ -702,7 +702,7 @@ fn the_collectors_work_is_counted() {
 fn the_timeline_has_a_row_a_frame() {
     // (a playing client: one Heartbeat a frame; edit mode beats at 240 Hz)
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let profile_dir = crate::test_temp::Temp::new("timeline");
@@ -1220,7 +1220,7 @@ fn hardware_counters_are_booked_to_the_run_its_phases_frames_and_stacks() {
     profiler::hw::TEST_MODE.with(|mode| mode.set(Some("mock")));
     // (a playing client: one Heartbeat a frame)
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let profile_dir = crate::test_temp::Temp::new("hw");
@@ -1332,11 +1332,11 @@ fn booked_cycles(name: &str, source: &str, frames: usize) -> (std::collections::
     profiler::hw::TEST_MODE.with(|mode| mode.set(Some("mock")));
     let _clock = profiler::hw::simulated_cycles();
     let (lua, engine) = start();
-    let spend = lua
-        .create_function(|_, us: f64| {
-            profiler::hw::spend(us);
+    let spend = lua.create_action(c"", |_, input| {
+        let us = crate::luau::Value::argument::<f64>(input, 0)?;
+        profiler::hw::spend(us);
             Ok(())
-        })
+    })
         .unwrap();
     let profile_dir = crate::test_temp::Temp::new(name);
     let config = Config::new(Kinds::HW, profile_dir.join("out"));
@@ -2051,7 +2051,7 @@ fn stepped_profile(name: &str, source: &str, frames: u32, options: Options, froz
 fn stepped_profile_kinds(name: &str, source: &str, frames: u32, options: Options, frozen: bool, kinds: Kinds) -> (String, serde_json::Value) {
     // (a playing client: one Heartbeat a frame; edit mode beats at 240 Hz)
     let engine = Engine::new(Options { mode: "play".into(), ..options }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     engine.state.borrow_mut().sched.frozen_clock = frozen;
@@ -2602,20 +2602,20 @@ fn a_frame_events_first_handler_that_runs_pays_no_frame_handler() {
 #[test]
 fn declined_substrings_pay_the_same_for_their_result_strings() {
     let measure = |decline: bool| {
-        let lua = Lua::new();
-        lua.enable_jit(false);
-        lua.globals().set_safeenv(true);
+        let lua = Lua::new().expect("VM");
+        lua.set_eager_jit(false);
+        unsafe { crate::luau::ffi::lua_setsafeenv(lua.state(), crate::luau::ffi::LUA_GLOBALSINDEX, 1) };
         if decline {
-            lua.load("getfenv()").exec().unwrap();
+            lua.load("=Test", "getfenv()").and_then(|f| f.call_void(&[])).unwrap();
         }
-        let function: LuaFunction = lua.load("return function(S) local Total = 0 for I = 2, 257 do local Part = string.sub(S, I, #S) Total += #Part end return Total end").eval().unwrap();
+        let function: LuaFunction = lua.load("=Test", "return function(S) local Total = 0 for I = 2, 257 do local Part = string.sub(S, I, #S) Total += #Part end return Total end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
         let source = lua.create_string("a".repeat(512)).unwrap();
         // Unique suffix lengths make every result new; no collector step can force a fast call to decline.
-        lua.gc_stop();
+        lua.gc_running(false).unwrap();
         let counters = unsafe { crate::cost::lua_workcounters(main_state(&lua)) };
         let before = unsafe { &*counters };
         let (objects, library, bytes, work, calls) = (before.objects, before.hostops[crate::cost::LIBOBJECTS_SLOT], before.hostops[crate::cost::ALLOCBYTES_SLOT], crate::cost::luau(before), before.ccalls);
-        assert_eq!(function.call::<i32>(source).unwrap(), (511 + 256) * 256 / 2);
+        assert_eq!(function.call_one(&[(source).into()]).and_then(|v| v.read::<i32>()).unwrap(), (511 + 256) * 256 / 2);
         let after = unsafe { &*counters };
         (after.objects - objects, after.hostops[crate::cost::LIBOBJECTS_SLOT] - library, after.hostops[crate::cost::ALLOCBYTES_SLOT] - bytes, crate::cost::luau(after) - work, after.ccalls - calls)
     };
@@ -2634,15 +2634,15 @@ fn declined_substrings_pay_the_same_for_their_result_strings() {
 fn substring_argument_fixes_add_the_expected_warm_instructions_and_code_words() {
     // The prototype of `Read`, which calls the builtin ten times, with the call as the source gives it
     let measure_read = |call: &str| {
-        let lua = Lua::new();
-        lua.enable_jit(false);
+        let lua = Lua::new().expect("VM");
+        lua.set_eager_jit(false);
         let state = main_state(&lua);
         assert!(unsafe { vm::start(state, true, None, None) });
         let is_byte = call.starts_with("string.byte");
         // (string.sub returns a string, whose length is summed; string.byte returns a number)
         let summed = if is_byte { call.to_string() } else { format!("#{call}") };
         let source = format!("local M = {{}}\nfunction M.Read(s, index)\n local sum = 0\n for i = 1, 10 do sum += {summed} end\n return sum\nend\nreturn M.Read(\"abcdef\", 2)\n");
-        let result = lua.load(&source).set_name("=substring-shape").set_compiler(engine_lua::modules::compiler()).eval::<f64>().unwrap();
+        let result = lua.load_bytecode("=substring-shape", &engine_lua::modules::compiler().compile(&source).unwrap(), None).unwrap().call_one(&[]).unwrap().read::<f64>().unwrap();
         let expected_sum = if is_byte { 970.0 } else { 50.0 };
         assert_eq!(result, expected_sum);
         unsafe { vm::stop(state) };

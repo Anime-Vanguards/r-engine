@@ -884,8 +884,8 @@ impl Engine {
     /// caught table thrown again; ScriptContext.Error gets the error's text as for any error. Studio's edit session the same (0.748,
     /// a spawned thread: logservice_edit.luau). Since Studio 0.751 the method logs nothing when called, so a table a script catches
     /// logs nothing at all (client and server: tools/parity/probes/logservice_methods.luau).
-    pub fn uncaught_log_error(&self, message: &str, context: Option<mlua::Table>, trace: Option<String>, script: Option<InstanceId>) {
-        self.output_with_context("error", message, None, context.map(|table| Value::Lua(Box::new(mlua::Value::Table(table)))));
+    pub fn uncaught_log_error(&self, message: &str, context: Option<crate::luau::Table>, trace: Option<String>, script: Option<InstanceId>) {
+        self.output_with_context("error", message, None, context.map(|table| Value::Lua(Box::new(crate::luau::Value::Table(table)))));
         self.output("info", "Stack Begin", None);
         for frame in trace.as_deref().map(stack_frames).unwrap_or_default() {
             self.output("info", frame, None);
@@ -928,7 +928,7 @@ impl Engine {
     /// This is the one check of [`Options::unemulated`]. In [`UnemulatedMode::Error`] it answers the error the call raises in
     /// place of a stand-in (`<where>: <Class.Member> is not emulated`, the `missing` line's own text), so a caller returns it before it
     /// yields or answers. In report mode it is always `Ok`.
-    pub fn missing(&self, lua: &mlua::Lua, class: &str, member: &str) -> ScriptResult<()> {
+    pub fn missing(&self, lua: &crate::luau::Lua, class: &str, member: &str) -> ScriptResult<()> {
         let class = self.declaring_label(class, member);
         if self.options.unemulated != UnemulatedMode::Error {
             self.record_missing(Some(lua), class, member, false, || crate::lua::script_position(lua));
@@ -958,7 +958,7 @@ impl Engine {
         }
     }
 
-    fn record_missing(&self, lua: Option<&mlua::Lua>, class: &str, member: &str, raises: bool, at: impl FnOnce() -> Option<String>) {
+    fn record_missing(&self, lua: Option<&crate::luau::Lua>, class: &str, member: &str, raises: bool, at: impl FnOnce() -> Option<String>) {
         let state = &mut *self.state.borrow_mut();
         let now = state.sched.run_now();
         let each = self.options.unemulated == UnemulatedMode::Error;

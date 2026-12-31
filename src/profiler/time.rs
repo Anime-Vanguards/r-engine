@@ -64,7 +64,7 @@ impl Time {
     }
 
     /// The booking's instruction: the innermost Luau frame's
-    fn add_pc(&mut self, state: *mut mlua::ffi::lua_State, (ticks, cycles): (u64, u64)) {
+    fn add_pc(&mut self, state: *mut crate::luau::ffi::lua_State, (ticks, cycles): (u64, u64)) {
         if ticks == 0 && cycles == 0 {
             return;
         }
@@ -84,7 +84,7 @@ impl Time {
     ///
     /// # Safety
     /// `state` is a live thread of the VM the profile runs on.
-    pub unsafe fn safepoint(&mut self, state: *mut mlua::ffi::lua_State, ticks: u64, phase: u32) {
+    pub unsafe fn safepoint(&mut self, state: *mut crate::luau::ffi::lua_State, ticks: u64, phase: u32) {
         let elapsed = self.take(ticks);
         let stack = unsafe { self.stacks.of(state) };
         self.last_stack = Some(stack);
@@ -98,7 +98,7 @@ impl Time {
     ///
     /// # Safety
     /// `state` is a live thread of the VM the profile runs on.
-    pub unsafe fn vm(&mut self, state: *mut mlua::ffi::lua_State, entered: bool, ticks: u64, phase: u32) {
+    pub unsafe fn vm(&mut self, state: *mut crate::luau::ffi::lua_State, entered: bool, ticks: u64, phase: u32) {
         let elapsed = self.take(ticks);
         let stack = if entered {
             self.outside_now()
@@ -129,7 +129,7 @@ impl Time {
     ///
     /// # Safety
     /// `state` is a live thread of the VM the profile runs on.
-    pub unsafe fn call_begin(&mut self, state: *mut mlua::ffi::lua_State, ticks: u64, phase: u32) {
+    pub unsafe fn call_begin(&mut self, state: *mut crate::luau::ffi::lua_State, ticks: u64, phase: u32) {
         let elapsed = self.take(ticks);
         let stack = unsafe { self.stacks.of(state) };
         // (the call's C frame is innermost: the Luau under it ran)
@@ -147,7 +147,7 @@ impl Time {
     ///
     /// # Safety
     /// `state` is a live thread of the VM the profile runs on.
-    pub unsafe fn call_end(&mut self, state: *mut mlua::ffi::lua_State, ticks: u64, phase: u32) {
+    pub unsafe fn call_end(&mut self, state: *mut crate::luau::ffi::lua_State, ticks: u64, phase: u32) {
         let elapsed = self.take(ticks);
         let stack = unsafe { self.stacks.of(state) };
         self.add(phase, stack, elapsed);

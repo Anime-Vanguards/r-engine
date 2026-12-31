@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::dispatch::reflection::KClass;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::materialize;
 

@@ -5,12 +5,11 @@
 //! "a")` gives 0 and true, and an error raised inside one has no frame of its own: an `xpcall` handler's traceback lists the
 //! handler, the script line that called the engine function, and the frames below it, and an error at level 1 is positioned at
 //! that script line (measured, Studio 0.747, a playing client and a server: tools/parity/probes/engine_functions.luau). r-engine does
-//! an engine function's work in Rust (an mlua callback answering the call protocol of lua/mod.rs) or in its own Luau (the prelude,
+//! an engine function's work in Rust or in its own Luau (the prelude,
 //! the service stubs), so each engine function is a C closure over that work, named as a client names it:
 //!
-//! - [`over_rust`]: over a Rust function that answers the call protocol ([`super::encode`]): its values are returned, its error
-//!   is raised from this C function (at the calling line for level 1, as `luaL_where(L, 1)` gives it), and its yield is
-//!   `lua_yield` from here, the values the thread is resumed with being the call's results (a continuation returns them).
+//! - [`named`] gives an existing callback its public debug name and entry point. Returns, errors and yields
+//!   come from the same C frame, with the supplied values returned on resume.
 //! - [`over_luau`]: over the engine's own Luau (or any function), called in protected mode, yieldably (`lua_pcallyieldable`):
 //!   its results are returned and its error is raised again from this C function as it was raised (its message already holds
 //!   the position its level gave it), so the handler of a script's `xpcall` runs after the engine Luau's frames are gone. The
@@ -28,45 +27,94 @@
 
 use std::ffi::c_int;
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 
 #[doc(hidden)]
 pub use r_engine_luacore::lua::cfunction::in_luacore;
 #[doc(hidden)]
 pub use crate::lua::cfunction::in_engine;
-pub(crate) use in_luacore::interned;
 use in_luacore::{
     is_raw, lua_setenginecfunction, luau_call, luau_library, luau_served,
     raw_continue, raw_library,
 };
 pub use in_luacore::{Kind, RawBody, RawContinue, extra};
 pub(crate) use in_engine::charge_raised;
-use in_engine::{answered, luau_continue, rust_continue, rust_library, rust_served};
+use in_engine::{answered, luau_continue, rust_continue};
 
 /// Marks the trampolines as the VM's engine functions (lua_setenginecfunction), once a process, before any script runs.
 pub fn install() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let trampolines = [rust_library as ffi::lua_CFunction, rust_served, luau_library, luau_served, raw_library, luau_method];
+        let trampolines = [Kind::Library.trampoline(), Kind::Served.trampoline(), luau_library, luau_served, raw_library, luau_method];
         assert!(
             trampolines.iter().enumerate().all(|(i, a)| trampolines[..i].iter().all(|b| !std::ptr::fn_addr_eq(*a, *b))),
             "engine function trampolines folded together"
         );
         unsafe {
-            lua_setenginecfunction(rust_library, 0);
-            lua_setenginecfunction(rust_served, 1);
-            lua_setenginecfunction(luau_library, 0);
-            lua_setenginecfunction(luau_served, 1);
-            lua_setenginecfunction(raw_library, 0);
-            lua_setenginecfunction(luau_method, 1);
+            lua_setenginecfunction(Some(Kind::Library.trampoline()), 0);
+            lua_setenginecfunction(Some(Kind::Served.trampoline()), 1);
+            lua_setenginecfunction(Some(luau_library), 0);
+            lua_setenginecfunction(Some(luau_served), 1);
+            lua_setenginecfunction(Some(raw_library), 0);
+            lua_setenginecfunction(Some(luau_method), 1);
         }
-        // (a datatype's error positioned at its caller looks through the engine function's frame, as a client's has none)
-        lune_roblox::datatypes::script_error::set_engine_frame(is_engine_frame);
     });
 }
 
+fn internal_chunk(source: &[u8]) -> bool {
+    let name = source.strip_prefix(b"=").or_else(|| source.strip_prefix(b"@")).unwrap_or(source);
+    name.starts_with(b"r-interface.") || name.starts_with(b"r-engine.")
+}
+
+/// Hide the engine implementation while keeping direct C callers (including pcall) unpositioned.
+pub fn caller_position(lua: &Lua) -> Option<String> {
+    use std::ffi::CStr;
+    // SAFETY: invoked from the active callback. Frame inspection uses one temporary function slot.
+    unsafe {
+        lua.with_state(1, |state| {
+            let mut level = 1;
+            while level < 64 {
+                let mut frame: ffi::lua_Debug = std::mem::zeroed();
+                if ffi::lua_getinfo(state, level, c"sl".as_ptr(), &mut frame) == 0 {
+                    return None;
+                }
+                let source = if frame.source.is_null() { &b""[..] } else { CStr::from_ptr(frame.source).to_bytes() };
+                if internal_chunk(source) {
+                    level += 1;
+                    continue;
+                }
+                if frame.currentline < 0 {
+                    if is_engine_frame(state, level) {
+                        level += 1;
+                        continue;
+                    }
+                    // a C function: one the host's own Luau called is part of that code
+                    let mut next: ffi::lua_Debug = std::mem::zeroed();
+                    if ffi::lua_getinfo(state, level + 1, c"s".as_ptr(), &mut next) != 0
+                        && !next.source.is_null()
+                        && internal_chunk(CStr::from_ptr(next.source).to_bytes())
+                    {
+                        level += 2;
+                        continue;
+                    }
+                    return None;
+                }
+                if frame.currentline == 0 {
+                    return None;
+                }
+                if frame.short_src.is_null() {
+                    return None;
+                }
+                let chunk = CStr::from_ptr(frame.short_src).to_string_lossy();
+                return Some(format!("{chunk}:{}: ", frame.currentline));
+            }
+            None
+        }).ok()?
+    }
+}
+
 /// Whether the function at `level` of `state`'s stack is an engine function's C closure (one of this module's): what an error
-/// position looks through, as the client's own C function it stands for (lune-roblox's caller_position).
+/// position looks through, as the client's own C function it stands for (caller_position).
 ///
 /// # Safety
 /// `state` must be the running thread.
@@ -92,7 +140,7 @@ pub unsafe fn is_engine_function(state: *mut ffi::lua_State, index: c_int) -> bo
 
 fn is_trampoline(function: Option<ffi::lua_CFunction>) -> bool {
     let Some(function) = function else { return false };
-    [rust_library as ffi::lua_CFunction, rust_served, luau_library, luau_served, raw_library, luau_method].iter().any(|&candidate| std::ptr::fn_addr_eq(candidate, function))
+    [Kind::Library.trampoline(), Kind::Served.trampoline(), luau_library, luau_served, raw_library, luau_method].iter().any(|&candidate| std::ptr::fn_addr_eq(candidate, function))
 }
 
 /// A new closure of the C function `function`: the same C function, name, upvalues and continuation (a Luau function is
@@ -101,7 +149,13 @@ fn is_trampoline(function: Option<ffi::lua_CFunction>) -> bool {
 /// tools/parity/probes/method_values.luau); a call through it is the same call.
 pub fn copy(lua: &Lua, function: &LuaFunction) -> LuaResult<LuaFunction> {
     // SAFETY: the function is pushed as the argument and replaced by its copy
-    unsafe { lua.exec_raw::<LuaFunction>(function, |state| replace_with_copy(state)) }
+    unsafe {
+        lua.with_protected_state(3, |state| {
+            lua.push_value(&LuaValue::Function(function.clone()))?;
+            replace_with_copy(state);
+            lua.stack_value(-1)?.read()
+        })?
+    }
 }
 
 /// [`copy`] over the C API: replaces the function on the top of the stack with a new closure of it (a Luau function, or a
@@ -133,7 +187,7 @@ pub unsafe fn replace_with_copy(state: *mut ffi::lua_State) {
 /// The continuation of a C function this module makes (none for any other)
 fn continuation_of(function: ffi::lua_CFunction) -> Option<ffi::lua_Continuation> {
     let is = |candidate: ffi::lua_CFunction| std::ptr::fn_addr_eq(candidate, function);
-    if is(rust_library) || is(rust_served) {
+    if is(Kind::Library.trampoline()) || is(Kind::Served.trampoline()) {
         Some(rust_continue)
     } else if is(luau_library) || is(luau_served) || is(luau_method) {
         Some(luau_continue)
@@ -144,13 +198,11 @@ fn continuation_of(function: ffi::lua_CFunction) -> Option<ffi::lua_Continuation
     }
 }
 
-/// An engine function named `name` doing its work in `body`, an mlua function answering the call protocol (lua/mod.rs `encode`).
-pub fn over_rust(lua: &Lua, name: &str, kind: Kind, body: LuaFunction) -> LuaResult<LuaFunction> {
-    let trampoline = match kind {
-        Kind::Library => rust_library as ffi::lua_CFunction,
-        Kind::Served => rust_served,
-    };
-    closure(lua, name, trampoline, rust_continue, body)
+/// Expose a callback under another name without an intermediate function call.
+pub fn named(lua: &Lua, name: &str, kind: Kind, body: LuaFunction) -> LuaResult<LuaFunction> {
+    install();
+    let name = std::ffi::CString::new(name).map_err(|_| LuaError::message("invalid callback name"))?;
+    unsafe { lua.alias_callback(&body, &name, kind, Some(rust_continue)) }
 }
 
 /// An engine function named `name` doing its work in `body` (the engine's own Luau), whose error it raises again as raised.
@@ -167,7 +219,7 @@ pub fn over_luau(lua: &Lua, name: &str, kind: Kind, body: LuaFunction) -> LuaRes
 /// subclass; anything else (nil, another value, another class's instance, as `.` lets a script pass) raises "Expected ':' not
 /// '.' calling member function <name>" without a position, before the arguments are looked at (measured in a 0.747 playing
 /// client and a server: tools/parity/probes/engine_functions.luau, SharedTableRegistry.GetSharedTable(aPart, "x")). Then `check`, where the method
-/// is a stand-in whose arguments are checked for it (lua/arguments.rs CHECKED_STAND_INS), an mlua function given them all, which
+/// is a stand-in whose arguments are checked for it (lua/arguments.rs CHECKED_STAND_INS), a Rust function given them all, which
 /// answers the call protocol. `refuse`, where a game script may not call the method, is one given nothing that runs before all of it:
 /// the refusal comes before self (lua/capabilities.rs).
 pub fn over_luau_method(
@@ -180,62 +232,35 @@ pub fn over_luau_method(
     refuse: Option<LuaFunction>,
 ) -> LuaResult<LuaFunction> {
     install();
-    let debug_name = interned(name);
     let message = format!("Expected ':' not '.' calling member function {name}");
-    // SAFETY: the refusal, the check and the body are pushed as the arguments; the class, the message and the method's name are pushed
-    // above the body, the check and the refusal (nil for none) moved above them, and the closure takes the six as its upvalues and is
-    // left as the one result
-    unsafe {
-        lua.exec_raw((refuse, check, body), move |state| {
-            ffi::lua_rawcheckstack(state, 5);
-            ffi::lua_pushnumber(state, class as f64);
-            ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
-            ffi::lua_pushnumber(state, method as f64);
-            ffi::lua_pushvalue(state, 2);
-            ffi::lua_remove(state, 2);
-            ffi::lua_pushvalue(state, 1);
-            ffi::lua_remove(state, 1);
-            ffi::lua_pushcclosurek(state, luau_method, debug_name, 6, Some(luau_continue));
-        })
-    }
+    let upvalues = [
+        LuaValue::Function(body),
+        LuaValue::Number(class as f64),
+        LuaValue::String(lua.create_string(message)?),
+        LuaValue::Number(method as f64),
+        check.map_or(LuaValue::Nil, LuaValue::Function),
+        refuse.map_or(LuaValue::Nil, LuaValue::Function),
+    ];
+    let name = std::ffi::CString::new(name).map_err(|_| LuaError::message("invalid method name"))?;
+    unsafe { lua.create_c_function(&name, luau_method, &upvalues, Some(luau_continue)) }
 }
 
 /// A global or a library's function ([`Kind::Library`]) named `name` whose body runs in its own C frame ([`RawBody`]), over `extras`.
 pub fn raw(lua: &Lua, name: &str, body: RawBody, resume: Option<RawContinue>, extras: Vec<LuaValue>) -> LuaResult<LuaFunction> {
     install();
-    let name = interned(name);
-    let count = extras.len() as c_int;
-    // SAFETY: the extras are pushed as the arguments; the two function pointers go below them as light userdata, and the closure
-    // takes all of them as its upvalues and is left as the one result
-    unsafe {
-        lua.exec_raw(LuaMultiValue::from_vec(extras), move |state| {
-            ffi::lua_rawcheckstack(state, 3);
-            ffi::lua_pushlightuserdata(state, body as *mut std::ffi::c_void);
-            ffi::lua_insert(state, -(count + 1));
-            match resume {
-                Some(resume) => ffi::lua_pushlightuserdata(state, resume as *mut std::ffi::c_void),
-                None => ffi::lua_pushnil(state),
-            }
-            ffi::lua_insert(state, -(count + 1));
-            // (only a body that can be resumed has a continuation: Luau lets what a C function with one calls yield, and a body
-            // without `resume` (print, warn: a __tostring) would go on past that yield, which stopped the VM at an assertion. Without
-            // one a yield there raises, as a client's does: `thread is not yieldable` from task.wait, `attempt to yield across
-            // metamethod/C-call boundary` from coroutine.yield; measured, 0.747, a playing client and a server:
-            // tools/parity/probes/print_tostring_yield.luau)
-            ffi::lua_pushcclosurek(state, raw_library, name, count + 2, resume.map(|_| raw_continue as ffi::lua_Continuation));
-        })
-    }
+    let name = std::ffi::CString::new(name).map_err(|_| LuaError::message("invalid function name"))?;
+    let mut upvalues = Vec::with_capacity(extras.len() + 2);
+    upvalues.push(LuaValue::LightUserData(body as *mut _));
+    upvalues.push(resume.map_or(LuaValue::Nil, |f| LuaValue::LightUserData(f as *mut _)));
+    upvalues.extend(extras);
+    // Without a continuation, print and warn cannot yield through a tostring metamethod.
+    unsafe { lua.create_c_function(&name, raw_library, &upvalues, resume.map(|_| raw_continue as ffi::lua_Continuation)) }
 }
 
 fn closure(lua: &Lua, name: &str, trampoline: ffi::lua_CFunction, continuation: ffi::lua_Continuation, body: LuaFunction) -> LuaResult<LuaFunction> {
     install();
-    let name = interned(name);
-    // SAFETY: the body is pushed as the argument and taken by the closure as its upvalue; the closure is left as the one result
-    unsafe {
-        lua.exec_raw(body, move |state| {
-            ffi::lua_pushcclosurek(state, trampoline, name, 1, Some(continuation));
-        })
-    }
+    let name = std::ffi::CString::new(name).map_err(|_| LuaError::message("invalid function name"))?;
+    unsafe { lua.create_c_function(&name, trampoline, &[LuaValue::Function(body)], Some(continuation)) }
 }
 
 #[inline(never)]

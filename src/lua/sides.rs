@@ -18,7 +18,7 @@
 //! ContextActionService, the text filters. A behaviour of the engine for a method that is gets its calls checked by it
 //! ([`super::arguments::is_checked_stand_in`]); a host layer's takes its calls as they come.
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Args, Flow, Ret, convert, none, raise, values};
 use crate::runtime::{Engine, K, NameId};
@@ -345,10 +345,10 @@ impl When {
                 indices.iter().any(|&index| !whole(engine, args, index).is_some_and(|user| crate::runtime::services::connected(engine, user)))
             }
             Self::NotPositive(index) => whole(engine, args, index).is_some_and(|number| number <= 0.0),
-            Self::Longer(index, most) => args.string(index).is_some_and(|text| text.as_bytes().len() > most),
-            Self::Empty(index) => matches!(args.get(index), LuaValue::Table(list) if list.raw_len() == 0),
-            Self::More(index, most) => matches!(args.get(index), LuaValue::Table(list) if list.raw_len() > most),
-            Self::Filled(index) => matches!(args.get(index), LuaValue::Table(table) if !table.is_empty()),
+            Self::Longer(index, most) => args.string(index).is_some_and(|text| text.bytes().expect("live string").len() > most),
+            Self::Empty(index) => matches!(args.get(index), LuaValue::Table(list) if list.raw_len().unwrap_or(0) == 0),
+            Self::More(index, most) => matches!(args.get(index), LuaValue::Table(list) if list.raw_len().unwrap_or(0) > most),
+            Self::Filled(index) => matches!(args.get(index), LuaValue::Table(table) if !table.is_empty().unwrap_or(true)),
             Self::Item(index, name) => item(lua, engine, args, index, name) == Some(true),
             Self::NotItem(index, name) => item(lua, engine, args, index, name) == Some(false),
         }

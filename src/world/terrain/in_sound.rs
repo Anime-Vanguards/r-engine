@@ -11,7 +11,7 @@ use crate::playback::reflection::EnumItemId;
 use crate::playback::value::Value;
 use glam::IVec3;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use std::sync::Arc;
 use super::super::camera;
@@ -170,7 +170,7 @@ pub fn typed<T>(engine: &Engine, args: &Args, at: usize, kind: &str, read: impl 
 #[doc(hidden)]
 pub fn region_of(value: &LuaValue) -> Option<(Vec3, Vec3)> {
     let LuaValue::UserData(ud) = value else { return None };
-    let region = ud.borrow::<lune_roblox::datatypes::types::Region3>().ok()?;
+    let region = ud.view::<lune_roblox::datatypes::types::Region3>().ok()?;
     let region = rbx_dom_weak::types::Region3::from(*region);
     Some((Vec3::new(region.min.x, region.min.y, region.min.z), Vec3::new(region.max.x, region.max.y, region.max.z)))
 }
@@ -182,7 +182,6 @@ fn voxel_region(args: &Args) -> Result<(IVec3, IVec3), Flow> {
     let Some((min, max)) = region_of(args.get(1)) else { return raise("Argument 1 missing or nil") };
     let resolution = match args.get(2) {
         LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
         _ => return raise("Argument 2 missing or nil"),
     };
     if resolution != 4.0 {
@@ -235,7 +234,7 @@ pub fn room_guard(engine: &Engine, lo: IVec3, count: IVec3) -> Result<(), Flow> 
 /// short, "Bad argument occupancy[2][2] to 'WriteVoxels' (2-element array expected)")
 fn array_of(value: &LuaValue, length: i32, name: &str, shape: &str, method: &str) -> Result<LuaTable, Flow> {
     match value {
-        LuaValue::Table(table) if table.raw_len() == length as usize => Ok(table.clone()),
+        LuaValue::Table(table) if table.raw_len().unwrap_or(0) == length as usize => Ok(table.clone()),
         _ => raise(format!("Bad argument {name} to '{method}' ({shape} expected)")),
     }
 }
@@ -244,11 +243,11 @@ fn array_of(value: &LuaValue, length: i32, name: &str, shape: &str, method: &str
 fn entries(value: &LuaValue, name: &str, method: &str, count: IVec3, mut each: impl FnMut(IVec3, LuaValue) -> Result<(), Flow>) -> Result<(), Flow> {
     let top = array_of(value, count.x, name, &format!("{}x{}x{} array", count.x, count.y, count.z), method)?;
     for x in 1..=count.x {
-        let plane = array_of(&top.raw_get(x)?, count.y, &format!("{name}[{x}]"), &format!("{}x{} array", count.y, count.z), method)?;
+        let plane = array_of(&top.raw_lookup(x)?, count.y, &format!("{name}[{x}]"), &format!("{}x{} array", count.y, count.z), method)?;
         for y in 1..=count.y {
-            let line = array_of(&plane.raw_get(y)?, count.z, &format!("{name}[{x}][{y}]"), &format!("{}-element array", count.z), method)?;
+            let line = array_of(&plane.raw_lookup(y)?, count.z, &format!("{name}[{x}][{y}]"), &format!("{}-element array", count.z), method)?;
             for z in 1..=count.z {
-                each(IVec3::new(x - 1, y - 1, z - 1), line.raw_get(z)?)?;
+                each(IVec3::new(x - 1, y - 1, z - 1), line.raw_lookup(z)?)?;
             }
         }
     }
@@ -263,7 +262,7 @@ fn index(at: IVec3, count: IVec3) -> usize {
 pub fn read_voxels(lua: &Lua, engine: &Engine, materials: &Materials, args: &Args) -> Result<LuaMultiValue, Flow> {
     let (lo, count) = voxel_region(args)?;
     let items = materials.items.iter().map(|&item| crate::playback::lua::enum_item_value(lua, engine, item)).collect::<LuaResult<Vec<_>>>()?;
-    let size = LuaValue::Vector(mlua::Vector::new(count.x as f32, count.y as f32, count.z as f32));
+    let size = LuaValue::Vector([count.x as f32, count.y as f32, count.z as f32]);
     let material_table = lua.create_table()?;
     let occupancy_table = lua.create_table()?;
     let voxels = &engine.state.borrow().terrain;
@@ -276,17 +275,17 @@ pub fn read_voxels(lua: &Lua, engine: &Engine, materials: &Materials, args: &Arg
             for z in 0..count.z {
                 let cell = voxels.get(lo + IVec3::new(x, y, z));
                 // "The SolidMaterial channel and ReadVoxels report every custom material as Grass" (custom-terrain-materials guide)
-                material_line.raw_set(z + 1, items.get(usize::from(cell.material)).unwrap_or(&items[usize::from(GRASS)]).clone())?;
-                occupancy_line.raw_set(z + 1, cell.read())?;
+                material_line.raw_put(z + 1, items.get(usize::from(cell.material)).unwrap_or(&items[usize::from(GRASS)]).clone())?;
+                occupancy_line.raw_put(z + 1, cell.read())?;
             }
-            material_plane.raw_set(y + 1, material_line)?;
-            occupancy_plane.raw_set(y + 1, occupancy_line)?;
+            material_plane.raw_put(y + 1, material_line)?;
+            occupancy_plane.raw_put(y + 1, occupancy_line)?;
         }
-        material_table.raw_set(x + 1, material_plane)?;
-        occupancy_table.raw_set(x + 1, occupancy_plane)?;
+        material_table.raw_put(x + 1, material_plane)?;
+        occupancy_table.raw_put(x + 1, occupancy_plane)?;
     }
-    material_table.raw_set("Size", size.clone())?;
-    occupancy_table.raw_set("Size", size)?;
+    material_table.raw_put("Size", size.clone())?;
+    occupancy_table.raw_put("Size", size)?;
     Ok(values([LuaValue::Table(material_table), LuaValue::Table(occupancy_table)]))
 }
 
@@ -299,7 +298,7 @@ pub fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Resu
     let mut cells = vec![Cell::EMPTY; total];
     entries(args.get(3), "materials", "WriteVoxels", count, |at, value| {
         let item = match &value {
-            LuaValue::UserData(ud) => ud.borrow::<crate::playback::lua::types::LEnumItem>().ok().map(|item| item.0),
+            LuaValue::UserData(ud) => ud.view::<crate::playback::lua::types::LEnumItem>().ok().map(|item| item.0),
             _ => None,
         };
         match item {
@@ -314,7 +313,6 @@ pub fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Resu
     entries(args.get(4), "occupancy", "WriteVoxels", count, |at, value| {
         let number = match value {
             LuaValue::Number(number) => number,
-            LuaValue::Integer(number) => number as f64,
             // (not measured: an entry that is no number)
             _ => return raise("Bad argument occupancy to 'WriteVoxels' (number expected)"),
         };
@@ -416,7 +414,7 @@ pub fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, a
     const METHOD: &str = "WriteVoxelChannels";
     let (lo, count) = aligned_region(lua, engine, args)?;
     let LuaValue::Table(channels) = args.get(3).clone() else { return raise("Argument 3 missing or nil") };
-    let given: Vec<LuaValue> = CHANNELS.iter().map(|(name, _)| channels.raw_get::<LuaValue>(*name)).collect::<LuaResult<_>>()?;
+    let given: Vec<LuaValue> = CHANNELS.iter().map(|(name, _)| channels.raw_lookup(*name)).collect::<LuaResult<_>>()?;
     let [material, slot_index, solid, liquid] = [0, 1, 2, 3].map(|at| given[at].clone());
     if !material.is_nil() && !slot_index.is_nil() {
         return raise("SolidMaterial and SolidMaterialIndex cannot be written together");
@@ -436,14 +434,13 @@ pub fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, a
     let number = |value: &LuaValue, name: &str| -> Result<f64, Flow> {
         match value {
             LuaValue::Number(number) => Ok(*number),
-            LuaValue::Integer(number) => Ok(*number as f64),
             _ => raise(format!("Bad argument {name} to '{METHOD}' (number expected)")),
         }
     };
     if !material.is_nil() {
         entries(&material, "SolidMaterial", METHOD, count, |at, value| {
             let item = match &value {
-                LuaValue::UserData(ud) => ud.borrow::<crate::playback::lua::types::LEnumItem>().ok().map(|item| item.0),
+                LuaValue::UserData(ud) => ud.view::<crate::playback::lua::types::LEnumItem>().ok().map(|item| item.0),
                 _ => None,
             };
             match item.and_then(|item| materials.index.get(&item)) {
@@ -499,7 +496,7 @@ pub fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, a
 #[doc(hidden)]
 pub fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
     let region = match args.get(1) {
-        LuaValue::UserData(ud) => ud.borrow::<lune_roblox::datatypes::types::Region3int16>().ok().map(|region| rbx_dom_weak::types::Region3int16::from(*region)),
+        LuaValue::UserData(ud) => ud.view::<lune_roblox::datatypes::types::Region3int16>().ok().map(|region| rbx_dom_weak::types::Region3int16::from(*region)),
         _ => None,
     };
     let Some(region) = region else { return raise("Argument 1 missing or nil") };
@@ -552,7 +549,7 @@ pub fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiVa
 pub fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
     let Some(region) = crate::playback::lua::instance_id(args.get(1)) else { return raise("Argument 1 missing or nil") };
     let corner = match args.get(2) {
-        LuaValue::UserData(ud) => ud.borrow::<lune_roblox::datatypes::types::Vector3int16>().ok().map(|corner| corner.0),
+        LuaValue::UserData(ud) => ud.view::<lune_roblox::datatypes::types::Vector3int16>().ok().map(|corner| corner.0),
         _ => None,
     };
     let Some(corner) = corner else { return raise("Argument 2 missing or nil") };

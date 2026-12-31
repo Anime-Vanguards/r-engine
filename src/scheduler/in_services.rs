@@ -1,7 +1,7 @@
 //! The `scheduler` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// The MicroProfiler label of a connection handler: its signal and where the handler is defined
@@ -10,7 +10,7 @@ use std::rc::Rc;
 #[doc(hidden)]
 pub fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFunction) -> &'static str {
     let name = engine.state.borrow().signals.get(signal).name.to_str_lossy().into_owned();
-    let info = callback.info();
+    let info = callback.info().unwrap_or_default();
     let source = info.short_src.or(info.source).unwrap_or_default();
     // The last two path parts are enough to find the script
     let parts: Vec<&str> = source.split(['/', '\\', '.']).filter(|part| !part.is_empty() && *part != "luau" && *part != "lua").collect();
@@ -38,7 +38,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
             let begun = engine.state.borrow_mut().signals.begin_labelled_handler(connection);
             if let Some((callback, _, label)) = begun {
                 let args = job_args(lua, engine, &job.args, sender_vm, &|| super::super::lua::vms::connection_vm(lua, engine, connection))?;
-                let thread = lua.create_thread(callback)?;
+                let thread = lua.create_thread(&callback)?;
                 crate::dispatch::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                 super::super::lua::actors::defer_parallel(engine, thread, args);
             }
@@ -67,7 +67,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 if answer.mark_crossed {
                     super::super::lua::vms::cross_next();
                 }
-                answer.values.push_front(LuaValue::Boolean(answer.ok));
+                answer.values.prepend(LuaValue::Boolean(answer.ok));
                 resume_ready(lua, engine, &answer.caller, answer.values);
             } else if deferred {
                 refused_resume(lua, engine, &answer.caller);

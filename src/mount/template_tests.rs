@@ -64,7 +64,7 @@ fn a_templates_mounts_make_what_a_plain_mount_makes_from_files_listed_once() {
     assert!(template.served() > served);
     // (the two steps a host with its own setup between them calls)
     {
-        let (lua, engine) = (Lua::new(), engine());
+        let (lua, engine) = (Lua::new().expect("VM"), engine());
         let mounting = template.begin(&lua, &engine, Instant::now()).unwrap();
         template.finish(mounting, &engine).unwrap();
         drop(lua);

@@ -8,7 +8,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Engine, Options, RunContext, lua as engine_lua, test_script};
 
@@ -16,7 +16,7 @@ use super::{Engine, Options, RunContext, lua as engine_lua, test_script};
 #[inline(never)]
 fn run(options: Options, source: &str) -> Vec<String> {
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     script(&lua, &engine, source)
 }
@@ -31,7 +31,7 @@ fn script(lua: &Lua, engine: &Rc<Engine>, source: &str) -> Vec<String> {
 #[inline(never)]
 fn run_with_base(options: Options, source: &str) -> Vec<String> {
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     script_with(&lua, &engine, source, true)
 }
@@ -41,7 +41,7 @@ fn script_with(lua: &Lua, engine: &Rc<Engine>, source: &str, base: bool) -> Vec<
     let env = test_script::environment(lua, engine);
     if base {
         let globals = engine.lua.borrow().shared.clone().expect("globals");
-        env.raw_set("Base", globals).expect("Base");
+        env.raw_put("Base", globals).expect("Base");
     }
     test_script::run_script_in(lua, engine, source, env, 1.0);
     let entries = &engine.state.borrow().output.entries;
@@ -337,7 +337,7 @@ fn loadmodule_gives_a_json_module_a_function_that_decodes_it() {
     let folder = crate::test_temp::Temp::new("loadmodule-json");
     std::fs::write(folder.join("Data.json"), r##"{"Name": "Sample", "Values": [1, 2, 3]}"##).unwrap();
     let engine = Engine::new(Options { load_module: true, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Mounted={}", folder.to_string_lossy()), false).unwrap()).unwrap();
     let lines = script(
@@ -452,7 +452,7 @@ fn native_mode_disables_work_counting_and_reuses_json_cache() {
     let folder = crate::test_temp::Temp::new("native-json");
     std::fs::write(folder.join("Data.json"), r##"{"List": [10, 20, 30]}"##).unwrap();
     let engine = Engine::new(Options { load_module: true, native: true, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Mounted={}", folder.to_string_lossy()), false).unwrap()).unwrap();
     let lines = script(
@@ -584,7 +584,7 @@ fn a_loads_cleanup_lets_go_of_what_its_code_left_waiting() {
 #[test]
 fn loads_of_modules_a_script_made_keep_one_template_a_text() {
     let engine = Engine::new(Options { load_module: true, native: true, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let lines = script(
         &lua,
@@ -622,7 +622,7 @@ fn loads_of_modules_a_script_made_keep_one_template_a_text() {
 #[test]
 fn loadmodule_without_native_loads_each_chunk_in_its_own_environment() {
     let engine = Engine::new(Options { load_module: true, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     // as `r-engine run` and `r-engine record` load modules: interpreted, in safe environments whose imports resolve at load
     engine_lua::modules::interpret_modules(&engine);
     engine_lua::start(&lua, &engine).expect("start");
@@ -673,20 +673,20 @@ fn require_pins_first_read_source_for_source_property_clones_and_actors() {
 
     // (play mode: an edit DataModel starts no script)
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     // (a play run's game script, which a test's Luau is, may not write or read Source: __setSource and __readSource do)
     engine_lua::instance::install_test_source_access(&lua, &engine);
     super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Mounted={}", folder.to_string_lossy()), false).unwrap()).unwrap();
 
     let overwrite_path = config_file.clone();
-    let overwrite_fn = lua
-        .create_function(move |_, text: Option<String>| {
-            std::fs::write(&overwrite_path, text.as_deref().unwrap_or(second_text)).map_err(LuaError::external)?;
+    let overwrite_fn = lua.create_action(c"", move |_, input| {
+        let text = crate::luau::Value::argument::<Option<String>>(input, 0)?;
+        std::fs::write(&overwrite_path, text.as_deref().unwrap_or(second_text)).map_err(|error| LuaError::message(error.to_string()))?;
             Ok(())
-        })
+    })
         .unwrap();
-    engine.lua.borrow().shared.as_ref().unwrap().raw_set("__overwriteConfig", overwrite_fn).unwrap();
+    engine.lua.borrow().shared.as_ref().unwrap().raw_put("__overwriteConfig", overwrite_fn).unwrap();
 
     let lines = script(
         &lua,
@@ -737,18 +737,19 @@ fn require_pins_first_read_source_for_source_property_clones_and_actors() {
 #[test]
 fn a_chunk_a_game_function_loads_on_the_harnesss_thread_takes_the_game_functions_environment() {
     let engine = Engine::new(server(true)).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let script = engine.world().workspace;
     let harness = engine_lua::modules::environment_with(&lua, &engine, script, engine_lua::vms::Vm::Game, true).expect("the harness's environment");
     let builtins = engine.lua.borrow().shared.clone().expect("the builtins table");
     let game = engine_lua::modules::environment_in(&lua, &engine, script, engine_lua::vms::Vm::Game).expect("a game environment");
     for (name, env) in [("a game script's environment", game), ("the builtins table", builtins)] {
-        let callback = lua.load("return loadstring('return 1', 'inert')").set_name("=GameCallback").set_environment(env.clone()).into_function().unwrap();
-        let caller = lua.load("local Callback = ... return Callback()").set_name("=Harness").set_environment(harness.clone()).into_function().unwrap();
-        let thread = lua.create_thread(caller).unwrap();
+        let callback = lua.load_in("=GameCallback", "return loadstring('return 1', 'inert')", &env).unwrap();
+        let caller = lua.load_in("=Harness", "local Callback = ... return Callback()", &harness).unwrap();
+        let thread = lua.create_thread(&caller).unwrap();
         crate::scripts::set_thread(&lua, &thread, Some(&harness), 0);
-        let chunk: LuaFunction = thread.resume(callback).expect("the chunk");
+        let crate::luau::Resume::Returned(values) = thread.resume(&[callback.into()]).expect("the chunk") else { panic!("no chunk") };
+    let chunk: LuaFunction = values[0].read().expect("chunk");
         let got = chunk.environment().expect("its environment");
         assert!(got == env, "{name}: the chunk takes the game function's environment");
         assert!(got != harness, "{name}: never the harness's");

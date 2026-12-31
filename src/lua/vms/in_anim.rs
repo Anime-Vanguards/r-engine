@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::members::value::Value;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// Converts a single BindableEvent:Fire argument for a receiver in another VM than the sender's.
 pub(crate) fn value_crossed(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> {
@@ -10,7 +10,7 @@ pub(crate) fn value_crossed(lua: &Lua, engine: &Engine, value: &Value) -> LuaRes
         match &**held {
             LuaValue::Function(_) => return Ok(LuaValue::Function(foreign(lua)?)),
             LuaValue::UserData(userdata) => {
-                if let Ok(copied) = userdata.borrow::<super::super::bindable::Copied>() {
+                if let Ok(copied) = userdata.view::<super::super::bindable::Copied>() {
                     return super::super::bindable::rebuild_in(lua, engine, &copied.0, true);
                 }
             }

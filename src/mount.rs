@@ -14,7 +14,7 @@
 
 use std::{path::PathBuf, rc::Rc, time::Instant};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     Engine,
@@ -27,7 +27,7 @@ pub mod in_project {
     pub use r_engine_project::mount::in_project::*;
 
     #[doc(hidden)]
-    pub fn lua_error(error: mlua::Error) -> String {
+    pub fn lua_error(error: crate::luau::Error) -> String {
         error.to_string()
     }
 }
@@ -67,7 +67,7 @@ pub(crate) fn begin_project_with_prescan(
     engine_lua::start(lua, engine).map_err(lua_error)?;
     mounting.rigs = Some(crate::startup::world::humanoid::in_engine::RigsMounting::new(engine));
     // Scheduler.MainThread (Engine.Start runs on the main thread)
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().map_err(lua_error)?);
     // In a bare Edit place a Parent handler runs inside the assignment (Studio 0.751). A setting loaded
     // from the place takes precedence before scripts run (scheduler::read_signal_mode).
     if engine.options.edit_mode() {

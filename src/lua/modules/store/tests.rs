@@ -535,24 +535,24 @@ fn bjson_roundtrips_arrays_sparse_nulls_objects_and_primitives() {
     let floats = |value: &serde_json::Value| value.to_string().replace(".0", "");
     assert_eq!(floats(&bjson_to_json(&encoded)), floats(&parsed));
 
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let val = bjson_to_lua(&lua, &encoded).unwrap();
     let tbl = match val {
         LuaValue::Table(t) => t,
         other => panic!("expected table, got {other:?}"),
     };
-    assert_eq!(tbl.get::<f64>("a").unwrap(), 1.5);
-    assert!(tbl.get::<bool>("b").unwrap());
-    assert!(!tbl.get::<bool>("c").unwrap());
-    assert!(matches!(tbl.get::<LuaValue>("d").unwrap(), LuaValue::Nil));
-    assert_eq!(tbl.get::<String>("e").unwrap(), "hello");
-    let arr: LuaTable = tbl.get("f").unwrap();
-    assert_eq!(arr.get::<f64>(1).unwrap(), 10.0);
-    assert!(matches!(arr.get::<LuaValue>(2).unwrap(), LuaValue::Nil));
-    assert_eq!(arr.get::<f64>(3).unwrap(), 30.0);
-    let g: LuaTable = tbl.get("g").unwrap();
-    let nested: LuaTable = g.get("nested").unwrap();
-    assert_eq!(nested.get::<f64>(2).unwrap(), 2.0);
+    assert_eq!(tbl.read::<f64>("a").unwrap(), 1.5);
+    assert!(tbl.read::<bool>("b").unwrap());
+    assert!(!tbl.read::<bool>("c").unwrap());
+    assert!(matches!(tbl.lookup("d").unwrap(), LuaValue::Nil));
+    assert_eq!(tbl.read::<String>("e").unwrap(), "hello");
+    let arr: LuaTable = tbl.read("f").unwrap();
+    assert_eq!(arr.read::<f64>(1).unwrap(), 10.0);
+    assert!(matches!(arr.lookup(2).unwrap(), LuaValue::Nil));
+    assert_eq!(arr.read::<f64>(3).unwrap(), 30.0);
+    let g: LuaTable = tbl.read("g").unwrap();
+    let nested: LuaTable = g.read("nested").unwrap();
+    assert_eq!(nested.read::<f64>(2).unwrap(), 2.0);
 }
 
 /// A flush between jobs publishes what is pending when the folder's lock is free, entries another store published

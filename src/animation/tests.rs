@@ -12,7 +12,7 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
 use glam::{Quat, Vec3A};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::clip::{self, Key, sample};
 use super::{AnimationExtension, Loading, blend, enable};
@@ -116,7 +116,7 @@ fn turns_that_point_apart_mix_the_short_way_round() {
 #[inline(never)]
 pub(super) fn start(mode: &str) -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options { mode: mode.into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -1905,7 +1905,7 @@ fn preloaded_content_files_end_as_on_a_client_and_an_image_never_ends_on_a_serve
     "#;
     let lines = |run_context: crate::RunContext| {
         let engine = Engine::new(Options { mode: "play".into(), run_context, local_player: false, ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let lines = crate::player_scripts::tests::with_install(Some(install.clone()), || run(&lua, &engine, script, 3.0));
         let logged: Vec<_> = lines.iter().filter(|line| line.starts_with("warn: ") || line.starts_with("error: ")).cloned().collect();
@@ -2913,7 +2913,7 @@ fn track_and_curve_writes_cost_what_a_client_and_a_server_spend_once() {
     for server in [false, true] {
         let run_context = if server { crate::RunContext::Server } else { crate::RunContext::Client };
         let engine = Engine::new(Options { mode: "play".into(), run_context, ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let lines = run(&lua, &engine, source, 1.0);
         let price = |row: &str| -> f64 {

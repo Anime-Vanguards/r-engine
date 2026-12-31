@@ -110,7 +110,7 @@ use std::{
     rc::{Rc, Weak},
 };
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, MethodFn, bool_param, method, values};
 use crate::{Engine, InstanceId, NameId, State, lua::{Args, Flow, convert, none, raise}, value::Value, world::camera::cast_name};
@@ -164,9 +164,8 @@ fn id_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<Optio
     let number = match value {
         LuaValue::Nil => return raise(format!("Argument {index} missing or nil")),
         LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
         LuaValue::Boolean(flag) => *flag as u8 as f64,
-        LuaValue::String(_) => match lua.coerce_number(value.clone()).ok().flatten() {
+        LuaValue::String(_) => match lua.coerce_number(value).ok().flatten() {
             Some(number) => number,
             None => return raise("Unable to cast string to int"),
         },

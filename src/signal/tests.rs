@@ -67,8 +67,8 @@ fn next(seed: &mut u64) -> u64 {
 /// handler runs.
 #[test]
 fn a_retired_connection_disconnects_outside_a_long_handler_list() {
-    let lua = mlua::Lua::new();
-    let callback = lua.create_function(|_, ()| Ok(())).unwrap();
+    let lua = crate::luau::Lua::new().expect("VM");
+    let callback = lua.create_action(c"", |_, _| Ok(())).unwrap();
     let mut signals = Signals::default();
     let signal = signals.create(Str::from("Probe"));
     let retired = signals.connect(signal, callback.clone(), false);
@@ -91,8 +91,8 @@ fn a_retired_connection_disconnects_outside_a_long_handler_list() {
 /// fire), freezes and connection slots reused.
 #[test]
 fn a_long_handler_list_fires_as_one_whose_disconnects_are_taken_out() {
-    let lua = mlua::Lua::new();
-    let callback = lua.create_function(|_, ()| Ok(())).unwrap();
+    let lua = crate::luau::Lua::new().expect("VM");
+    let callback = lua.create_action(c"", |_, _| Ok(())).unwrap();
     for round in 0..40u64 {
         let mut seed = 0x9e37_79b9_7f4a_7c15 ^ (round + 1).wrapping_mul(0x1234_5678_9abc_def1);
         let mut signals = Signals::default();
@@ -180,8 +180,8 @@ impl Plain {
 #[test]
 fn disconnecting_every_connection_of_a_signal_costs_their_number() {
     const CONNECTIONS: usize = 100_000;
-    let lua = mlua::Lua::new();
-    let callback = lua.create_function(|_, ()| Ok(())).unwrap();
+    let lua = crate::luau::Lua::new().expect("VM");
+    let callback = lua.create_action(c"", |_, _| Ok(())).unwrap();
     for (order, name) in [(0, "oldest first"), (1, "newest first"), (2, "every other, then the rest")] {
         let mut signals = Signals::default();
         let signal = signals.create(Str::from("Probe"));
@@ -207,13 +207,13 @@ fn disconnecting_every_connection_of_a_signal_costs_their_number() {
 
 #[test]
 fn a_forgotten_thread_leaves_a_frozen_signal_with_its_count() {
-    let lua = mlua::Lua::new();
-    let body = lua.load("return 1").into_function().unwrap();
-    let threads: Vec<mlua::Thread> = (0..5).map(|_| lua.create_thread(body.clone()).unwrap()).collect();
-    let at = |index: usize| threads[index].to_pointer() as usize;
+    let lua = crate::luau::Lua::new().expect("VM");
+    let body = lua.load("=Test", "return 1").unwrap();
+    let threads: Vec<crate::luau::Thread> = (0..5).map(|_| lua.create_thread(&body).unwrap()).collect();
+    let at = |index: usize| threads[index].identity() as usize;
     let taken = |signals: &mut Signals, signal| -> Vec<usize> {
         let handlers = signals.take_handlers(signal);
-        handlers.iter().map(|handler| if let Handler::Thread(thread) = handler { thread.to_pointer() as usize } else { 0 }).collect()
+        handlers.iter().map(|handler| if let Handler::Thread(thread) = handler { thread.identity() as usize } else { 0 }).collect()
     };
     let mut signals = Signals::default();
     let (frozen, other) = (signals.create("Frozen".into()), signals.create("Other".into()));

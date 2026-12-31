@@ -1,6 +1,6 @@
 use core::fmt;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_reflection::EnumDescriptor;
 
 use super::{super::*, EnumItem};
@@ -22,34 +22,41 @@ impl Enum {
     }
 }
 
-impl LuaUserData for Enum {
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
+impl Members for Enum {
+    const MEMBERS: &'static [Member] = &[
         // Methods
-        methods.add_method("GetEnumItems", |_, this, ()| {
-            Ok(this
+        Member::method(&["GetEnumItems"], |lua, args| {
+            let this = &args.receiver::<Enum>()?;
+
+            (this
                 .desc
                 .items
                 .iter()
-                .map(|(name, value)| EnumItem {
-                    parent: this.clone(),
-                    name: name.to_string(),
-                    value: *value,
-                })
+                .map(|(name, value)| EnumItem { parent: this.clone(), name: name.to_string(), value: *value })
                 .collect::<Vec<_>>())
-        });
-        methods.add_meta_method(LuaMetaMethod::Index, |_, this, name: String| {
-            match EnumItem::from_enum_and_name(this, &name) {
-                Some(item) => Ok(item),
-                None => Err(LuaError::RuntimeError(format!(
-                    "The enum item '{}' does not exist for enum '{}'",
-                    name, this.desc.name
-                ))),
-            }
-        });
+            .results(lua)
+        }),
+        Member::meta(&["__index"], |lua, args| {
+            let this = &args.receiver::<Enum>()?;
+            let name: String = args.read(lua, 2)?;
+            finish(lua, {
+                match EnumItem::from_enum_and_name(this, &name) {
+                    Some(item) => Ok(item),
+                    None => Err(LuaError::Message(format!(
+                        "The enum item '{}' does not exist for enum '{}'",
+                        name, this.desc.name
+                    ))),
+                }
+            })
+        }),
         // Metamethods
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Enum>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Enum>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Enum {

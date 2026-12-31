@@ -1,10 +1,10 @@
 use core::fmt;
 
+use crate::bindings::*;
 use glam::IVec3;
-use mlua::prelude::*;
 use rbx_dom_weak::types::Region3int16 as DomRegion3int16;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -26,33 +26,38 @@ pub struct Region3int16 {
 impl LuaExportsTable for Region3int16 {
     const EXPORT_NAME: &'static str = "Region3int16";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
         // (two Vector3int16s checked as a client's Luau checks them, naming the constructor; one not passed is zero:
         // Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        let region3int16_new = |_: &Lua, args: LuaMultiValue| {
-            let min = optional_ctor_arg::<Vector3int16>(&args, 1, "new", "Vector3int16")?.map_or(Default::default(), |v| v.0);
-            let max = optional_ctor_arg::<Vector3int16>(&args, 2, "new", "Vector3int16")?.map_or(Default::default(), |v| v.0);
-            Ok(Region3int16 { min, max })
+        let region3int16_new: Call = |lua, args| {
+            let min =
+                optional_ctor_arg::<Vector3int16>(&args, 1, "new", "Vector3int16")?.map_or(Default::default(), |v| v.0);
+            let max =
+                optional_ctor_arg::<Vector3int16>(&args, 2, "new", "Vector3int16")?.map_or(Default::default(), |v| v.0);
+            (Region3int16 { min, max }).results(lua)
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", region3int16_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", region3int16_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for Region3int16 {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Region3int16"));
-        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("Region3int16"));
-        fields.add_field_method_get("Min", |_, this| Ok(Vector3int16(this.min)));
-        fields.add_field_method_get("Max", |_, this| Ok(Vector3int16(this.max)));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+impl Members for Region3int16 {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Min"], |lua, args| {
+            let this = &args.receiver::<Region3int16>()?;
+            (Vector3int16(this.min)).results(lua)
+        }),
+        Member::get(&["Max"], |lua, args| {
+            let this = &args.receiver::<Region3int16>()?;
+            (Vector3int16(this.max)).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Region3int16>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Region3int16>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Region3int16 {
@@ -64,18 +69,12 @@ impl fmt::Display for Region3int16 {
 
 impl From<DomRegion3int16> for Region3int16 {
     fn from(v: DomRegion3int16) -> Self {
-        Region3int16 {
-            min: Vector3int16::from(v.min).0,
-            max: Vector3int16::from(v.max).0,
-        }
+        Region3int16 { min: Vector3int16::from(v.min).0, max: Vector3int16::from(v.max).0 }
     }
 }
 
 impl From<Region3int16> for DomRegion3int16 {
     fn from(v: Region3int16) -> Self {
-        DomRegion3int16 {
-            min: Vector3int16(v.min).into(),
-            max: Vector3int16(v.max).into(),
-        }
+        DomRegion3int16 { min: Vector3int16(v.min).into(), max: Vector3int16(v.max).into() }
     }
 }

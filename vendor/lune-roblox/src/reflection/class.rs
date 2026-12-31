@@ -1,21 +1,19 @@
 use core::fmt;
 use std::collections::HashMap;
 
-#[cfg(feature = "mlua")]
-use mlua::prelude::*;
+#[cfg(feature = "luau")]
+use crate::bindings::*;
 
 use rbx_dom_weak::types::Variant as DomVariant;
 use rbx_reflection::ClassDescriptor;
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 use rbx_reflection::DataType;
 
 use super::{property::DatabaseProperty, utils::*};
 
-#[cfg(feature = "mlua")]
-use crate::datatypes::{
-    conversion::DomValueToLua, types::EnumItem, userdata_impl_eq, userdata_impl_to_string,
-};
+#[cfg(feature = "luau")]
+use crate::datatypes::{conversion::DomValueToLua, types::EnumItem, userdata_impl_eq, userdata_impl_to_string};
 
 type DbClass = &'static ClassDescriptor<'static>;
 
@@ -55,11 +53,7 @@ impl DatabaseClass {
     */
     #[must_use]
     pub fn get_properties(&self) -> HashMap<String, DatabaseProperty> {
-        self.0
-            .properties
-            .iter()
-            .map(|(name, prop)| (name.to_string(), DatabaseProperty::new(self.0, prop)))
-            .collect()
+        self.0.properties.iter().map(|(name, prop)| (name.to_string(), DatabaseProperty::new(self.0, prop))).collect()
     }
 
     /**
@@ -67,11 +61,7 @@ impl DatabaseClass {
     */
     #[must_use]
     pub fn get_defaults(&self) -> HashMap<String, DomVariant> {
-        self.0
-            .default_properties
-            .iter()
-            .map(|(name, prop)| (name.to_string(), prop.clone()))
-            .collect()
+        self.0.default_properties.iter().map(|(name, prop)| (name.to_string(), prop.clone())).collect()
     }
 
     /**
@@ -81,44 +71,53 @@ impl DatabaseClass {
         to players at runtime, and top-level class categories.
     */
     pub fn get_tags_str(&self) -> Vec<&'static str> {
-        self.0
-            .tags
-            .iter()
-            .copied()
-            .map(class_tag_to_str)
-            .collect::<Vec<_>>()
+        self.0.tags.iter().copied().map(class_tag_to_str).collect::<Vec<_>>()
     }
 }
 
-#[cfg(feature = "mlua")]
-impl LuaUserData for DatabaseClass {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("Name", |_, this| Ok(this.get_name()));
-        fields.add_field_method_get("Superclass", |_, this| Ok(this.get_superclass()));
-        fields.add_field_method_get("Properties", |_, this| Ok(this.get_properties()));
-        fields.add_field_method_get("DefaultProperties", |lua, this| {
+#[cfg(feature = "luau")]
+impl Members for DatabaseClass {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Name"], |lua, args| {
+            let this = &args.receiver::<DatabaseClass>()?;
+            (this.get_name()).results(lua)
+        }),
+        Member::get(&["Superclass"], |lua, args| {
+            let this = &args.receiver::<DatabaseClass>()?;
+            (this.get_superclass()).results(lua)
+        }),
+        Member::get(&["Properties"], |lua, args| {
+            let this = &args.receiver::<DatabaseClass>()?;
+            (this.get_properties()).results(lua)
+        }),
+        Member::get(&["DefaultProperties"], |lua, args| {
+            let this = &args.receiver::<DatabaseClass>()?;
+
             let defaults = this.get_defaults();
             let mut map = HashMap::with_capacity(defaults.len());
             for (name, prop) in defaults {
                 let value = if let DomVariant::Enum(enum_value) = prop {
-                    make_enum_value(this.0, &name, enum_value.to_u32())
-                        .and_then(|e| e.into_lua(lua))
+                    make_enum_value(this.0, &name, enum_value.to_u32()).and_then(|e| e.into_value(lua))
                 } else {
-                    LuaValue::dom_value_to_lua(lua, &prop).into_lua_err()
+                    LuaValue::dom_value_to_lua(lua, &prop).map_err(LuaError::from)
                 };
                 if let Ok(value) = value {
                     map.insert(name, value);
                 }
             }
-            Ok(map)
-        });
-        fields.add_field_method_get("Tags", |_, this| Ok(this.get_tags_str()));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+            (map).results(lua)
+        }),
+        Member::get(&["Tags"], |lua, args| {
+            let this = &args.receiver::<DatabaseClass>()?;
+            (this.get_tags_str()).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<DatabaseClass>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<DatabaseClass>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl PartialEq for DatabaseClass {
@@ -133,31 +132,25 @@ impl fmt::Display for DatabaseClass {
     }
 }
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 fn find_enum_name(inner: DbClass, name: impl AsRef<str>) -> Option<String> {
     inner.properties.iter().find_map(|(prop_name, prop_info)| {
         if *prop_name == name.as_ref() {
-            if let DataType::Enum(enum_name) = &prop_info.data_type {
-                Some(enum_name.to_string())
-            } else {
-                None
-            }
+            if let DataType::Enum(enum_name) = &prop_info.data_type { Some(enum_name.to_string()) } else { None }
         } else {
             None
         }
     })
 }
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 fn make_enum_value(inner: DbClass, name: impl AsRef<str>, value: u32) -> LuaResult<EnumItem> {
     let name = name.as_ref();
     let enum_name = find_enum_name(inner, name).ok_or_else(|| {
-        LuaError::RuntimeError(format!(
-            "Failed to get default property '{name}' - No enum descriptor was found",
-        ))
+        LuaError::Message(format!("Failed to get default property '{name}' - No enum descriptor was found",))
     })?;
     EnumItem::from_enum_name_and_value(&enum_name, value).ok_or_else(|| {
-        LuaError::RuntimeError(format!(
+        LuaError::Message(format!(
             "Failed to get default property '{name}' - Enum.{enum_name} does not contain numeric value {value}",
         ))
     })

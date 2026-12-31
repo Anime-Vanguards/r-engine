@@ -53,7 +53,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::dispatch::{
     Engine, Hooks, InstanceId, K, NameId, Reflection, State, dom::flags, instance as core, scheduler::Muted,
@@ -348,7 +348,7 @@ pub fn due_loads(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let muted = Muted::raise(&engine.state.borrow().sched.muted);
     for (player, joined) in due {
         let value = crate::dispatch::lua::instance_value(lua, engine, player)?;
-        if let Err(error) = load.call::<()>((value, joined)) {
+        if let Err(error) = load.call_void(&[value, joined.into()]) {
             engine.output("error", error.to_string(), None);
         }
     }

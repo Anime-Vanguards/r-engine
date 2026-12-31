@@ -18,7 +18,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, MethodFn, find_service};
 use crate::input::{

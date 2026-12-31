@@ -31,7 +31,7 @@ use std::{
     path::PathBuf,
 };
 
-use mlua::ffi;
+use crate::luau::ffi;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::{Value as Json, json};
 
@@ -516,9 +516,7 @@ struct Activation {
     generation: u64,
 }
 
-unsafe extern "C-unwind" {
-    fn lua_stackdepth(state: *mut ffi::lua_State) -> std::ffi::c_int;
-}
+use crate::luau::ffi::lua_stackdepth;
 
 /// A crossing: `class` and `member` are the reflection's ids (or [`NO_MEMBER`]); `names` gives their text the first time
 /// they are seen. `cost` is the charge the crossing took. `changed` is false for a write that stored what the property

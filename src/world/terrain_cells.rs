@@ -11,7 +11,7 @@
 //! - MaxExtents "spans from `(-32000, -32000, -32000)` to `(32000, 32000, 32000)` in cell coordinates".
 
 use glam::{IVec3, Vec3};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::terrain::CELL;
 
@@ -62,5 +62,5 @@ pub fn preferred(point: Vec3, empty: bool, is_empty: impl Fn(IVec3) -> bool) -> 
 
 #[doc(hidden)]
 pub fn vector(value: Vec3) -> LuaValue {
-    LuaValue::Vector(mlua::Vector::new(value.x, value.y, value.z))
+    LuaValue::Vector([value.x, value.y, value.z])
 }

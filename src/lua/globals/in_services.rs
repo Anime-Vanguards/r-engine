@@ -1,7 +1,7 @@
 //! The `lua::globals` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A thread's memory category (debug.setmemorycategory), kept by thread in a table with weak keys: none for a thread that never
@@ -18,10 +18,10 @@ pub fn memory_category_from(lua: &Lua, thread: &LuaThread, source: Option<&LuaTh
     }
     let Some(categories) = lua.app_data_ref::<MemoryCategories>() else { return };
     let name = match source {
-        Some(source) => categories.0.raw_get::<LuaValue>(source).unwrap_or(LuaValue::Nil),
+        Some(source) => categories.0.raw_lookup(source).unwrap_or(LuaValue::Nil),
         None => LuaValue::Nil,
     };
-    let _ = categories.0.raw_set(thread.clone(), name);
+    let _ = categories.0.raw_put(thread.clone(), name);
 }
 
 /// The thread a handler of `connection` runs `callback` on, as a client's: the thread its last run returned on, when it did
@@ -44,7 +44,7 @@ pub fn handler_thread(
     {
         return Ok(thread);
     }
-    let thread = lua.create_thread(callback)?;
+    let thread = lua.create_thread(&callback)?;
     if connector.is_some() {
         memory_category_from(lua, &thread, connector.as_ref());
     }
@@ -58,35 +58,18 @@ pub fn handler_thread(
 /// (not when it yielded or raised: measured, tools/parity/probes/engine_threads.luau)
 #[doc(hidden)]
 pub fn handler_ran(engine: &Engine, connection: crate::dispatch::signal::ConnectionId, thread: &LuaThread) {
-    if thread.status() == LuaThreadStatus::Finished {
+    if matches!(thread.status(), Ok(crate::luau::ffi::LUA_COFIN)) {
         engine.state.borrow_mut().signals.keep_thread(connection, thread);
     }
 }
-
-/// Per-VM shared ownership handle to `raw::install`'s registry-rooted bridge table so [`reuse_thread`]
-/// pushes a function directly onto a finished thread's empty stack without `lua.exec_raw` (zero pcall /
-/// C-closure allocation). Holding `Rc<raw::BridgeSlot>` keeps the underlying `LuaRegistryKey` alive even
-/// if `raw::Api` is dropped or reinstalled while the VM lives.
-#[doc(hidden)]
-pub struct ReuseBridge(#[doc(hidden)] pub Rc<super::super::raw::BridgeSlot>);
 
 /// Puts `function` at the bottom of `thread`, a thread that returned (dead, its stack empty), so a resumption calls it as a new
 /// thread's: false when the thread is not in that state
 #[doc(hidden)]
 pub fn reuse_thread(lua: &Lua, thread: &LuaThread, function: &LuaFunction) -> bool {
-    if thread.status() != LuaThreadStatus::Finished {
-        return false;
-    }
-    if in_engine::Labels::apply(lua, thread, None).is_err() {
-        return false;
-    }
-    let thread_state = thread.state();
-    // (every engine VM has its bridge from the start: raw::install)
-    let Some(bridge) = lua.app_data_ref::<ReuseBridge>() else { return false };
-    // SAFETY: `thread_state` is a live Finished thread of `lua`'s VM; `ReuseBridge` owns an
-    // `Rc<BridgeSlot>` keeping the registry ref rooted for as long as it is used. `lua_gettop == 0`
-    // ensures the stack is empty and `BridgeSlot::push` checks 3 free slots in-code.
-    unsafe { mlua::ffi::lua_gettop(thread_state) == 0 && bridge.0.push(thread_state, function) && thread.status() == LuaThreadStatus::Resumable }
+    matches!(thread.status(), Ok(crate::luau::ffi::LUA_COFIN))
+        && in_engine::Labels::apply(lua, thread, None).is_ok()
+        && thread.reuse(lua, function).unwrap_or(false)
 }
 
 /// Asked when a lookup finds no child of that name. In edit mode the running client's PlayerGui a script waits for or indexes
@@ -190,7 +173,7 @@ fn mount_client(engine: &Rc<Engine>, yieldable: bool) {
         state.project.client_gui_mount.clone()
     };
     if let Some(mount) = mount
-        && let Err(error) = mount.call::<()>(())
+        && let Err(error) = mount.call(&[])
     {
         engine.warn(format!("r-interface.json clientGui: {}", scheduler::error_message(&error)));
     }
@@ -263,8 +246,8 @@ pub fn call_then(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: Lu
 /// A harness supplies its own outcome table so CallBody can report a failure before the next resumption.
 #[doc(hidden)]
 pub fn call_with_outcome(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: LuaMultiValue, outcome: LuaTable, flush: impl FnOnce() -> bool) -> LuaResult<Call> {
-    let body: LuaFunction = engine.prelude().exports.get("CallBody")?;
-    let thread = lua.create_thread(body)?;
+    let body: LuaFunction = engine.prelude().exports.read("CallBody")?;
+    let thread = lua.create_thread(&body)?;
     crate::dispatch::scheduler::read_signal_mode(engine);
     // (the run starts: scripts that come to run from now on start, scripts.rs)
     crate::dispatch::scripts::open(&mut engine.state.borrow_mut());

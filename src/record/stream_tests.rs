@@ -11,7 +11,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::RangesInMotion as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use serde_json::{Map, Value as Json};
 
 use super::{DeltaAction, DeltaTarget, DeltaValue, LiveDeltaFrame, Recorder, StreamOptions, Streamed};
@@ -81,7 +81,7 @@ fn start_harness(lua: &Lua, engine: &std::rc::Rc<Engine>, source: &str) {
         crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
     };
     let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Harness", source, &env).expect("compile");
     let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
@@ -92,7 +92,7 @@ fn start_harness(lua: &Lua, engine: &std::rc::Rc<Engine>, source: &str) {
 /// scene.rbxm, playback.json and camera.json.
 fn run_script<T>(name: &str, script_src: &str, frames: u32, options: StreamOptions, take: impl Fn(&Recorder) -> T) -> (Vec<T>, Vec<u8>, Vec<u8>, Vec<u8>) {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     recorder.stream_with(options);
@@ -221,7 +221,7 @@ fn the_takes_applied_in_order_are_the_written_recording() {
 #[test]
 fn a_recorder_that_does_not_stream_hands_over_nothing() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     recorder.sample(&engine, 0);
@@ -318,7 +318,7 @@ fn the_takes_hash_holds_the_order_of_an_emitters_clears_and_emits() {
         return;
     }
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let hash = |actions: &[DeltaAction]| {
         let recorder = Recorder::install(&engine, 60.0);
@@ -803,7 +803,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
 end)
 "#;
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     // Even if caller asks for skip_screen_gui: true, R_ENGINE_TYPED_DELTA=0 forces legacy ScreenGui recording.
@@ -841,7 +841,7 @@ end)
 fn needs_walk_detects_player_gui_removal_second_player_gui_fallback_and_service_detach() {
     fn run_case(walk_always: bool, mode: &str) -> (Vec<u8>, Vec<u8>) {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let recorder = Recorder::install(&engine, 60.0);
         if walk_always {
@@ -960,7 +960,7 @@ fn needs_walk_detects_player_gui_removal_second_player_gui_fallback_and_service_
 fn resampling_same_frame_keeps_takes_and_written_recording_identical() {
     for use_typed in [false, true] {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let recorder = Recorder::install(&engine, 60.0);
         recorder.stream();
@@ -1130,7 +1130,7 @@ fn a_reference_written_before_its_target_came_is_handed_over_with_it() {
 fn a_reference_written_before_its_target_came_is_looked_up_once() {
     const BEAMS: usize = 2000;
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     recorder.stream();
@@ -1158,7 +1158,7 @@ fn a_reference_written_before_its_target_came_is_looked_up_once() {
         end)"#
     );
     let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Harness", &source, &env).expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
@@ -1259,7 +1259,7 @@ b_ok.Parent = frame
 #[test]
 fn player_gui_no_world_prunes_destroyed_screen_guis_and_advances_cache_epoch() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     recorder.stream_with(StreamOptions { skip_screen_gui: true });
@@ -1336,7 +1336,7 @@ fn player_gui_no_world_prunes_destroyed_screen_guis_and_advances_cache_epoch() {
 #[test]
 fn dirty_skip_records_writes_on_dom_replaced_lighting() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     recorder.stream();
@@ -1451,7 +1451,7 @@ deepBoard.Parent = deepCfg
 fn huge_camera_fov_is_carried_as_an_infinity_in_typed_take() {
     for bad_fov in [1e305_f64, -1e305_f64, f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let recorder = Recorder::install(&engine, 60.0);
         recorder.stream();
@@ -1537,7 +1537,7 @@ fn without_referents(text: &str) -> String {
 /// ([`Recorder::keep_no_history`]), and the entries each holds after each frame.
 fn busy_takes(frames: u32) -> [(Vec<String>, Vec<usize>); 2] {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorders = [Recorder::install(&engine, 60.0), Recorder::install(&engine, 60.0)];
     for recorder in &recorders {
@@ -1639,7 +1639,7 @@ fn what_comes_back_within_a_frame_is_cleared_in_its_take() {
         end)
     "#;
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let [typed, serialized] = [Recorder::install(&engine, 60.0), Recorder::install(&engine, 60.0)];
     typed.stream();
@@ -1650,7 +1650,7 @@ fn what_comes_back_within_a_frame_is_cleared_in_its_take() {
         crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
     };
     let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(BACK).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Harness", BACK, &env).expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
@@ -1805,7 +1805,7 @@ end)
 "#;
     let run = |whole: bool| {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let recorder = Recorder::install(&engine, 60.0);
         recorder.stream_with(StreamOptions { skip_screen_gui: true });
@@ -1889,7 +1889,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
 end)
 "#;
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let [typed, serialized] = [(); 2].map(|()| Recorder::install(&engine, 60.0));
     typed.stream_with(StreamOptions::default());
@@ -1900,7 +1900,7 @@ end)
         crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
     };
     let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-    let function = lua.load(SCRIPT).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Harness", SCRIPT, &env).expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
@@ -2347,7 +2347,7 @@ fn forward_only_terrain_moves_the_last_snapshot_into_the_first_typed_take() {
 
     for clear in [false, true] {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).unwrap();
         let recorder = Recorder::install(&engine, 60.0);
         recorder.stream();
@@ -2396,7 +2396,7 @@ fn forward_only_terrain_keeps_equal_time_edits() {
     use glam::IVec3;
 
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     let recorder = Recorder::install(&engine, 60.0);
     recorder.stream();

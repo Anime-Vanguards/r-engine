@@ -1507,8 +1507,6 @@ reentry:
                         luaE_workccall(L, ccl);
                         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, cl->l.p);
                     }
-                    else
-                        luaC_coldgetter(L, ccl, cl->l.p);
                     int n = func(L);
 
                     // yield
@@ -1653,8 +1651,6 @@ reentry:
                         luaE_workccall(L, ccl);
                         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, cl->l.p);
                     }
-                    else
-                        luaC_coldgetter(L, ccl, cl->l.p);
                     int n = func(L);
 
                     // yield
@@ -4633,8 +4629,6 @@ int luau_precall(lua_State* L, StkId func, int nresults)
             luaE_workccall(L, ccl);
             luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, isLua(L->ci - 1) ? clvalue((L->ci - 1)->func)->l.p : NULL);
         }
-        else if (isLua(L->ci - 1))
-            luaC_coldgetter(L, ccl, clvalue((L->ci - 1)->func)->l.p);
         int n = func(L);
 
         // yield

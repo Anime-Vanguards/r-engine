@@ -40,7 +40,7 @@ pub mod lua {
     pub use r_engine_engine::runtime::lua::normalize;
     pub mod raw {
         pub use r_engine_engine::lua::raw::*;
-        pub(crate) use r_engine_luacore::lua::raw::in_luacore::BridgeSlot;
+
         pub use r_engine_engine::dispatch::lua::raw::in_services::instance_new_function;
     }
     pub mod refs {
@@ -62,7 +62,7 @@ pub mod lua {
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_val;
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_void;
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_void_val;
-    pub use r_engine_engine::dispatch::lua::cfunction::over_rust as named;
+    pub use r_engine_engine::dispatch::lua::cfunction::named;
     pub use r_engine_engine::dispatch::lua::in_services::library_function;
 }
 pub mod profiler {

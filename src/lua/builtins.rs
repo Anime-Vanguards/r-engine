@@ -6,7 +6,7 @@
 
 use std::ffi::c_int;
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 
 use super::cfunction::extra;
 
@@ -18,18 +18,17 @@ pub unsafe fn output_body(state: *mut ffi::lua_State) -> c_int {
         ffi::luaL_checkstack(state, 2 * count + 4, c"print".as_ptr());
         for index in 1..=count {
             if index > 1 {
-                ffi::lua_pushlstring_(state, c" ".as_ptr(), 1);
+                ffi::lua_pushlstring(state, c" ".as_ptr(), 1);
             }
             if ffi::lua_type(state, index) == ffi::LUA_TUSERDATA {
                 ffi::lua_pushvalue(state, extra(3));
                 ffi::lua_pushvalue(state, index);
                 ffi::lua_call(state, 1, 0);
             }
-            // (the VM's own, as tostring is: mlua-sys's luaL_tolstring is a compatibility copy of its own)
-            ffi::luaL_tolstring_(state, index, std::ptr::null_mut());
+            ffi::luaL_tolstring(state, index, std::ptr::null_mut());
         }
         if count == 0 {
-            ffi::lua_pushlstring_(state, c"".as_ptr(), 0);
+            ffi::lua_pushlstring(state, c"".as_ptr(), 0);
         } else if count > 1 {
             ffi::lua_concat(state, 2 * count - 1);
         }
@@ -175,7 +174,7 @@ unsafe fn push_realm(state: *mut ffi::lua_State, (vm, private): (super::vms::Vm,
             super::vms::Vm::Studio => ffi::lua_pushboolean(state, 1),
             super::vms::Vm::Actor(key) => {
                 let bytes = key.to_le_bytes();
-                ffi::lua_pushlstring_(state, bytes.as_ptr().cast(), bytes.len());
+                ffi::lua_pushlstring(state, bytes.as_ptr().cast(), bytes.len());
             }
         })
     }
@@ -264,13 +263,14 @@ unsafe extern "C-unwind" fn environment_guard(state: *mut ffi::lua_State, change
 /// that is not the engine's own is on the stack. Roblox gives a loaded chunk (loadstring) the calling thread's globals, which there
 /// are the script's environment (as the VM's getfenv answers them: patches/luau/18-script-thread-globals.patch).
 pub(crate) fn calling_environment(lua: &Lua) -> Option<LuaTable> {
-    // SAFETY: the running thread; the environment found is pushed and taken by exec_raw as its result
+    // SAFETY: the running thread; the environment found is pushed and rooted before the stack frame is restored
     unsafe {
-        lua.exec_raw::<Option<LuaTable>>((), |state| {
+        lua.with_protected_state(4, |state| {
             ffi::luaL_checkstack(state, 3, c"loadstring".as_ptr());
             if !push_calling_env(state) {
-                ffi::lua_pushnil(state);
+                return None;
             }
+            lua.stack_value(-1).ok()?.read::<LuaTable>().ok()
         })
     }
     .ok()
@@ -279,8 +279,8 @@ pub(crate) fn calling_environment(lua: &Lua) -> Option<LuaTable> {
 
 // The slot of require's frame that holds its target
 const TARGET: c_int = 1;
-/// Cached `ModuleScript` strings of at least this length reuse the interned `TString` through `api.push_bridged`.
-/// Below about 200 bytes the bridge costs more than hashing the string again (measured crossover on one PC).
+/// Cached `ModuleScript` strings of at least this length reuse the interned `TString` through its registry root.
+/// Below about 200 bytes the old lookup cost more than hashing the string again (measured crossover on one PC).
 #[doc(hidden)]
 pub const BRIDGED_STRING_MIN: usize = 256;
 
@@ -326,24 +326,20 @@ pub unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
                         ffi::lua_pushboolean(state, c_int::from(*b));
                         true
                     }
-                    Some(LuaValue::Integer(n)) => {
-                        ffi::lua_pushinteger(state, *n);
-                        true
-                    }
                     Some(LuaValue::Number(n)) => {
                         ffi::lua_pushnumber(state, *n);
                         true
                     }
                     Some(LuaValue::Vector(v)) => {
-                        ffi::lua_pushvector(state, v.x(), v.y(), v.z());
+                        ffi::lua_pushvector(state, v[0], v[1], v[2]);
                         true
                     }
-                    Some(LuaValue::String(s)) if s.as_bytes().len() < BRIDGED_STRING_MIN => {
-                        let bytes = s.as_bytes();
-                        ffi::lua_pushlstring_(state, bytes.as_ptr().cast(), bytes.len());
+                    Some(LuaValue::String(s)) if s.bytes().expect("live string").len() < BRIDGED_STRING_MIN => {
+                        let bytes = s.bytes().expect("live string");
+                        ffi::lua_pushlstring(state, bytes.as_ptr().cast(), bytes.len());
                         true
                     }
-                    Some(other) => api.bridge.push(state, other),
+                    Some(other) => api.lua.try_upgrade().is_some_and(|lua| lua.push_to(state, other).is_ok()),
                 };
                 if pushed {
                     drop(refs);

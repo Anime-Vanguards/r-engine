@@ -73,7 +73,7 @@ fn a_camera_relative_client_turns_its_own_character_with_the_camera() {
     // root faces the way from the camera to its Focus, whole at once at every angle, walking or still; AutoRotate off holds it.
     let options = Options { physics: true, mode: "play".into(), run_context: RunContext::Client, local_player: true, ..Options::default() };
     let engine = Engine::new(options).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, &format!("{RIG}\nframes(75)\n{}", r#"
         local player = game:GetService("Players").LocalPlayer
@@ -742,7 +742,7 @@ fn a_client_moves_only_its_players_own_character_by_pairs() {
     for (character, displacement) in [("", 0.0568644), (own, 0.0613200), (left.as_str(), 0.0568644)] {
         let options = Options { physics: true, mode: "play".into(), run_context: RunContext::Client, local_player: true, ..Options::default() };
         let engine = Engine::new(options).unwrap();
-        let lua = mlua::Lua::new();
+        let lua = crate::luau::Lua::new().expect("VM");
         lua::start(&lua, &engine).unwrap();
         run(&lua, &engine, &format!(r#"{RIG}
             {character}
@@ -1944,17 +1944,17 @@ fn humanoid_holds_against_a_body_force_with_its_grip_alone() {
             root.CFrame, root.AssemblyLinearVelocity = CFrame.new(0, height + up, 0), Vector3.zero
         end
     "#));
-    let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
-    let [speed, push, stand] = ["speed", "push", "stand"].map(|name| shared.get::<mlua::Function>(name).unwrap());
-    let mass: f64 = shared.get("mass").unwrap();
+    let shared: crate::luau::Table = engine.lua.borrow().shared.as_ref().unwrap().read("shared").unwrap();
+    let [speed, push, stand] = ["speed", "push", "stand"].map(|name| shared.read::<crate::luau::Function>(name).unwrap());
+    let mass: f64 = shared.read("mass").unwrap();
     // its speed after 24 and 56 ticks of a push, begun a third of a second after it was put there
     let after = |up: f64, kind: &str, newtons: f64| {
-        stand.call::<()>(up).unwrap();
+        stand.call_void(&[(up).into()]).unwrap();
         for _ in 0..80 { crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap(); }
-        push.call::<()>((kind, newtons)).unwrap();
+        push.call_void(&[lua.create_string(kind).unwrap().into(), (newtons).into()]).unwrap();
         [24, 32].map(|ticks| {
             for _ in 0..ticks { crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap(); }
-            speed.call::<f64>(()).unwrap()
+            speed.call_one(&[]).and_then(|v| v.read::<f64>()).unwrap()
         })
     };
     // (the floor's friction is 0.3, as in Studio's rig)
@@ -1984,17 +1984,17 @@ fn humanoid_forgets_half_a_pair_it_was_kept_from() {
         shared.speed = function() return root.AssemblyLinearVelocity.X end
         shared.anchor = function(still) root.Anchored, root.AssemblyLinearVelocity = still, Vector3.zero end
     "#));
-    let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
-    let [speed, anchor] = ["speed", "anchor"].map(|name| shared.get::<mlua::Function>(name).unwrap());
+    let shared: crate::luau::Table = engine.lua.borrow().shared.as_ref().unwrap().read("shared").unwrap();
+    let [speed, anchor] = ["speed", "anchor"].map(|name| shared.read::<crate::luau::Function>(name).unwrap());
     let ticks = |count: usize| for _ in 0..count { crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap(); };
     // (the second push has one tick more: the one its speed is read after)
     let speeds = [80, 80].map(|pushed| {
         ticks(pushed);
-        anchor.call::<()>(true).unwrap();
+        anchor.call_void(&[(true).into()]).unwrap();
         ticks(20);
-        anchor.call::<()>(false).unwrap();
+        anchor.call_void(&[(false).into()]).unwrap();
         ticks(1);
-        speed.call::<f64>(()).unwrap()
+        speed.call_one(&[]).and_then(|v| v.read::<f64>()).unwrap()
     });
     assert!(speeds[0] > 0.5 && (speeds[0] - speeds[1]).abs() < 1e-4, "{speeds:?}");
 }
@@ -2015,17 +2015,17 @@ fn humanoid_changes_over_smoothly_when_a_body_force_does() {
         shared.speed = function() return root.AssemblyLinearVelocity.X * root.AssemblyMass / 3000 end
         shared.push = function(times) push.Force = Vector3.new(3000 * times, 0, 0) end
     "#));
-    let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
-    let (speed, push): (mlua::Function, mlua::Function) = (shared.get("speed").unwrap(), shared.get("push").unwrap());
+    let shared: crate::luau::Table = engine.lua.borrow().shared.as_ref().unwrap().read("shared").unwrap();
+    let (speed, push): (crate::luau::Function, crate::luau::Function) = (shared.read("speed").unwrap(), shared.read("push").unwrap());
     let mut now = 0.0_f64;
     let mut last = 0.0_f64;
     for settle in [40, 41, 42, 43] {
         for times in [1.0, 0.0, 1.0, -1.0, 0.0] {
-            push.call::<()>(times).unwrap();
+            push.call_void(&[(times).into()]).unwrap();
             let from = now;
             for tick in 0..settle {
                 crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap();
-                let next: f64 = speed.call(()).unwrap();
+                let next: f64 = speed.call_one(&[]).unwrap().read().unwrap();
                 // never away from where it goes, and close to it after two pairs
                 assert!((next - now) * f64::signum(times - from) >= -2e-6, "{from} to {times}, tick {tick}: {now} then {next}");
                 if tick == 5 { last = next; }
@@ -2227,7 +2227,7 @@ fn humanoid_optional_rows_and_steady_motion_match_the_ordinary_solver() {
 }
 
 /// Steps both runs a frame, then holds each body of the second to the first's to the bit (`at` says when) and to `also`.
-fn step_alike(runs: &[(Rc<Engine>, mlua::Lua); 2], at: &str, also: impl Fn(&super::super::Physics, &super::super::Physics, usize)) {
+fn step_alike(runs: &[(Rc<Engine>, crate::luau::Lua); 2], at: &str, also: impl Fn(&super::super::Physics, &super::super::Physics, usize)) {
     use super::steady::BodyState;
     for (engine, lua) in runs { crate::scheduler::step(lua, engine, None).unwrap(); }
     let states = runs.each_ref().map(|(engine, _)| engine.state.borrow());
@@ -3456,8 +3456,8 @@ fn humanoid_handlers_inside_an_uncharged_call_are_charged() {
     engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
     let muted = engine.state.borrow().sched.muted.clone();
     let seen = muted.clone();
-    let shared: mlua::Table = engine.lua.borrow().shared.clone().unwrap().get("shared").unwrap();
-    shared.set("Muted", lua.create_function(move |_, ()| Ok(seen.get())).unwrap()).unwrap();
+    let shared: crate::luau::Table = engine.lua.borrow().shared.clone().unwrap().read("shared").unwrap();
+    shared.put("Muted", lua.create_scalar(c"", move |_, _| Ok(seen.get())).unwrap()).unwrap();
     let held = crate::scheduler::in_base::Muted::raise(&muted);
     run(&lua, &engine, r#"
         local model, h, root, scale = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Part"), Instance.new("NumberValue")
@@ -3522,8 +3522,8 @@ fn humanoid_handlers_of_a_scale_that_debris_takes_are_charged() {
     engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
     let muted = engine.state.borrow().sched.muted.clone();
     let seen = muted.clone();
-    let shared: mlua::Table = engine.lua.borrow().shared.clone().unwrap().get("shared").unwrap();
-    shared.set("Muted", lua.create_function(move |_, ()| Ok(seen.get())).unwrap()).unwrap();
+    let shared: crate::luau::Table = engine.lua.borrow().shared.clone().unwrap().read("shared").unwrap();
+    shared.put("Muted", lua.create_scalar(c"", move |_, _| Ok(seen.get())).unwrap()).unwrap();
     run(&lua, &engine, r#"
         local model, h, root, scale = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Part"), Instance.new("NumberValue")
         root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
@@ -3974,7 +3974,7 @@ fn humanoid_scales_at_their_ends() {
 fn humanoid_scale_values_size_a_live_body() {
     for (physics, context) in [(true, RunContext::Client), (false, RunContext::Client), (false, RunContext::Server)] {
         let engine = Engine::new(Options { physics, mode: "play".into(), run_context: context, local_player: false, ..Options::default() }).unwrap();
-        let lua = mlua::Lua::new();
+        let lua = crate::luau::Lua::new().expect("VM");
         lua::start(&lua, &engine).unwrap();
         run(&lua, &engine, r#"
             local model, h = Instance.new("Model"), Instance.new("Humanoid")
@@ -4118,7 +4118,7 @@ fn humanoid_a_handle_keeps_one_original_size() {
 #[test]
 fn humanoid_rigs_are_resized_after_a_mount_that_failed() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     let nowhere = crate::project::Mount::parse("NotAService/Here=.", false).unwrap();
     let spec = crate::mount::ProjectSpec { mounts: vec![nowhere], ..Default::default() };
     assert!(crate::mount::begin_project(&lua, &engine, &spec, std::time::Instant::now()).is_err());
@@ -4481,7 +4481,7 @@ fn a_player_on_touch_controls_jumps_over_what_it_walks_into() {
     ] {
         let profile = crate::client_profile::ClientProfile::parse(if device == "Phone" { r#"{"device":{"preferredInput":"Touch"}}"# } else { "{}" }).unwrap();
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Client, profile, ..Options::default() }).unwrap();
-        let lua = mlua::Lua::new();
+        let lua = crate::luau::Lua::new().expect("VM");
         lua::start(&lua, &engine).unwrap();
         run(&lua, &engine, &format!("{RIG}\nlocal mine, auto, height, wanted = {mine}, {auto}, {height}, {wanted}\nframes(75)\n{case}"));
     }
@@ -4605,11 +4605,11 @@ fn humanoid_forgets_half_a_pair_of_another_root() {
             end
             shared.speed = function() return spare.AssemblyLinearVelocity.X end
         "#));
-        let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
+        let shared: crate::luau::Table = engine.lua.borrow().shared.as_ref().unwrap().read("shared").unwrap();
         for _ in 0..pushed { crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap(); }
-        shared.get::<mlua::Function>("swap").unwrap().call::<()>(()).unwrap();
+        shared.read::<crate::luau::Function>("swap").unwrap().call_void(&[]).unwrap();
         crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap();
-        shared.get::<mlua::Function>("speed").unwrap().call::<f64>(()).unwrap()
+        shared.read::<crate::luau::Function>("speed").unwrap().call_one(&[]).and_then(|v| v.read::<f64>()).unwrap()
     });
     assert!(speeds[0] > 0.5 && (speeds[0] - speeds[1]).abs() < 1e-4, "{speeds:?}");
 }

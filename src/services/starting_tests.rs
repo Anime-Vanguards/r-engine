@@ -10,7 +10,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{
     Engine, Options, RunContext,
@@ -29,7 +29,7 @@ fn server() -> Options {
 
 fn start(options: Options) -> (Lua, Rc<Engine>) {
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }

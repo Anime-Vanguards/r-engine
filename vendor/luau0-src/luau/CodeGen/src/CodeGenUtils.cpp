@@ -392,8 +392,6 @@ Closure* callProlog(lua_State* L, TValue* ra, StkId argtop, int nresults)
         luaE_workccall(L, ccl);
         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
     }
-    else
-        luaC_coldgetter(L, ccl, caller);
 
     return ccl;
 }
@@ -731,8 +729,6 @@ Closure* callFallback(lua_State* L, StkId ra, StkId argtop, int nresults)
             luaE_workccall(L, ccl);
             luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
         }
-        else
-            luaC_coldgetter(L, ccl, caller);
         int n = func(L);
 
         // yield

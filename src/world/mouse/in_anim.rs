@@ -6,7 +6,7 @@ use crate::views::lua::enum_item_value;
 use crate::views::services::in_engine::GetterFn;
 use glam::Affine3A;
 use lune_roblox::datatypes::types as lune;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 
@@ -30,7 +30,7 @@ pub fn install(engine: &Rc<Engine>) {
         query::charge_query(engine, crate::views::cost::MOUSE_READ + crate::views::cost::MOUSE_UNIT_RAY);
         let (origin, direction) = unit_ray(engine);
         let ray = lune::Ray::from(dom::Ray::new(dom::Vector3::new(origin.x, origin.y, origin.z), dom::Vector3::new(direction.x, direction.y, direction.z)));
-        Ok(LuaValue::UserData(lune_roblox::datatypes::create::ray(lua, ray)?))
+        Ok(LuaValue::UserData(lune_roblox::Datatype::store(ray, lua)?))
     })));
     members.push(("Origin", Rc::new(|lua, engine, _| {
         query::charge_query(engine, crate::views::cost::MOUSE_READ + crate::views::cost::MOUSE_ORIGIN);

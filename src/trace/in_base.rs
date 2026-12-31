@@ -13,7 +13,7 @@ pub static ENABLED: AtomicBool = AtomicBool::new(false);
 thread_local! {
     /// The Lua thread of the innermost Instance metamethod or Instance.new now running, null outside one (set by [`enter`], only
     /// while tracing)
-    static CURRENT: Cell<*mut mlua::ffi::lua_State> = const { Cell::new(std::ptr::null_mut()) };
+    static CURRENT: Cell<*mut crate::luau::ffi::lua_State> = const { Cell::new(std::ptr::null_mut()) };
 }
 
 #[doc(hidden)]
@@ -43,12 +43,12 @@ pub struct Write {
 /// of the call around it, or none, is the one that writes. One relaxed load when tracing is off.
 #[inline]
 #[must_use]
-pub fn enter(state: *mut mlua::ffi::lua_State) -> Entered {
+pub fn enter(state: *mut crate::luau::ffi::lua_State) -> Entered {
     Entered(ENABLED.load(Ordering::Relaxed).then(|| CURRENT.with(|current| current.replace(state))))
 }
 
 /// A call [`enter`] noted, with the thread of the one around it.
-pub struct Entered(Option<*mut mlua::ffi::lua_State>);
+pub struct Entered(Option<*mut crate::luau::ffi::lua_State>);
 
 impl Drop for Entered {
     #[inline]
@@ -60,20 +60,20 @@ impl Drop for Entered {
 }
 
 /// The innermost `depth` Luau frames of the thread that writes: the one an Instance metamethod or Instance.new runs on, else
-/// `running`, the thread of the engine function mlua now runs (a method called through its value); the VM's main thread, which has
+/// `running`, the thread of the engine function the binding now runs (a method called through its value); the VM's main thread, which has
 /// no frames, when no script's call is running.
 #[doc(hidden)]
-pub fn stack(depth: usize, running: *mut mlua::ffi::lua_State) -> Vec<String> {
+pub fn stack(depth: usize, running: *mut crate::luau::ffi::lua_State) -> Vec<String> {
     let entered = CURRENT.with(Cell::get);
     let state = if entered.is_null() { running } else { entered };
     let mut frames = Vec::new();
-    if state.is_null() || unsafe { mlua::ffi::lua_status(state) } != mlua::ffi::LUA_OK {
+    if state.is_null() || unsafe { crate::luau::ffi::lua_status(state) } != crate::luau::ffi::LUA_OK {
         return frames;
     }
     unsafe {
-        let mut debug: mlua::ffi::lua_Debug = std::mem::zeroed();
+        let mut debug: crate::luau::ffi::lua_Debug = std::mem::zeroed();
         let mut level: c_int = 0;
-        while level < 60 && frames.len() < depth && mlua::ffi::lua_getinfo(state, level, c"sl".as_ptr(), &mut debug) != 0 {
+        while level < 60 && frames.len() < depth && crate::luau::ffi::lua_getinfo(state, level, c"sl".as_ptr(), &mut debug) != 0 {
             level += 1;
             if debug.short_src.is_null() || debug.currentline < 0 {
                 continue;

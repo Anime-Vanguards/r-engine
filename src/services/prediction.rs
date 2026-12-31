@@ -7,7 +7,7 @@
 use super::{NameId, StepBindings, fire_frame_event, run_step_bindings};
 use crate::{Engine, InstanceId, Str, Value, reflection::EnumItemId};
 use crate::loopback::{Side, replicate, wire};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use r_engine_guiserv::InputSnapshot;
 use std::{cell::{Cell, RefCell}, collections::VecDeque, rc::Rc};
 

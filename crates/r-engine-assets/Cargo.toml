@@ -28,4 +28,4 @@ r-engine-engine = { path = "../r-engine-engine", default-features = false }
 png = { workspace = true }
 
 [dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }

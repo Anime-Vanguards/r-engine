@@ -38,4 +38,4 @@ serde_json = { workspace = true }
 base64 = { workspace = true }
 
 [dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }

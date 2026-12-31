@@ -11,7 +11,7 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     Engine, Options, RunContext,
@@ -43,7 +43,7 @@ fn run_with_hands(options: Options, source: &str, seconds: f64, hands: bool) -> 
 /// [`run_with_hands`] on an engine made already
 #[inline(never)]
 fn run_on(engine: std::rc::Rc<Engine>, source: &str, seconds: f64, hands: bool) -> Vec<String> {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let script = {
         let mut state = engine.state.borrow_mut();
@@ -54,72 +54,97 @@ fn run_on(engine: std::rc::Rc<Engine>, source: &str, seconds: f64, hands: bool) 
     if hands {
         use super::world::interact;
         let at = engine.clone();
-        let point = lua.create_function(move |_, (x, y): (f32, f32)| {
+        let point = lua.create_action(c"", move |_, input| {
+            let x = LuaValue::argument::<f32>(input, 0)?;
+            let y = LuaValue::argument::<f32>(input, 1)?;
             interact::pointer(&at, Some((x, y)));
             Ok(())
         });
         let at = engine.clone();
-        let button = lua.create_function(move |_, (right, down, taken): (bool, bool, bool)| {
+        let button = lua.create_action(c"", move |_, input| {
+            let right = LuaValue::argument::<bool>(input, 0)?;
+            let down = LuaValue::argument::<bool>(input, 1)?;
+            let taken = LuaValue::argument::<bool>(input, 2)?;
             interact::button(&at, right, down, taken);
             Ok(())
         });
         let at = engine.clone();
-        let key = lua.create_function(move |_, (name, down): (String, bool)| {
+        let key = lua.create_action(c"", move |_, input| {
+            let name = LuaValue::argument::<String>(input, 0)?;
+            let down = LuaValue::argument::<bool>(input, 1)?;
             interact::key(&at, at.reflection.enum_item("KeyCode", &name).expect("a KeyCode"), down, false);
             Ok(())
         });
         let at = engine.clone();
-        let press_prompt = lua.create_function(move |_, (prompt, down): (LuaValue, bool)| {
+        let press_prompt = lua.create_action(c"", move |_, input| {
+            let prompt = input.first().cloned().unwrap_or_default();
+            let down = LuaValue::argument::<bool>(input, 1)?;
             interact::press_prompt(&at, engine_lua::instance_id(&prompt).expect("a ProximityPrompt"), down);
             Ok(())
         });
         let at = engine.clone();
-        let draw_prompts = lua.create_function(move |_, ()| {
+        let draw_prompts = lua.create_action(c"", move |_, _| {
             interact::draw_prompts(&at);
             Ok(())
         });
-        let record: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").raw_get(super::world::mouse::RECORD).expect("the host's record");
-        let mouse = lua.create_function(move |_, (x, y): (f32, f32)| {
-            record.raw_set("X", x)?;
-            record.raw_set("Y", y)
+        let record: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").raw_read(super::world::mouse::RECORD).expect("the host's record");
+        let mouse = lua.create_action(c"", move |_, input| {
+            let x = LuaValue::argument::<f32>(input, 0)?;
+            let y = LuaValue::argument::<f32>(input, 1)?;
+            record.raw_put("X", x)?;
+            record.raw_put("Y", y)
         });
         use super::services::input_actions;
         let at = engine.clone();
-        let press = lua.create_function(move |_, (button, down): (LuaValue, bool)| {
+        let press = lua.create_action(c"", move |_, input| {
+            let button = input.first().cloned().unwrap_or_default();
+            let down = LuaValue::argument::<bool>(input, 1)?;
             input_actions::deliver_button(&at, engine_lua::instance_id(&button).expect("a GuiButton"), down);
             Ok(())
         });
         let code = |engine: &Engine, name: &str| engine.reflection.enum_item("KeyCode", name).expect("a KeyCode");
         let at = engine.clone();
-        let push = lua.create_function(move |_, (stick, x, y): (String, f32, f32)| {
+        let push = lua.create_action(c"", move |_, input| {
+            let stick = LuaValue::argument::<String>(input, 0)?;
+            let x = LuaValue::argument::<f32>(input, 1)?;
+            let y = LuaValue::argument::<f32>(input, 2)?;
             input_actions::deliver_stick(&at, code(&at, &stick), [x, y]);
             Ok(())
         });
         let at = engine.clone();
-        let at_point = lua.create_function(move |_, (pointer, x, y): (String, f32, f32)| {
+        let at_point = lua.create_action(c"", move |_, input| {
+            let pointer = LuaValue::argument::<String>(input, 0)?;
+            let x = LuaValue::argument::<f32>(input, 1)?;
+            let y = LuaValue::argument::<f32>(input, 2)?;
             input_actions::deliver_position(&at, code(&at, &pointer), [x, y]);
             Ok(())
         });
         let at = engine.clone();
-        let moved = lua.create_function(move |_, (what, x, y): (String, f32, f32)| {
+        let moved = lua.create_action(c"", move |_, input| {
+            let what = LuaValue::argument::<String>(input, 0)?;
+            let x = LuaValue::argument::<f32>(input, 1)?;
+            let y = LuaValue::argument::<f32>(input, 2)?;
             input_actions::deliver_motion(&at, code(&at, &what), [x, y]);
             Ok(())
         });
         let at = engine.clone();
-        let device = lua.create_function(move |_, (name, down): (String, bool)| {
+        let device = lua.create_action(c"", move |_, input| {
+            let name = LuaValue::argument::<String>(input, 0)?;
+            let down = LuaValue::argument::<bool>(input, 1)?;
             input_actions::deliver(&at, code(&at, &name), down);
             Ok(())
         });
         let at = engine.clone();
-        let wheel = lua.create_function(move |_, notches: f64| {
+        let wheel = lua.create_action(c"", move |_, input| {
+            let notches = LuaValue::argument::<f64>(input, 0)?;
             input_actions::deliver_wheel(&at, notches);
             Ok(())
         });
         for (name, function) in [("Device", device), ("Wheel", wheel), ("Moved", moved), ("Point", point), ("Button", button), ("Key", key), ("Mouse", mouse), ("Press", press), ("Push", push), ("At", at_point), ("PressPrompt", press_prompt), ("DrawPrompts", draw_prompts)] {
-            env.raw_set(name, function.unwrap()).unwrap();
+            env.raw_put(name, function.unwrap()).unwrap();
         }
     }
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Test", source, &env).expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("test script failed: {message}");

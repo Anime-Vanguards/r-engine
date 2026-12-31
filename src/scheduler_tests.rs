@@ -15,7 +15,7 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use serde_json::json;
 
 use super::{
@@ -27,9 +27,9 @@ use super::{
 #[inline(never)]
 fn start() -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     (lua, engine)
 }
 
@@ -45,14 +45,13 @@ fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) {
 #[inline(never)]
 fn global(engine: &Engine, name: &str) -> LuaValue {
     let shared = engine.lua.borrow().shared.clone().unwrap();
-    shared.get::<LuaTable>("_G").unwrap().get(name).unwrap()
+    shared.read::<LuaTable>("_G").unwrap().read(name).unwrap()
 }
 
 #[inline(never)]
 fn number(engine: &Engine, name: &str) -> f64 {
     match global(engine, name) {
         LuaValue::Number(n) => n,
-        LuaValue::Integer(n) => n as f64,
         other => panic!("{name}: {other:?}"),
     }
 }
@@ -108,8 +107,8 @@ fn a_handlers_label_is_its_own_after_another_was_collected() {
     let mut reused = false;
     for index in 0..200 {
         let script = format!("Script{}", index % 7);
-        let handler: LuaFunction = lua.load("return function() end").set_name(format!("=ui/{script}")).eval().unwrap();
-        reused |= !places.insert(handler.to_pointer() as usize);
+        let handler: LuaFunction = lua.load(&format!("=ui/{script}"), "return function() end").unwrap().call_one(&[]).unwrap().read().unwrap();
+        reused |= !places.insert(handler.identity() as usize);
         let label = scheduler::in_services::handler_label(&engine, signal, &handler);
         assert_eq!(label, format!("Heartbeat · ui/{script}:1"));
         drop(handler);
@@ -172,9 +171,9 @@ fn a_playing_clients_resumption_points_run_as_measured() {
     // render-step bindings defer gets one pass before RenderStepped, the rest runs after the PreRender handlers (rendered
     // 0.747 and 0.748 clients: tools/parity/probes/render_step_order.luau "chain").
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -205,7 +204,7 @@ fn a_playing_clients_resumption_points_run_as_measured() {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     let log: Vec<String> = match global(&engine, "Log") {
-        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        LuaValue::Table(table) => table.sequence::<String>().map(Result::unwrap).collect(),
         other => panic!("{other:?}"),
     };
     let log = log.join(" ");
@@ -251,7 +250,7 @@ fn an_edit_sessions_resumption_points_run_as_a_playing_clients() {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     let log: Vec<String> = match global(&engine, "Log") {
-        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        LuaValue::Table(table) => table.sequence::<String>().map(Result::unwrap).collect(),
         other => panic!("{other:?}"),
     };
     let log = log.join(" ");
@@ -268,9 +267,9 @@ fn a_playing_clients_tween_step_follows_the_bindings() {
     // value; a tween played in RenderStepped moves at the next render step; the tween step's Changed handlers run after the
     // PreRender handlers, before what those deferred.
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -308,7 +307,7 @@ fn a_playing_clients_tween_step_follows_the_bindings() {
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     let log: Vec<String> = match global(&engine, "Log") {
-        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        LuaValue::Table(table) => table.sequence::<String>().map(Result::unwrap).collect(),
         other => panic!("{other:?}"),
     };
     assert_eq!(
@@ -321,9 +320,9 @@ fn a_playing_clients_tween_step_follows_the_bindings() {
 #[test]
 fn a_playing_clients_immediate_tweens_run_after_render_handlers_and_before_defers() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     engine.state.borrow_mut().sched.signal_mode = scheduler::in_base::SignalMode::Immediate;
     run(&lua, &engine, r#"
         local Run = game:GetService("RunService")
@@ -367,9 +366,9 @@ fn a_completed_tween_cancels_once_even_after_its_step_in_play() {
     use scheduler::in_base::SignalMode::{Deferred, Immediate};
     for (run_context, mode) in [(Client, Immediate), (Client, Deferred), (Server, Immediate), (Server, Deferred)] {
         let engine = Engine::new(Options { run_context, mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
-        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
         engine.state.borrow_mut().sched.signal_mode = mode;
         run(&lua, &engine, r#"
             local Value = Instance.new("NumberValue")
@@ -404,9 +403,9 @@ fn a_later_immediate_tween_listener_reads_the_state_when_its_call_begins() {
     use scheduler::in_base::SignalMode::{Deferred, Immediate};
     for (run_context, mode) in [(Client, Immediate), (Client, Deferred), (Server, Immediate), (Server, Deferred)] {
         let engine = Engine::new(Options { run_context, mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
-        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
         engine.state.borrow_mut().sched.signal_mode = mode;
         run(&lua, &engine, r#"
             local T = game:GetService("TweenService"):Create(Instance.new("NumberValue"), TweenInfo.new(3), {Value = 15})
@@ -434,9 +433,9 @@ fn a_later_immediate_tween_listener_reads_the_state_when_its_call_begins() {
 #[test]
 fn nested_tween_completion_reaches_a_wait_and_once_before_the_outer_fire() {
     let engine = Engine::new(Options { run_context: super::RunContext::Client, mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     engine.state.borrow_mut().sched.signal_mode = scheduler::in_base::SignalMode::Immediate;
     run(&lua, &engine, r#"
         local T = game:GetService("TweenService"):Create(Instance.new("NumberValue"), TweenInfo.new(0), {Value = 15})
@@ -478,9 +477,9 @@ fn server_tween_goal_follows_the_immediate_heartbeat_and_precedes_the_deferred_o
     use scheduler::in_base::SignalMode::{AncestryDeferred, Deferred, Immediate};
     for mode in [Immediate, Deferred, AncestryDeferred] {
         let engine = Engine::new(Options { run_context: super::RunContext::Server, mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
-        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
         engine.state.borrow_mut().sched.signal_mode = mode;
         run(&lua, &engine, r#"
             local X = Instance.new("NumberValue")
@@ -510,9 +509,9 @@ fn a_playing_clients_style_pass_follows_the_bindings_and_its_signals_the_prerend
     // the binding deferred and RenderStepped, one changed in RenderStepped at the next render step; after the PreRender
     // handlers come the tween step's events, then StyledPropertiesChanged, then IsActive's Changed, then what PreRender deferred.
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -574,7 +573,7 @@ fn a_playing_clients_style_pass_follows_the_bindings_and_its_signals_the_prerend
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     let log: Vec<String> = match global(&engine, "Log") {
-        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        LuaValue::Table(table) => table.sequence::<String>().map(Result::unwrap).collect(),
         other => panic!("{other:?}"),
     };
     let log = log.join(" ");
@@ -628,7 +627,7 @@ fn deferred_threads_survive_collected_cancelled_ones() {
     // collectgarbage("collect") is refused to game scripts (errors.luau); expose a test-only collector hook here.
     {
         let globals = engine.lua.borrow().shared_globals().expect("shared globals");
-        globals.raw_set("__test_gc", lua.create_function(|lua, ()| lua.gc_collect()).unwrap()).unwrap();
+        globals.raw_put("__test_gc", lua.create_action(c"", |lua, _| lua.gc_collect()).unwrap()).unwrap();
     }
     run(
         &lua,
@@ -672,7 +671,7 @@ fn deferred_threads_survive_collected_cancelled_ones() {
     assert_eq!(number(&engine, "Ran"), 200.0);
     assert_eq!(global(&engine, "InOrder"), LuaValue::Boolean(true));
     assert_eq!(global(&engine, "SelfResumed"), LuaValue::Boolean(true));
-    assert_eq!(global(&engine, "SelfCancel").to_string().unwrap(), "cannot cancel thread");
+    assert_eq!(global(&engine, "SelfCancel").to_str().unwrap(), "cannot cancel thread");
 }
 
 #[test]
@@ -708,7 +707,7 @@ fn recorded_clock_capture_and_clocks() {
         "#,
     );
     // math.random restarted from the recorded seed
-    let expected: f64 = lua.load("math.randomseed(7) return math.random()").eval().unwrap();
+    let expected: f64 = lua.load("=Test", "math.randomseed(7) return math.random()").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
     assert_eq!(number(&engine, "Seeded"), expected);
     assert!((number(&engine, "Tick") - (1790003600.0 - 0.005)).abs() < 1e-3);
     scheduler::run_until(&lua, &engine, 10.0).unwrap();
@@ -788,13 +787,14 @@ fn replay_split_frame_to_capture(reported_phase: &str) -> (String, serde_json::V
     engine_lua::modules::interpret_all(&lua, &engine);
     scheduler::use_recorded_clock(&engine, Some(&split_frame_clock())).unwrap();
 
-    let mark_phase = lua.create_function(|_, name: String| {
+    let mark_phase = lua.create_action(c"", |_, input| {
+        let name = LuaValue::argument::<String>(input, 0)?;
         crate::luau_profile::set_phase(&name);
         Ok(())
     }).unwrap();
     let shared = engine.lua.borrow().shared.clone().unwrap();
-    let globals: LuaTable = shared.get("_G").unwrap();
-    globals.set("MarkPhase", mark_phase).unwrap();
+    let globals: LuaTable = shared.read("_G").unwrap();
+    globals.put("MarkPhase", mark_phase).unwrap();
 
     let temp = crate::test_temp::Temp::new("boundary-capture");
     let report_path = temp.join("data.json");
@@ -890,9 +890,9 @@ fn a_task_delay_counts_from_the_moment_of_its_call() {
     // a Heartbeat handler's work takes one frame more; 3 ms short of whole frames it does not. (A legacy wait or delay counts
     // from its call as well: tests.rs a_long_frame_moves_every_clock_and_every_wait_on.)
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -928,7 +928,7 @@ fn a_task_delay_counts_from_the_moment_of_its_call() {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     let mut log: Vec<String> = match global(&engine, "Log") {
-        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        LuaValue::Table(table) => table.sequence::<String>().map(Result::unwrap).collect(),
         other => panic!("{other:?}"),
     };
     crate::sort::ord(&mut log);
@@ -975,9 +975,9 @@ fn the_clock_tape_keeps_a_runs_work_and_gives_it_back() {
     // (a playing client whose first frame began: its clock takes in the work charged to it)
     let playing = || {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
-        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
         scheduler::step(&lua, &engine, None).unwrap();
         (lua, engine)
     };
@@ -1018,9 +1018,9 @@ fn the_clock_tape_keeps_a_runs_work_and_gives_it_back() {
 #[test]
 fn wait_for_child_same_name_timeouts_keep_order_and_scale_linearly() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
 
     const STAGGER: i64 = 64;
     const SAME: i64 = 32;
@@ -1161,7 +1161,7 @@ fn wait_for_child_same_name_timeouts_keep_order_and_scale_linearly() {
 
     let read_nums = |name: &str| -> Vec<i64> {
         match global(&engine, name) {
-            LuaValue::Table(t) => t.sequence_values::<i64>().map(Result::unwrap).collect(),
+            LuaValue::Table(t) => t.sequence::<i64>().map(Result::unwrap).collect(),
             other => panic!("{name}: {other:?}"),
         }
     };
@@ -1171,7 +1171,7 @@ fn wait_for_child_same_name_timeouts_keep_order_and_scale_linearly() {
     assert_eq!(read_nums("ReverseOrder"), (1..=REVERSE).rev().collect::<Vec<i64>>());
 
     let mix_log: Vec<String> = match global(&engine, "MixLog") {
-        LuaValue::Table(t) => t.sequence_values::<String>().map(Result::unwrap).collect(),
+        LuaValue::Table(t) => t.sequence::<String>().map(Result::unwrap).collect(),
         other => panic!("MixLog: {other:?}"),
     };
     assert_eq!(mix_log, vec!["exp1", "exp2", "exp5", "exp7", "exp8", "exp10", "hit4", "hit6", "hit9", "gen2-hit1", "gen2-hit2"]);
@@ -1221,7 +1221,7 @@ fn destroying_silent_siblings_leaves_room_for_handlers() {
     let state = engine.state.borrow();
     assert!(!state.output.entries.iter().any(|e| e.kind == "error"));
     assert_eq!(state.signals.counts().1, baseline);
-    assert_eq!(global(&engine, "events").as_string().unwrap().to_str().unwrap().as_ref(), "once first last after");
+    assert_eq!(global(&engine, "events").to_str().unwrap(), "once first last after");
 }
 /// Studio 0.751 play, both sides: one set of signals per nonempty batch of 240 Hz ticks, and one Heartbeat per frame.
 #[test]
@@ -1230,9 +1230,9 @@ fn simulation_events_share_whole_ticks_and_heartbeat_keeps_frame_time() {
     for run_context in [RunContext::Client, RunContext::Server] {
         let options = Options { mode: "play".into(), run_context, local_player: run_context == RunContext::Client, ..Options::default() };
         let engine = Engine::new(options).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
-        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
         run(&lua, &engine, r#"
             local Run = game:GetService("RunService")
             local Order = ""
@@ -1264,7 +1264,7 @@ fn simulation_events_share_whole_ticks_and_heartbeat_keeps_frame_time() {
                 let batch = (i * 240 / fps - (i - 1) * 240 / fps).min(16);
                 ticks += batch;
                 let at = format!("{run_context:?} {fps} Hz frame {i}");
-                assert_eq!(global(&engine, "Order").as_string().unwrap().to_str().unwrap().as_ref(), if batch == 0 { "" } else { "ASPT" }, "{at}");
+                assert_eq!(global(&engine, "Order").to_str().unwrap(), if batch == 0 { "" } else { "ASPT" }, "{at}");
                 assert_eq!(number(&engine, "Delta"), f64::from(batch as f32 * (1.0 / 240.0)), "{at}");
                 assert_eq!(number(&engine, "Ticks"), f64::from(ticks), "{at}");
                 assert_eq!(number(&engine, "Beat"), f64::from(frame as f32), "{at}");
@@ -1293,9 +1293,9 @@ fn simulation_events_share_whole_ticks_and_heartbeat_keeps_frame_time() {
 #[test]
 fn a_presimulation_connection_made_in_stepped_waits_a_frame() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -1315,7 +1315,7 @@ fn a_presimulation_connection_made_in_stepped_waits_a_frame() {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     let log: Vec<String> = match global(&engine, "Log") {
-        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        LuaValue::Table(table) => table.sequence::<String>().map(Result::unwrap).collect(),
         other => panic!("{other:?}"),
     };
     assert_eq!(log.join(" "), "Stepped PostSimulation PreSimulation");
@@ -1326,9 +1326,9 @@ fn a_presimulation_connection_made_in_stepped_waits_a_frame() {
 #[test]
 fn a_render_event_connected_in_a_bindings_deferred_thread_waits_a_step() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -1353,7 +1353,7 @@ fn a_render_event_connected_in_a_bindings_deferred_thread_waits_a_step() {
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
     }
     let log: Vec<String> = match global(&engine, "Log") {
-        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        LuaValue::Table(table) => table.sequence::<String>().map(Result::unwrap).collect(),
         other => panic!("{other:?}"),
     };
     assert_eq!(log.join(" "), "there1 RenderStepped2 PreRender2 there2");
@@ -1364,9 +1364,9 @@ fn a_render_event_connected_in_a_bindings_deferred_thread_waits_a_step() {
 #[test]
 fn a_bindings_priority_is_rounded_to_an_int() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -1392,7 +1392,7 @@ fn a_bindings_priority_is_rounded_to_an_int() {
     let LuaValue::Table(orders) = global(&engine, "Orders") else { panic!("no orders") };
     for kind in 1..=3 {
         // (the first step that ran the 17)
-        let order: Vec<String> = orders.get::<LuaTable>(kind).unwrap().sequence_values::<String>().map(Result::unwrap).take(17).collect();
+        let order: Vec<String> = orders.read::<LuaTable>(kind).unwrap().sequence::<String>().map(Result::unwrap).take(17).collect();
         let order = order.join(" ");
         assert_eq!(order, "inf nan 2147483648 -2147483647 -2 -1.9 -1 -0.5 0 1 1.4 0.5 true 2 1.9 1.9 2147483647", "binding {kind}");
     }

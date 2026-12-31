@@ -104,7 +104,7 @@ pub use in_engine::{Observer, Sounds};
 pub mod playback;
 pub use playback::{play, resume};
 
-/// Which of Sound's default getters `lua/raw.rs` can answer directly in C without falling back through mlua.
+/// Which of Sound's default getters `lua/raw.rs` can answer directly in C without falling back through the binding.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[doc(hidden)]
 pub enum FastRead {

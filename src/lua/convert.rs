@@ -4,7 +4,7 @@
 use std::{any::TypeId, rc::Rc};
 
 use lune_roblox::datatypes::types as lune;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types::{self as dom, Variant};
 
 use super::{
@@ -27,10 +27,9 @@ pub fn from_lua(value: &LuaValue) -> Value {
     match value {
         LuaValue::Nil => Value::Nil,
         LuaValue::Boolean(b) => Value::Bool(*b),
-        LuaValue::Integer(n) => Value::Number(*n as f64),
         LuaValue::Number(n) => Value::Number(*n),
-        LuaValue::String(s) => Value::String(Str::new(&s.as_bytes())),
-        LuaValue::Vector(v) => Value::Vector3(dom::Vector3::new(v.x(), v.y(), v.z())),
+        LuaValue::String(s) => Value::String(Str::new(&s.bytes().expect("live string"))),
+        LuaValue::Vector(v) => Value::Vector3(dom::Vector3::new(v[0], v[1], v[2])),
         LuaValue::UserData(ud) => userdata_value(ud).unwrap_or_else(|| Value::Lua(Box::new(value.clone()))),
         other => Value::Lua(Box::new(other.clone())),
     }
@@ -42,46 +41,46 @@ fn userdata_value(ud: &LuaAnyUserData) -> Option<Value> {
     }
     let tid = ud.type_id()?;
     if tid == TypeId::of::<LEnumItem>() {
-        return ud.borrow::<LEnumItem>().ok().map(|item| Value::EnumItem(item.0));
+        return ud.view::<LEnumItem>().ok().map(|item| Value::EnumItem(item.0));
     }
     if tid == TypeId::of::<lune::CFrame>() {
-        return ud.borrow::<lune::CFrame>().ok().map(|v| Value::Dom(Rc::new(Variant::CFrame(cframe_exact(&v)))));
+        return ud.view::<lune::CFrame>().ok().map(|v| Value::Dom(Rc::new(Variant::CFrame(cframe_exact(&v)))));
     }
     if tid == TypeId::of::<lune::Color3>() {
-        return ud.borrow::<lune::Color3>().ok().map(|v| Value::Color3(dom::Color3::from(*v)));
+        return ud.view::<lune::Color3>().ok().map(|v| Value::Color3(dom::Color3::from(*v)));
     }
     if tid == TypeId::of::<lune::UDim2>() {
-        return ud.borrow::<lune::UDim2>().ok().map(|v| Value::UDim2(dom::UDim2::from(*v)));
+        return ud.view::<lune::UDim2>().ok().map(|v| Value::UDim2(dom::UDim2::from(*v)));
     }
     if tid == TypeId::of::<lune::Vector2>() {
-        return ud.borrow::<lune::Vector2>().ok().map(|v| Value::Vector2(dom::Vector2::from(*v)));
+        return ud.view::<lune::Vector2>().ok().map(|v| Value::Vector2(dom::Vector2::from(*v)));
     }
     if tid == TypeId::of::<lune::UDim>() {
-        return ud.borrow::<lune::UDim>().ok().map(|v| Value::UDim(dom::UDim::from(*v)));
+        return ud.view::<lune::UDim>().ok().map(|v| Value::UDim(dom::UDim::from(*v)));
     }
     if tid == TypeId::of::<lune::Vector3>() {
-        return ud.borrow::<lune::Vector3>().ok().map(|v| Value::Vector3(vector3_exact(&v)));
+        return ud.view::<lune::Vector3>().ok().map(|v| Value::Vector3(vector3_exact(&v)));
     }
     if tid == TypeId::of::<LFont>() {
-        return ud.borrow::<LFont>().ok().map(|font| Value::Font(Rc::new(font.0.borrow().clone())));
+        return ud.view::<LFont>().ok().map(|font| Value::Font(Rc::new(font.0.borrow().clone())));
     }
     if tid == TypeId::of::<LContent>() {
-        return ud.borrow::<LContent>().ok().map(|content| Value::Content(Rc::new(content.0.clone())));
+        return ud.view::<LContent>().ok().map(|content| Value::Content(Rc::new(content.0.clone())));
     }
     if tid == TypeId::of::<lune::Rect>() {
-        return ud.borrow::<lune::Rect>().ok().map(|v| Value::Rect(dom::Rect::from(*v)));
+        return ud.view::<lune::Rect>().ok().map(|v| Value::Rect(dom::Rect::from(*v)));
     }
     if tid == TypeId::of::<lune::NumberRange>() {
-        return ud.borrow::<lune::NumberRange>().ok().map(|v| Value::NumberRange(dom::NumberRange::from(*v)));
+        return ud.view::<lune::NumberRange>().ok().map(|v| Value::NumberRange(dom::NumberRange::from(*v)));
     }
     if tid == TypeId::of::<lune::NumberSequence>() {
-        return ud.borrow::<lune::NumberSequence>().ok().map(|v| Value::NumberSequence(Rc::new(dom::NumberSequence::from(v.clone()))));
+        return ud.view::<lune::NumberSequence>().ok().map(|v| Value::NumberSequence(Rc::new(dom::NumberSequence::from(v.clone()))));
     }
     if tid == TypeId::of::<lune::ColorSequence>() {
-        return ud.borrow::<lune::ColorSequence>().ok().map(|v| Value::ColorSequence(Rc::new(dom::ColorSequence::from(v.clone()))));
+        return ud.view::<lune::ColorSequence>().ok().map(|v| Value::ColorSequence(Rc::new(dom::ColorSequence::from(v.clone()))));
     }
     if tid == TypeId::of::<lune::BrickColor>() {
-        return ud.borrow::<lune::BrickColor>().ok().map(|v| Value::Dom(Rc::new(Variant::BrickColor(dom::BrickColor::from(*v)))));
+        return ud.view::<lune::BrickColor>().ok().map(|v| Value::Dom(Rc::new(Variant::BrickColor(dom::BrickColor::from(*v)))));
     }
     None
 }
@@ -145,14 +144,6 @@ pub fn vector3_for(engine: &Engine, info: &PropertyInfo, x: f32, y: f32, z: f32)
     Value::Vector3(dom::Vector3::new(x, y, z))
 }
 
-/// mlua stores integers at pointer width, including 32 bits on wasm32.
-#[doc(hidden)]
-pub fn integer_i64(value: mlua::Integer) -> i64 {
-    #[cfg(target_pointer_width = "32")]
-    let value = i64::from(value);
-    value
-}
-
 /// A method's `int64` argument at `index` (1 is the first after self), as a playing client and a server cast it (Studio 0.747,
 /// Player's group methods: tools/parity/probes/loopback/player_groups.luau). A number rounds half away from zero, as an
 /// `int64` property's does, but a finite one out of range is the least int64 (2^63, 1e20 and -1e20 name one group) and NaN
@@ -165,10 +156,9 @@ pub fn int64_argument(engine: &Engine, value: &LuaValue, index: usize) -> Result
     let number = match value {
         LuaValue::Nil => return Err(format!("Argument {index} missing or nil")),
         LuaValue::Boolean(on) => return Ok(*on as i64),
-        LuaValue::Integer(number) => *number as f64,
         LuaValue::Number(number) => *number,
         LuaValue::String(text) => {
-            let bytes = text.as_bytes();
+            let bytes = text.bytes().expect("live string");
             let space = |byte: &u8| matches!(byte, b' ' | b'\t' | b'\n' | b'\x0b' | b'\x0c' | b'\r');
             let start = bytes.iter().position(|byte| !space(byte)).unwrap_or(bytes.len());
             let end = bytes.iter().rposition(|byte| !space(byte)).map_or(start, |last| last + 1);
@@ -177,10 +167,10 @@ pub fn int64_argument(engine: &Engine, value: &LuaValue, index: usize) -> Result
             let whole = !digits.is_empty() && digits.iter().all(u8::is_ascii_digit);
             return std::str::from_utf8(trimmed).ok().filter(|_| whole).and_then(|text| text.parse::<i64>().ok()).ok_or_else(|| "Unable to cast string to int64".to_string());
         }
-        LuaValue::Table(table) => return Err(format!("Unable to cast {} to int64", if table.raw_len() > 0 || table.is_empty() { "Array" } else { "Dictionary" })),
+        LuaValue::Table(table) => return Err(format!("Unable to cast {} to int64", if table.raw_len().unwrap_or(0) > 0 || table.is_empty().unwrap_or(false) { "Array" } else { "Dictionary" })),
         LuaValue::Function(_) => return Err("Unable to cast Function to int64".into()),
         LuaValue::UserData(ud) if ud.is::<LEnumItem>() => {
-            let item = ud.borrow::<LEnumItem>().map_err(|error| error.to_string())?.0;
+            let item = ud.view::<LEnumItem>().map_err(|error| error.to_string())?.0;
             return Err(format!("Unable to cast {} to int64", engine.reflection.enum_item_type_name(item)));
         }
         other => return Err(format!("Unable to cast {} to int64", typeof_value(engine, other))),
@@ -265,8 +255,7 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
             // "five", true, {}, a Vector3 and nil read 0)
             let number = match value {
                 LuaValue::Number(n) => *n,
-                LuaValue::Integer(n) => *n as f64,
-                LuaValue::String(_) => match lua.coerce_number(value.clone())? {
+                LuaValue::String(_) => match lua.coerce_number(value)? {
                     Some(number) => {
                         // (what a client's parse of the numeric string costs, for the members measured: cost.rs numeric_string)
                         if let Some(extra) = crate::cost::numeric_string(&engine.reflection.class(info.owner).name, name, engine.options.server()) {
@@ -285,9 +274,9 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
             Ok(Value::Number(number))
         }
         ScriptType::String => match value {
-            LuaValue::String(s) => Ok(Value::String(property_text(&s.as_bytes()))),
-            LuaValue::Number(_) | LuaValue::Integer(_) => {
-                let text = lua.coerce_string(value.clone())?.map(|s| Str::new(&s.as_bytes())).unwrap_or_default();
+            LuaValue::String(s) => Ok(Value::String(property_text(&s.bytes().expect("live string")))),
+            LuaValue::Number(_) => {
+                let text = lua.coerce_string(value)?.map(|s| Str::new(&s.bytes().expect("live string"))).unwrap_or_default();
                 Ok(Value::String(text))
             }
             // (a content id takes a string or a number, and no Content: "ContentId expected, got Content", measured as type_error)
@@ -306,7 +295,7 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
                 coerce_enum(lua, engine, id, value).or_else(|| {
                     let number = match value {
                         LuaValue::Number(n) => Some(*n),
-                        LuaValue::String(_) => lua.coerce_number(value.clone()).ok().flatten(),
+                        LuaValue::String(_) => lua.coerce_number(value).ok().flatten(),
                         _ => None,
                     }?;
                     let info = &engine.reflection.enums[id as usize];
@@ -320,15 +309,14 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
             if coerced.is_none() {
                 let number = match value {
                     LuaValue::Number(n) => Some(*n),
-                    LuaValue::Integer(n) => Some(*n as f64),
-                    LuaValue::String(_) => lua.coerce_number(value.clone()).ok().flatten(),
+                    LuaValue::String(_) => lua.coerce_number(value).ok().flatten(),
                     _ => None,
                 };
                 if let Some(number) = number {
                     let shown = if number.is_finite() {
                         format!("{}", number.trunc() as i64)
                     } else {
-                        lua.coerce_string(LuaValue::Number(number)).ok().flatten().map(|s| s.to_string_lossy()).unwrap_or_default()
+                        lua.coerce_string(&LuaValue::Number(number)).ok().flatten().map(|s| s.to_string_lossy()).unwrap_or_default()
                     };
                     return Err(Flow::Error(ScriptError::plain(format!(
                         "Unable to assign property {name}. Invalid value {shown} for enum {enum_name}"
@@ -345,7 +333,7 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
                 Some(item) => Ok(Value::EnumItem(item)),
                 None => Err(Flow::Error(ScriptError::plain(match value {
                     LuaValue::UserData(ud) if ud.is::<LEnumItem>() => {
-                        let item = ud.borrow::<LEnumItem>()?.0;
+                        let item = ud.view::<LEnumItem>()?.0;
                         let enum_type = engine.reflection.enum_item_info(item).enum_type;
                         format!(
                             "Unable to assign property {name}. EnumItem of type {enum_name} expected, got an EnumItem of type {}",
@@ -363,76 +351,76 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
         },
         // (a Content alone: a string and nil raise, "Content expected, got string", measured as type_error)
         ScriptType::Content => match value {
-            LuaValue::UserData(ud) if ud.is::<LContent>() => Ok(Value::Content(Rc::new(ud.borrow::<LContent>()?.0.clone()))),
+            LuaValue::UserData(ud) if ud.is::<LContent>() => Ok(Value::Content(Rc::new(ud.view::<LContent>()?.0.clone()))),
             _ => Err(type_error(info, engine, value)),
         },
         ScriptType::Any => Ok(from_lua(value)),
         _ => {
             // Native vectors are Vector3 values in Roblox; properties store the datatype form
             if let (ScriptType::Vector3, LuaValue::Vector(v)) = (info.script_type, value) {
-                return Ok(vector3_for(engine, info, v.x(), v.y(), v.z()));
+                return Ok(vector3_for(engine, info, v[0], v[1], v[2]));
             }
             // Fast path for userdata matching the property's expected datatype (1 borrow instead of scanning 14 types).
             if let LuaValue::UserData(ud) = value {
                 match info.script_type {
                     ScriptType::CFrame => {
-                        if let Ok(v) = ud.borrow::<lune::CFrame>() {
+                        if let Ok(v) = ud.view::<lune::CFrame>() {
                             return Ok(Value::Dom(Rc::new(Variant::CFrame(cframe_exact(&v)))));
                         }
                     }
                     ScriptType::Color3 => {
-                        if let Ok(v) = ud.borrow::<lune::Color3>() {
+                        if let Ok(v) = ud.view::<lune::Color3>() {
                             return Ok(Value::Color3(dom::Color3::from(*v)));
                         }
                     }
                     ScriptType::UDim2 => {
-                        if let Ok(v) = ud.borrow::<lune::UDim2>() {
+                        if let Ok(v) = ud.view::<lune::UDim2>() {
                             return Ok(Value::UDim2(dom::UDim2::from(*v)));
                         }
                     }
                     ScriptType::UDim => {
-                        if let Ok(v) = ud.borrow::<lune::UDim>() {
+                        if let Ok(v) = ud.view::<lune::UDim>() {
                             return Ok(Value::UDim(dom::UDim::from(*v)));
                         }
                     }
                     ScriptType::Vector2 => {
-                        if let Ok(v) = ud.borrow::<lune::Vector2>() {
+                        if let Ok(v) = ud.view::<lune::Vector2>() {
                             return Ok(Value::Vector2(vector2_for(info, dom::Vector2::from(*v))));
                         }
                     }
                     ScriptType::Vector3 => {
-                        if let Ok(v) = ud.borrow::<lune::Vector3>() {
+                        if let Ok(v) = ud.view::<lune::Vector3>() {
                             let v = vector3_exact(&v);
                             return Ok(vector3_for(engine, info, v.x, v.y, v.z));
                         }
                     }
                     ScriptType::Rect => {
-                        if let Ok(v) = ud.borrow::<lune::Rect>() {
+                        if let Ok(v) = ud.view::<lune::Rect>() {
                             return Ok(Value::Rect(dom::Rect::from(*v)));
                         }
                     }
                     ScriptType::NumberRange => {
-                        if let Ok(v) = ud.borrow::<lune::NumberRange>() {
+                        if let Ok(v) = ud.view::<lune::NumberRange>() {
                             return Ok(Value::NumberRange(number_range_for(info, dom::NumberRange::from(*v))));
                         }
                     }
                     ScriptType::NumberSequence => {
-                        if let Ok(v) = ud.borrow::<lune::NumberSequence>() {
+                        if let Ok(v) = ud.view::<lune::NumberSequence>() {
                             return Ok(Value::NumberSequence(Rc::new(dom::NumberSequence::from(v.clone()))));
                         }
                     }
                     ScriptType::ColorSequence => {
-                        if let Ok(v) = ud.borrow::<lune::ColorSequence>() {
+                        if let Ok(v) = ud.view::<lune::ColorSequence>() {
                             return Ok(Value::ColorSequence(Rc::new(dom::ColorSequence::from(v.clone()))));
                         }
                     }
                     ScriptType::Font => {
-                        if let Ok(font) = ud.borrow::<LFont>() {
+                        if let Ok(font) = ud.view::<LFont>() {
                             return Ok(Value::Font(Rc::new(font.0.borrow().clone())));
                         }
                     }
                     ScriptType::BrickColor => {
-                        if let Ok(v) = ud.borrow::<lune::BrickColor>() {
+                        if let Ok(v) = ud.view::<lune::BrickColor>() {
                             return Ok(Value::Dom(Rc::new(Variant::BrickColor(dom::BrickColor::from(*v)))));
                         }
                     }
@@ -476,17 +464,16 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
 /// `9.9999999999999694493e-311`).
 pub fn cast_text(lua: &Lua, engine: &Engine, value: &LuaValue) -> LuaResult<Vec<u8>> {
     Ok(match value {
-        LuaValue::String(text) => text.as_bytes().to_vec(),
+        LuaValue::String(text) => text.bytes().expect("live string").to_vec(),
         LuaValue::Number(number) => cast_number_text(*number).into_bytes(),
-        LuaValue::Integer(number) => cast_number_text(*number as f64).into_bytes(),
         LuaValue::Vector(vector) => cast_vector_text(*vector).into_bytes(),
         LuaValue::Boolean(flag) => flag.to_string().into_bytes(),
         LuaValue::Table(_) => b"{}".to_vec(),
         LuaValue::Function(_) => b"function".to_vec(),
         LuaValue::Thread(_) => b"nil".to_vec(),
-        LuaValue::Buffer(buffer) => format!("buffer {{ Size = {} }}", buffer.len()).into_bytes(),
+        LuaValue::Buffer(buffer) => format!("buffer {{ Size = {} }}", buffer.len().unwrap_or(0)).into_bytes(),
         other => {
-            let written = || -> LuaResult<Vec<u8>> { Ok(lua.globals().get::<LuaFunction>("tostring")?.call::<LuaString>(other.clone())?.as_bytes().to_vec()) };
+            let written = || -> LuaResult<Vec<u8>> { lua.globals()?.read::<LuaFunction>("tostring")?.call_one(std::slice::from_ref(other))?.read::<LuaString>()?.to_bytes() };
             match typeof_value(engine, other).as_str() {
                 _ if super::instance_id(other).is_some() => b"Instance".to_vec(),
                 "Enum" | "Enums" | "userdata" => b"nil".to_vec(),
@@ -506,8 +493,8 @@ pub fn cast_text(lua: &Lua, engine: &Engine, value: &LuaValue) -> LuaResult<Vec<
 /// that yields casts without the warning (`warn` false: WaitForChild, StarterGui:GetCore, Players:GetUserIdFromNameAsync).
 pub fn string_param(lua: &Lua, engine: &Engine, value: &LuaValue, argument: usize, warn: bool) -> LuaResult<Vec<u8>> {
     match value {
-        LuaValue::String(text) => Ok(text.as_bytes().to_vec()),
-        LuaValue::Number(_) | LuaValue::Integer(_) => cast_text(lua, engine, value),
+        LuaValue::String(text) => Ok(text.bytes().expect("live string").to_vec()),
+        LuaValue::Number(_) => cast_text(lua, engine, value),
         _ => {
             if warn {
                 warn_string_param(lua, engine, value, argument);
@@ -541,12 +528,11 @@ pub fn coerce_enum(lua: &Lua, engine: &Engine, enum_id: u32, value: &LuaValue) -
     let info = &engine.reflection.enums[enum_id as usize];
     match value {
         LuaValue::UserData(ud) => {
-            let item = ud.borrow::<LEnumItem>().ok()?.0;
+            let item = ud.view::<LEnumItem>().ok()?.0;
             (engine.reflection.enum_item_info(item).enum_type == enum_id).then_some(item)
         }
         LuaValue::String(s) => info.by_name.get(&*s.to_str().ok()?).copied(),
         LuaValue::Number(n) => (n.fract() == 0.0).then(|| info.by_value.get(&(*n as i64)).copied()).flatten(),
-        LuaValue::Integer(n) => info.by_value.get(&(*n as i64)).copied(),
         _ => None,
     }
 }

@@ -8,7 +8,7 @@ use crate::behaviors::lua::none;
 use crate::behaviors::lua::values;
 use crate::behaviors::services::Behaviors;
 use crate::behaviors::services::method;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 pub(crate) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Names, base: ClassId) {

@@ -3,13 +3,13 @@
 //! entry module as a possible producer for that name, even in a callback. A computed name
 //! or an escaped function can supply any event. This affects diagnostics only.
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 #[path = "../../lua/tokens.rs"]
 mod tokens;
 
 pub(super) fn note(lua: &Lua, event: &str) -> LuaResult<()> {
-    lua.set_named_registry_value(&format!("r-engine.FireEvent.{event}"), true)
+    lua.named()?.raw_put(format!("r-engine.FireEvent.{event}"), true)
 }
 
 pub(super) fn planned(lua: &Lua, source: &[u8], reflection: &crate::session::Reflection) -> LuaResult<()> {

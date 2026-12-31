@@ -39,7 +39,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 
 use super::{Behaviors, StringParam, method, strings, values};
@@ -130,17 +130,16 @@ fn arguments(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Arguments, 
         LuaValue::Table(table) => table,
         _ => return Ok(Arguments::NotTable),
     };
-    let border = table.raw_len();
+    let border = table.raw_len().unwrap_or(0);
     if border > 0 {
         let mut items = Vec::with_capacity(border.min(1 << 16));
         for index in 1..=border {
-            items.push(table.raw_get::<LuaValue>(index).map_err(|error| error.to_string())?);
+            items.push(table.raw_lookup(index).map_err(|error| error.to_string())?);
         }
         return Ok(Arguments::Array(items));
     }
     let mut named = FxHashMap::default();
-    for pair in table.clone().pairs::<LuaValue, LuaValue>() {
-        let (key, item) = pair.map_err(|error| error.to_string())?;
+    for (key, item) in table.pairs().map_err(|error| error.to_string())? {
         named.insert(crate::lua::bindable::key_name(lua, engine, table, &key)?, item);
     }
     if named.is_empty() {
@@ -201,7 +200,6 @@ pub fn fixed(number: f64, precision: usize) -> String {
 fn numeric(value: &LuaValue) -> Option<f64> {
     match value {
         LuaValue::Number(number) => Some(*number),
-        LuaValue::Integer(number) => Some(*number as f64),
         LuaValue::Boolean(flag) => Some(if *flag { 1.0 } else { 0.0 }),
         _ => None,
     }
@@ -213,8 +211,8 @@ fn format_value(lua: &Lua, engine: &Engine, value: &LuaValue, format: Format, lo
     let cast = |value: &LuaValue| crate::lua::convert::cast_text(lua, engine, value).map_err(|error| error.to_string());
     Ok(match format {
         Format::Default => match value {
-            LuaValue::String(text) => text.as_bytes().to_vec(),
-            LuaValue::Number(_) | LuaValue::Integer(_) => fixed(numeric(value).unwrap_or(0.0), 2).into_bytes(),
+            LuaValue::String(text) => text.bytes().expect("live string").to_vec(),
+            LuaValue::Number(_) => fixed(numeric(value).unwrap_or(0.0), 2).into_bytes(),
             LuaValue::Boolean(flag) => if *flag { b"1".to_vec() } else { b"0".to_vec() },
             LuaValue::Nil => b"nil".to_vec(),
             other => cast(other)?,
@@ -243,7 +241,7 @@ fn format_value(lua: &Lua, engine: &Engine, value: &LuaValue, format: Format, lo
         }
         Format::DateTime | Format::ShortDateTime | Format::ShortDate | Format::ShortTime | Format::Iso8601 => {
             let moment = match value {
-                LuaValue::String(text) => formats::iso_seconds(&text.as_bytes())?,
+                LuaValue::String(text) => formats::iso_seconds(&text.bytes().expect("live string"))?,
                 other => match numeric(other) {
                     Some(number) => formats::epoch_seconds(number)?,
                     None => return Err("Format string date/time parameters are encoded as numbers (seconds since Epoch) or iso8601 strings.\n".into()),
@@ -279,7 +277,7 @@ fn render(lua: &Lua, engine: &Engine, pieces: &[Piece], arguments: &Arguments, l
                     Ok(value) => value,
                     Err(problem) => return (Err(problem), work),
                 };
-                if matches!(value, LuaValue::Number(_) | LuaValue::Integer(_)) {
+                if matches!(value, LuaValue::Number(_)) {
                     work += crate::cost::LOCALIZATION_NUMBER;
                 }
                 match format_value(lua, engine, value, *format, locale, translate) {
@@ -539,7 +537,7 @@ const TABLE_WAIT: f64 = 10.0;
 
 /// The string argument at `index` (cast already: [`strings`])
 fn text_arg(args: &Args, index: usize) -> Bytes {
-    args.string(index).map(|text| text.as_bytes().to_vec()).unwrap_or_default()
+    args.string(index).map(|text| text.bytes().expect("live string").to_vec()).unwrap_or_default()
 }
 
 /// `text`, with `{}` alone as an empty text: a Source as the entry methods keep it (measured: SetEntries, SetEntryValue), and a
@@ -551,7 +549,7 @@ fn unbraced(text: &[u8]) -> &[u8] {
 
 /// Whether a Lua table holds nothing (its array part or hash part)
 fn is_empty(table: &LuaTable) -> bool {
-    table.clone().pairs::<LuaValue, LuaValue>().next().is_none()
+    table.is_empty().unwrap_or(false)
 }
 
 /// SetEntries' entries as a client reads them (measured, tools/parity/probes/localization_entries.luau): an array of
@@ -560,22 +558,22 @@ fn is_empty(table: &LuaTable) -> bool {
 /// kept, an empty one dropped); the whole call refused at the first bad entry
 fn entries_from_lua(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Entries, Refused> {
     let LuaValue::Table(list) = value else { return Err(Refused::from("entries was not an array.".to_string())) };
-    let border = list.raw_len();
+    let border = list.raw_len().unwrap_or(0);
     if border == 0 && !is_empty(list) {
         return Err(Refused::from("entries was not an array.".to_string()));
     }
     let mut entries = Builder::default();
     for index in 1..=border {
-        let item: LuaValue = list.raw_get(index).map_err(|error| error.to_string())?;
+        let item: LuaValue = list.raw_lookup(index).map_err(|error| error.to_string())?;
         let fields = match item {
-            LuaValue::Table(fields) if fields.raw_len() == 0 && !is_empty(&fields) => fields,
+            LuaValue::Table(fields) if fields.raw_len().unwrap_or(0) == 0 && !is_empty(&fields) => fields,
             _ => return Err(Refused::from(format!("Entry at index {index} was not a table."))),
         };
         let invalid = |message: String| format!("Entry at index {index} had invalid Key/Source/Context: {message}");
         let field = |name: &str| -> Result<Option<Bytes>, String> {
-            match fields.raw_get::<LuaValue>(name).map_err(|error| error.to_string())? {
+            match fields.raw_lookup(name).map_err(|error| error.to_string())? {
                 LuaValue::Nil => Ok(Some(Vec::new())),
-                LuaValue::String(text) => Ok(Some(text.as_bytes().to_vec())),
+                LuaValue::String(text) => Ok(Some(text.bytes().expect("live string").to_vec())),
                 _ => Ok(None),
             }
         };
@@ -595,14 +593,13 @@ fn entries_from_lua(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Entr
         }
         let mut entry = Entry::new(key, source, context);
         entry.example = field("Example")?.ok_or_else(|| format!("Entry at index {index} \"Example\" was not a string."))?;
-        let values = match fields.raw_get::<LuaValue>("Values").map_err(|error| error.to_string())? {
+        let values = match fields.raw_lookup("Values").map_err(|error| error.to_string())? {
             LuaValue::Nil => return Err(Refused::from(format!("Entry at index {index} had was missing \"Values\"."))),
-            LuaValue::Table(values) if values.raw_len() == 0 => values,
+            LuaValue::Table(values) if values.raw_len().unwrap_or(0) == 0 => values,
             _ => return Err(Refused::from(format!("Entry at index {index} [\"Values\"] was not a table."))),
         };
         let mut pairs = Vec::new();
-        for pair in values.pairs::<LuaValue, LuaValue>() {
-            let (name, text) = pair.map_err(|error| error.to_string())?;
+        for (name, text) in values.pairs().map_err(|error| error.to_string())? {
             pairs.push((crate::lua::bindable::key_name(lua, engine, &values, &name)?, text));
         }
         crate::sort::by(&mut pairs, |a, b| a.0.cmp(&b.0));
@@ -610,7 +607,7 @@ fn entries_from_lua(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Entr
             let LuaValue::String(text) = text else { return Err(Refused::from(format!("Entry at index {index} \"{}\" was not a string.", lossy(&name)))) };
             let id = locale(&name);
             if !id.is_empty() && entry.value(&id).is_none() {
-                entry.set_value(id, text.as_bytes().to_vec());
+                entry.set_value(id, text.bytes().expect("live string").to_vec());
             }
         }
         entries.add(entry, index)?;
@@ -623,15 +620,15 @@ fn entries_to_lua(lua: &Lua, entries: &Entries) -> LuaResult<LuaTable> {
     let list = lua.create_table_with_capacity(entries.len(), 0)?;
     for entry in entries.iter() {
         let item = lua.create_table_with_capacity(0, 5)?;
-        item.raw_set("Key", lua.create_string(&entry.key)?)?;
-        item.raw_set("Source", lua.create_string(&entry.source)?)?;
-        item.raw_set("Context", lua.create_string(&entry.context)?)?;
-        item.raw_set("Example", lua.create_string(&entry.example)?)?;
+        item.raw_put("Key", lua.create_string(&entry.key)?)?;
+        item.raw_put("Source", lua.create_string(&entry.source)?)?;
+        item.raw_put("Context", lua.create_string(&entry.context)?)?;
+        item.raw_put("Example", lua.create_string(&entry.example)?)?;
         let values = lua.create_table_with_capacity(0, entry.values.len())?;
         for (id, text) in &entry.values {
-            values.raw_set(lua.create_string(id)?, lua.create_string(unbraced(text))?)?;
+            values.raw_put(lua.create_string(id)?, lua.create_string(unbraced(text))?)?;
         }
-        item.raw_set("Values", values)?;
+        item.raw_put("Values", values)?;
         list.raw_push(item)?;
     }
     Ok(list)
@@ -1069,7 +1066,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             if given.len() < 2 {
                 return raise("Too few characters in locale id!");
             }
-            let thread = lua.current_thread();
+            let thread = lua.current_thread()?;
             crate::lua::refuse_unyieldable(&thread, crate::lua::NOT_YIELDABLE)?;
             let made = new_translator(engine, &names, Scope::Service, locale(&given));
             engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, TABLE_WAIT, thread, vec![Value::Instance(made)]);

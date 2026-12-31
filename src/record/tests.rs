@@ -15,7 +15,7 @@ use r_engine::services::query::ClassFilterInWorld as _;
 use r_engine::world::physics::terrain::RangesInMotion as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types::Variant;
 use serde_json::{Map, Value as Json, json};
 
@@ -59,7 +59,7 @@ fn record_with(source: &str, frames: u32, walk_always: bool) -> (Json, Json, rbx
 #[inline(never)]
 fn record_prepared(options: Options, source: &str, frames: u32, walk_always: bool, prepare: &dyn Fn(&Engine)) -> (Json, Json, rbx_dom_weak::WeakDom, Json, Vec<u8>) {
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     prepare(&engine);
     let recorder = Recorder::install(&engine, 60.0);
@@ -77,9 +77,9 @@ fn record_prepared(options: Options, source: &str, frames: u32, walk_always: boo
     let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
     // (a play run's harness Context.Join and Context.Leave: record/run.rs)
     if engine.options.mode == "play" {
-        env.set("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
+        env.put("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
     }
-    let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Harness", source, &env).expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
@@ -4186,7 +4186,7 @@ fn studio_only_placeholders_are_not_drawn_whenever_they_are_built() {
     "#;
     let run = |built_at: u32| -> (Json, Vec<u8>) {
         let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let recorder = Recorder::install(&engine, 60.0);
         let script = {
@@ -4195,7 +4195,7 @@ fn studio_only_placeholders_are_not_drawn_whenever_they_are_built() {
             crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
         };
         let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-        let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
+        let function = lua.load_in("=Harness", source, &env).expect("compile");
         let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
         assert!(!matches!(call.outcome().unwrap(), CallOutcome::Failed(..)), "the harness runs");
         // the place's own: a folder and a highlight in the Workspace's Entities, a blur in Lighting (what project::materialize builds)
@@ -4528,7 +4528,7 @@ fn a_harness_is_checked_after_it_waits() {
 #[test]
 fn a_failed_scene_write_leaves_no_playback_json() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     recorder.sample(&engine, 0);
@@ -4551,7 +4551,7 @@ fn a_failed_scene_write_leaves_no_playback_json() {
 #[test]
 fn playback_json_is_compact_and_lossless() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     let script = r#"
@@ -4577,7 +4577,7 @@ fn playback_json_is_compact_and_lossless() {
         crate::instance::create_named(&mut state, &engine.reflection, class, "CompactPlayback")
     };
     let env = engine_lua::modules::environment(&lua, &engine, script_id).expect("environment");
-    let function = lua.load(script).set_name("=CompactPlayback").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=CompactPlayback", script, &env).expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("harness failed: {message}");
@@ -6776,7 +6776,7 @@ fn an_emitter_moved_in_from_a_viewport_frame_is_not_cleared() {
 #[test]
 fn what_leaves_often_in_a_frame_is_noted_once() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let recorder = Recorder::install(&engine, 60.0);
     let workspace = engine.world().workspace;

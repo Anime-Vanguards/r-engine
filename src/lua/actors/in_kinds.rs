@@ -1,7 +1,7 @@
 //! What the crate `kinds` has of `lua::actors`, which itself is in `script`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use std::collections::VecDeque;
 

@@ -8,7 +8,7 @@ use crate::behaviors::reflection::K;
 use crate::behaviors::reflection::NameId;
 use crate::behaviors::value::Str;
 use crate::behaviors::value::Value;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// Methods of `Emulator` that need what only this crate and those above it have
@@ -32,7 +32,7 @@ impl EmulatorInServices for Emulator {
             script
         };
         let env = modules::environment(lua, engine, script).map_err(lua_error)?;
-        let function = lua.load(source).set_name(format!("={name}")).set_environment(env).into_function().map_err(lua_error)?;
+        let function = lua.load(&format!("={name}"), source).and_then(|function| { function.set_environment(&env)?; Ok(function) }).map_err(lua_error)?;
         call(lua, engine, function, LuaMultiValue::new()).map_err(lua_error)
     }
 }

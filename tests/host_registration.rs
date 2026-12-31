@@ -1,15 +1,11 @@
 //! Host registration is process-wide, so this regression has its own test binary.
 
-use mlua::{Function, Lua, Table, ffi};
+use r_engine::luau::{self, Function, Lua, Table, ffi};
 use r_engine::cost;
-
-unsafe extern "C-unwind" {
-    fn lua_sethostcfunction(function: ffi::lua_CFunction);
-}
 
 /// How many functions a block of the VM's registry holds (lapi.cpp kHostFunctionsPerBlock)
 const BLOCK_SIZE: usize = 256;
-/// The registered batch fills two blocks, so the trampoline mlua appends opens a third
+/// The registered batch fills two blocks, so the trampoline the host appends opens a third
 const BATCH_SIZE: usize = 2 * BLOCK_SIZE;
 /// The callback registered on its own, after the batch and the trampoline
 const SINGLE_INDEX: usize = BATCH_SIZE;
@@ -80,7 +76,7 @@ struct AllocationWork {
 
 impl AllocationWork {
     fn now(lua: &Lua) -> Self {
-        let counters = unsafe { &*cost::lua_workcounters(lua.current_thread().state()) };
+        let counters = unsafe { &*ffi::lua_workcounters(lua.current_thread().unwrap().state()) };
         AllocationWork {
             library_objects: counters.hostops[cost::LIBOBJECTS_SLOT],
             allocated_bytes: counters.hostops[cost::ALLOCBYTES_SLOT],
@@ -104,40 +100,40 @@ struct Call {
 }
 
 /// Calls `callback` from a Luau function, as a script does, and reads the table it made and what the call allocated
-fn call(lua: &Lua, driver: &Function, callback: &Function) -> mlua::Result<Call> {
+fn call(lua: &Lua, driver: &Function, callback: &Function) -> luau::Result<Call> {
     let before = AllocationWork::now(lua);
-    let value = driver.call::<i32>(callback)?;
+    let value = driver.call_one(&[callback.into()])?.read()?;
     let work = AllocationWork::now(lua).since(before);
     Ok(Call { value, work })
 }
 
-fn host_closure(lua: &Lua, callback: ffi::lua_CFunction) -> mlua::Result<Function> {
-    unsafe { lua.exec_raw::<Function>((), |state| ffi::lua_pushcfunction(state, callback)) }
+fn host_closure(lua: &Lua, callback: ffi::lua_CFunction) -> luau::Result<Function> {
+    unsafe { lua.create_c_function(c"host", callback, &[], None) }
 }
 
 #[test]
-fn every_registered_callback_and_the_appended_trampoline_stay_host_work() -> mlua::Result<()> {
-    let lua = Lua::new();
-    #[cfg(feature = "jit")]
-    lua.enable_jit(false);
+fn every_registered_callback_and_the_appended_trampoline_stay_host_work() -> luau::Result<()> {
+    let lua = Lua::new()?;
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    lua.set_eager_jit(false);
     let callbacks = callbacks();
     let mut addresses: Vec<usize> = callbacks.iter().map(|callback| *callback as usize).collect();
     addresses.sort_unstable();
     addresses.dedup();
     assert_eq!(addresses.len(), SINGLE_INDEX + 1, "callbacks must have distinct machine addresses");
 
-    // A batch that fills two blocks must still get mlua's trampoline appended; then the individual API adds one more callback.
-    cost::mark_host_functions(&lua, &callbacks[..BATCH_SIZE])?;
-    unsafe { lua_sethostcfunction(callbacks[SINGLE_INDEX]) };
+    // A batch that fills two blocks must still get the host's trampoline appended; then the individual API adds one more callback.
+    cost::mark_host_functions(&callbacks[..BATCH_SIZE]);
+    unsafe { ffi::lua_sethostcfunction(Some(callbacks[SINGLE_INDEX])) };
     // Registering the first block's functions again adds nothing (every one is a duplicate).
-    cost::mark_host_functions(&lua, &callbacks[..BLOCK_SIZE])?;
+    cost::mark_host_functions(&callbacks[..BLOCK_SIZE]);
 
     let driver_source = r#"
         return function(callback)
             return callback()[1]
         end
     "#;
-    let driver: Function = lua.load(driver_source).eval()?;
+    let driver: Function = lua.load("=driver", driver_source)?.call_one(&[])?.read()?;
 
     let mut misclassified = Vec::new();
     for (index, callback) in callbacks.iter().enumerate() {
@@ -153,7 +149,7 @@ fn every_registered_callback_and_the_appended_trampoline_stay_host_work() -> mlu
     }
 
     // A function made from a Rust closure runs through the trampoline.
-    let trampoline_function = lua.create_function(|lua, ()| -> mlua::Result<Table> { lua.create_sequence_from([999]) })?;
+    let trampoline_function = lua.create_scalar(c"", |lua, _| -> luau::Result<Table> { lua.sequence([999]) })?;
     let trampoline = call(&lua, &driver, &trampoline_function)?;
     assert_eq!(trampoline.value, 999);
 

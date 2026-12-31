@@ -14,7 +14,7 @@
 use std::ffi::CStr;
 use std::rc::Rc;
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::{Value as Json, json};
 
@@ -178,16 +178,17 @@ pub fn report(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<Json> {
             engine.reflection.class(state.dom.at(entry.instance).class).name.to_string()
         };
         for handler in &entry.handlers {
-            let info = handler.info();
+            let info = handler.info().unwrap_or_default();
             let source = info.short_src.or(info.source).unwrap_or_default();
             let place = format!("{}:{}", source.trim_start_matches("[string \"").trim_end_matches("\"]"), info.line_defined.unwrap_or(0));
             let found = unsafe {
                 let mut result = None;
-                lua.exec_raw::<()>(handler.clone(), |state| {
+                lua.with_protected_state(3, |state| {
+                    lua.push_value(&LuaValue::from(handler.clone()))?;
                     let mut walk = Walk { state, seen: FxHashSet::default(), budget: BUDGET, outside: &outside };
                     result = walk.find(DEPTH);
-
-                })?;
+                    Ok::<_, LuaError>(())
+                })??;
                 result
             };
             let group = groups.entry((place, entry.signal.clone(), class.clone())).or_default();

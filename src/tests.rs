@@ -20,7 +20,7 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     Engine, Options,
@@ -61,7 +61,7 @@ fn run(lua: &Lua, engine: &Rc<Engine>, source: &str) -> Vec<String> {
 fn start_script(lua: &Lua, engine: &Rc<Engine>, source: &str) -> engine_lua::globals::Call {
     let env = test_script::environment(lua, engine);
     // (a test script lets its players in as a harness does: Context.Join, record/run.rs)
-    env.set("Context", crate::record::run::players_context(lua, engine)).expect("Context");
+    env.put("Context", crate::record::run::players_context(lua, engine)).expect("Context");
     test_script::begin(lua, engine, source, env)
 }
 
@@ -1835,9 +1835,9 @@ fn a_thread_the_scheduler_resumed_runs_its_finally_callbacks_as_it_ends() {
         end)
         error("script error", 0)
     "#;
-    let function = lua.load(source).set_name("=Raising").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Raising", source, &env).expect("compile");
     // (as scripts.rs starts a script: its chunk at the bottom of a thread of its own, resumed by the scheduler)
-    let thread = lua.create_thread(function).expect("thread");
+    let thread = lua.create_thread(&function).expect("thread");
     assert!(!scheduler::resume(&lua, &engine, &thread, LuaMultiValue::new()));
     run(&lua, &engine, "print(_G.ScriptFinally, coroutine.status(_G.ScriptThread), coroutine.close(_G.ScriptThread))");
     assert_eq!(
@@ -2279,9 +2279,9 @@ fn a_frames_script_is_read_from_its_environment_without_running_its_metamethods(
     for kind in ["errors", "yields", "writes", "loop", "chained-function", "chain"] {
         let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
         // (R.RunAs, which the Studio VM's request handlers run through: lua/stubs.rs)
-        let stubs: LuaTable = lua.named_registry_value("r-engine.stubs").expect("stubs");
+        let stubs: LuaTable = lua.named().unwrap().raw_read("r-engine.stubs").expect("stubs");
         let shared = engine.lua.borrow().shared.clone().expect("shared globals");
-        shared.raw_set("__RunAs", stubs.raw_get::<LuaFunction>("RunAs").expect("RunAs")).expect("__RunAs");
+        shared.raw_put("__RunAs", stubs.raw_read::<LuaFunction>("RunAs").expect("RunAs")).expect("__RunAs");
         let output = run(&lua, &engine, &format!("local Kind = {kind:?}\n{SOURCE}"));
         // (the thread's script where no frame names one, else the outer frame's: Mod's)
         let (thread, outer) = if kind == "chain" { ("Chained", "Chained") } else { ("Test", "Mod") };
@@ -2795,7 +2795,7 @@ fn modules_require_and_environments() {
 /// `golden --all` under heavy write load read module store pages back zero-filled, and Luau loads zero-led bytes as an error
 /// whose text is only the chunk name, so stories failed with a shared module's name and no reason.) A source
 /// that starts with a zero byte is text, as Roblox compiles it: Luau's lexer ends it there and the module returns nothing,
-/// rather than mlua taking it for bytecode and Luau naming only the chunk.
+/// rather tha Rust taking it for bytecode and Luau naming only the chunk.
 #[test]
 fn a_module_whose_kept_bytecode_does_not_load_compiles_its_source() {
     let (lua, engine) = start();
@@ -3521,7 +3521,7 @@ fn children_mount_in_rojos_order() {
     }
     let root = |name: &str| dir.join(name).to_string_lossy().replace('\\', "/");
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let spec = super::mount::ProjectSpec { roots: vec![root("A"), root("B")], ..Default::default() };
     super::mount::mount_project(&lua, &engine, &spec, std::time::Instant::now()).expect("mount");
     let output = run(
@@ -5390,7 +5390,7 @@ fn what_is_kept_for_an_instance_goes_with_it() {
     "#;
     let count = || {
         let refs = engine.lua.borrow();
-        (refs.keeps.len(), refs.kept.as_ref().unwrap().pairs::<LuaValue, LuaValue>().count())
+        (refs.keeps.len(), refs.kept.as_ref().unwrap().pairs().unwrap().len())
     };
     run(&lua, &engine, build);
     let (before, _) = held(&lua, &engine);
@@ -5472,7 +5472,7 @@ fn editable_images_are_freed_with_what_shows_them() {
     "#;
     let count = || {
         let refs = engine.lua.borrow();
-        (refs.keeps.len(), refs.shows_image.len(), refs.kept.as_ref().unwrap().pairs::<LuaValue, LuaValue>().count())
+        (refs.keeps.len(), refs.shows_image.len(), refs.kept.as_ref().unwrap().pairs().unwrap().len())
     };
     run(&lua, &engine, build);
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
@@ -7101,7 +7101,7 @@ fn place_content_replaces_a_snapshot_placeholder_with_the_stored_instance() {
     std::fs::write(content.join("Rig.rbxm"), bytes).unwrap();
 
     let engine = Engine::new(Options { repo, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let spec = super::mount::ProjectSpec { roots: vec![project.join("place").to_string_lossy().replace('\\', "/")], ..Default::default() };
     super::mount::mount_project(&lua, &engine, &spec, std::time::Instant::now()).expect("mount");
     run(
@@ -7132,7 +7132,7 @@ fn a_model_files_notes_are_reported_once_and_so_is_one_that_does_not_open() {
     let content = "data/place-content/Lobby/ReplicatedStorage/Odd.rbxmx";
     crate::test_harness::write(&dir, content, r#"<roblox version="4"><Item class="NoSuchClassAnywhere" referent="R0"><Properties><string name="Name">Odd</string></Properties></Item></roblox>"#);
     let engine = Engine::new(Options { repo: dir.to_path_buf(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     assert_eq!(super::project::mount_place_content(&engine, "Lobby.json"), 1);
     let warned = |text: &str| engine.state.borrow().output.entries.iter().filter(|entry| entry.message.contains(text)).count();
@@ -7223,7 +7223,7 @@ fn a_directory_of_scripts_is_the_instance_the_place_keeps_them_in() {
     std::fs::write(content.join("Wind.rbxm"), bytes).unwrap();
 
     let engine = Engine::new(Options { repo, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let spec = super::mount::ProjectSpec { roots: vec![project.join("place").to_string_lossy().replace('\\', "/")], ..Default::default() };
     super::mount::mount_project(&lua, &engine, &spec, std::time::Instant::now()).expect("mount");
     run(
@@ -8886,7 +8886,7 @@ fn identical_runs_visit_object_keys_in_the_same_order() {
 }
 
 /// Two runs of one build visit light userdata keys in the same order wherever the program was loaded. Luau hashed such a key by its
-/// address, and mlua and the engine key the registry by the addresses of statics, which move with the image base: the registry's
+/// address, and the engine keys the registry by the addresses of statics, which move with the image base: the registry's
 /// slots, the order the collector marked it in and the work of each of its steps differed between two copies of one exe, and a
 /// profile's replay drifted from its run in Luau work and heap (a few `string.sub` calls fell back from their fast path while a step
 /// was due). The test runs itself twice, from its own file and from a copy (another image base), each walking the registry and two
@@ -8904,16 +8904,16 @@ fn light_userdata_keys_keep_their_order_wherever_the_program_is_loaded() {
         for keys in [KEYS.as_ptr(), heap.as_ptr()] {
             let table = lua.create_table().unwrap();
             for index in 0..32 {
-                let key = LuaLightUserData(keys.wrapping_add(index).cast_mut().cast());
-                table.raw_set(key, index).unwrap();
+                let key = LuaValue::LightUserData(keys.wrapping_add(index).cast_mut().cast());
+                table.raw_put(key, index).unwrap();
             }
-            let order: Vec<String> = table.pairs::<LuaValue, i64>().map(|pair| pair.unwrap().1.to_string()).collect();
+            let order: Vec<String> = table.pairs().unwrap().into_iter().map(|(_, value)| value.read::<i64>().unwrap().to_string()).collect();
             orders.push(order.join(","));
         }
         // (a key inside the program by its offset from a static beside it, the same in both runs; any other by its kind)
         let registry: String = unsafe {
-            lua.exec_raw::<String>((), |state| {
-                use mlua::ffi;
+            lua.with_protected_state(3, |state| {
+                use crate::luau::ffi;
                 let mut keys = Vec::new();
                 ffi::lua_pushnil(state);
                 while ffi::lua_next(state, ffi::LUA_REGISTRYINDEX) != 0 {
@@ -8932,8 +8932,7 @@ fn light_userdata_keys_keep_their_order_wherever_the_program_is_loaded() {
                     });
                     ffi::lua_pop(state, 1);
                 }
-                let keys = keys.join(",");
-                ffi::lua_pushlstring(state, keys.as_ptr().cast(), keys.len());
+                keys.join(",")
             })
             .unwrap()
         };
@@ -10344,15 +10343,14 @@ fn the_collector_steps_at_the_same_points_however_fast_the_host_runs() {
     let readings = |stall: bool| -> Vec<String> {
         let (lua, engine) = start();
         engine_lua::modules::interpret_all(&lua, &engine);
-        let host_stall = lua
-            .create_function(move |_, ()| {
-                if stall {
+        let host_stall = lua.create_action(c"", move |_, _| {
+            if stall {
                     std::thread::sleep(std::time::Duration::from_millis(3));
                 }
                 Ok(())
-            })
+        })
             .unwrap();
-        engine.lua.borrow().shared.as_ref().unwrap().raw_set("HostStall", host_stall).unwrap();
+        engine.lua.borrow().shared.as_ref().unwrap().raw_put("HostStall", host_stall).unwrap();
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
         run(
             &lua,
@@ -10934,16 +10932,17 @@ fn actors_run_their_scripts_in_a_vm_of_their_own_in_studios_order() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     // (a game script may not write RunContext, as a client's may not: the worker template takes it through the engine)
     let e = engine.clone();
-    let set_run_context = lua
-        .create_function(move |_, (script, item): (LuaAnyUserData, LuaAnyUserData)| {
-            let id = engine_lua::raw::instance_of_ud(&script).ok_or_else(|| LuaError::runtime("Instance expected"))?;
-            let item = item.borrow::<engine_lua::types::LEnumItem>()?.0;
+    let set_run_context = lua.create_action(c"", move |_, input| {
+        let script = LuaValue::argument::<LuaAnyUserData>(input, 0)?;
+        let item = LuaValue::argument::<LuaAnyUserData>(input, 1)?;
+        let id = engine_lua::raw::instance_of_ud(&script).ok_or_else(|| LuaError::message("Instance expected"))?;
+            let item = item.view::<engine_lua::types::LEnumItem>()?.0;
             let name = e.reflection.name_id("RunContext").expect("RunContext");
             super::instance::raw_set_silent(&mut e.state.borrow_mut(), &e.reflection, id, name, super::value::Value::EnumItem(item));
             Ok(())
-        })
+    })
         .unwrap();
-    engine.lua.borrow().shared.as_ref().unwrap().raw_set("__setRunContext", set_run_context).unwrap();
+    engine.lua.borrow().shared.as_ref().unwrap().raw_put("__setRunContext", set_run_context).unwrap();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -13723,36 +13722,38 @@ fn a_members_second_use_in_a_frame_costs_more_than_its_third() {
 #[test]
 fn a_binding_setter_is_not_a_cold_getter() {
     struct Writable {
-        count: i32,
+        count: std::cell::Cell<i32>,
         reads: std::cell::Cell<u32>,
     }
-    impl LuaUserData for Writable {
-        fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-            fields.add_field_method_get("Count", |_, v| {
-                v.reads.set(v.reads.get() + 1);
-                Ok(v.count)
-            });
-            fields.add_field_method_set("Count", |_, v, n: i32| {
-                v.count = n;
-                Ok(())
-            });
-        }
-    }
-
-    // The first value of this type installs the binding's index and newindex helpers.
     for interpret_first in [false, true] {
         let (lua, engine) = start();
         if interpret_first {
             engine_lua::modules::interpret_all(&lua, &engine);
         }
         let shared = engine.lua.borrow().shared.clone().expect("shared globals");
-        let value = lua.create_userdata(Writable { count: 0, reads: std::cell::Cell::new(0) }).unwrap();
-        shared.raw_set("Counter", value.clone()).unwrap();
+        let meta = lua.create_table().unwrap();
+        meta.put("__index", lua.create_scalar(c"Count", |lua, args| {
+            unsafe { crate::luau::ffi::lua_workgetter(lua.state(), 60, 0) };
+            let item = LuaValue::argument::<LuaAnyUserData>(args, 0)?;
+            assert_eq!(args[1].to_str()?, "Count");
+            let v = item.view::<Writable>()?;
+            v.reads.set(v.reads.get() + 1);
+            Ok(v.count.get())
+        }).unwrap()).unwrap();
+        meta.put("__newindex", lua.create_action(c"Count", |_, args| {
+            let item = LuaValue::argument::<LuaAnyUserData>(args, 0)?;
+            assert_eq!(args[1].to_str()?, "Count");
+            item.view::<Writable>()?.count.set(args[2].read()?);
+            Ok(())
+        }).unwrap()).unwrap();
+        lua.register_userdata::<Writable>(60, &meta).unwrap();
+        let value = lua.create_userdata(60, Writable { count: 0.into(), reads: 0.into() }).unwrap();
+        shared.raw_put("Counter", value.clone()).unwrap();
         if !interpret_first {
             engine_lua::modules::interpret_all(&lua, &engine);
         }
         let calls = || vm_counts(&engine).hostops[crate::cost::COLD_HOSTFUNCS_SLOT];
-        let reads = || value.borrow::<Writable>().unwrap().reads.get();
+        let reads = || value.view::<Writable>().unwrap().reads.get();
         for frame in 0..2 {
             crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
             let before = calls();
@@ -13777,7 +13778,7 @@ fn a_frames_first_read_of_a_datatypes_property_costs_its_code_running_cold() {
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(&lua, &engine, "_G.One, _G.Two = CFrame.new(1, 2, 3), CFrame.new(3, 2, 1)");
     let shared = engine.lua.borrow().shared.clone().expect("shared globals");
-    let helper = lua.load("return _G.One.Position").set_environment(shared).into_function().unwrap();
+    let helper = lua.load_in("=Test", "return _G.One.Position", &shared).unwrap();
     let helper = crate::cost::engine_luau(&lua, helper).unwrap();
     let counted = |source: &str| {
         let before = vm_counts(&engine);
@@ -13789,7 +13790,7 @@ fn a_frames_first_read_of_a_datatypes_property_costs_its_code_running_cold() {
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
         assert_eq!(counted("local _ = _G.One"), [0, 0], "nothing read");
         let before = vm_counts(&engine).hostops[COLD_HOSTFUNCS_SLOT];
-        helper.call::<LuaValue>(()).unwrap();
+        helper.call_one(&[]).and_then(|v| v.read::<LuaValue>()).unwrap();
         assert_eq!(vm_counts(&engine).hostops[COLD_HOSTFUNCS_SLOT], before, "the host's read is its own");
         assert_eq!(counted("local _, _, _ = _G.One.Position, _G.Two.Position, _G.One.LookVector"), [2, 0], "two properties, one read twice");
         assert_eq!(counted("local _, _ = _G.Two.LookVector, _G.Two.Position"), [0, 0], "both read before in the frame");
@@ -15566,12 +15567,12 @@ fn pooled_shared_table_values_read_back_as_new_objects() {
     );
 }
 
-/// A SharedTable keeps its values in the engine's own data, so filling one takes none of mlua's reference slots (lua/refs.rs):
+/// A SharedTable keeps its values in the engine's own data, so filling one takes none of the VM's registry roots (lua/refs.rs):
 /// strings, numbers, nested tables, the value types the engine has values for, and those it pools.
 #[test]
 fn a_shared_table_holds_no_reference_slots() {
     let (lua, engine) = start();
-    let gauge = crate::lua::refs::Gauge::find(&lua).expect("the reference gauge");
+    let gauge = crate::lua::refs::Admission::new(&lua);
     run(&lua, &engine, r#"game:GetService("SharedTableRegistry"):SetSharedTable("Many", SharedTable.new())"#);
     let before = gauge.count();
     run(
@@ -17073,10 +17074,10 @@ fn a_census_keeps_to_its_engine() {
         workspace.ChildAdded:Connect(function() end)\n\
         end";
     let env = test_script::environment(&lua, &engine);
-    let function = lua.load(script).set_name("=Shared/Stage").set_environment(env).into_function().expect("compile");
-    function.call::<()>(()).expect("run");
+    let function = lua.load_in("=Shared/Stage", script, &env).expect("compile");
+    function.call_void(&[]).expect("run");
     run(&other_lua, &other, "local Made = {}\nfor I = 1, 500 do Made[I] = workspace.ChildAdded:Connect(function() end) end\nfor _, Connection in Made do Connection:Disconnect() end");
-    let census: serde_json::Value = serde_json::from_str(&take.call::<String>(false).expect("take")).expect("json");
+    let census: serde_json::Value = serde_json::from_str(&take.call_one(&[(false).into()]).and_then(|v| v.read::<String>()).expect("take")).expect("json");
     let rows = census["connections"].as_array().expect("connections");
     assert!(rows.iter().any(|row| row[0] == "Shared/Stage:2" && row[4] == 3), "{rows:?}");
 }
@@ -17859,18 +17860,18 @@ fn a_part_fires_the_events_roblox_fires_beside_a_write() {
 
 /// Lowers the engine's limits on held slots (lua/refs.rs) to what it holds now plus `work` / `wait`.
 #[inline(never)]
-fn limit_held(engine: &Engine, work: i32, wait: i32) {
+fn limit_held(engine: &Engine, work: usize, wait: usize) {
     let refs = engine.lua.borrow();
-    let gauge = refs.gauge.as_ref().expect("the VM's reference thread");
+    let gauge = refs.admission.as_ref().expect("the VM admission limits");
     let held = gauge.count();
     gauge.set_limits(held + work, held + wait);
 }
 
-/// The gauge finds mlua's reference thread and counts what Rust holds: values made and dropped from Rust move it.
+/// The binding counts live registry roots: values made and dropped from Rust move it.
 #[test]
-fn the_gauge_counts_what_rust_holds() {
+fn registry_counts_what_rust_holds() {
     let (lua, engine) = start();
-    let count = || engine.lua.borrow().gauge.as_ref().expect("the VM's reference thread").count();
+    let count = || engine.lua.borrow().admission.as_ref().expect("the VM admission limits").count();
     let before = count();
     let held: Vec<LuaTable> = (0..1000).map(|_| lua.create_table().unwrap()).collect();
     assert_eq!(count(), before + 1000);
@@ -17879,7 +17880,7 @@ fn the_gauge_counts_what_rust_holds() {
 }
 
 /// A loop that queues work without end errors in the script that queued it once the engine holds its limit (a
-/// task.defer per hit in a loop that never yielded ran mlua's reference stack full, and the panic ended the run with
+/// task.defer per hit in a loop that never yielded exhausted the old reference stack, and the panic ended the run with
 /// exit 101). What it queued still runs, and the other scripts go on.
 #[test]
 fn a_runaway_queue_is_its_scripts_error() {
@@ -17948,13 +17949,14 @@ fn a_runaway_of_waiting_coroutines_is_refused_at_its_wait() {
 /// A Rust function's million strings, past what a script can make (a C function's 8,000 stack slots, Luau's LUAI_MAXCSTACK, stop
 /// table.unpack), for a script to pass on as the arguments of one call.
 fn million_strings(lua: &Lua, engine: &Engine) {
-    let strings = lua.create_function(|_, ()| Ok(mlua::Variadic::from_iter((1..=999_950).map(|index| index.to_string())))).expect("strings");
-    engine.lua.borrow().shared.clone().expect("shared globals").raw_set("__Strings", strings).expect("__Strings");
+    let strings = lua.create_host_function(c"__Strings", |lua, _| {
+        (1..=999_950).map(|index| lua.create_string(index.to_string()).map(LuaValue::String)).collect()
+    }).expect("strings");
+    engine.lua.borrow().shared.clone().expect("shared globals").raw_put("__Strings", strings).expect("__Strings");
 }
 
-/// What still runs mlua's reference stack full (a call with a million string arguments, here from a Rust function: mlua makes a
-/// slot of each before the engine sees them) errors in the thread that made the call, with its traceback and ScriptContext.Error,
-/// and its spawner goes on.
+/// Exceeding the root quota raises on the resumed thread with its traceback and ScriptContext.Error.
+/// Its spawner continues.
 #[test]
 fn a_full_reference_stack_is_the_resumed_threads_error() {
     let (lua, engine) = start();
@@ -17991,15 +17993,15 @@ fn a_full_reference_stack_is_the_resumed_threads_error() {
     assert!(!output.contains(&"print: never".to_string()), "{output:?}");
 }
 
-/// An error raised with mlua's reference stack full names its script as any error does (lua/mod.rs script_of_thread), also from a
+/// A root quota error names its script as any error does (lua/mod.rs script_of_thread), also from a
 /// frame whose environment's `__index` is a function: the outer frame's script, the function never run. So in a spawned thread
 /// (the reference stack's own error) and in a run of R.RunAs on the thread it reuses (the error the run raised, "out of Lua stack").
 #[test]
 fn a_full_reference_stack_names_its_script_without_running_environment_metamethods() {
     let (lua, engine) = start();
-    let stubs: LuaTable = lua.named_registry_value("r-engine.stubs").expect("stubs");
+    let stubs: LuaTable = lua.named().unwrap().raw_read("r-engine.stubs").expect("stubs");
     let shared = engine.lua.borrow().shared.clone().expect("shared globals");
-    shared.raw_set("__RunAs", stubs.raw_get::<LuaFunction>("RunAs").expect("RunAs")).expect("__RunAs");
+    shared.raw_put("__RunAs", stubs.raw_read::<LuaFunction>("RunAs").expect("RunAs")).expect("__RunAs");
     million_strings(&lua, &engine);
     run(
         &lua,
@@ -18264,14 +18266,14 @@ fn reflection_service_member_queries_answer_as_a_game_script_gets_them() {
 fn reflection_service_capability_bits_follow_the_prelude() {
     let (lua, engine) = start();
     let exports = &engine.prelude().exports;
-    let order: Vec<String> = exports.get::<LuaTable>("CapabilityOrder").unwrap().sequence_values::<String>().map(Result::unwrap).collect();
+    let order: Vec<String> = exports.read::<LuaTable>("CapabilityOrder").unwrap().sequence::<String>().map(Result::unwrap).collect();
     assert_eq!(order, crate::services::reflection_data::CAPABILITY_ORDER);
-    let library: LuaTable = exports.get("SecurityCapabilities").unwrap();
-    let current: LuaValue = library.get::<LuaFunction>("fromCurrent").unwrap().call(()).unwrap();
-    let mask: f64 = exports.get::<LuaFunction>("CapabilityMask").unwrap().call(current).unwrap();
+    let library: LuaTable = exports.read("SecurityCapabilities").unwrap();
+    let current: LuaValue = library.read::<LuaFunction>("fromCurrent").unwrap().call_one(&[]).unwrap();
+    let mask: f64 = exports.read::<LuaFunction>("CapabilityMask").unwrap().call_one(&[current]).unwrap().read().unwrap();
     assert_eq!(mask as u64, crate::services::reflection_data::SCRIPT_CAPS);
-    let made: LuaValue = exports.get::<LuaFunction>("CapabilitiesOfMask").unwrap().call(mask).unwrap();
-    let text: String = lua.globals().get::<LuaFunction>("tostring").unwrap().call(made).unwrap();
+    let made: LuaValue = exports.read::<LuaFunction>("CapabilitiesOfMask").unwrap().call_one(&[mask.into()]).unwrap();
+    let text: String = lua.globals().unwrap().read::<LuaFunction>("tostring").unwrap().call_one(&[made]).unwrap().read().unwrap();
     assert!(text.starts_with("RunClientScript | RunServerScript") && text.ends_with("Material | AvatarBehavior"), "{text}");
 }
 
@@ -19351,7 +19353,7 @@ fn http_enabled_option_wins_over_place_content() {
         std::fs::create_dir_all(meta.parent().unwrap()).unwrap();
         std::fs::write(&meta, format!(r#"{{ "properties": {{ "HttpEnabled": {stored} }} }}"#)).unwrap();
         let engine = Engine::new(Options { repo, http_enabled: option, ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         let spec = super::mount::ProjectSpec { roots: vec![project.join("place").to_string_lossy().replace('\\', "/")], ..Default::default() };
         super::mount::mount_project(&lua, &engine, &spec, std::time::Instant::now()).expect("mount");
         let output = run(&lua, &engine, r#"print(game:GetService("HttpService").HttpEnabled)"#);
@@ -21341,7 +21343,7 @@ fn a_color3_tween_blends_its_channels_linearly() {
     // Color3 properties, so Back's overshoot goes below 0; the end is that blend at 1 (a hair off the goal itself) and a
     // reversed tween ends on the blend at 0, the start itself.
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -21405,7 +21407,7 @@ fn a_color3_tween_blends_its_channels_linearly() {
 #[test]
 fn tweens_step_in_the_order_a_client_keeps_them() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     run(
         &lua,
         &engine,
@@ -26318,16 +26320,16 @@ fn which_is_a_resolves_class_id_once() {
         "return function(r, c, rec) return r.FindFirstChildWhichIsA(r, c, rec) end",
         "return function(r, c) return r:FindFirstAncestorWhichIsA(c) end",
         "return function(r, c) return r.FindFirstAncestorWhichIsA(r, c) end",
-    ].map(|src| lua.load(src).eval::<LuaFunction>().unwrap());
+    ].map(|src| lua.load("=Test", src).and_then(|f| f.call_one(&[])).and_then(|v| v.read::<LuaFunction>()).unwrap());
     // Warm member dispatch caches (`:` and `.`) so counts reflect only query class_id lookups.
-    for f in [&child_colon, &child_dot] { let _ = f.call::<LuaValue>((wide_v.clone(), "BasePart", false)).unwrap(); }
+    for f in [&child_colon, &child_dot] { let _ = f.call_one(&[wide_v.clone(), lua.create_string("BasePart").unwrap().into(), (false).into()]).and_then(|v| v.read::<LuaValue>()).unwrap(); }
     // (Three rounds: a frame's second use of a member still pays cost.rs AGAIN.)
-    for f in [&anc_colon, &anc_dot].repeat(3) { let _ = f.call::<LuaValue>((deep_v.clone(), "Model")).unwrap(); }
+    for f in [&anc_colon, &anc_dot].repeat(3) { let _ = f.call_one(&[deep_v.clone(), lua.create_string("Model").unwrap().into()]).and_then(|v| v.read::<LuaValue>()).unwrap(); }
 
     let check_child = |f: &LuaFunction, r: &LuaValue, c: &[u8], rec: bool, want: Option<super::InstanceId>, lookups: u64, label: &str| {
         let arg = lua.create_string(c).unwrap();
         take_lookups();
-        let got = f.call::<LuaValue>((r.clone(), arg, rec)).unwrap();
+        let got = f.call_one(&[r.clone(), (arg).into(), (rec).into()]).and_then(|v| v.read::<LuaValue>()).unwrap();
         assert_eq!((engine_lua::instance_id(&got), take_lookups()), (want, lookups), "{label}");
     };
     for (f, tag) in [(&child_colon, ":"), (&child_dot, ".")] {
@@ -26343,7 +26345,7 @@ fn which_is_a_resolves_class_id_once() {
         let arg = lua.create_string(c).unwrap();
         take_lookups();
         let w0 = engine.state.borrow().sched.work.get();
-        let got = f.call::<LuaValue>((deep_v.clone(), arg)).unwrap();
+        let got = f.call_one(&[deep_v.clone(), (arg).into()]).and_then(|v| v.read::<LuaValue>()).unwrap();
         assert_eq!((engine_lua::instance_id(&got), take_lookups()), (want, lookups), "{label}");
         engine.state.borrow().sched.work.get() - w0
     };
@@ -26917,9 +26919,9 @@ fn a_starter_gui_the_game_destroyed_stays_destroyed() {
 #[test]
 fn run_as_runs_finally_callbacks_on_the_thread_it_reuses() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
-    let stubs: LuaTable = lua.named_registry_value("r-engine.stubs").expect("stubs");
+    let stubs: LuaTable = lua.named().unwrap().raw_read("r-engine.stubs").expect("stubs");
     let shared = engine.lua.borrow().shared.clone().expect("shared globals");
-    shared.raw_set("__RunAs", stubs.raw_get::<LuaFunction>("RunAs").expect("RunAs")).expect("__RunAs");
+    shared.raw_put("__RunAs", stubs.raw_read::<LuaFunction>("RunAs").expect("RunAs")).expect("__RunAs");
     let output = run(
         &lua,
         &engine,

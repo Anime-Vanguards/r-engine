@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::sound_wave::Wave;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::path::PathBuf;

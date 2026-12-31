@@ -13,7 +13,7 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{
     Engine, Options,
@@ -32,7 +32,7 @@ fn start_in(pixel_scale: f64, viewport: Option<(f64, f64)>) -> (Lua, Rc<Engine>)
         options.profile.device.viewport = viewport;
     }
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -541,7 +541,7 @@ fn slots_are_guarded_by_generation_and_grow_by_chunks() {
 fn exports_environment(lua: &Lua, engine: &Rc<Engine>) -> (LuaTable, LuaTable) {
     let env = test_script::environment(lua, engine);
     let exports = lua.create_table().expect("exports");
-    env.set("Exports", exports.clone()).expect("set Exports");
+    env.put("Exports", exports.clone()).expect("set Exports");
     (env, exports)
 }
 
@@ -591,12 +591,12 @@ fn scroll_stats_coalesce_within_frame_and_separate_from_moved() {
         end
     "#;
     checked_call(&lua, &engine, test_script::compile(&lua, source, env), LuaMultiValue::new(), "setup");
-    let act: LuaFunction = exports.get("act").expect("act fn");
+    let act: LuaFunction = exports.read("act").expect("act fn");
     scheduler::run_until(&lua, &engine, 0.1).expect("initial layout");
 
     // Two writes with no read between them coalesce into 1 scroll pass moving 15 records.
     let before = super::stats_snapshot(&engine);
-    let call = engine_lua::globals::call(&lua, &engine, act.clone(), LuaMultiValue::from_vec(vec![LuaValue::String(lua.create_string("coalesce").unwrap())])).expect("coalesce");
+    let call = engine_lua::globals::call(&lua, &engine, act.clone(), LuaMultiValue::from(vec![LuaValue::String(lua.create_string("coalesce").unwrap())])).expect("coalesce");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("coalesce failed: {message}");
     }
@@ -608,7 +608,7 @@ fn scroll_stats_coalesce_within_frame_and_separate_from_moved() {
 
     // Write -> read -> write -> read forces 2 scroll passes moving 30 records total.
     let before2 = super::stats_snapshot(&engine);
-    let call2 = engine_lua::globals::call(&lua, &engine, act, LuaMultiValue::from_vec(vec![LuaValue::String(lua.create_string("read_between").unwrap())])).expect("read_between");
+    let call2 = engine_lua::globals::call(&lua, &engine, act, LuaMultiValue::from(vec![LuaValue::String(lua.create_string("read_between").unwrap())])).expect("read_between");
     if let CallOutcome::Failed(message, _) = call2.outcome().unwrap() {
         panic!("read_between failed: {message}");
     }
@@ -685,11 +685,11 @@ fn a_scroll_that_moves_the_canvas_basis_lays_the_children_out_again_as_a_scroll(
     checked_call(&lua, &engine, test_script::compile(&lua, source, env), LuaMultiValue::new(), "setup");
     scheduler::run_until(&lua, &engine, 0.1).expect("initial layout");
     // (the scroll moves the basis: unscrolled, some children are sized otherwise)
-    let sizes: LuaFunction = exports.get("sizes").expect("sizes fn");
-    let (from, unscrolled): (String, String) = sizes.call(()).expect("sizes");
+    let sizes: LuaFunction = exports.read("sizes").expect("sizes fn");
+    let (from, unscrolled): (String, String) = sizes.call(&[]).and_then(|v| Ok((v[0].read()?, v[1].read()?))).expect("sizes");
     assert_ne!(unscrolled, from, "the scroll should move this frame's canvas basis");
     let before = super::stats_snapshot(&engine);
-    let scroll: LuaFunction = exports.get("scroll").expect("scroll fn");
+    let scroll: LuaFunction = exports.read("scroll").expect("scroll fn");
     let call = engine_lua::globals::call(&lua, &engine, scroll, LuaMultiValue::new()).expect("scroll");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("scroll failed: {message}");
@@ -698,8 +698,8 @@ fn a_scroll_that_moves_the_canvas_basis_lays_the_children_out_again_as_a_scroll(
     let delta = super::stats_snapshot(&engine).delta_since(&before);
     assert_eq!((delta.scroll_passes, delta.scroll_moved), (1, 5), "one scroll pass moving the 5 children: {delta:?}");
     assert_eq!((delta.passes, delta.stored, delta.moved), (0, 0, 0), "a scroll lays nothing out as a pass: {delta:?}");
-    let rects: LuaFunction = exports.get("rects").expect("rects fn");
-    let (from, later): (String, String) = rects.call(()).expect("rects");
+    let rects: LuaFunction = exports.read("rects").expect("rects fn");
+    let (from, later): (String, String) = rects.call(&[]).and_then(|v| Ok((v[0].read()?, v[1].read()?))).expect("rects");
     assert_eq!(later, from, "scrolled after the layout vs from the start");
     drop(lua);
 }
@@ -937,7 +937,7 @@ fn child_kinds_follow_a_child_given_another_class_in_place() {
         "#;
         test_script::begin(&lua, &engine, source, env);
         let read = |label: &str, add: bool| {
-            let function: LuaFunction = exports.get("read").expect("read");
+            let function: LuaFunction = exports.read("read").expect("read");
             checked_call(&lua, &engine, function, LuaMultiValue::from_iter([LuaValue::String(lua.create_string(label).unwrap()), LuaValue::Boolean(add)]), "test script");
         };
         let turn_into = |class: &str| {
@@ -1056,15 +1056,15 @@ fn pseudo_flags_cache_matches_fresh_across_pseudo_add_remove_and_tag_toggle() {
         "#;
         let call = |f: LuaFunction, args: LuaMultiValue| checked_call(&lua, &engine, f, args, "script");
         call(test_script::compile(&lua, source, env), LuaMultiValue::new());
-        let report_fn: LuaFunction = exports.get("report").expect("report");
-        let step_fn: LuaFunction = exports.get("step").expect("step");
+        let report_fn: LuaFunction = exports.read("report").expect("report");
+        let step_fn: LuaFunction = exports.read("step").expect("step");
 
         let mut t = 0.0;
         let mut scenes = Vec::new();
         let mut snapshot = |label: &str| {
             t += 0.05;
             scheduler::run_until(&lua, &engine, t).expect("frames");
-            call(report_fn.clone(), LuaMultiValue::from_vec(vec![LuaValue::String(lua.create_string(label).unwrap())]));
+            call(report_fn.clone(), LuaMultiValue::from(vec![LuaValue::String(lua.create_string(label).unwrap())]));
             // (what a host's drawing reads of the box: the kinds of its real and pseudo children, and the records)
             let roots = super::displayed_roots(&engine);
             let state = engine.state.borrow();
@@ -1080,7 +1080,7 @@ fn pseudo_flags_cache_matches_fresh_across_pseudo_add_remove_and_tag_toggle() {
         };
         snapshot("card");
         for step in ["shadow", "unshadow", "retag", "unlink", "relink"] {
-            call(step_fn.clone(), LuaMultiValue::from_vec(vec![LuaValue::String(lua.create_string(step).unwrap())]));
+            call(step_fn.clone(), LuaMultiValue::from(vec![LuaValue::String(lua.create_string(step).unwrap())]));
             snapshot(step);
         }
         assert!(engine.layout().borrow().as_ref().unwrap().styled.get(), "styles should be seen");
@@ -1172,11 +1172,11 @@ fn query_layout_cache_updates_across_calm_dirty_reparent_and_destroy_frames() {
         }
     };
     call(setup, LuaMultiValue::new());
-    let state_fn: LuaFunction = exports.get("state").expect("state");
-    let resize1: LuaFunction = exports.get("resize1").expect("resize1");
-    let resize2: LuaFunction = exports.get("resize2").expect("resize2");
-    let reparent: LuaFunction = exports.get("reparent").expect("reparent");
-    let destroy: LuaFunction = exports.get("destroy").expect("destroy");
+    let state_fn: LuaFunction = exports.read("state").expect("state");
+    let resize1: LuaFunction = exports.read("resize1").expect("resize1");
+    let resize2: LuaFunction = exports.read("resize2").expect("resize2");
+    let reparent: LuaFunction = exports.read("reparent").expect("reparent");
+    let destroy: LuaFunction = exports.read("destroy").expect("destroy");
 
     let read_state = || -> (bool, f64, f64) {
         let mut vals = call(state_fn.clone(), LuaMultiValue::new()).into_iter();
@@ -1212,14 +1212,14 @@ fn query_layout_cache_updates_across_calm_dirty_reparent_and_destroy_frames() {
     assert_eq!(engine.layout().borrow().as_ref().unwrap().query_roots_version, v_init);
 
     // Dirty unrelated Gui2: clock moves, query_roots_version stays identical, Card1 query unaffected.
-    call(resize2.clone(), LuaMultiValue::from_vec(vec![LuaValue::Number(190.0)]));
+    call(resize2.clone(), LuaMultiValue::from(vec![LuaValue::Number(190.0)]));
     t += 0.05;
     scheduler::run_until(&lua, &engine, t).expect("unrelated dirty");
     assert_eq!(read_state(), (false, 0.25, 0.25));
     assert_eq!(engine.layout().borrow().as_ref().unwrap().query_roots_version, v_init);
 
     // Resize Card1 below 250px: query_layout lays out Gui1 before style pass -> Compact activates!
-    call(resize1, LuaMultiValue::from_vec(vec![LuaValue::Number(200.0)]));
+    call(resize1, LuaMultiValue::from(vec![LuaValue::Number(200.0)]));
     t += 0.05;
     scheduler::run_until(&lua, &engine, t).expect("resize1");
     assert_eq!(read_state(), (true, 0.75, 0.25));
@@ -1238,7 +1238,7 @@ fn query_layout_cache_updates_across_calm_dirty_reparent_and_destroy_frames() {
     }
 
     // Resize Card2 above 250px: Compact deactivates on Gui2.
-    call(resize2, LuaMultiValue::from_vec(vec![LuaValue::Number(360.0)]));
+    call(resize2, LuaMultiValue::from(vec![LuaValue::Number(360.0)]));
     t += 0.05;
     scheduler::run_until(&lua, &engine, t).expect("resize2");
     assert_eq!(read_state(), (false, 0.25, 0.25));
@@ -1728,8 +1728,7 @@ fn a_gui_object_taken_out_of_a_gui_keeps_its_last_placement() {
 fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
     let (lua, engine) = start(1.0);
     let env = test_script::environment(&lua, &engine);
-    lua.load(
-        r#"
+    lua.load_in("=Test", r#"
         local CoreGui = game:GetService("CoreGui")
         local A = Instance.new("ScreenGui")
         A.Name = "StampA"
@@ -1741,10 +1740,7 @@ fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
         B.Name = "StampB"
         Instance.new("Frame").Parent = B
         B.Parent = CoreGui
-        "#,
-    )
-    .set_environment(env.clone())
-    .exec()
+        "#, &env).and_then(|f| f.call_void(&[]))
     .expect("guis");
     let game = engine.world().game;
     let find = |name: &[u8]| crate::lua::instance::find_first_child(&engine, game, Some(name), true).expect("named");
@@ -1755,7 +1751,7 @@ fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
         (layout.subtree_stamp(a), layout.subtree_stamp(b))
     };
     let (a0, b0) = stamps();
-    lua.load(r#"game:GetService("CoreGui").StampA.StampInner.Size = UDim2.fromOffset(10, 20)"#).set_environment(env).exec().expect("write");
+    lua.load_in("=Test", r#"game:GetService("CoreGui").StampA.StampInner.Size = UDim2.fromOffset(10, 20)"#, &env).and_then(|f| f.call_void(&[])).expect("write");
     let (a1, b1) = stamps();
     assert!(a1 > a0, "a descendant's write stamps its ScreenGui: {a0} -> {a1}");
     assert_eq!(b1, b0, "another ScreenGui's stamp stays");
@@ -1767,7 +1763,7 @@ fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
 fn a_resized_frame_that_stays_stores_no_place() {
     let (lua, engine) = start(1.0);
     let env = test_script::environment(&lua, &engine);
-    let exec = |source: &str| lua.load(source).set_environment(env.clone()).exec().expect("script");
+    let exec = |source: &str| lua.load_in("=Test", source, &env).and_then(|f| f.call_void(&[])).expect("script");
     exec(
         r#"
         local Gui = Instance.new("ScreenGui")

@@ -1,12 +1,12 @@
 //! An engine, its Luau VM and a mounted project in one value: what a program embedding the
-//! emulator holds. Dropping it drops the VM first, then the engine's own cycles
-//! ([`Engine::teardown`]), so a process can run many in turn.
+//! emulator holds. The last strong Lua handle closes the VM and breaks the engine's
+//! own cycles ([`Engine::teardown`]), so a process can run many in turn.
 //!
 #![cfg_attr(not(doctest), doc = include_str!("../docs/examples/emulator.md"))]
 
 use std::{mem::ManuallyDrop, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{Engine, lua::globals::{Call, CallOutcome}, mount::{self, Project, ProjectSpec}, output::Entry, scheduler};
 
@@ -27,7 +27,6 @@ impl Drop for Emulator {
         crate::loopback::release(&self.engine);
         // SAFETY: the field is never used again (this is the Emulator's drop)
         unsafe { ManuallyDrop::drop(&mut self.lua) };
-        self.engine.teardown();
     }
 }
 

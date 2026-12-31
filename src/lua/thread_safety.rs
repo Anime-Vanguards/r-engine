@@ -20,7 +20,7 @@
 
 use std::{ffi::CStr, rc::Rc};
 
-use mlua::{Lua, ffi};
+use crate::luau::{Lua, ffi};
 
 use super::{Flow, raise};
 use crate::runtime::{ClassId, Engine, NameId};
@@ -91,7 +91,7 @@ pub fn check(lua: &Lua, engine: &Engine, refusal: &Option<Rc<str>>) -> Result<()
     // SAFETY: the running thread's state, valid while the callback runs
     if let Some(text) = refusal
         && engine.parallel_phases.get() > 0
-        && super::actors::in_parallel(engine, lua.current_thread().to_pointer() as usize)
+        && super::actors::in_parallel(engine, lua.state() as usize)
         && !unsafe { engine_frame(lua.state()) }
     {
         return raise(text.to_string());

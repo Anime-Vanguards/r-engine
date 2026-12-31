@@ -3,7 +3,7 @@
 use super::*;
 use crate::dispatch::value::Value;
 use lune_roblox::datatypes::types as lune;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rbx_dom_weak::types::Variant;
 use std::rc::Rc;
@@ -58,7 +58,7 @@ fn held(value: &Value) -> Option<Value> {
                 Wire::Value(value) => Some(value),
                 _ => None,
             },
-            LuaValue::Vector(vector) => Some(Value::Vector3(dom::Vector3::new(vector.x(), vector.y(), vector.z()))),
+            LuaValue::Vector(vector) => Some(Value::Vector3(dom::Vector3::new(vector[0], vector[1], vector[2]))),
             _ => None,
         },
         other => Some(other.clone()),
@@ -74,50 +74,50 @@ pub fn capture_userdata(userdata: &LuaAnyUserData) -> Wire {
     if let Some(target) = crate::dispatch::lua::types::instance_handle_of(&LuaValue::UserData(userdata.clone())) {
         return Wire::Handle(target);
     }
-    if let Ok(random) = userdata.borrow::<LRandom>() {
+    if let Ok(random) = userdata.view::<LRandom>() {
         return Wire::Random(random.0.get());
     }
-    if let Ok(info) = userdata.borrow::<LTweenInfo>() {
+    if let Ok(info) = userdata.view::<LTweenInfo>() {
         return Wire::TweenInfo { time: info.time(), style: info.easing_style, direction: info.easing_direction, repeats: info.repeats(), reverses: info.reverses, delay: info.delay() };
     }
-    if let Ok(time) = userdata.borrow::<LDateTime>() {
+    if let Ok(time) = userdata.view::<LDateTime>() {
         return Wire::DateTime(time.0);
     }
-    if let Ok(user) = userdata.borrow::<crate::dispatch::lua::users::LUser>() {
+    if let Ok(user) = userdata.view::<crate::dispatch::lua::users::LUser>() {
         return Wire::User(*user);
     }
-    if let Ok(keypoint) = userdata.borrow::<lune::ColorSequenceKeypoint>() {
+    if let Ok(keypoint) = userdata.view::<lune::ColorSequenceKeypoint>() {
         return Wire::ColorKeypoint(*keypoint);
     }
-    if let Ok(keypoint) = userdata.borrow::<lune::NumberSequenceKeypoint>() {
+    if let Ok(keypoint) = userdata.view::<lune::NumberSequenceKeypoint>() {
         return Wire::NumberKeypoint(*keypoint);
     }
     let dom = |variant: Variant| Wire::Value(Value::Dom(Rc::new(variant)));
     // (a Ray's floats as the script made them, and a Region3's corners from its centre and size: lune's conversion rounds
     // each fraction to 1/65536, for files; a client gets the floats, -0 too: loopback/remote_datatypes.luau,
     // replicated_values.luau)
-    if let Ok(v) = userdata.borrow::<lune::Ray>() {
+    if let Ok(v) = userdata.view::<lune::Ray>() {
         return dom(Variant::Ray(v.exact()));
     }
-    if let Ok(v) = userdata.borrow::<lune::PhysicalProperties>() {
+    if let Ok(v) = userdata.view::<lune::PhysicalProperties>() {
         return dom(Variant::PhysicalProperties(dom::PhysicalProperties::Custom(dom::CustomPhysicalProperties::from(*v))));
     }
-    if let Ok(v) = userdata.borrow::<lune::Faces>() {
+    if let Ok(v) = userdata.view::<lune::Faces>() {
         return dom(Variant::Faces(dom::Faces::from(*v)));
     }
-    if let Ok(v) = userdata.borrow::<lune::Axes>() {
+    if let Ok(v) = userdata.view::<lune::Axes>() {
         return dom(Variant::Axes(dom::Axes::from(*v)));
     }
-    if let Ok(v) = userdata.borrow::<lune::Region3>() {
+    if let Ok(v) = userdata.view::<lune::Region3>() {
         return dom(Variant::Region3(v.sent()));
     }
-    if let Ok(v) = userdata.borrow::<lune::Region3int16>() {
+    if let Ok(v) = userdata.view::<lune::Region3int16>() {
         return dom(Variant::Region3int16(dom::Region3int16::from(*v)));
     }
-    if let Ok(v) = userdata.borrow::<lune::Vector2int16>() {
+    if let Ok(v) = userdata.view::<lune::Vector2int16>() {
         return dom(Variant::Vector2int16(dom::Vector2int16::from(*v)));
     }
-    if let Ok(v) = userdata.borrow::<lune::Vector3int16>() {
+    if let Ok(v) = userdata.view::<lune::Vector3int16>() {
         return dom(Variant::Vector3int16(dom::Vector3int16::from(*v)));
     }
     match crate::dispatch::lua::convert::from_lua(&LuaValue::UserData(userdata.clone())) {

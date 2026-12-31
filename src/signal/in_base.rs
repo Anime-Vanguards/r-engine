@@ -68,14 +68,14 @@ impl ConnectionId {
 #[derive(Clone, Debug)]
 pub enum Handler {
     Connection(ConnectionId),
-    Thread(mlua::Thread),
+    Thread(crate::luau::Thread),
     /// One registration shared between nested synchronous fires until one reaches it.
-    PendingWait(std::rc::Rc<mlua::Thread>),
+    PendingWait(std::rc::Rc<crate::luau::Thread>),
 }
 
 impl Handler {
     #[doc(hidden)]
-    pub fn waiting(&self) -> Option<&mlua::Thread> {
+    pub fn waiting(&self) -> Option<&crate::luau::Thread> {
         match self {
             Self::Connection(_) => None,
             Self::Thread(thread) => Some(thread),
@@ -132,7 +132,7 @@ pub struct ConnectionData {
     pub connected: bool,
     /// The handler while connected, when it is not in the handler table (`Signals::handlers`)
     #[doc(hidden)]
-    pub callback: Option<mlua::Function>,
+    pub callback: Option<crate::luau::Function>,
     pub once: bool,
     /// A :Once() connection whose signal fired: it reads disconnected and left the signal's handlers, and its queued
     /// handler still runs once (then the slot goes)

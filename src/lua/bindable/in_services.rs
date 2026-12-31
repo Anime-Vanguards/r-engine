@@ -1,7 +1,7 @@
 //! The `lua::bindable` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// R.RunOwn(Self, Callback, Finished, ...): a BindableFunction's callback run as a client runs it (measured, a 0.747 client and
@@ -36,11 +36,11 @@ fn start_own(
     let (held, began, kept_thread) = {
         let threads = lua.app_data_ref::<CallbackThreads>().expect("callback threads");
         let began = threads.writes.get();
-        let held: Option<LuaTable> = threads.kept.raw_get(callback)?;
+        let held: Option<LuaTable> = threads.kept.raw_read(callback)?;
         let kept_thread = match &held {
-            Some(held) => match held.raw_get::<Option<LuaThread>>(target)? {
+            Some(held) => match held.raw_read::<Option<LuaThread>>(target)? {
                 Some(thread) => {
-                    held.raw_set(target, LuaValue::Nil)?;
+                    held.raw_put(target, LuaValue::Nil)?;
                     Some(thread)
                 }
                 None => None,
@@ -54,14 +54,14 @@ fn start_own(
     let thread = match reused {
         Some(thread) => {
             if categories_active {
-                let setter: Option<LuaThread> = lua.app_data_ref::<CallbackThreads>().expect("callback threads").setters.raw_get(callback)?;
+                let setter: Option<LuaThread> = lua.app_data_ref::<CallbackThreads>().expect("callback threads").setters.raw_read(callback)?;
                 super::super::globals::memory_category_from(lua, &thread, setter.as_ref());
             }
             thread
         }
         None => {
-            let setter: Option<LuaThread> = lua.app_data_ref::<CallbackThreads>().expect("callback threads").setters.raw_get(callback)?;
-            let thread = lua.create_thread(callback.clone())?;
+            let setter: Option<LuaThread> = lua.app_data_ref::<CallbackThreads>().expect("callback threads").setters.raw_read(callback)?;
+            let thread = lua.create_thread(callback)?;
             // (its setter's script globals and owner tag: a 0.747 client's OnInvoke reads the setting script's, scripts.rs)
             crate::dispatch::scripts::adopt_if(lua, &thread, setter.as_ref());
             if categories_active {
@@ -99,10 +99,10 @@ pub fn run_own(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, callback: LuaFu
                     keep_returned_thread(lua, &target, &callback, held, began, &thread)?;
                 } else {
                     // SAFETY: `thread` returned cleanly; clear its stack so it reads "dead".
-                    unsafe { mlua::ffi::lua_settop(thread.state(), 0) };
+                    unsafe { crate::luau::ffi::lua_settop(thread.state(), 0) };
                 }
             }
-            finished.call(crate::dispatch::scheduler::pack_outcome_for(lua, outcome)?)
+            finished.call_void(&[crate::dispatch::scheduler::pack_outcome_for(lua, outcome)?.into()])
         }
     }
 }
@@ -131,8 +131,8 @@ pub fn run_own_direct(
             if crossed && values.iter().any(|value| matches!(value, LuaValue::Function(_) | LuaValue::Table(_))) {
                 super::super::vms::cross_next();
             }
-            values.push_front(LuaValue::Boolean(true));
-            values.push_front(LuaValue::Boolean(true));
+            values.prepend(LuaValue::Boolean(true));
+            values.prepend(LuaValue::Boolean(true));
             Ok(values)
         }
         crate::dispatch::scheduler::Ran::Raised(err) => Ok(LuaMultiValue::from_iter([LuaValue::Boolean(true), LuaValue::Boolean(false), err])),

@@ -1,6 +1,6 @@
 //! What the crate `engine` has of `lua::globals`, which itself is in `lualib`
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use super::super::LuaRefs;
 
 /// Harness diagnostics only. A weak thread key goes away with the thread, and the table with the VM.
@@ -30,27 +30,27 @@ impl Labels {
                 if lua.app_data_ref::<Self>().is_none() {
                     let labels = lua.create_table()?;
                     let weak = lua.create_table()?;
-                    weak.raw_set("__mode", "k")?;
-                    labels.set_metatable(Some(weak))?;
-                    lua.set_app_data(Self(labels));
+                    weak.raw_put("__mode", "k")?;
+                    labels.set_metatable(Some(&weak))?;
+                    lua.set_app_data(Self(labels))?;
                     LABELLED_VMS.set(LABELLED_VMS.get() + 1);
                 }
             }
-            _ => return Err(LuaError::runtime("Context.Label: a string or nil expected")),
+            _ => return Err(LuaError::message("Context.Label: a string or nil expected")),
         }
-        Self::apply(lua, &lua.current_thread(), value.as_string().cloned())
+        Self::apply(lua, &lua.current_thread()?, value.as_string().cloned())
     }
 
     pub fn current(lua: &Lua) -> Option<LuaString> {
         if !Self::used() {
             return None;
         }
-        lua.app_data_ref::<Self>()?.0.raw_get::<Option<LuaString>>(lua.current_thread()).ok().flatten()
+        lua.app_data_ref::<Self>()?.0.raw_read::<Option<LuaString>>(lua.current_thread().ok()?).ok().flatten()
     }
 
     pub fn apply(lua: &Lua, thread: &LuaThread, label: Option<LuaString>) -> LuaResult<()> {
         if Self::used() && let Some(labels) = lua.app_data_ref::<Self>() {
-            labels.0.raw_set(thread, label)?;
+            labels.0.raw_put(thread, label)?;
         }
         Ok(())
     }
@@ -72,17 +72,17 @@ pub enum CallOutcome {
 impl Call {
     /// How the call ended so far (Outcome()).
     pub fn outcome(&self) -> LuaResult<CallOutcome> {
-        if let Some(results) = self.outcome.get::<Option<LuaTable>>("Results")? {
-            let count: i64 = results.get("n")?;
+        if let Some(results) = self.outcome.read::<Option<LuaTable>>("Results")? {
+            let count: i64 = results.read("n")?;
             let mut values = LuaMultiValue::new();
             for index in 2..=count {
-                values.push_back(results.get(index)?);
+                values.push(results.lookup(index)?);
             }
             return Ok(CallOutcome::Finished(values));
         }
-        if let Some(failure) = self.outcome.get::<Option<LuaTable>>("Failure")? {
-            let message: String = self.outcome.get("Message")?;
-            let trace: Option<String> = failure.get("Trace")?;
+        if let Some(failure) = self.outcome.read::<Option<LuaTable>>("Failure")? {
+            let message: String = self.outcome.read("Message")?;
+            let trace: Option<String> = failure.read("Trace")?;
             return Ok(CallOutcome::Failed(message, trace));
         }
         Ok(CallOutcome::Pending)

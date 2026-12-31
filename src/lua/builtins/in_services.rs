@@ -1,7 +1,7 @@
 //! What the crate `services` has of `lua::builtins`, which itself is in `script`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use super::super::cfunction;
 
 /// print or warn (`kind`): each argument written as `tostring` writes it (its `__tostring` called from here), a SharedTable
@@ -23,11 +23,11 @@ pub fn output_function(lua: &Lua, kind: &'static str, output: LuaFunction, mark:
 /// 0.747 playing client and a server: tools/parity/probes/script_env.luau. A module that must load has its chunk run on a thread of
 /// its own (require_run, as a client does), and one whose chunk yielded, or whose loading another thread began, is waited for (a
 /// yield, then the asking again). It is wired to `engine`'s raw API so cached `require(ModuleScript)` hits return directly from C
-/// without stack walks, `RequireBegin` calls, or per-call mlua registry handles.
+/// without stack walks, `RequireBegin` calls, or per-call registry handles.
 #[doc(hidden)]
 pub fn require_function(lua: &Lua, engine: &std::rc::Rc<crate::Engine>, begin: LuaFunction, run: LuaFunction) -> LuaResult<LuaFunction> {
     let api = super::super::raw::api(engine).expect("the raw API, installed before the script environment");
-    let api = LuaValue::LightUserData(mlua::LightUserData(std::rc::Rc::as_ptr(&api) as *mut std::ffi::c_void));
+    let api = LuaValue::LightUserData(std::rc::Rc::as_ptr(&api) as *mut std::ffi::c_void);
     let extras = vec![LuaValue::Function(begin), LuaValue::Function(run), api];
     cfunction::raw(lua, "require", require_body, Some(require_resume), extras)
 }

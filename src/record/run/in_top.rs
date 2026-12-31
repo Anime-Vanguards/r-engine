@@ -2,7 +2,7 @@
 
 use std::{path::Path, rc::Rc};
 
-use mlua::Lua;
+use crate::luau::Lua;
 use serde_json::{Map, Value as Json, json};
 
 use super::*;

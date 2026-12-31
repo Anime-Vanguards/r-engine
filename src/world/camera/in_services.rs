@@ -3,7 +3,7 @@
 use super::*;
 use crate::behaviors::lua::convert;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 use super::super::method;

@@ -33,7 +33,7 @@
 
 use std::{path::PathBuf, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use serde_json::{Value as Json, json};
 
 use super::batch_profile;
@@ -1423,7 +1423,7 @@ fn begin_side(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, side: crate::se
 
 /// A side with no harness of its own: a call that has finished
 fn idle_begun(lua: &Lua, engine: &Rc<Engine>) -> Result<Begun, String> {
-    let function = crate::session::lua::lua_fn(lua, |_, ()| Ok(())).map_err(|error| error.to_string())?;
+    let function = lua.create_action(c"", |_, _| Ok(())).map_err(|error| error.to_string())?;
     let call = crate::session::lua::globals::call(lua, engine, function, LuaMultiValue::new()).map_err(|error| error.to_string())?;
     Ok(Begun { harness_call: call, harness: PathBuf::new(), checkpoint: Rc::new(Checkpoint::default()), starting: crate::session::timing::start("harness start"), framed: None })
 }
@@ -1458,7 +1458,7 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     // Context is made once the harness says which it gets: with Prepare, one without the command's
     // fields until Prepare has returned and the checkpoint passed, when Fill gives it them)
     let runner: LuaFunction = lua
-        .load(
+        .load("=r-interface.record",
             "local Require, Module, MakeContext, Fill, Arm, Side, Adopt, Vm = ... \
              Arm() \
              local Harness = Require(Module, nil, Vm) \
@@ -1484,19 +1484,18 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
              Adopt(Harness) \
              return Harness(MakeContext(false))",
         )
-        .set_name("=r-interface.record")
-        .set_environment(shared)
-        .into_function()
         .map_err(lua_error)?;
+    runner.set_environment(&shared).map_err(lua_error)?;
     let make_context = {
         let (engine, checkpoint) = (engine.clone(), checkpoint.clone());
-        crate::session::lua::lua_fn(lua, move |lua, split: bool| {
+        lua.create_scalar(c"", move |lua, input| {
+            let split = LuaValue::argument::<bool>(input, 0)?;
             checkpoint.split.set(split);
             let context = context_table(lua, &engine, &checkpoint, split)?;
             if split {
                 // (HostCall is r-engine's without a host too, where it is nil)
                 let host_call = std::iter::once(Ok("HostCall".to_string()));
-                *checkpoint.members.borrow_mut() = context.pairs::<String, LuaValue>().map(|pair| pair.map(|(name, _)| name)).chain(host_call).collect::<LuaResult<_>>()?;
+                *checkpoint.members.borrow_mut() = context.pairs()?.into_iter().map(|(name, _)| name.to_str()).chain(host_call).collect::<LuaResult<_>>()?;
             }
             Ok(context)
         })
@@ -1504,9 +1503,12 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     };
     let fill = {
         let checkpoint = checkpoint.clone();
-        crate::session::lua::lua_fn(lua, move |lua, context: LuaTable| fill_context(lua, &context, &checkpoint.late.borrow(), &checkpoint.members.borrow())).map_err(lua_error)?
+        lua.create_action(c"", move |lua, input| {
+            let context = LuaValue::argument::<LuaTable>(input, 0)?;
+            fill_context(lua, &context, &checkpoint.late.borrow(), &checkpoint.members.borrow())
+        }).map_err(lua_error)?
     };
-    let require: LuaFunction = engine.prelude().exports.get("Require").map_err(lua_error)?;
+    let require: LuaFunction = engine.prelude().exports.read("Require").map_err(lua_error)?;
     let module_value = instance_value(lua, engine, module).map_err(lua_error)?;
     // (the VM the harness runs in and the context its thread carries, from before its module is required: at `--identity 4` in
     // play the Studio VM and identity 4 from the chunk's first line, as the command bar runs its code; lua/vms.rs)
@@ -1525,8 +1527,8 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     let harness_vm = crate::session::lua::vms::harness_vm(engine);
     let arm = {
         let (checkpoint, engine) = (checkpoint.clone(), engine.clone());
-        crate::session::lua::lua_fn(lua, move |lua, ()| {
-            let thread = lua.current_thread();
+        lua.create_action(c"", move |lua, _| {
+            let thread = lua.current_thread()?;
             let globals = modules::environment_with(lua, &engine, module, harness_vm, harness_vm == crate::session::lua::vms::Vm::Game)?;
             crate::session::scripts::set_thread(lua, &thread, Some(&globals), owner);
             *checkpoint.harness.borrow_mut() = Some(thread);
@@ -1546,10 +1548,11 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     // it runs, so the thread and those it makes are the harness's own: their scheduled requires (lua/builtins.rs push_requiring_env)
     // are its. At `--identity 4` it carries the harness's owner tag, so it and what it
     // makes hold identity 4's capabilities: scripts.rs HARNESS, in a play run in the Studio VM: lua/vms.rs)
-    let adopt = crate::session::lua::lua_fn(lua, move |lua, entry: LuaFunction| {
-        let globals = entry.environment();
+    let adopt = lua.create_action(c"", move |lua, input| {
+        let entry = LuaValue::argument::<LuaFunction>(input, 0)?;
+        let globals = entry.environment().ok();
         if globals.is_some() || owner != 0 {
-            crate::session::scripts::set_thread(lua, &lua.current_thread(), globals.as_ref(), owner);
+            crate::session::scripts::set_thread(lua, &lua.current_thread()?, globals.as_ref(), owner);
         }
         Ok(())
     })
@@ -1568,12 +1571,14 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     // LogService still gets it when the runner checks the outcome, so running scripts see no new messages.
     let outcome = lua.create_table().map_err(lua_error)?;
     let side = engine.clone();
-    let report = engine_lua::lua_fn(lua, move |_, (message, trace): (String, Option<String>)| {
+    let report = lua.create_action(c"", move |_, input| {
+        let message = LuaValue::argument::<String>(input, 0)?;
+        let trace = LuaValue::argument::<Option<String>>(input, 1)?;
         Engine::write_output(&mut side.state.borrow_mut(), "error", message, trace);
         Ok(())
     })
     .map_err(lua_error)?;
-    outcome.set("Report", report).map_err(lua_error)?;
+    outcome.put("Report", report).map_err(lua_error)?;
     let harness_call = call_with_outcome(lua, engine, runner, arguments, outcome, || !parked.parked.get()).map_err(lua_error)?;
     if !checkpoint.parked.get() {
         checkpoint.armed.set(false);
@@ -2021,11 +2026,6 @@ fn mount_harness(lua: &Lua, engine: &Rc<Engine>, path: &std::path::Path, text: O
     Ok(module)
 }
 
-/// How `--context` values become Lua values.
-fn context_options() -> LuaSerializeOptions {
-    LuaSerializeOptions::new().set_array_metatable(false).serialize_none_to_null(false).serialize_unit_to_null(false)
-}
-
 /// The harness's `Context`: the command's fields, Seconds, Fps (all but in a harness's Prepare,
 /// `split`: [`fill_context`] adds them after it), StandIn, ReadSource, Checkpoint and Mount.
 fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, split: bool) -> LuaResult<LuaTable> {
@@ -2034,26 +2034,28 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     } else {
         let late = checkpoint.late.borrow();
         let context = match &late.context {
-            Some(fields) => match lua.to_value_with(fields, context_options())? {
+            Some(fields) => match lua.from_json_plain(fields)? {
                 LuaValue::Table(table) => table,
                 _ => lua.create_table()?,
             },
             None => lua.create_table()?,
         };
-        context.set("Seconds", late.seconds)?;
-        context.set("Fps", late.fps)?;
+        context.put("Seconds", late.seconds)?;
+        context.put("Fps", late.fps)?;
         context
     };
-    context.set("Label", crate::session::lua::lua_fn(lua, crate::session::lua::globals::in_engine::Labels::set)?)?;
+    context.put("Label", lua.create_action(c"Label", |lua, args| crate::session::lua::globals::in_engine::Labels::set(lua, LuaValue::argument(args, 0)?))?)?;
     let e = engine.clone();
-    context.set(
+    context.put(
         "StandIn",
-        crate::session::lua::lua_fn(lua, move |_, (module, source): (LuaValue, LuaString)| {
-            let Some(module) = engine_lua::instance_id(&module) else { return Err(LuaError::runtime("StandIn: a ModuleScript expected")) };
+        lua.create_action(c"", move |_, input| {
+            let module = input.first().cloned().unwrap_or_default();
+            let source = LuaValue::argument::<LuaString>(input, 1)?;
+            let Some(module) = engine_lua::instance_id(&module) else { return Err(LuaError::message("StandIn: a ModuleScript expected")) };
             if !e.reflection.is_a(e.state.borrow().dom.at(module).class, "ModuleScript") {
-                return Err(LuaError::runtime("StandIn: a ModuleScript expected"));
+                return Err(LuaError::message("StandIn: a ModuleScript expected"));
             }
-            engine_lua::modules::replace_source(&e, module, &source.as_bytes()).map_err(LuaError::runtime)
+            engine_lua::modules::replace_source(&e, module, &source.bytes().expect("live string")).map_err(LuaError::message)
         })?,
     )?;
     // Context.ReadSource(Script): a Script's, LocalScript's or ModuleScript's source text, the bytes and errors of a read of its
@@ -2061,13 +2063,18 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // script's (identity 2's) Source, and this is how a harness passes what it reads to code it calls. The Rust answers the text
     // or what went wrong; the engine Luau around it raises that at the harness's line, as the property's read does.
     let (e, container) = (engine.clone(), engine.reflection.class_id("LuaSourceContainer"));
-    let read = crate::session::lua::lua_fn(lua, move |lua, script: LuaValue| {
-        let script = engine_lua::instance_id(&script).filter(|&id| container.is_some_and(|container| e.reflection.class(e.state.borrow().dom.at(id).class).is_a(container)));
-        let Some(script) = script else { return Ok((LuaValue::Nil, Some("Context.ReadSource: a Script, LocalScript or ModuleScript expected".to_string()))) };
-        match modules::read_source(&e, script) {
-            Ok(text) => Ok((LuaValue::String(lua.create_string(text.as_deref().unwrap_or_default())?), None)),
-            Err(problem) => Ok((LuaValue::Nil, Some(problem))),
-        }
+    let read = lua.create_function(c"", move |lua, input| {
+        use crate::luau::Scalar;
+        let (v0, v1) = (|| -> LuaResult<_> {
+            let script = input.first().cloned().unwrap_or_default();
+            let script = engine_lua::instance_id(&script).filter(|&id| container.is_some_and(|container| e.reflection.class(e.state.borrow().dom.at(id).class).is_a(container)));
+            let Some(script) = script else { return Ok((LuaValue::Nil, Some("Context.ReadSource: a Script, LocalScript or ModuleScript expected".to_string()))) };
+            match modules::read_source(&e, script) {
+                Ok(text) => Ok((LuaValue::String(lua.create_string(text.as_deref().unwrap_or_default())?), None)),
+                Err(problem) => Ok((LuaValue::Nil, Some(problem))),
+            }
+        })()?;
+        Ok(LuaMultiValue::from([v0.value(lua)?, v1.value(lua)?]))
     })?;
     let chunk = modules::load_tiny_engine_luau(
         lua,
@@ -2076,13 +2083,13 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
         "=r-engine.readsource",
         None,
     )?;
-    context.set("ReadSource", crate::session::cost::engine_luau(lua, chunk)?.call::<LuaFunction>(read)?)?;
+    context.put("ReadSource", crate::session::cost::engine_luau(lua, chunk)?.call_one(&[read.into()])?)?;
     // Context.Checkpoint(): what the harness did so far is the same for every run with these
     // arguments, so a service may run it ahead of the job and go on from here (record/prepare.rs).
     // Anywhere but on the harness's own thread before it first yields it does nothing.
     let check = {
         let checkpoint = checkpoint.clone();
-        crate::session::lua::lua_fn(lua, move |lua, ()| {
+        lua.create_scalar(c"", move |lua, _| {
             let own = checkpoint.harness.borrow().as_ref().is_some_and(|thread| thread.state() == lua.state());
             if !checkpoint.armed.get() || !own {
                 return Ok(false);
@@ -2099,11 +2106,11 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // (parked or not, the call is the same Lua calls: a yield where the harness parks, a function that
     // returns where it does not; a yield the harness cannot make there, inside a metamethod say, leaves
     // the run unparked)
-    let raw_yield: LuaFunction = lua.globals().get::<LuaTable>("coroutine")?.get("yield")?;
-    let pass = crate::session::lua::lua_fn(lua, |_, ()| Ok(()))?;
+    let raw_yield: LuaFunction = lua.globals()?.read::<LuaTable>("coroutine")?.read("yield")?;
+    let pass = lua.create_action(c"", |_, _| Ok(()))?;
     let missed = {
         let checkpoint = checkpoint.clone();
-        crate::session::lua::lua_fn(lua, move |_, ()| {
+        lua.create_action(c"", move |_, _| {
             checkpoint.parked.set(false);
             Ok(())
         })?
@@ -2115,8 +2122,8 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
         "=r-engine.checkpoint",
         None,
     )?;
-    let function: LuaFunction = crate::session::cost::engine_luau(lua, chunk)?.call((check, raw_yield.clone(), pass, missed))?;
-    context.set("Checkpoint", function.clone())?;
+    let function: LuaFunction = crate::session::cost::engine_luau(lua, chunk)?.call_one(&[check.into(), raw_yield.clone().into(), pass.into(), missed.into()])?.read()?;
+    context.put("Checkpoint", function.clone())?;
     // Context.FrameCheckpoint(): Checkpoint for a setup that runs frames (a server's boot): on the
     // harness's own thread after it first yielded, the harness waits here and the run resumes it before
     // the next frame, in every run alike; a service may run it ahead up to there for the jobs with the
@@ -2124,7 +2131,7 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // the first checkpoint, it does nothing.
     let between = {
         let checkpoint = checkpoint.clone();
-        crate::session::lua::lua_fn(lua, move |lua, ()| {
+        lua.create_scalar(c"", move |lua, _| {
             let own = checkpoint.harness.borrow().as_ref().is_some_and(|thread| thread.state() == lua.state());
             if !own || checkpoint.armed.get() || checkpoint.reached.replace(true) {
                 return Ok(false);
@@ -2137,7 +2144,7 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     };
     let unparked = {
         let checkpoint = checkpoint.clone();
-        crate::session::lua::lua_fn(lua, move |_, ()| {
+        lua.create_action(c"", move |_, _| {
             checkpoint.between.set(false);
             Ok(())
         })?
@@ -2152,16 +2159,19 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     )?;
     let armed = {
         let checkpoint = checkpoint.clone();
-        crate::session::lua::lua_fn(lua, move |lua, ()| Ok(checkpoint.armed.get() && checkpoint.harness.borrow().as_ref().is_some_and(|thread| thread.state() == lua.state())))?
+        lua.create_scalar(c"", move |lua, _| Ok(checkpoint.armed.get() && checkpoint.harness.borrow().as_ref().is_some_and(|thread| thread.state() == lua.state())))?
     };
-    let function: LuaFunction = crate::session::cost::engine_luau(lua, framed)?.call((armed, function, between, raw_yield, unparked))?;
-    context.set("FrameCheckpoint", function)?;
+    let function: LuaFunction = crate::session::cost::engine_luau(lua, framed)?.call_one(&[armed.into(), function.into(), between.into(), raw_yield.into(), unparked.into()])?.read()?;
+    context.put("FrameCheckpoint", function)?;
     // Context.TraceWrites(Properties?, Depth?, Root?): the Luau call site of every hierarchy change and of
     // writes to the listed properties, read through the returned Drain() (trace.rs)
     let e = engine.clone();
-    context.set(
+    context.put(
         "TraceWrites",
-        crate::session::lua::lua_fn(lua, move |lua, (properties, depth, root): (Option<Vec<String>>, Option<usize>, Option<LuaValue>)| {
+        lua.create_scalar(c"", move |lua, input| {
+            let properties = LuaValue::argument::<Option<Vec<String>>>(input, 0)?;
+            let depth = LuaValue::argument::<Option<usize>>(input, 1)?;
+            let root = LuaValue::argument::<Option<LuaValue>>(input, 2)?;
             let root = root.as_ref().and_then(engine_lua::instance_id);
             crate::session::trace::install(lua, &e, properties.unwrap_or_default(), depth.unwrap_or(3), root)
         })?,
@@ -2169,15 +2179,19 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // Context.Census(Depth?): live threads, connections, handler runs, pending resumptions and instances by
     // where they came from, read through the returned Take(Collect?) (census.rs)
     let e = engine.clone();
-    context.set(
+    context.put(
         "Census",
-        crate::session::lua::lua_fn(lua, move |lua, depth: Option<usize>| crate::session::census::install(lua, &e, depth.unwrap_or(2)))?,
+        lua.create_scalar(c"", move |lua, input| {
+            let depth = LuaValue::argument::<Option<usize>>(input, 0)?;
+            crate::session::census::install(lua, &e, depth.unwrap_or(2))
+        })?,
     )?;
     // Context.ProfilePhase(Name): names the phase of the Luau profiles (R_INTERFACE_LUAU_PROFILE, R_INTERFACE_LUAU_ALLOC_PROFILE)
     // from here on, the first segment of each stack: `startup` before the first reply, `frames` after it
-    context.set(
+    context.put(
         "ProfilePhase",
-        crate::session::lua::lua_fn(lua, |_, name: String| {
+        lua.create_action(c"", |_, input| {
+            let name = LuaValue::argument::<String>(input, 0)?;
             crate::session::luau_profile::set_phase(&name);
             Ok(())
         })?,
@@ -2187,11 +2201,12 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // from it. A harness varies its runs by seed this way without a service per seed (the variable keys
     // a service); its Run calls it before the code that draws (a Prepare's draws are every run's).
     let e = engine.clone();
-    context.set(
+    context.put(
         "SetRandomSeed",
-        crate::session::lua::lua_fn(lua, move |_, seed: f64| {
+        lua.create_action(c"", move |_, input| {
+            let seed = LuaValue::argument::<f64>(input, 0)?;
             if !seed.is_finite() {
-                return Err(LuaError::runtime("Context.SetRandomSeed: a finite number expected"));
+                return Err(LuaError::message("Context.SetRandomSeed: a finite number expected"));
             }
             {
                 let mut state = e.state.borrow_mut();
@@ -2206,12 +2221,12 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // The run skips the frames of the wait that would do nothing, the clocks moved as if they had run (scheduler.rs skip_idle).
     let own = checkpoint.clone();
     let advance = crate::session::lua::globals::advance(lua, engine, move |lua| own.harness.borrow().as_ref().is_some_and(|thread| thread.state() == lua.state()))?;
-    context.set("Advance", advance)?;
+    context.put("Advance", advance)?;
     // Context.WorkSeconds(): the script work charged so far, in seconds of Studio's time (the work clock's
     // charges, cost.rs), counted whether or not a frozen clock shows them: a run's own measure of how much
     // a frame did that is the same however fast the host is
     let e = engine.clone();
-    context.set("WorkSeconds", crate::session::lua::lua_fn(lua, move |_, ()| Ok(e.state.borrow().sched.work_total()))?)?;
+    context.put("WorkSeconds", lua.create_scalar(c"", move |_, _| Ok(e.state.borrow().sched.work_total()))?)?;
     // Context.HostElapsedSeconds(), in a run with `--host-clock` alone: the machine's own monotonic clock, in seconds from
     // the batch or process origin ([`host_start`]). Two reads give the real time between them, also before the first frame, where every clock
     // of the run's stands still. A read moves none of those clocks: it is charged as any call of the Context's, however much time
@@ -2221,11 +2236,11 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     if checkpoint.host_clock.get() {
         let e = engine.clone();
         let start = host_start();
-        context.set(
+        context.put(
             "HostElapsedSeconds",
-            crate::session::lua::lua_fn(lua, move |_, ()| {
+            lua.create_scalar(c"", move |_, _| {
                 if e.state.borrow().sched.clocks_replayed() {
-                    return Err(LuaError::runtime("Context.HostElapsedSeconds: a run whose clocks are kept for a replay, or replayed, never reads the machine's clock"));
+                    return Err(LuaError::message("Context.HostElapsedSeconds: a run whose clocks are kept for a replay, or replayed, never reads the machine's clock"));
                 }
                 // (a run prepared ahead read it long before its job came: one that did before its checkpoint is not kept)
                 crate::session::files::note_unchecked("Context.HostElapsedSeconds was called");
@@ -2242,21 +2257,25 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // (services/input_actions.rs `deliver` and the rest). Without the flag nothing is made for them, as for HostElapsedSeconds.
     if checkpoint.mouse.get() {
         let e = engine.clone();
-        context.set(
+        context.put(
             "Pointer",
-            crate::session::lua::lua_fn(lua, move |_, (x, y): (Option<f32>, Option<f32>)| {
+            lua.create_action(c"", move |_, input| {
+                let x = LuaValue::argument::<Option<f32>>(input, 0)?;
+                let y = LuaValue::argument::<Option<f32>>(input, 1)?;
                 crate::session::world::interact::pointer(&e, x.zip(y));
                 Ok(())
             })?,
         )?;
         let e = engine.clone();
-        context.set(
+        context.put(
             "Button",
-            crate::session::lua::lua_fn(lua, move |_, (name, down): (String, bool)| {
+            lua.create_action(c"", move |_, input| {
+                let name = LuaValue::argument::<String>(input, 0)?;
+                let down = LuaValue::argument::<bool>(input, 1)?;
                 let right = match name.as_str() {
                     "MouseButton1" => false,
                     "MouseButton2" => true,
-                    _ => return Err(LuaError::runtime(format!("Context.Button: MouseButton1 or MouseButton2 expected, got {name}"))),
+                    _ => return Err(LuaError::message(format!("Context.Button: MouseButton1 or MouseButton2 expected, got {name}"))),
                 };
                 crate::session::world::interact::button(&e, right, down, false);
                 Ok(())
@@ -2266,13 +2285,15 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
         let key_code = |engine: &Engine, name: &str, value: &LuaValue| {
             crate::session::lua::types::enum_item_of(value)
                 .filter(|&item| engine.reflection.enum_id("KeyCode") == Some(engine.reflection.enum_item_info(item).enum_type))
-                .ok_or_else(|| LuaError::runtime(format!("Context.{name}: a KeyCode expected")))
+                .ok_or_else(|| LuaError::message(format!("Context.{name}: a KeyCode expected")))
         };
         let e = engine.clone();
         let keyboard = keyboard::Keyboard::new(engine);
-        context.set(
+        context.put(
             "Key",
-            crate::session::lua::lua_fn(lua, move |lua, (key, down): (LuaValue, bool)| {
+            lua.create_action(c"", move |lua, input| {
+                let key = input.first().cloned().unwrap_or_default();
+                let down = LuaValue::argument::<bool>(input, 1)?;
                 let code = key_code(&e, "Key", &key)?;
                 if let Some(keys) = &keyboard && !keys.gamepad(code) {
                     return keys.deliver(lua, &e, code, down);
@@ -2282,26 +2303,32 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
             })?,
         )?;
         let e = engine.clone();
-        context.set(
+        context.put(
             "Stick",
-            crate::session::lua::lua_fn(lua, move |_, (stick, x, y): (LuaValue, f32, f32)| {
+            lua.create_action(c"", move |_, input| {
+                let stick = input.first().cloned().unwrap_or_default();
+                let x = LuaValue::argument::<f32>(input, 1)?;
+                let y = LuaValue::argument::<f32>(input, 2)?;
                 input_actions::deliver_stick(&e, key_code(&e, "Stick", &stick)?, [x, y]);
                 Ok(())
             })?,
         )?;
         let e = engine.clone();
-        context.set(
+        context.put(
             "Wheel",
-            crate::session::lua::lua_fn(lua, move |_, notches: f64| {
+            lua.create_action(c"", move |_, input| {
+                let notches = LuaValue::argument::<f64>(input, 0)?;
                 input_actions::deliver_wheel(&e, notches);
                 Ok(())
             })?,
         )?;
         let e = engine.clone();
-        context.set(
+        context.put(
             "GuiButton",
-            crate::session::lua::lua_fn(lua, move |_, (button, down): (LuaValue, bool)| {
-                let button = crate::session::lua::raw::instance_id(&button).ok_or_else(|| LuaError::runtime("Context.GuiButton: a GuiButton expected"))?;
+            lua.create_action(c"", move |_, input| {
+                let button = input.first().cloned().unwrap_or_default();
+                let down = LuaValue::argument::<bool>(input, 1)?;
+                let button = crate::session::lua::raw::instance_id(&button).ok_or_else(|| LuaError::message("Context.GuiButton: a GuiButton expected"))?;
                 input_actions::deliver_button(&e, button, down);
                 Ok(())
             })?,
@@ -2315,18 +2342,17 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // table, an empty table is an empty object (or an empty list where the format has a list) and Context.Null removes a field,
     // as JSON's null does.
     let e = engine.clone();
-    context.set(
+    context.put(
         "ClientProfile",
-        crate::session::lua::lua_fn(lua, move |lua, ()| {
-            lua.to_value_with(&e.profile().to_json(), context_options())
-        })?,
+        lua.create_scalar(c"", move |lua, _| lua.from_json_plain(&e.profile().to_json()))?,
     )?;
     // (the change in Rust, which answers what went wrong; the engine Luau around it raises that as a plain error)
     let e = engine.clone();
-    let set_profile = crate::session::lua::lua_fn(lua, move |lua, patch: LuaValue| {
+    let set_profile = lua.create_scalar(c"", move |lua, input| {
+        let patch = input.first().cloned().unwrap_or_default();
         let patch: Result<Json, String> = match &patch {
-            LuaValue::String(text) => serde_json::from_slice(&text.as_bytes()).map_err(|error| error.to_string()),
-            LuaValue::Table(_) => lua.from_value::<Json>(patch).map(crate::session::client_profile::empty_lists).map_err(|error| error.to_string()),
+            LuaValue::String(text) => serde_json::from_slice(&text.bytes().expect("live string")).map_err(|error| error.to_string()),
+            LuaValue::Table(_) => lua.to_json(&patch).map(crate::session::client_profile::empty_lists).map_err(|error| error.to_string()),
             _ => Err("a table or JSON text expected".into()),
         };
         let current = e.profile();
@@ -2350,30 +2376,32 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
         "=r-engine.setclientprofile",
         None,
     )?;
-    context.set("SetClientProfile", crate::session::cost::engine_luau(lua, chunk)?.call::<LuaFunction>(set_profile)?)?;
-    context.set("Null", LuaValue::NULL)?;
+    context.put("SetClientProfile", crate::session::cost::engine_luau(lua, chunk)?.call_one(&[set_profile.into()])?)?;
+    context.put("Null", LuaValue::LightUserData(std::ptr::null_mut()))?;
     // Context.FireEvent(Instance, Event, ...): fires an engine event the emulator does not raise itself, to the
     // connections made to it (Humanoid.Running while a harness walks a character, which nothing simulates here;
     // TeleportService.TeleportInitFailed of a teleport that failed after it was taken); nil, booleans, numbers, strings,
     // enum items, instances and buffers, as a remote carries them (a buffer arrives as a copy, as a remote's does)
     let e = engine.clone();
-    context.set(
+    context.put(
         "FireEvent",
-        crate::session::lua::lua_fn(lua, move |lua, (target, event, rest): (LuaValue, String, LuaMultiValue)| {
-            let id = engine_lua::instance_id(&target).ok_or_else(|| LuaError::runtime("Context.FireEvent: an Instance first"))?;
-            let name = e.reflection.name_id(&event).ok_or_else(|| LuaError::runtime(format!("Context.FireEvent: no event named {event}")))?;
+        lua.create_action(c"", move |lua, input| {
+            let target = input.first().cloned().unwrap_or_default();
+            let event = LuaValue::argument::<String>(input, 1)?;
+            let rest = input.iter().skip(2).cloned().collect::<LuaMultiValue>();
+            let id = engine_lua::instance_id(&target).ok_or_else(|| LuaError::message("Context.FireEvent: an Instance first"))?;
+            let name = e.reflection.name_id(&event).ok_or_else(|| LuaError::message(format!("Context.FireEvent: no event named {event}")))?;
             let mut arguments = Vec::with_capacity(rest.len());
             for value in rest {
                 arguments.push(match value {
                     LuaValue::Nil => Value::Nil,
                     LuaValue::Boolean(flag) => Value::Bool(flag),
-                    LuaValue::Integer(number) => Value::Number(number as f64),
                     LuaValue::Number(number) => Value::Number(number),
-                    LuaValue::String(text) => Value::String(Str::new(&*text.as_bytes())),
-                    LuaValue::Buffer(buffer) => Value::Lua(Box::new(LuaValue::Buffer(lua.create_buffer(buffer.to_vec())?))),
+                    LuaValue::String(text) => Value::String(Str::new(&text.bytes().expect("live string"))),
+                    LuaValue::Buffer(buffer) => Value::Lua(Box::new(LuaValue::Buffer(lua.create_buffer(buffer.to_bytes()?)?))),
                     other => match engine_lua::convert::from_lua(&other) {
                         value @ (Value::Instance(_) | Value::EnumItem(_)) => value,
-                        _ => return Err(LuaError::runtime("Context.FireEvent: arguments are nil, booleans, numbers, strings, enum items, buffers or instances")),
+                        _ => return Err(LuaError::message("Context.FireEvent: arguments are nil, booleans, numbers, strings, enum items, buffers or instances")),
                     },
                 });
             }
@@ -2386,9 +2414,18 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // caller and every way of reaching it on Target, each call recorded in the returned spy's Calls (lua/raw.rs replace). The Rust
     // answers the spy or what is wrong with the arguments, and the engine Luau around it raises that at the harness's line.
     let e = engine.clone();
-    let replace = crate::session::lua::lua_fn(lua, move |lua, (target, method, handler): (LuaValue, LuaValue, LuaValue)| match replace_method(lua, &e, &target, &method, handler)? {
-        Ok(spy) => Ok((LuaValue::Table(spy), None)),
-        Err(problem) => Ok((LuaValue::Nil, Some(format!("Context.Replace: {problem}")))),
+    let replace = lua.create_function(c"", move |lua, input| {
+        use crate::luau::Scalar;
+        let (v0, v1) = (|| -> LuaResult<_> {
+            let target = input.first().cloned().unwrap_or_default();
+            let method = input.get(1).cloned().unwrap_or_default();
+            let handler = input.get(2).cloned().unwrap_or_default();
+            match replace_method(lua, &e, &target, &method, handler)? {
+            Ok(spy) => Ok((LuaValue::Table(spy), None)),
+            Err(problem) => Ok((LuaValue::Nil, Some(format!("Context.Replace: {problem}")))),
+        }
+        })()?;
+        Ok(LuaMultiValue::from([v0.value(lua)?, v1.value(lua)?]))
     })?;
     let chunk = modules::load_tiny_engine_luau(
         lua,
@@ -2397,57 +2434,62 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
         "=r-engine.replace",
         None,
     )?;
-    context.set("Replace", crate::session::cost::engine_luau(lua, chunk)?.call::<LuaFunction>(replace)?)?;
+    context.put("Replace", crate::session::cost::engine_luau(lua, chunk)?.call_one(&[replace.into()])?)?;
     // Context.SetJoinData(Player, JoinData): a server run's (`--run-context server`) fake player arrives
     // with the join data a teleport would have given it, which Player:GetJoinData returns (lua/server.luau),
     // so a game that reads its TeleportData there joins the player as live servers do
-    if let Ok(LuaValue::Function(set_join_data)) = lua.named_registry_value::<LuaValue>(crate::session::lua::stubs::SET_JOIN_DATA) {
-        context.set("SetJoinData", set_join_data)?;
+    if let Ok(LuaValue::Function(set_join_data)) = lua.named()?.raw_read::<LuaValue>(crate::session::lua::stubs::SET_JOIN_DATA) {
+        context.put("SetJoinData", set_join_data)?;
     }
     // Context.OnRequest(Handler?): a server run's harness answers the requests its scripts make of Roblox's services (data stores,
     // memory stores, MessagingService, TeleportService). Handler(Request) is called as each is made, on the thread that makes it; the
     // time it takes (it may yield) is the request's, and a string it returns is the error the request fails with (lua/server.luau)
     if let Some(on_request) = crate::session::lua::stubs::on_request(lua) {
-        context.set("OnRequest", on_request)?;
+        context.put("OnRequest", on_request)?;
     }
     // Context.Secret(Name, Value, Domain): the Secret HttpService:GetSecret would return for that secret, the domain a host,
     // `*.` and a host, or `*` for any. A server's GetSecret(Name) returns a new one from then on. Context.RevealSecret(Secret):
     // what a request sends for one (lua/secret.rs)
-    context.set("Secret", crate::session::lua::secret::make_function(lua)?)?;
-    context.set("RevealSecret", crate::session::lua::secret::reveal_function(lua, engine)?)?;
+    context.put("Secret", crate::session::lua::secret::make_function(lua)?)?;
+    context.put("RevealSecret", crate::session::lua::secret::reveal_function(lua, engine)?)?;
     // Context.HostCall(Request): the request (a string, any bytes) sent to the program that started r-engine, its reply's bytes the
     // string returned, when the launcher set R_ENGINE_HOST_CALL and R_ENGINE_HOST_TOKEN (hostcall.rs). The run's thread waits for it: no
     // thread resumes, no frame steps and the virtual clock stands, and the wait is no script work (the watchdog is given it back).
     // A failure raises at the harness's call, the Rust answering what went wrong, as ReadSource does; one the run's wall-clock cap
     // ended stops the run as the cap does. The name is r-engine's: a `--context` field of it never reaches the harness (without a host
     // Context.HostCall is nil, in Prepare and Run alike).
-    context.set("HostCall", LuaValue::Nil)?;
+    context.put("HostCall", LuaValue::Nil)?;
     if crate::session::hostcall::configured() {
         let e = engine.clone();
-        let call = crate::session::lua::lua_fn(lua, move |lua, request: LuaValue| {
-            let LuaValue::String(request) = request else {
-                let kind = if matches!(request, LuaValue::Integer(_) | LuaValue::Number(_)) { "number" } else { request.type_name() };
-                return Ok((LuaValue::Nil, Some(format!("Context.HostCall: a string expected, got {kind}"))));
-            };
-            // (a run prepared ahead cannot know what the host answers: one that called it before its checkpoint is not kept)
-            crate::session::files::note_unchecked("Context.HostCall was called");
-            let timeout = e.state.borrow().sched.timeout.clone();
-            // (the watchdog is given back the time the call was blocked, less the CPU time it took: watchdog.rs refund)
-            let cpu = crate::session::watchdog::thread_cpu_seconds();
-            let called = crate::session::timing::time("harness: Context.HostCall", || crate::session::hostcall::call(&request.as_bytes(), timeout.as_ref().and_then(|timeout| timeout.wall_deadline())));
-            let cpu = cpu.zip(crate::session::watchdog::thread_cpu_seconds()).map(|(before, after)| after - before);
-            crate::session::watchdog::waited(crate::session::watchdog::refund(called.blocked, cpu));
-            match called.result {
-                Ok(reply) => Ok((LuaValue::String(lua.create_string(reply)?), None)),
-                Err(failure) => {
-                    if failure.capped
-                        && let Some(timeout) = &timeout
-                    {
-                        timeout.wall_exceeded();
+        let call = lua.create_function(c"", move |lua, input| {
+            use crate::luau::Scalar;
+            let (v0, v1) = (|| -> LuaResult<_> {
+                let request = input.first().cloned().unwrap_or_default();
+                let LuaValue::String(request) = request else {
+                    let kind = if matches!(request, LuaValue::Number(_)) { "number" } else { request.type_name() };
+                    return Ok((LuaValue::Nil, Some(format!("Context.HostCall: a string expected, got {kind}"))));
+                };
+                // (a run prepared ahead cannot know what the host answers: one that called it before its checkpoint is not kept)
+                crate::session::files::note_unchecked("Context.HostCall was called");
+                let timeout = e.state.borrow().sched.timeout.clone();
+                // (the watchdog is given back the time the call was blocked, less the CPU time it took: watchdog.rs refund)
+                let cpu = crate::session::watchdog::thread_cpu_seconds();
+                let called = crate::session::timing::time("harness: Context.HostCall", || crate::session::hostcall::call(&request.bytes().expect("live string"), timeout.as_ref().and_then(|timeout| timeout.wall_deadline())));
+                let cpu = cpu.zip(crate::session::watchdog::thread_cpu_seconds()).map(|(before, after)| after - before);
+                crate::session::watchdog::waited(crate::session::watchdog::refund(called.blocked, cpu));
+                match called.result {
+                    Ok(reply) => Ok((LuaValue::String(lua.create_string(reply)?), None)),
+                    Err(failure) => {
+                        if failure.capped
+                            && let Some(timeout) = &timeout
+                        {
+                            timeout.wall_exceeded();
+                        }
+                        Ok((LuaValue::Nil, Some(format!("Context.HostCall: {}", failure.message))))
                     }
-                    Ok((LuaValue::Nil, Some(format!("Context.HostCall: {}", failure.message))))
                 }
-            }
+            })()?;
+            Ok(LuaMultiValue::from([v0.value(lua)?, v1.value(lua)?]))
         })?;
         let chunk = modules::load_tiny_engine_luau(
             lua,
@@ -2456,17 +2498,18 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
             "=r-interface.hostcall",
             None,
         )?;
-        context.set("HostCall", crate::session::cost::engine_luau(lua, chunk)?.call::<LuaFunction>(call)?)?;
+        context.put("HostCall", crate::session::cost::engine_luau(lua, chunk)?.call_one(&[call.into()])?)?;
     }
     // Context.ReseedRandoms(Seed): every Random alive now (made with or without a seed, a Prepare's
     // included) restarts from Seed and the order it was made in, so a setup that made them before the
     // run had its seed (a frame checkpoint's) still draws by the run's seed; how many it restarted
     let e = engine.clone();
-    context.set(
+    context.put(
         "ReseedRandoms",
-        crate::session::lua::lua_fn(lua, move |_, seed: f64| {
+        lua.create_scalar(c"", move |_, input| {
+            let seed = LuaValue::argument::<f64>(input, 0)?;
             if !seed.is_finite() {
-                return Err(LuaError::runtime("Context.ReseedRandoms: a finite number expected"));
+                return Err(LuaError::message("Context.ReseedRandoms: a finite number expected"));
             }
             Ok(e.state.borrow_mut().sched.randoms.reseed(seed))
         })?,
@@ -2474,9 +2517,12 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // Context.Holders(Filters, Examples?): what keeps the trees outside the DataModel whose root reads
     // "Class Name" starting with a filter alive, as a JSON string (lua/holders.rs)
     let e = engine.clone();
-    context.set(
+    context.put(
         "Holders",
-        crate::session::lua::lua_fn(lua, move |lua, (filters, examples, requeue): (Vec<String>, Option<usize>, Option<bool>)| {
+        lua.create_scalar(c"", move |lua, input| {
+            let filters = LuaValue::argument::<Vec<String>>(input, 0)?;
+            let examples = LuaValue::argument::<Option<usize>>(input, 1)?;
+            let requeue = LuaValue::argument::<Option<bool>>(input, 2)?;
             let report = crate::session::lua::holders::report(lua, &e, filters, examples.unwrap_or(2), requeue.unwrap_or(false))?;
             Ok(serde_json::to_string(&report).unwrap_or_default())
         })?,
@@ -2486,13 +2532,13 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // joins when the harness calls Join(), at that frame's end, not before frame 1)
     let loopback = engine.loopback();
     if let Some(endpoint) = &loopback {
-        context.set("Side", endpoint.side.name())?;
+        context.put("Side", endpoint.side.name())?;
         if endpoint.side == crate::session::loopback::Side::Server {
             if let Some((player, _)) = endpoint.bridge.player.get() {
-                context.set("Player", instance_value(lua, engine, player)?)?;
+                context.put("Player", instance_value(lua, engine, player)?)?;
             }
             let bridge = endpoint.bridge.clone();
-            context.set("HoldJoin", crate::session::lua::lua_fn(lua, move |_, ()| {
+            context.put("HoldJoin", lua.create_action(c"", move |_, _| {
                 if !bridge.joined.get() {
                     bridge.hold_join.set(true);
                 }
@@ -2508,18 +2554,20 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // Context.Mount(Path, File): `--mount Path=File` from the harness (what a run varies, a bundle
     // say, mounted after its checkpoint); the instance at Path, nil when the mount made none there
     let e = engine.clone();
-    context.set(
+    context.put(
         "Mount",
-        crate::session::lua::lua_fn(lua, move |lua, (path, file): (String, String)| {
+        lua.create_scalar(c"", move |lua, input| {
+            let path = LuaValue::argument::<String>(input, 0)?;
+            let file = LuaValue::argument::<String>(input, 1)?;
             let segments: Vec<String> = path.split(['/', '\\']).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect();
             if segments.is_empty() {
-                return Err(LuaError::runtime("Context.Mount: an instance path (Service/Name) expected"));
+                return Err(LuaError::message("Context.Mount: an instance path (Service/Name) expected"));
             }
             if !std::path::Path::new(&file).is_absolute() {
-                return Err(LuaError::runtime(format!("Context.Mount: {file} is not an absolute path")));
+                return Err(LuaError::message(format!("Context.Mount: {file} is not an absolute path")));
             }
             let mount = project::Mount { segments: segments.clone(), target: project::MountTarget::Path(file), ignored: Vec::new(), emit_legacy_scripts: true, node: project::RojoNode::default() };
-            crate::session::timing::time("harness: Context.Mount", || project::mount_later(&e, &mount)).map_err(|error| LuaError::runtime(format!("Context.Mount: {error}")))?;
+            crate::session::timing::time("harness: Context.Mount", || project::mount_later(&e, &mount)).map_err(|error| LuaError::message(format!("Context.Mount: {error}")))?;
             let game = e.world().game;
             let mut found = services::find_service(&e, game, &segments[0]);
             for segment in &segments[1..] {
@@ -2549,15 +2597,15 @@ fn replace_method(lua: &Lua, engine: &Rc<Engine>, target: &LuaValue, method: &Lu
         engine_lua::instance::reveal_bundle(engine, id);
     }
     let class = engine.state.borrow().dom.at(id).class;
-    let name = engine.reflection.name_id_bytes(&method.as_bytes()).filter(|&name| matches!(engine.resolve_member(class, name), core::Member::Method { .. }));
+    let name = engine.reflection.name_id_bytes(&method.bytes().expect("live string")).filter(|&name| matches!(engine.resolve_member(class, name), core::Member::Method { .. }));
     let Some(name) = name else { return Ok(Err(format!("{} has no method {}", engine.reflection.class(class).name, method.to_string_lossy()))) };
     let name = engine_lua::raw::replaced_name(engine, class, name);
-    let original: LuaFunction = lua.unpack(engine_lua::instance::method_function(lua, engine, class, name)?)?;
+    let original: LuaFunction = engine_lua::instance::method_function(lua, engine, class, name)?.read()?;
     let calls = engine_lua::raw::replace(lua, engine, target, id, name, original, handler)?;
     let spy = lua.create_table()?;
-    spy.raw_set("Calls", calls.clone())?;
+    spy.raw_put("Calls", calls.clone())?;
     let e = engine.clone();
-    spy.raw_set("Restore", crate::session::lua::lua_fn(lua, move |_, _: LuaMultiValue| engine_lua::raw::restore(&e, id, name, &calls))?)?;
+    spy.raw_put("Restore", lua.create_action(c"", move |_, _input| engine_lua::raw::restore(&e, id, name, &calls))?)?;
     Ok(Ok(spy))
 }
 
@@ -2578,14 +2626,15 @@ fn install_players(lua: &Lua, engine: &Rc<Engine>, context: &LuaTable, loopback:
     // (a server run's own player once it joined)
     let own = Rc::new(std::cell::Cell::new(None));
     let (e, joined, bridge) = (engine.clone(), own.clone(), loopback.as_ref().map(|endpoint| endpoint.bridge.clone()));
-    context.set(
+    context.put(
         "Join",
-        crate::session::lua::lua_fn(lua, move |lua, profile: LuaValue| {
-            let failed = |problem: String| LuaError::runtime(format!("Context.Join: {problem}"));
+        lua.create_scalar(c"", move |lua, input| {
+            let profile = input.first().cloned().unwrap_or_default();
+            let failed = |problem: String| LuaError::message(format!("Context.Join: {problem}"));
             let player = if !profile.is_nil() {
                 let json: Json = match &profile {
-                    LuaValue::String(text) => serde_json::from_slice(&text.as_bytes()).map_err(|error| failed(error.to_string()))?,
-                    LuaValue::Table(_) => lua.from_value::<Json>(profile.clone()).map(crate::session::client_profile::empty_lists).map_err(|error| failed(error.to_string()))?,
+                    LuaValue::String(text) => serde_json::from_slice(&text.bytes().expect("live string")).map_err(|error| failed(error.to_string()))?,
+                    LuaValue::Table(_) => lua.to_json(&profile).map(crate::session::client_profile::empty_lists).map_err(|error| failed(error.to_string()))?,
                     _ => return Err(failed("a client profile (a table or JSON text) expected".into())),
                 };
                 let profile = crate::session::client_profile::player_profile(&json).map_err(failed)?;
@@ -2609,10 +2658,11 @@ fn install_players(lua: &Lua, engine: &Rc<Engine>, context: &LuaTable, loopback:
         })?,
     )?;
     let e = engine.clone();
-    context.set(
+    context.put(
         "Leave",
-        crate::session::lua::lua_fn(lua, move |_, player: LuaValue| {
-            let failed = |problem: String| LuaError::runtime(format!("Context.Leave: {problem}"));
+        lua.create_action(c"", move |_, input| {
+            let player = input.first().cloned().unwrap_or_default();
+            let failed = |problem: String| LuaError::message(format!("Context.Leave: {problem}"));
             let given = match &player {
                 LuaValue::Nil => None,
                 other => Some(engine_lua::instance_id(other).filter(|&id| e.reflection.is_a(e.state.borrow().dom.at(id).class, "Player")).ok_or_else(|| failed("a Player expected".into()))?),
@@ -2667,9 +2717,9 @@ fn host_start() -> std::time::Instant {
 fn fill_context(lua: &Lua, context: &LuaTable, late: &Late, members: &std::collections::BTreeSet<String>) -> LuaResult<()> {
     if let Some(Json::Object(fields)) = &late.context {
         for (key, value) in fields.iter().filter(|(key, _)| !members.contains(*key)) {
-            context.set(key.as_str(), lua.to_value_with(value, context_options())?)?;
+            context.put(key.as_str(), lua.from_json_plain(value)?)?;
         }
     }
-    context.set("Seconds", late.seconds)?;
-    context.set("Fps", late.fps)
+    context.put("Seconds", late.seconds)?;
+    context.put("Fps", late.fps)
 }

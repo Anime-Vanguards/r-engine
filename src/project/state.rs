@@ -20,7 +20,7 @@ pub struct ProjectState {
     pub starter_copied: FxHashSet<InstanceId>,
     /// Engine.ClientGuiMount (main.luau, r-interface.json clientGui): mounts what a play-testing client
     /// builds in its PlayerGui (story.rs sets it; lua/globals.rs missing_child runs it once)
-    pub client_gui_mount: Option<mlua::Function>,
+    pub client_gui_mount: Option<crate::luau::Function>,
     /// The PlayerGui was created while a client gui mount was set, and it has not run yet
     pub client_mount_pending: bool,
     #[doc(hidden)]

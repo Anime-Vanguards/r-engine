@@ -3,7 +3,7 @@ use super::*;
 /// Each call counts its own document's values and leaves the thread's running totals (`counts`) to `priced`
 #[test]
 fn value_counts_are_local_to_a_document() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let engine = Engine::new(crate::Options::default()).unwrap();
     let totals_before = counts();
 
@@ -14,14 +14,14 @@ fn value_counts_are_local_to_a_document() {
 
     // The same six on the way out: the outer table, 1, the table holding b, b's array, true and false.
     let encoded_source = "return {1, {b = {true, false}}}";
-    let encoded_value = lua.load(encoded_source).eval().unwrap();
+    let encoded_value = lua.load("=Test", encoded_source).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
     let encoded = encode_counted(&lua, &engine, &encoded_value).unwrap();
     assert_eq!(encoded.values, 6);
 
     // A scalar is one value, and a call that fails returns no count.
     assert_eq!(decode_counted(&lua, b"true").unwrap().values, 1);
     let cyclic = lua.create_table().unwrap();
-    cyclic.raw_set(1, cyclic.clone()).unwrap();
+    cyclic.raw_put(1, cyclic.clone()).unwrap();
     assert!(encode_counted(&lua, &engine, &LuaValue::Table(cyclic)).is_err());
     assert!(decode_counted(&lua, b"[1,").is_err());
 
@@ -34,7 +34,7 @@ fn value_counts_are_local_to_a_document() {
 /// one that names no value (tools/parity/probes/json_typed.luau)
 #[test]
 fn typed_objects_read_back_as_their_values() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let decode = |text: &str| decode_counted(&lua, text.as_bytes()).map(|decoded| decoded.result);
     let number = |text: &str| match decode(text) {
         Ok(LuaValue::Number(number)) => number,
@@ -46,8 +46,8 @@ fn typed_objects_read_back_as_their_values() {
     assert_eq!(number(r#"{"m":null,"t":"numeric","v":"inf","v":"nan","x":1}"#), f64::INFINITY);
     assert_eq!(number(r#"{"m":null,"m":1,"t":"numeric","v":"inf"}"#), f64::INFINITY);
     match decode(r#"[{"m":null,"t":"buffer","base64":"aGkA/w=="}]"#) {
-        Ok(LuaValue::Table(table)) => match table.raw_get::<LuaValue>(1).unwrap() {
-            LuaValue::Buffer(buffer) => assert_eq!(buffer.to_vec(), b"hi\0\xff"),
+        Ok(LuaValue::Table(table)) => match table.raw_lookup(1).unwrap() {
+            LuaValue::Buffer(buffer) => assert_eq!(buffer.to_bytes().unwrap(), b"hi\0\xff"),
             other => panic!("{other:?}"),
         },
         other => panic!("{other:?}"),
@@ -57,7 +57,7 @@ fn typed_objects_read_back_as_their_values() {
         assert!(matches!(decode(text), Ok(LuaValue::Table(_))), "{text}");
     }
     let Ok(LuaValue::Table(table)) = decode(r#"{"m":1,"m":null}"#) else { panic!() };
-    assert_eq!(table.raw_get::<f64>("m").unwrap(), 1.0);
+    assert_eq!(table.raw_read::<f64>("m").unwrap(), 1.0);
     for (text, error) in [
         (r#"{"m":null,"t":"numeric","v":"INF"}"#, "Unknown numeric value"),
         (r#"{"m":null,"t":"numeric"}"#, "Unknown numeric value"),

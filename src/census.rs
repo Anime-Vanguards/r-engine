@@ -31,7 +31,7 @@
 
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 use rustc_hash::FxHashMap;
 use serde_json::{Value as Json, json};
 
@@ -118,7 +118,7 @@ pub fn connected(lua: &Lua, connection: ConnectionId, callback: &LuaFunction) {
         return;
     }
     let state = lua.state();
-    let info = callback.info();
+    let info = callback.info().unwrap_or_default();
     let source = info.short_src.unwrap_or_default();
     let source = source.strip_prefix("[string \"").and_then(|inner| inner.strip_suffix("\"]")).unwrap_or(&source);
     let function = format!("{source}:{}", info.line_defined.unwrap_or(0));
@@ -202,7 +202,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, depth: usize) -> LuaResult<LuaFun
     ACTIVE.with(|active| active.set(true));
     unsafe { (*ffi::lua_callbacks(main)).userthread = Some(userthread) };
     let engine = Rc::downgrade(engine);
-    lua.create_function(move |lua, collect: Option<bool>| {
+    lua.create_scalar(c"", move |lua, input| {
+        let collect = LuaValue::argument::<Option<bool>>(input, 0)?;
         let Some(engine) = engine.upgrade() else { return Ok(String::new()) };
         if collect.unwrap_or(true) {
             lua.gc_collect()?;

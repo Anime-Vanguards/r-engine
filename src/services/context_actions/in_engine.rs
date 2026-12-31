@@ -1,7 +1,7 @@
 //! What the crate `engine` has of `services::context_actions`, which itself is in `guiserv`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// The bound actions ([`State::context_actions`])

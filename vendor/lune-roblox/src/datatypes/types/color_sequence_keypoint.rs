@@ -1,9 +1,9 @@
 use core::fmt;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_dom_weak::types::ColorSequenceKeypoint as DomColorSequenceKeypoint;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -24,43 +24,44 @@ pub struct ColorSequenceKeypoint {
 impl LuaExportsTable for ColorSequenceKeypoint {
     const EXPORT_NAME: &'static str = "ColorSequenceKeypoint";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
         // (the time checked as a client's Luau checks it, naming the constructor; a color that is no Color3 is the client's
         // own message, without a position: Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        let color_sequence_keypoint_new =
-            |lua: &Lua, args: LuaMultiValue| {
+        let color_sequence_keypoint_new: Call = |lua, args| {
+            finish(lua, {
                 let time = ctor_number(lua, &args, 1, "new")? as f32;
-                let color = userdata_of::<Color3>(args.get(1))
-                    .ok_or_else(|| script_error("could not parse arg #2 to ColorSequenceKeypoint.new(), Color3 expected.", false))?;
+                let color = userdata_of::<Color3>(args.get(1)).ok_or_else(|| {
+                    script_error("could not parse arg #2 to ColorSequenceKeypoint.new(), Color3 expected.", false)
+                })?;
                 super::charge_host_nanos(lua, super::datatype_price::KEYPOINT_NEW);
-                Ok(ColorSequenceKeypoint {
-                    time,
-                    color: *color,
-                })
-            };
+                Ok(ColorSequenceKeypoint { time, color: *color })
+            })
+        };
 
-        TableBuilder::new(lua)?
-            .with_function("new", color_sequence_keypoint_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", color_sequence_keypoint_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for ColorSequenceKeypoint {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("ColorSequenceKeypoint"));
-        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("ColorSequenceKeypoint"));
-        fields.add_field_method_get("Time", |_, this| Ok(this.time));
+impl Members for ColorSequenceKeypoint {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Time"], |lua, args| {
+            let this = &args.receiver::<ColorSequenceKeypoint>()?;
+            (this.time).results(lua)
+        }),
         // (a new Color3: datatype_price::MEMBER_NEW)
-        fields.add_field_method_get("Value", |lua, this| {
-            super::charge_host_nanos(lua, super::datatype_price::MEMBER_NEW);
-            Ok(this.color)
-        });
-    }
+        Member::get(&["Value"], |lua, args| {
+            let this = &args.receiver::<ColorSequenceKeypoint>()?;
 
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+            super::charge_host_nanos(lua, super::datatype_price::MEMBER_NEW);
+            (this.color).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<ColorSequenceKeypoint>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<ColorSequenceKeypoint>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for ColorSequenceKeypoint {
@@ -73,18 +74,12 @@ impl fmt::Display for ColorSequenceKeypoint {
 
 impl From<DomColorSequenceKeypoint> for ColorSequenceKeypoint {
     fn from(v: DomColorSequenceKeypoint) -> Self {
-        Self {
-            time: v.time,
-            color: v.color.into(),
-        }
+        Self { time: v.time, color: v.color.into() }
     }
 }
 
 impl From<ColorSequenceKeypoint> for DomColorSequenceKeypoint {
     fn from(v: ColorSequenceKeypoint) -> Self {
-        Self {
-            time: v.time,
-            color: v.color.into(),
-        }
+        Self { time: v.time, color: v.color.into() }
     }
 }

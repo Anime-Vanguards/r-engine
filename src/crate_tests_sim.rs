@@ -26,8 +26,8 @@ pub mod gui {
         pub use r_engine::gui::layout::*;
         pub(crate) mod tests;
         pub mod install {
-            pub use ::mlua::prelude::Lua;
-            pub use ::mlua::prelude::LuaMultiValue;
+            pub use crate::luau::prelude::Lua;
+            pub use crate::luau::prelude::LuaMultiValue;
             pub use r_engine::Engine;
             pub use r_engine::gui::layout::install::*;
 #[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
@@ -45,12 +45,12 @@ fn part_motion_leaves_an_attached_surface_gui_laid_out() {
     let engine = Engine::new(Options {
         physics: true, mode: "play".into(), run_context: RunContext::Client, local_player: false, ..Options::default()
     }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let script = crate::instance::create_named(&mut engine.state.borrow_mut(), &engine.reflection,
         engine.reflection.class_id("ModuleScript").unwrap(), "Test");
     let env = lua::modules::environment(&lua, &engine, script).unwrap();
-    let setup = lua.load(r#"
+    let setup = lua.load_in("=Test", r#"
         local part = Instance.new("Part")
         part.Name = "Moving"
         part.Position = Vector3.new(0, 100, 0)
@@ -61,7 +61,7 @@ fn part_motion_leaves_an_attached_surface_gui_laid_out() {
         frame.Size = UDim2.fromOffset(42, 17)
         frame.Parent = surface
         assert(frame.AbsoluteSize.X == 42)
-    "#).set_environment(env).into_function().unwrap();
+    "#, &env).unwrap();
     let call = lua::globals::call(&lua, &engine, setup, LuaMultiValue::new()).unwrap();
     if let lua::globals::CallOutcome::Failed(error, _) = call.outcome().unwrap() { panic!("{error}"); }
     for _ in 0..4 { crate::scheduler::step(&lua, &engine, None).unwrap(); }

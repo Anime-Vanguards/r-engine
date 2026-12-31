@@ -11,7 +11,7 @@
 //! - `queued`: queued work (a deferred event's or a timer's arguments) references it;
 //! - `lua`: a Luau value reaches its userdata. A breadth-first walk from labelled seeds (module results, connected
 //!   handlers, threads waiting on signals, threads the scheduler holds, the running frames, the globals and the
-//!   registry, which holds mlua's ref thread and so everything Rust keeps) through table keys and values (weak
+//!   registry, including the roots Rust holds) through table keys and values (weak
 //!   halves skipped), metatables, closure upvalues and environments, and whole thread stacks finds the shortest
 //!   way to it; the way is printed as `seed > step > step`, and ways that differ only by numbers are counted
 //!   together.
@@ -24,7 +24,7 @@ use std::{
     rc::Rc,
 };
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 use rustc_hash::FxHashMap;
 use serde_json::{Value as Json, json};
 
@@ -215,8 +215,7 @@ impl Walk<'_> {
                     } else {
                         String::new()
                     };
-                    // (a slot is copied as the VM's setobj does: an index below -10000 would be a pseudo-index,
-                    // and mlua's ref thread holds more values than that)
+                    // Copy slots as the VM's setobj does without changing the stack being inspected.
                     let stack = if self.raw_stacks { read_ptr(co, STACK_OFFSET) } else { 0 };
                     for k in 0..slots.min(1_000_000) {
                         if self.raw_stacks {
@@ -393,7 +392,7 @@ pub fn report(lua: &Lua, engine: &Rc<Engine>, filters: Vec<String>, examples: us
         let state = engine.state.borrow();
         let mut push = |label: String, value: LuaValue| -> LuaResult<()> {
             seed_labels.push(label);
-            seeds.raw_set(seed_labels.len(), value)
+            seeds.raw_put(seed_labels.len(), value)
         };
         for (module, value) in engine.modules.borrow().results() {
             let name = state.dom.get(module).map(|_| state.dom.full_name(reflection, module)).unwrap_or_else(|| "(freed module)".into());
@@ -415,7 +414,7 @@ pub fn report(lua: &Lua, engine: &Rc<Engine>, filters: Vec<String>, examples: us
         }
         for (signal, id, name) in owners {
             for handler in state.signals.connected(signal) {
-                let info = handler.info();
+                let info = handler.info().unwrap_or_default();
                 let source = info.short_src.unwrap_or_default();
                 let source = source.strip_prefix("[string \"").and_then(|inner| inner.strip_suffix("\"]")).unwrap_or(&source).to_string();
                 let label = format!("handler {source}:{} on {}.{name}", info.line_defined.unwrap_or(0), state.dom.full_name(reflection, id));
@@ -432,12 +431,13 @@ pub fn report(lua: &Lua, engine: &Rc<Engine>, filters: Vec<String>, examples: us
     let registry_names: FxHashMap<i64, &'static str> = raw::registry_names(engine).into_iter().map(|(slot, name)| (slot as i64, name)).collect();
 
     // The walk
-    lua.gc_stop();
+    lua.gc_running(false)?;
     let mut hits: FxHashMap<InstanceId, (Vec<String>, InstanceId)> = FxHashMap::default();
     let mut visited = 0usize;
     let mut raw_stacks = false;
     let walked = unsafe {
-        lua.exec_raw::<()>(seeds, |state| {
+        lua.with_protected_state(34, |state| {
+            lua.push_value(&LuaValue::from(seeds))?;
             ffi::lua_checkstack(state, 32);
             let seeds_at = ffi::lua_gettop(state);
             ffi::lua_createtable(state, 1 << 16, 0);
@@ -511,9 +511,10 @@ pub fn report(lua: &Lua, engine: &Rc<Engine>, filters: Vec<String>, examples: us
                 hits.insert(root, (walk.path(node, &step), instance));
             }
             ffi::lua_settop(state, seeds_at);
-        })
+            Ok::<_, LuaError>(())
+        }).and_then(std::convert::identity)
     };
-    lua.gc_restart();
+    lua.gc_running(true)?;
     walked?;
 
     // Per group: what explains each root, and the ways

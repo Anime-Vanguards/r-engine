@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::dispatch::dom::in_base::InstanceId;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use super::super::raw;
 
 /// A clone copied instances the engine's Luau keeps something of (R.Kept): it gives each copy the values a script gave the template
@@ -24,7 +24,7 @@ pub fn kept_cloned(engine: &Engine, pairs: &[(InstanceId, InstanceId)]) -> LuaRe
     let Some(lua) = raw::engine_lua(engine) else { return Ok(()) };
     let _muted = crate::dispatch::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
     for (original, copy) in kept {
-        hook.call::<()>((instance_value(&lua, engine, original)?, instance_value(&lua, engine, copy)?))?;
+        hook.call_void(&[instance_value(&lua, engine, original)?, instance_value(&lua, engine, copy)?])?;
     }
     Ok(())
 }
@@ -56,7 +56,7 @@ pub fn events_leave(engine: &Engine, events: Vec<InstanceId>) {
     let Some(lua) = raw::engine_lua(engine) else { return };
     let _muted = crate::dispatch::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
     for id in events {
-        if let Err(error) = instance_value(&lua, engine, id).and_then(|item| hook.call::<()>(item)) {
+        if let Err(error) = instance_value(&lua, engine, id).and_then(|item| hook.call_void(&[item])) {
             engine.warn(format!("CustomEvent: {error}"));
         }
     }
@@ -65,14 +65,14 @@ pub fn events_leave(engine: &Engine, events: Vec<InstanceId>) {
 /// server.luau's R.AutoLoad (a server run's only): the character load the engine makes itself, for Players.CharacterAutoLoads
 /// (services/players.rs network_step)
 pub fn auto_load(lua: &Lua) -> Option<LuaFunction> {
-    lua.named_registry_value::<LuaTable>(STUBS).ok()?.raw_get("AutoLoad").ok()
+    lua.named().ok()?.raw_read::<LuaTable>(STUBS).ok()?.raw_read("AutoLoad").ok()
 }
 
 #[doc(hidden)]
 pub fn resize_humanoid(lua: &Lua, engine: &Engine, h: InstanceId, initial: bool) -> LuaResult<()> {
-    let stubs: LuaTable = lua.named_registry_value(STUBS)?;
-    let rigs: LuaTable = stubs.raw_get::<LuaFunction>("Rigs")?.call(())?;
-    let sized: Option<bool> = rigs.raw_get::<LuaFunction>("ChangeHeight")?.call((crate::lua::instance_value(lua, engine, h)?, initial))?;
+    let stubs: LuaTable = lua.named()?.raw_read(STUBS)?;
+    let rigs: LuaTable = stubs.raw_read::<LuaFunction>("Rigs")?.call_one(&[])?.read()?;
+    let sized: Option<bool> = rigs.raw_read::<LuaFunction>("ChangeHeight")?.call_one(&[crate::lua::instance_value(lua, engine, h)?, initial.into()])?.read()?;
     if !initial && sized == Some(true) {
         crate::dispatch::services::accessories::fit(engine, h);
     }

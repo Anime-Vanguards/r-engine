@@ -2,7 +2,7 @@
 use r_engine::lua::shared_table::EntriesInLualib as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::*;
 use crate::{Engine, Options, lua as engine_lua, scheduler};
@@ -62,9 +62,9 @@ fn exclusive_buckets_layout_stack_and_cancel() {
 #[test]
 fn scheduler_buckets_partition_wall_time() {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
-    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
     let events: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let log = events.clone();
     engine.state.borrow_mut().sched.add_hook(
@@ -79,11 +79,11 @@ fn scheduler_buckets_partition_wall_time() {
         scheduler::Phase::PreRender,
         Rc::new(move |lua, engine, _| {
             let log = log.clone();
-            let job = lua.create_function(move |_, ()| {
+            let job = lua.create_action(c"", move |_, _| {
                 log.borrow_mut().push("deferred");
                 Ok(())
             })?;
-            let thread = lua.create_thread(job)?;
+            let thread = lua.create_thread(&job)?;
             engine.state.borrow_mut().sched.defer(scheduler::JobTarget::Thread(thread), Vec::new());
             Ok(())
         }),
@@ -105,11 +105,11 @@ fn scheduler_buckets_partition_wall_time() {
     // Timer entries count discarded cancelled entries, without claiming a resumption
     let ran: Rc<Cell<bool>> = Rc::default();
     let flag = ran.clone();
-    let callback = lua.create_function(move |_, ()| {
+    let callback = lua.create_action(c"", move |_, _| {
         flag.set(true);
         Ok(())
     });
-    let thread = lua.create_thread(callback.unwrap()).unwrap();
+    let thread = lua.create_thread(&callback.unwrap()).unwrap();
     {
         let mut state = engine.state.borrow_mut();
         state.sched.schedule_call(scheduler::TimerKind::Delay, 0.0, thread.clone(), Vec::new());
@@ -123,8 +123,8 @@ fn scheduler_buckets_partition_wall_time() {
 
 #[test]
 fn callback_sampling_is_bounded_and_profiles_are_separate() {
-    let lua = Lua::new();
-    let sampled = lua.load("return function() end").set_name("=Sampled").eval::<LuaFunction>().unwrap();
+    let lua = Lua::new().expect("VM");
+    let sampled = lua.load("=Sampled", "return function() end").and_then(|f| f.call_one(&[])).and_then(|v| v.read::<LuaFunction>()).unwrap();
     begin(zero(), None);
     for _ in 0..224 {
         let sample = begin_callback(&sampled, || "Changed".into());

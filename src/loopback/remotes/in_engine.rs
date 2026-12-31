@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::reflection::NameId;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use std::cell::Cell;
 use std::cell::RefCell;

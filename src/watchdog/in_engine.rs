@@ -19,7 +19,7 @@ impl ScriptTimeout {
     /// (`None` when `limit` is not above 0: no timeout); the run stops at the `stop_after`th timeout (0: never,
     /// [`ScriptTimeout::stopped`]). The engine's scheduler must hold the result ([`crate::scheduler::Scheduler`]'s
     /// `timeout`), and [`ScriptTimeout::detach`] must run before the VM is dropped ([`crate::Emulator`] does).
-    pub fn install(lua: &mlua::Lua, engine: &crate::Engine, limit: f64, stop_after: u32) -> Option<ScriptTimeout> {
+    pub fn install(lua: &crate::luau::Lua, engine: &crate::Engine, limit: f64, stop_after: u32) -> Option<ScriptTimeout> {
         Self::install_with(lua, engine, limit, stop_after, HOST_BACKSTOP, f64::INFINITY)
     }
 
@@ -28,17 +28,20 @@ impl ScriptTimeout {
     /// wall-clock cap, `--max-wall-seconds`, enforced independently across all resumptions/frames even if `limit == 0` or
     /// `stop_after == 0`; infinite: none)
     #[doc(hidden)]
-    pub fn install_with(lua: &mlua::Lua, engine: &crate::Engine, limit: f64, stop_after: u32, backstop: f64, wall_cap: f64) -> Option<ScriptTimeout> {
+    pub fn install_with(lua: &crate::luau::Lua, engine: &crate::Engine, limit: f64, stop_after: u32, backstop: f64, wall_cap: f64) -> Option<ScriptTimeout> {
         let has_limit = limit > 0.0 && limit.is_finite();
         let has_wall_cap = wall_cap > 0.0 && wall_cap.is_finite();
         if !has_limit && !has_wall_cap {
             return None;
         }
+        // A host cancellation watch owns the slot for its scope and polls our
+        // timeout too. The watchdog otherwise arms the slot only on demand.
+        unsafe { lua.set_watch_poll(timeout_interrupt) };
         let mut callbacks = std::ptr::null_mut();
         let mut counters = std::ptr::null();
         unsafe {
-            let _ = lua.exec_raw::<()>((), |state| {
-                callbacks = mlua::ffi::lua_callbacks(state);
+            let _ = lua.with_state(16, |state| {
+                callbacks = crate::luau::ffi::lua_callbacks(state);
                 counters = crate::cost::lua_workcounters(state);
             });
         }

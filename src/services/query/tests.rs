@@ -122,7 +122,7 @@ fn take_lookups() -> u64 {
 /// while the work clock reuses selector 0's walk count unless a property/attribute filter can mutate the tree.
 #[test]
 fn caches_class_lookups_reentrancy_and_work_clock() {
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let engine = Engine::new(crate::Options { mode: "play".into(), ..crate::Options::default() }).expect("engine");
     crate::lua::start(&lua, &engine).expect("start");
     crate::lua::modules::interpret_all(&lua, &engine);
@@ -137,8 +137,8 @@ fn caches_class_lookups_reentrancy_and_work_clock() {
         decal = add(&engine, "Decal", Some(model));
     }
     let root = instance_value(&lua, &engine, root_id).unwrap();
-    let run_q: LuaFunction = lua.load("return function(r, s) return #r:QueryDescendants(s) end").eval().unwrap();
-    let count = |s: &str| run_q.call::<usize>((root.clone(), s)).unwrap();
+    let run_q: LuaFunction = lua.load("=Test", "return function(r, s) return #r:QueryDescendants(s) end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
+    let count = |s: &str| run_q.call_one(&[root.clone(), lua.create_string(s).unwrap().into()]).and_then(|v| v.read::<usize>()).unwrap();
 
     take_lookups();
     assert_eq!((count("Part, Model"), take_lookups()), (20, 2));
@@ -161,7 +161,7 @@ fn caches_class_lookups_reentrancy_and_work_clock() {
     let mutate = Rc::new(std::cell::Cell::new(false));
     let (re_cb, mut_cb, root_cb, run_cb) = (reentered.clone(), mutate.clone(), root.clone(), run_q.clone());
     let folder = engine.reflection.class_id("Folder").unwrap();
-    engine.behaviors.borrow_mut().add_getter(folder, crate::K::Archivable as crate::NameId, crate::services::getter(move |_, engine, id| {
+    engine.behaviors.borrow_mut().add_getter(folder, crate::K::Archivable as crate::NameId, crate::services::getter(move |lua, engine, id| {
         if id == host {
             if mut_cb.replace(false) {
                 let _muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
@@ -170,7 +170,7 @@ fn caches_class_lookups_reentrancy_and_work_clock() {
                 }
             }
         } else if !re_cb.replace(true) {
-            assert_eq!(run_cb.call::<usize>((root_cb.clone(), "Folder[Archivable = true]")).unwrap(), 10);
+            assert_eq!(run_cb.call_one(&[root_cb.clone(), lua.create_string("Folder[Archivable = true]").unwrap().into()]).and_then(|v| v.read::<usize>()).unwrap(), 10);
         }
         Ok(LuaValue::Boolean(true))
     }));
@@ -181,7 +181,7 @@ fn caches_class_lookups_reentrancy_and_work_clock() {
     let clock = instance_value(&lua, &engine, clock_root).unwrap();
     let measure = |sel: &LuaString, expected: usize| -> f64 {
         let t0 = engine.state.borrow().sched.work_total();
-        assert_eq!(run_q.call::<usize>((clock.clone(), sel.clone())).unwrap(), expected);
+        assert_eq!(run_q.call_one(&[clock.clone(), (sel.clone()).into()]).and_then(|v| v.read::<usize>()).unwrap(), expected);
         engine.state.borrow().sched.work_total() - t0
     };
     assert!(Query::parse("[$Flag]").unwrap().has_properties && !Query::parse("Part").unwrap().has_properties);
@@ -221,7 +221,7 @@ fn reusing_query_across_reflections_preserves_custom_and_shifted_classes() {
     let widget = add(&custom, "CustomWidget", Some(cr));
     let child = add(&custom, "CustomChild", Some(widget));
 
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let find = |q: &Query, e: &Rc<Engine>, r: InstanceId| q.descendants(&lua, e, r).unwrap();
     let (widget_q, base_q) = (Query::parse("CustomWidget").unwrap(), Query::parse("BasePart").unwrap());
     take_lookups();

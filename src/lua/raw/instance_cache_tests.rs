@@ -13,10 +13,10 @@ fn emulator() -> Emulator {
     Emulator::start(Engine::new(options).expect("engine"), &ProjectSpec::default()).expect("start")
 }
 
-fn run_luau<T: mlua::FromLuaMulti>(emulator: &Emulator, source: &str) -> T {
+fn run_luau(emulator: &Emulator, source: &str) -> crate::luau::MultiValue {
     let call = emulator.run("CacheTest", source).expect("run");
     match call.outcome().expect("outcome") {
-        CallOutcome::Finished(values) => T::from_lua_multi(values, &emulator.lua).expect("unpack"),
+        CallOutcome::Finished(values) => values,
         CallOutcome::Failed(message, trace) => panic!("test script failed: {message}\n{}", trace.unwrap_or_default()),
         CallOutcome::Pending => panic!("test script yielded"),
     }
@@ -56,17 +56,18 @@ fn cliff_geometry(boot: usize) -> (usize, usize, usize) {
 fn instance_cache_does_not_rehash_per_slot_across_weak_hole() {
     let emulator = emulator();
     let (n_keep, n_drop, n_tail) = cliff_geometry(emulator.engine.state.borrow().dom.slot_count() + 1);
-    let (clear_lo, make_hole, make_tail): (LuaFunction, LuaFunction, LuaFunction) = run_luau(&emulator, &format!(
+    let functions = run_luau(&emulator, &format!(
         "{FILL}local keep, drop_lo, bridge = fill({n_keep}), fill({n_drop}), nil\n\
              return function() drop_lo = nil end,\n\
              function() bridge = fill(64) bridge[32] = nil end,\n\
              function() assert(#fill({n_tail}) == {n_tail} and #keep == {n_keep} and bridge[1] ~= nil) end"
     ));
-    clear_lo.call::<()>(()).expect("clear_lo");
+    let [clear_lo, make_hole, make_tail] = [0, 1, 2].map(|i| functions[i].read::<LuaFunction>().unwrap());
+    clear_lo.call_void(&[]).expect("clear_lo");
     emulator.lua.gc_collect().expect("gc drop_lo");
-    make_hole.call::<()>(()).expect("make_hole");
+    make_hole.call_void(&[]).expect("make_hole");
     emulator.lua.gc_collect().expect("gc bridge hole");
-    assert_no_rehash_cliff(&emulator.lua, 8, 64, || make_tail.call::<()>(()).expect("tail"));
+    assert_no_rehash_cliff(&emulator.lua, 8, 64, || make_tail.call_void(&[]).expect("tail"));
 }
 
 #[test]
@@ -81,8 +82,8 @@ fn anchor_table_does_not_rehash_per_slot_across_detached_hole() {
              local bridge = fill(64, root)\n\
              bridge[32].Parent = nil\n\
              return function() assert(#fill({n_tail}, root) == {n_tail} and #keep == {n_keep} and #drop_lo == {n_drop} and bridge[32] ~= nil) end"
-    ));
-    assert_no_rehash_cliff(&emulator.lua, 16, 128, || make_tail.call::<()>(()).expect("tail"));
+    ))[0].read().expect("unpack");
+    assert_no_rehash_cliff(&emulator.lua, 16, 128, || make_tail.call_void(&[]).expect("tail"));
 }
 
 #[test]
@@ -96,11 +97,11 @@ fn instance_cache_preserves_identity_collection_reuse_and_anchors() {
     let check_identity = |table: &LuaTable, label: &str| {
         let mut bumped = 0usize;
         for i in 1..=(COUNT as i64) {
-            let ud: LuaAnyUserData = table.raw_get(i).expect("userdata");
+            let ud: LuaAnyUserData = table.raw_read(i).expect("userdata");
             let id = instance_of_ud(&ud).expect("instance id");
             bumped += usize::from(id.generation > 0);
             match instance_value(lua, engine, id).expect("instance_value") {
-                LuaValue::UserData(via_rust) => assert_eq!(via_rust.to_pointer(), ud.to_pointer(), "{label}: identity at {i}"),
+                LuaValue::UserData(via_rust) => assert_eq!(via_rust.identity(), ud.identity(), "{label}: identity at {i}"),
                 other => panic!("{label}: expected UserData at {i}, got {other:?}"),
             }
         }
@@ -108,15 +109,15 @@ fn instance_cache_preserves_identity_collection_reuse_and_anchors() {
     };
 
     let make_batch = format!("{FILL}return fill({COUNT})");
-    let batch: LuaTable = run_luau(&emulator, &make_batch);
+    let batch: LuaTable = run_luau(&emulator, &make_batch)[0].read().expect("unpack");
     check_identity(&batch, "initial");
-    let stale_id = instance_of_ud(&batch.raw_get::<LuaAnyUserData>(1025).expect("page 2 ud")).expect("stale id");
+    let stale_id = instance_of_ud(&batch.raw_read::<LuaAnyUserData>(1025).expect("page 2 ud")).expect("stale id");
     drop(batch);
     assert!(gc_collect_all(lua, engine) >= COUNT, "all unparented instances collected across pages");
     assert_eq!(live(), base_live);
     assert!(instance_value(lua, engine, stale_id).is_err(), "freed instance id must error");
 
-    let reused: LuaTable = run_luau(&emulator, &make_batch);
+    let reused: LuaTable = run_luau(&emulator, &make_batch)[0].read().expect("unpack");
     assert!(check_identity(&reused, "reused") >= 2000, "expected widespread slot reuse with bumped generations");
     drop(reused);
     gc_collect_all(lua, engine);
@@ -130,7 +131,7 @@ fn instance_cache_preserves_identity_collection_reuse_and_anchors() {
                  assert(#a == {COUNT} and rawequal(a[1], b[1]) and rawequal(a[1025], b[1025]) and rawequal(a[{COUNT}], b[{COUNT}]))\n\
                  root:Destroy()\n\
              end"
-    ));
+    ))[0].read().expect("unpack");
     lua.gc_collect().expect("gc while anchored");
     let (live_while_anchored, anchored_count, _) = stats(engine);
     assert!(anchored_count >= COUNT && live_while_anchored >= COUNT, "anchored={anchored_count}, live={live_while_anchored}");
@@ -139,10 +140,58 @@ fn instance_cache_preserves_identity_collection_reuse_and_anchors() {
     lua.gc_collect().expect("gc after anchor clear");
     let (live_after_clear, _, _) = stats(engine);
     assert!(live_after_clear + 2000 <= live_while_anchored, "before={live_while_anchored}, after={live_after_clear}");
-    verify_and_destroy.call::<()>(()).expect("rematerialize and destroy");
+    verify_and_destroy.call_void(&[]).expect("rematerialize and destroy");
     drop(verify_and_destroy);
     // The direct Lua call leaves Destroy's deferred disconnects holding the instances until the scheduler drains them.
     crate::scheduler::flush_deferred(lua, engine).expect("finish Destroy");
     gc_collect_all(lua, engine);
     assert_eq!(live(), base_live, "destroyed anchored subtree must free completely");
+}
+
+#[test]
+fn instance_tag_cannot_replace_typed_userdata() {
+    let lua = Lua::new().unwrap();
+    let engine = Engine::new(Options::default()).unwrap();
+    lua.register_userdata::<String>(INSTANCE_TAG as u8, &lua.create_table().unwrap()).unwrap();
+    let err = install(&lua, &engine).unwrap_err();
+    assert!(err.to_string().contains("userdata tag already registered"));
+    assert!(api(&engine).is_none());
+    assert!(set_metatable(&lua, lua.create_table().unwrap()).is_err());
+    let ud = lua.create_userdata(INSTANCE_TAG as u8, String::from("still typed")).unwrap();
+    assert_eq!(ud.with::<String, _>(Clone::clone).unwrap(), "still typed");
+    assert_eq!(instance_of_ud(&ud), None);
+}
+
+#[test]
+fn instance_tag_cannot_be_registered_after_install() {
+    let em = emulator();
+    let err = em.lua.register_userdata::<String>(INSTANCE_TAG as u8, &em.lua.create_table().unwrap()).unwrap_err();
+    assert!(err.to_string().contains("userdata tag already registered"));
+    assert!(em.lua.create_userdata(INSTANCE_TAG as u8, String::new()).is_err());
+    run_luau(&em, "assert(Instance.new('Folder').Name == 'Folder')");
+}
+
+#[test]
+fn retained_lua_keeps_instance_closures_and_userdata_alive_until_close() {
+    for retain in [false, true] {
+        let em = emulator();
+        let weak = em.lua.weak();
+        let engine = std::rc::Rc::downgrade(&em.engine);
+        let api = std::rc::Rc::downgrade(&api(&em.engine).unwrap());
+        let probe = run_luau(&em, "local f = Instance.new('Folder') local new = Instance.new return function() local c = new('Folder', f) return f.Name, c:IsA('Folder'), c.Parent == f end");
+        let probe = probe[0].read::<LuaFunction>().unwrap();
+        let held = retain.then(|| weak.try_upgrade().unwrap());
+        drop(em);
+        if let Some(lua) = held {
+            assert!(api.upgrade().is_some());
+            lua.gc_collect().unwrap();
+            let values = probe.call(&[]).unwrap();
+            assert_eq!(values[0].to_str().unwrap(), "Folder");
+            assert!(matches!(&values[1..], [LuaValue::Boolean(true), LuaValue::Boolean(true)]));
+        }
+        assert!(weak.try_upgrade().is_none());
+        assert!(api.upgrade().is_none());
+        assert!(engine.upgrade().is_none());
+        assert!(matches!(probe.call(&[]), Err(crate::luau::Error::Closed)));
+    }
 }

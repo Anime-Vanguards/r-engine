@@ -2,9 +2,8 @@
 
 use super::dom_to_lua;
 use crate::runtime::{Engine, lua::types::{LContent, LFont}, value::Value};
-use lune_roblox::datatypes::create as lune_create;
 use lune_roblox::datatypes::types as lune;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::any::TypeId;
 use super::super::enum_item_value;
 use super::super::instance_value;
@@ -27,22 +26,22 @@ pub fn to_lua(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> 
         }
         // (only an attribute holds one: a handle of none)
         Value::NoInstance => super::super::types::instance_handle(lua, engine, None)?,
-        Value::UDim(v) => LuaValue::UserData(lune_create::udim(lua, lune::UDim::from(*v))?),
-        Value::UDim2(v) => LuaValue::UserData(lune_create::udim2(lua, lune::UDim2::from(*v))?),
-        Value::Vector2(v) => LuaValue::UserData(lune_create::vector2(lua, lune::Vector2::from(*v))?),
+        Value::UDim(v) => LuaValue::UserData(lune_roblox::Datatype::store(lune::UDim::from(*v), lua)?),
+        Value::UDim2(v) => LuaValue::UserData(lune_roblox::Datatype::store(lune::UDim2::from(*v), lua)?),
+        Value::Vector2(v) => LuaValue::UserData(lune_roblox::Datatype::store(lune::Vector2::from(*v), lua)?),
         // (the native vector type, as in Roblox: prelude.luau "Vector3")
-        Value::Vector3(v) => LuaValue::Vector(mlua::Vector::new(v.x, v.y, v.z)),
-        Value::Color3(v) => LuaValue::UserData(lune_create::color3(lua, lune::Color3::from(*v))?),
-        Value::Rect(v) => LuaValue::UserData(lune_create::rect(lua, lune::Rect::from(*v))?),
-        Value::NumberRange(v) => LuaValue::UserData(lune_create::number_range(lua, lune::NumberRange::from(*v))?),
+        Value::Vector3(v) => LuaValue::Vector([v.x, v.y, v.z]),
+        Value::Color3(v) => LuaValue::UserData(lune_roblox::Datatype::store(lune::Color3::from(*v), lua)?),
+        Value::Rect(v) => LuaValue::UserData(lune_roblox::Datatype::store(lune::Rect::from(*v), lua)?),
+        Value::NumberRange(v) => LuaValue::UserData(lune_roblox::Datatype::store(lune::NumberRange::from(*v), lua)?),
         Value::NumberSequence(v) => {
-            LuaValue::UserData(lune_create::number_sequence(lua, lune::NumberSequence::from((**v).clone()))?)
+            LuaValue::UserData(lune_roblox::Datatype::store(lune::NumberSequence::from((**v).clone()), lua)?)
         }
         Value::ColorSequence(v) => {
-            LuaValue::UserData(lune_create::color_sequence(lua, lune::ColorSequence::from((**v).clone()))?)
+            LuaValue::UserData(lune_roblox::Datatype::store(lune::ColorSequence::from((**v).clone()), lua)?)
         }
-        Value::Font(font) => LuaValue::UserData(lua.create_any_userdata(LFont(std::cell::RefCell::new((**font).clone())))?),
-        Value::Content(content) => LuaValue::UserData(lua.create_any_userdata(LContent::new(lua, (**content).clone()))?),
+        Value::Font(font) => LuaValue::UserData(lua.create_userdata(crate::tags::FONT, LFont(std::cell::RefCell::new((**font).clone())))?),
+        Value::Content(content) => LuaValue::UserData(lua.create_userdata(crate::tags::CONTENT, LContent::new(lua, (**content).clone()))?),
         // (a new TweenInfo at each read, as a Font is)
         Value::TweenInfo(info) => LuaValue::UserData(super::super::types::tween_info_value(lua, super::super::types::LTweenInfo::of_value(info))?),
         Value::Dom(variant) => dom_to_lua(lua, variant)?,
@@ -52,13 +51,13 @@ pub fn to_lua(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> 
                 && let Some(tid) = userdata.type_id()
             {
                 if tid == TypeId::of::<super::super::bindable::Copied>()
-                    && let Ok(copied) = userdata.borrow::<super::super::bindable::Copied>()
+                    && let Ok(copied) = userdata.view::<super::super::bindable::Copied>()
                 {
                     return super::super::bindable::rebuild_in(lua, engine, &copied.0, false);
                 }
                 // (a loopback run's received table or buffer: each handler rebuilds its own, loopback/copier.rs)
                 if tid == TypeId::of::<crate::runtime::loopback::wire::Delivered>()
-                    && let Ok(delivered) = userdata.borrow::<crate::runtime::loopback::wire::Delivered>()
+                    && let Ok(delivered) = userdata.view::<crate::runtime::loopback::wire::Delivered>()
                 {
                     return match &*delivered.0 {
                         crate::runtime::loopback::wire::Wire::Buffer(bytes) => lua.create_buffer(&bytes[..]).map(LuaValue::Buffer),

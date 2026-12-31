@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn every_c_function_has_one_address() {
         let top = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
-        let (mut problems, mut with, mut folders) = (Vec::new(), 0, vec![top.join("src"), top.join("vendor/lune-roblox/src"), top.join("vendor/lune-utils/src")]);
+        let (mut problems, mut with, mut folders) = (Vec::new(), 0, vec![top.join("src"), top.join("vendor/lune-roblox/src")]);
         while let Some(folder) = folders.pop() {
             for entry in std::fs::read_dir(&folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display())).flatten() {
                 let path = entry.path();

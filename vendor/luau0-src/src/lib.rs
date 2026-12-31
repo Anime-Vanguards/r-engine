@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 /// calls reach, as in Roblox (`table.unpack`, `string.byte`, `coroutine.resume` past it raise their errors).
 pub const MAX_CSTACK_SIZE: usize = 8000;
 
-/// The stack slots the host can reserve with `lua_hostcheckstack` (LUAI_MAXHOSTCSTACK): mlua keeps every value
-/// Rust holds on one thread's stack. The pseudo-indices (`LUA_REGISTRYINDEX` and those after it) lie past it.
+/// The stack slots the host can reserve with `lua_hostcheckstack` (LUAI_MAXHOSTCSTACK): the host can return
+/// more results than a script library may unpack. The pseudo-indices (`LUA_REGISTRYINDEX` and those after it) lie past it.
 pub const MAX_HOST_CSTACK_SIZE: usize = 1_000_000;
 
 /// Represents the configuration for building Luau artifacts.

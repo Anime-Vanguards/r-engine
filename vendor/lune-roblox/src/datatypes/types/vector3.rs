@@ -1,11 +1,11 @@
 use core::fmt;
 use std::ops;
 
+use crate::bindings::*;
 use glam::Vec3;
-use mlua::prelude::*;
 use rbx_dom_weak::types::Vector3 as DomVector3;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::{datatypes::util::round_float_decimal, exports::LuaExportsTable};
 
@@ -30,14 +30,11 @@ pub struct Vector3(pub Vec3);
 #[derive(Debug, Clone, Copy)]
 pub struct VectorArg(pub Vec3);
 
-impl FromLua for VectorArg {
+impl Input for VectorArg {
     fn from_lua(value: LuaValue, _: &Lua) -> LuaResult<Self> {
         match &value {
-            LuaValue::Vector(v) => Ok(Self(Vec3::new(v.x(), v.y(), v.z()))),
-            LuaValue::UserData(ud) => ud
-                .borrow::<Vector3>()
-                .map(|v| Self(v.0))
-                .map_err(|_| Self::mismatch(&value)),
+            LuaValue::Vector(v) => Ok(Self(Vec3::new(v[0], v[1], v[2]))),
+            LuaValue::UserData(ud) => ud.snapshot::<Vector3>().map(|v| Self(v.0)).map_err(|_| Self::mismatch(&value)),
             _ => Err(Self::mismatch(&value)),
         }
     }
@@ -45,16 +42,10 @@ impl FromLua for VectorArg {
 
 impl VectorArg {
     fn mismatch(value: &LuaValue) -> LuaError {
-        LuaError::FromLuaConversionError {
-            // (Luau has one number type: an integral value is a number to a script)
-            from: if matches!(value, LuaValue::Integer(_)) {
-                "number"
-            } else {
-                value.type_name()
-            },
-            to: "userdata".to_string(),
-            message: Some("expected userdata of type 'Vector3'".to_string()),
-        }
+        LuaError::message(format!(
+            "error converting {} to userdata (expected userdata of type 'Vector3')",
+            value.type_name()
+        ))
     }
 }
 
@@ -62,11 +53,7 @@ impl VectorArg {
     A vector as Luau's native vector, the value scripts see as a Vector3.
 */
 pub fn native_vector(v: Vec3) -> LuaValue {
-    LuaValue::Vector(mlua::Vector::new(v.x, v.y, v.z))
-}
-
-unsafe extern "C-unwind" {
-    fn lua_workhostnanos(state: *mut mlua::ffi::lua_State, nanos: std::ffi::c_int);
+    LuaValue::Vector([v.x, v.y, v.z])
 }
 
 /**
@@ -77,7 +64,7 @@ unsafe extern "C-unwind" {
 */
 pub fn charge_host_nanos(lua: &Lua, nanos: i32) {
     if nanos != 0 {
-        unsafe { lua_workhostnanos(lua.exec_raw_lua(|raw| raw.state()), nanos) }
+        unsafe { r_engine_luau::ffi::lua_workhostnanos(lua.state(), nanos) }
     }
 }
 
@@ -137,56 +124,62 @@ pub mod datatype_price {
 impl LuaExportsTable for Vector3 {
     const EXPORT_NAME: &'static str = "Vector3";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let vector3_from_axis = |_: &Lua, normal_id: LuaUserDataRef<EnumItem>| {
-            if normal_id.parent.desc.name == "Axis" {
-                Ok(match normal_id.name.as_str() {
-                    "X" => Vector3(Vec3::X),
-                    "Y" => Vector3(Vec3::Y),
-                    "Z" => Vector3(Vec3::Z),
-                    name => {
-                        return Err(LuaError::RuntimeError(format!(
-                            "Axis '{name}' is not known",
-                        )));
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let vector3_from_axis: Call = |lua, args| {
+            let normal_id: Snapshot<EnumItem> = args.read(lua, 1)?;
+            finish(
+                lua,
+                (|| {
+                    if normal_id.parent.desc.name == "Axis" {
+                        Ok(match normal_id.name.as_str() {
+                            "X" => Vector3(Vec3::X),
+                            "Y" => Vector3(Vec3::Y),
+                            "Z" => Vector3(Vec3::Z),
+                            name => {
+                                return Err(LuaError::Message(format!("Axis '{name}' is not known",)));
+                            }
+                        })
+                    } else {
+                        Err(LuaError::Message(format!("EnumItem must be a Axis, got {}", normal_id.parent.desc.name)))
                     }
-                })
-            } else {
-                Err(LuaError::RuntimeError(format!(
-                    "EnumItem must be a Axis, got {}",
-                    normal_id.parent.desc.name
-                )))
-            }
+                })(),
+            )
         };
 
-        let vector3_from_normal_id = |_: &Lua, normal_id: LuaUserDataRef<EnumItem>| {
-            if normal_id.parent.desc.name == "NormalId" {
-                Ok(match normal_id.name.as_str() {
-                    "Left" => Vector3(Vec3::X),
-                    "Top" => Vector3(Vec3::Y),
-                    "Front" => Vector3(-Vec3::Z),
-                    "Right" => Vector3(-Vec3::X),
-                    "Bottom" => Vector3(-Vec3::Y),
-                    "Back" => Vector3(Vec3::Z),
-                    name => {
-                        return Err(LuaError::RuntimeError(format!(
-                            "NormalId '{name}' is not known",
-                        )));
+        let vector3_from_normal_id: Call = |lua, args| {
+            let normal_id: Snapshot<EnumItem> = args.read(lua, 1)?;
+            finish(
+                lua,
+                (|| {
+                    if normal_id.parent.desc.name == "NormalId" {
+                        Ok(match normal_id.name.as_str() {
+                            "Left" => Vector3(Vec3::X),
+                            "Top" => Vector3(Vec3::Y),
+                            "Front" => Vector3(-Vec3::Z),
+                            "Right" => Vector3(-Vec3::X),
+                            "Bottom" => Vector3(-Vec3::Y),
+                            "Back" => Vector3(Vec3::Z),
+                            name => {
+                                return Err(LuaError::Message(format!("NormalId '{name}' is not known",)));
+                            }
+                        })
+                    } else {
+                        Err(LuaError::Message(format!(
+                            "EnumItem must be a NormalId, got {}",
+                            normal_id.parent.desc.name
+                        )))
                     }
-                })
-            } else {
-                Err(LuaError::RuntimeError(format!(
-                    "EnumItem must be a NormalId, got {}",
-                    normal_id.parent.desc.name
-                )))
-            }
+                })(),
+            )
         };
 
-        let vector3_new = |_: &Lua, (x, y, z): (Option<f32>, Option<f32>, Option<f32>)| {
-            Ok(Vector3(Vec3 {
-                x: x.unwrap_or_default(),
-                y: y.unwrap_or_default(),
-                z: z.unwrap_or_default(),
-            }))
+        let vector3_new: Call = |lua, args| {
+            let x: Option<f32> = args.read(lua, 1)?;
+            let y: Option<f32> = args.read(lua, 2)?;
+            let z: Option<f32> = args.read(lua, 3)?;
+
+            (Vector3(Vec3 { x: x.unwrap_or_default(), y: y.unwrap_or_default(), z: z.unwrap_or_default() }))
+                .results(lua)
         };
 
         TableBuilder::new(lua)?
@@ -202,61 +195,116 @@ impl LuaExportsTable for Vector3 {
     }
 }
 
-impl LuaUserData for Vector3 {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("Magnitude", |_, this| Ok(this.0.length()));
-        fields.add_field_method_get("Unit", |_, this| Ok(Vector3(this.0.normalize())));
-        fields.add_field_method_get("X", |_, this| Ok(this.0.x));
-        fields.add_field_method_get("Y", |_, this| Ok(this.0.y));
-        fields.add_field_method_get("Z", |_, this| Ok(this.0.z));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
+impl Members for Vector3 {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Magnitude"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (this.0.length()).results(lua)
+        }),
+        Member::get(&["Unit"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (Vector3(this.0.normalize())).results(lua)
+        }),
+        Member::get(&["X"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (this.0.x).results(lua)
+        }),
+        Member::get(&["Y"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (this.0.y).results(lua)
+        }),
+        Member::get(&["Z"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (this.0.z).results(lua)
+        }),
         // Methods
-        methods.add_method("Angle", |_, this, rhs: LuaUserDataRef<Vector3>| {
-            Ok(this.0.angle_between(rhs.0))
-        });
-        methods.add_method("Cross", |_, this, rhs: LuaUserDataRef<Vector3>| {
-            Ok(Vector3(this.0.cross(rhs.0)))
-        });
-        methods.add_method("Dot", |_, this, rhs: LuaUserDataRef<Vector3>| {
-            Ok(this.0.dot(rhs.0))
-        });
-        methods.add_method(
-            "FuzzyEq",
-            |_, this, (rhs, epsilon): (LuaUserDataRef<Vector3>, f32)| {
-                let eq_x = (rhs.0.x - this.0.x).abs() <= epsilon;
-                let eq_y = (rhs.0.y - this.0.y).abs() <= epsilon;
-                let eq_z = (rhs.0.z - this.0.z).abs() <= epsilon;
-                Ok(eq_x && eq_y && eq_z)
-            },
-        );
-        methods.add_method(
-            "Lerp",
-            |_, this, (rhs, alpha): (LuaUserDataRef<Vector3>, f32)| {
-                Ok(Vector3(this.0.lerp(rhs.0, alpha)))
-            },
-        );
-        methods.add_method("Max", |_, this, rhs: LuaUserDataRef<Vector3>| {
-            Ok(Vector3(this.0.max(rhs.0)))
-        });
-        methods.add_method("Min", |_, this, rhs: LuaUserDataRef<Vector3>| {
-            Ok(Vector3(this.0.min(rhs.0)))
-        });
-        methods.add_method("Abs", |_, this, ()| Ok(Vector3(this.0.abs())));
-        methods.add_method("Ceil", |_, this, ()| Ok(Vector3(this.0.ceil())));
-        methods.add_method("Floor", |_, this, ()| Ok(Vector3(this.0.floor())));
-        methods.add_method("Sign", |_, this, ()| Ok(Vector3(this.0.signum())));
+        Member::method(&["Angle"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            let rhs: Snapshot<Vector3> = args.read(lua, 2)?;
+
+            (this.0.angle_between(rhs.0)).results(lua)
+        }),
+        Member::method(&["Cross"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            let rhs: Snapshot<Vector3> = args.read(lua, 2)?;
+
+            (Vector3(this.0.cross(rhs.0))).results(lua)
+        }),
+        Member::method(&["Dot"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            let rhs: Snapshot<Vector3> = args.read(lua, 2)?;
+
+            (this.0.dot(rhs.0)).results(lua)
+        }),
+        Member::method(&["FuzzyEq"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            let rhs: Snapshot<Vector3> = args.read(lua, 2)?;
+            let epsilon: f32 = args.read(lua, 3)?;
+
+            let eq_x = (rhs.0.x - this.0.x).abs() <= epsilon;
+            let eq_y = (rhs.0.y - this.0.y).abs() <= epsilon;
+            let eq_z = (rhs.0.z - this.0.z).abs() <= epsilon;
+            (eq_x && eq_y && eq_z).results(lua)
+        }),
+        Member::method(&["Lerp"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            let rhs: Snapshot<Vector3> = args.read(lua, 2)?;
+            let alpha: f32 = args.read(lua, 3)?;
+
+            (Vector3(this.0.lerp(rhs.0, alpha))).results(lua)
+        }),
+        Member::method(&["Max"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            let rhs: Snapshot<Vector3> = args.read(lua, 2)?;
+
+            (Vector3(this.0.max(rhs.0))).results(lua)
+        }),
+        Member::method(&["Min"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            let rhs: Snapshot<Vector3> = args.read(lua, 2)?;
+
+            (Vector3(this.0.min(rhs.0))).results(lua)
+        }),
+        Member::method(&["Abs"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (Vector3(this.0.abs())).results(lua)
+        }),
+        Member::method(&["Ceil"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (Vector3(this.0.ceil())).results(lua)
+        }),
+        Member::method(&["Floor"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (Vector3(this.0.floor())).results(lua)
+        }),
+        Member::method(&["Sign"], |lua, args| {
+            let this = &args.receiver::<Vector3>()?;
+            (Vector3(this.0.signum())).results(lua)
+        }),
         // Metamethods
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-        methods.add_meta_method(LuaMetaMethod::Unm, userdata_impl_unm);
-        methods.add_meta_method(LuaMetaMethod::Add, userdata_impl_add);
-        methods.add_meta_method(LuaMetaMethod::Sub, userdata_impl_sub);
-        methods.add_meta_method(LuaMetaMethod::Mul, userdata_impl_mul_f32);
-        methods.add_meta_method(LuaMetaMethod::Div, userdata_impl_div_f32);
-        methods.add_meta_method(LuaMetaMethod::IDiv, userdata_impl_idiv_f32);
-    }
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Vector3>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Vector3>()?, ())?.results(lua)
+        }),
+        Member::meta(&["__unm"], |lua, args| userdata_impl_unm(lua, &args.receiver::<Vector3>()?, ())?.results(lua)),
+        Member::meta(&["__add"], |lua, args| {
+            userdata_impl_add(lua, &args.receiver::<Vector3>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__sub"], |lua, args| {
+            userdata_impl_sub(lua, &args.receiver::<Vector3>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__mul"], |lua, args| {
+            userdata_impl_mul_f32(lua, &args.receiver::<Vector3>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__div"], |lua, args| {
+            userdata_impl_div_f32(lua, &args.receiver::<Vector3>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__idiv"], |lua, args| {
+            userdata_impl_idiv_f32(lua, &args.receiver::<Vector3>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Vector3 {
@@ -330,20 +378,12 @@ impl IDiv<f32> for Vector3 {
 
 impl From<DomVector3> for Vector3 {
     fn from(v: DomVector3) -> Self {
-        Vector3(Vec3 {
-            x: v.x,
-            y: v.y,
-            z: v.z,
-        })
+        Vector3(Vec3 { x: v.x, y: v.y, z: v.z })
     }
 }
 
 impl From<Vector3> for DomVector3 {
     fn from(v: Vector3) -> Self {
-        DomVector3 {
-            x: round_float_decimal(v.0.x),
-            y: round_float_decimal(v.0.y),
-            z: round_float_decimal(v.0.z),
-        }
+        DomVector3 { x: round_float_decimal(v.0.x), y: round_float_decimal(v.0.y), z: round_float_decimal(v.0.z) }
     }
 }

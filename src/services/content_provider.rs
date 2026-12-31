@@ -465,12 +465,12 @@ pub fn start_registered(engine: &Engine, uri: &str, ordered: bool) -> bool {
 }
 
 #[doc(hidden)]
-pub fn report_loading(lua: &mlua::Lua, engine: &Rc<Engine>, uri: &str) -> mlua::Result<()> {
+pub fn report_loading(lua: &crate::luau::Lua, engine: &Rc<Engine>, uri: &str) -> crate::luau::Result<()> {
     let signal = requests(engine).borrow().get(key(uri)).and_then(|request| request.signal);
     notify_registered(lua, engine, signal, Status::Loading)
 }
 
-fn notify_registered(lua: &mlua::Lua, engine: &Rc<Engine>, signal: Option<SignalId>, status: Status) -> mlua::Result<()> {
+fn notify_registered(lua: &crate::luau::Lua, engine: &Rc<Engine>, signal: Option<SignalId>, status: Status) -> crate::luau::Result<()> {
     if let Some(signal) = signal
         && let Some(item) = engine.reflection.enum_item("AssetFetchStatus", status.name())
     {
@@ -485,7 +485,7 @@ fn notify_registered(lua: &mlua::Lua, engine: &Rc<Engine>, signal: Option<Signal
 /// A playing Studio client reports both events again on a warm request. A read from
 /// either handler still sees Success. Release the request map before running a handler.
 #[doc(hidden)]
-pub fn report_registered(lua: &mlua::Lua, engine: &Rc<Engine>, uri: &str, warm: bool) -> mlua::Result<()> {
+pub fn report_registered(lua: &crate::luau::Lua, engine: &Rc<Engine>, uri: &str, warm: bool) -> crate::luau::Result<()> {
     let signal = {
         let mut requests = requests(engine).borrow_mut();
         let Some(request) = requests.get_mut(key(uri)) else { return Ok(()) };

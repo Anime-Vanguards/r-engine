@@ -195,7 +195,7 @@ fn behaviour_only_members_are_the_engines_behaviours() {
     assert_eq!(listed.iter().filter(|entry| entry.1 == "method").count(), BEHAVIOR_METHODS.iter().map(|(_, names)| names.len()).sum::<usize>());
     for (mode, context) in [("play", crate::RunContext::Client), ("play", crate::RunContext::Server), ("edit", crate::RunContext::Edit)] {
         let engine = crate::Engine::new(crate::Options { mode: mode.into(), run_context: context, ..crate::Options::default() }).unwrap();
-        let lua = mlua::Lua::new();
+        let lua = crate::luau::Lua::new().expect("VM");
         crate::lua::start(&lua, &engine).unwrap();
         let reflection = &engine.reflection;
         let behaviors = engine.behaviors.borrow();

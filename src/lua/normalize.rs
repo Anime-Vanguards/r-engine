@@ -17,7 +17,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Ret, raise_at_caller, typeof_value, values};
 use crate::runtime::Engine;
@@ -129,18 +129,18 @@ pub fn nfc(text: &str) -> String {
 /// tostring form), else Luau's argument error naming the function; invalid UTF-8 raises. All at the caller.
 pub fn normalize(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, compose: bool) -> Ret {
     let name = if compose { "nfcnormalize" } else { "nfdnormalize" };
-    let Some(value) = args.front() else {
+    let Some(value) = args.first() else {
         return raise_at_caller(format!("missing argument #1 to '{name}' (string expected)"));
     };
     let text = match value {
         LuaValue::String(text) => text.clone(),
-        LuaValue::Integer(_) | LuaValue::Number(_) => match lua.coerce_string(value.clone())? {
+        LuaValue::Number(_) => match lua.coerce_string(value)? {
             Some(text) => text,
             None => return raise_at_caller(format!("invalid argument #1 to '{name}' (string expected, got number)")),
         },
         other => return raise_at_caller(format!("invalid argument #1 to '{name}' (string expected, got {})", typeof_value(engine, other))),
     };
-    let bytes = text.as_bytes();
+    let bytes = text.bytes().expect("live string");
     if bytes.is_ascii() {
         return Ok(values([LuaValue::String(text.clone())]));
     }

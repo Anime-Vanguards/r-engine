@@ -1,9 +1,9 @@
 //! What the crate `kinds` has of `lua::stubs`, which itself is in `motion`
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// LogService error tables turned into text (their `__tostring`, services.luau ErrorText): how many so far, and the last
-/// one's (thread that asked, text). A thread that ends on such a table has mlua convert it into text on its resumer's
+/// one's (thread that asked, text). A thread that ends on such a table has the binding convert it into text on its resumer's
 /// thread before the scheduler sees the error ([`uncaught_log_error`]).
 #[derive(Default)]
 #[doc(hidden)]
@@ -30,12 +30,12 @@ pub fn log_error_texts() -> u64 {
 }
 
 /// Whether `thread`, which ended on the error `message`, ended on a LogService error table no script caught: one was turned
-/// into text since `since`, last, on another thread than `thread` (mlua converts the ended thread's error value on the
+/// into text since `since`, last, on another thread than `thread` (the scheduler converts the ended thread's error value on the
 /// thread that resumed it; a script's own `tostring` of the table runs on the script's thread), giving `message`.
 pub fn uncaught_log_error(since: u64, thread: &LuaThread, message: &str) -> bool {
     LOG_ERROR_TEXTS.with(|texts| {
         let texts = texts.borrow();
-        texts.count > since && texts.thread != thread.to_pointer() as usize && texts.text == message
+        texts.count > since && texts.thread != thread.state() as usize && texts.text == message
     })
 }
 

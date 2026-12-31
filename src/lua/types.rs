@@ -4,9 +4,9 @@
 
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
-use super::{Args, Flow, lock_metatable, raise, raise_at_caller, typeof_value};
+use super::{Args, Flow, raise, raise_at_caller, typeof_value};
 use crate::runtime::{
     Engine, reflection::EnumItemId, scheduler, signal::{ConnectionId, SignalId},
     value::{ContentValue, FontValue, Str, TweenInfoValue},
@@ -24,8 +24,7 @@ pub struct LConnection(pub ConnectionId);
 /// A TweenInfo as a script value, its metatable locked as TweenInfo.new's are.
 #[doc(hidden)]
 pub fn tween_info_value(lua: &Lua, info: LTweenInfo) -> LuaResult<LuaAnyUserData> {
-    let userdata = lua.create_any_userdata(info)?;
-    lock_metatable(lua, &userdata)?;
+    let userdata = lua.create_userdata(crate::tags::TWEEN_INFO, info)?;
     Ok(userdata)
 }
 
@@ -83,14 +82,13 @@ impl LTweenInfo {
 #[doc(hidden)]
 pub fn tween_info_of(value: &LuaValue) -> Option<TweenInfoValue> {
     let LuaValue::UserData(userdata) = value else { return None };
-    userdata.borrow::<LTweenInfo>().ok().map(|info| info.value())
+    userdata.view::<LTweenInfo>().ok().map(|info| info.value())
 }
 
 #[doc(hidden)]
 pub fn number_of(value: &LuaValue) -> f64 {
     match value {
         LuaValue::Number(n) => *n,
-        LuaValue::Integer(n) => *n as f64,
         _ => 0.0,
     }
 }
@@ -112,7 +110,6 @@ pub fn key_text(key: &LuaValue) -> String {
     match key {
         LuaValue::String(s) => s.to_string_lossy(),
         LuaValue::Number(n) => n.to_string(),
-        LuaValue::Integer(n) => n.to_string(),
         LuaValue::Boolean(b) => b.to_string(),
         LuaValue::Nil => "nil".into(),
         other => other.type_name().into(),
@@ -130,7 +127,6 @@ pub fn unknown_member<T>(engine: &Engine, key: &LuaValue, type_name: &str, quote
         LuaValue::String(text) if !quoted => raise(format!("{} is not a valid member of {type_name}", text.to_string_lossy())),
         LuaValue::String(text) => raise(format!("'{}' is not a valid member of {type_name}", text.to_string_lossy())),
         LuaValue::Number(n) if quoted => raise(format!("'{}' is not a valid member of {type_name}", lune_roblox::datatypes::types::format_g(*n, 14))),
-        LuaValue::Integer(n) if quoted => raise(format!("'{n}' is not a valid member of {type_name}")),
         other => raise_at_caller(format!("invalid argument #2 (string expected, got {})", super::typeof_value(engine, other))),
     }
 }
@@ -152,7 +148,6 @@ pub fn assign_member<T>(engine: &Engine, key: &LuaValue, type_name: &str, proper
             }
         }
         LuaValue::Number(n) => raise(format!("{} is not a valid member of {type_name}", lune_roblox::datatypes::types::format_g(*n, 14))),
-        LuaValue::Integer(n) => raise(format!("{n} is not a valid member of {type_name}")),
         other => raise_at_caller(format!("invalid argument #2 (string expected, got {})", super::typeof_value(engine, other))),
     }
 }
@@ -164,12 +159,12 @@ pub fn engine_of(lua: &Lua) -> Rc<Engine> {
 
 #[doc(hidden)]
 pub fn string_of(lua: &Lua, value: &LuaValue) -> LuaResult<String> {
-    Ok(match lua.coerce_string(value.clone())? {
+    Ok(match lua.coerce_string(value)? {
         Some(s) => s.to_string_lossy(),
         None => match value {
             LuaValue::Nil => "nil".into(),
             LuaValue::Boolean(b) => b.to_string(),
-            other => format!("{}", other.to_string().unwrap_or_default()),
+            other => LuaError::Raised(other.clone()).to_string(),
         },
     })
 }
@@ -196,9 +191,15 @@ pub fn string_of(lua: &Lua, value: &LuaValue) -> LuaResult<String> {
 ///   are `==` when they hold the same instance or both none, never `==` an instance; each is a userdata of its own, never
 ///   rawequal to another (a table keyed by one does not find the next), and every engine value that hands one back (an
 ///   attribute's read, a Bindable's, a remote's, a SharedTable's) makes a new one.
-///
-/// A handle keeps its instance's userdata as its user value, so the instance lives while a script keeps the handle.
+#[derive(Clone, Copy)]
 pub struct LInstanceHandle(pub Option<crate::runtime::InstanceId>);
+
+/// The VM payload roots the instance as long as a script holds the handle.
+#[doc(hidden)]
+pub struct RootedInstanceHandle {
+    handle: LInstanceHandle,
+    root: LuaValue,
+}
 
 /// The error of InstanceHandle.new given anything but an Instance or nil (measured, without a position)
 #[doc(hidden)]
@@ -208,17 +209,15 @@ pub const HANDLE_NEW_EXPECTS: &str = "InstanceHandle.new expects an Instance arg
 /// gets: loopback/wire.rs).
 pub fn instance_handle(lua: &Lua, engine: &Engine, target: Option<crate::runtime::InstanceId>) -> LuaResult<LuaValue> {
     let target = target.filter(|id| engine.state.borrow().dom.get(*id).is_some());
-    let handle = lua.create_any_userdata(LInstanceHandle(target))?;
-    if let Some(id) = target {
-        handle.set_user_value(super::instance_value(lua, engine, id)?)?;
-    }
+    let root = target.map(|id| super::instance_value(lua, engine, id)).transpose()?.unwrap_or_default();
+    let handle = lua.create_userdata(crate::tags::INSTANCE_HANDLE, RootedInstanceHandle { handle: LInstanceHandle(target), root })?;
     Ok(LuaValue::UserData(handle))
 }
 
 /// The instance an InstanceHandle holds (`Some(None)` for a handle of none); None for any other value
 pub fn instance_handle_of(value: &LuaValue) -> Option<Option<crate::runtime::InstanceId>> {
     match value {
-        LuaValue::UserData(ud) => ud.borrow::<LInstanceHandle>().ok().map(|handle| handle.0),
+        LuaValue::UserData(ud) => ud.view::<RootedInstanceHandle>().ok().map(|payload| payload.handle.0),
         _ => None,
     }
 }
@@ -236,11 +235,8 @@ pub fn charge_handle(engine: &Engine, seconds: f64) {
 /// A new handle of what `held` (an InstanceHandle) holds, keeping its instance as `held` does: the copy a Bindable and a
 /// SharedTable's read hand out
 pub fn copy_instance_handle(lua: &Lua, held: &LuaAnyUserData) -> LuaResult<LuaValue> {
-    let target = held.borrow::<LInstanceHandle>()?.0;
-    let copy = lua.create_any_userdata(LInstanceHandle(target))?;
-    if target.is_some() {
-        copy.set_user_value(held.user_value::<LuaValue>()?)?;
-    }
+    let held = held.view::<RootedInstanceHandle>()?;
+    let copy = lua.create_userdata(crate::tags::INSTANCE_HANDLE, RootedInstanceHandle { handle: held.handle, root: held.root.clone() })?;
     Ok(LuaValue::UserData(copy))
 }
 
@@ -249,7 +245,7 @@ pub fn copy_instance_handle(lua: &Lua, held: &LuaAnyUserData) -> LuaResult<LuaVa
 #[doc(hidden)]
 pub fn enum_item_of(value: &LuaValue) -> Option<EnumItemId> {
     match value {
-        LuaValue::UserData(ud) => ud.borrow::<LEnumItem>().ok().map(|item| item.0),
+        LuaValue::UserData(ud) => ud.view::<LEnumItem>().ok().map(|item| item.0),
         _ => None,
     }
 }
@@ -262,7 +258,7 @@ pub fn enum_item_of(value: &LuaValue) -> Option<EnumItemId> {
 pub fn raw_signal_of(value: &LuaValue) -> Option<(SignalId, u32)> {
     match value {
         LuaValue::UserData(ud) => {
-            let signal = ud.borrow::<LSignal>().ok()?;
+            let signal = ud.view::<LSignal>().ok()?;
             Some((signal.0, signal.1))
         }
         _ => None,
@@ -285,7 +281,7 @@ pub fn wait_misuse<T>(engine: &Engine, value: &LuaValue) -> Result<T, Flow> {
 #[doc(hidden)]
 pub fn font_of(value: &LuaValue) -> Option<FontValue> {
     match value {
-        LuaValue::UserData(ud) => ud.borrow::<LFont>().ok().map(|f| f.0.borrow().clone()),
+        LuaValue::UserData(ud) => ud.view::<LFont>().ok().map(|f| f.0.borrow().clone()),
         _ => None,
     }
 }
@@ -298,7 +294,7 @@ pub fn coerce_named_enum(lua: &Lua, engine: &Engine, enum_name: &str, value: &Lu
 
 #[doc(hidden)]
 pub fn make_font(lua: &Lua, font: FontValue) -> LuaResult<LuaValue> {
-    Ok(LuaValue::UserData(lua.create_any_userdata(LFont(RefCell::new(font)))?))
+    Ok(LuaValue::UserData(lua.create_userdata(crate::tags::FONT, LFont(RefCell::new(font)))?))
 }
 
 /// Font.fromEnum: the face data/font-enums.json records for an Enum.Font item (LegacyArial
@@ -344,7 +340,7 @@ pub fn font_to_enum(engine: &Engine, font: &FontValue) -> Option<EnumItemId> {
 #[doc(hidden)]
 pub fn content_of(value: &LuaValue) -> Option<ContentValue> {
     match value {
-        LuaValue::UserData(ud) => ud.borrow::<LContent>().ok().map(|c| c.0.clone()),
+        LuaValue::UserData(ud) => ud.view::<LContent>().ok().map(|c| c.0.clone()),
         _ => None,
     }
 }
@@ -397,8 +393,7 @@ pub fn luau_u32(value: f64) -> u32 {
 pub fn random_number(lua: &Lua, value: &LuaValue) -> LuaResult<Option<f64>> {
     match value {
         LuaValue::Number(n) => Ok(Some(*n)),
-        LuaValue::Integer(n) => Ok(Some(*n as f64)),
-        LuaValue::String(_) => lua.coerce_number(value.clone()),
+        LuaValue::String(_) => lua.coerce_number(value),
         _ => Ok(None),
     }
 }
@@ -434,7 +429,7 @@ impl RandomCall {
     #[doc(hidden)]
     pub fn this(self, engine: &Engine, args: &Args) -> Result<Rc<Cell<RandomState>>, Flow> {
         if let LuaValue::UserData(ud) = args.get(0)
-            && let Ok(random) = ud.borrow::<LRandom>()
+            && let Ok(random) = ud.view::<LRandom>()
         {
             return Ok(random.0.clone());
         }
@@ -829,13 +824,13 @@ pub fn format_parts(t: &Parts, format: &str, locale: &str) -> String {
 #[doc(hidden)]
 pub fn parts_table(lua: &Lua, t: &Parts) -> LuaResult<LuaTable> {
     let table = lua.create_table()?;
-    table.set("Year", t.year)?;
-    table.set("Month", t.month)?;
-    table.set("Day", t.day)?;
-    table.set("Hour", t.hour)?;
-    table.set("Minute", t.minute)?;
-    table.set("Second", t.second)?;
-    table.set("Millisecond", t.millisecond)?;
+    table.put("Year", t.year)?;
+    table.put("Month", t.month)?;
+    table.put("Day", t.day)?;
+    table.put("Hour", t.hour)?;
+    table.put("Minute", t.minute)?;
+    table.put("Second", t.second)?;
+    table.put("Millisecond", t.millisecond)?;
     Ok(table)
 }
 
@@ -851,7 +846,7 @@ pub fn iso_date(millis: f64) -> String {
 #[doc(hidden)]
 pub fn date_time_of(value: &LuaValue) -> Option<f64> {
     match value {
-        LuaValue::UserData(ud) => ud.borrow::<LDateTime>().ok().map(|d| d.0),
+        LuaValue::UserData(ud) => ud.view::<LDateTime>().ok().map(|d| d.0),
         _ => None,
     }
 }
@@ -885,9 +880,8 @@ pub fn date_time_number(lua: &Lua, engine: &Engine, args: &Args, index: usize, n
     }
     match args.get(index) {
         LuaValue::Number(n) => Ok(Some(*n)),
-        LuaValue::Integer(n) => Ok(Some(*n as f64)),
         other => match other {
-            LuaValue::String(_) => lua.coerce_number(other.clone()).ok().flatten(),
+            LuaValue::String(_) => lua.coerce_number(other).ok().flatten(),
             _ => None,
         }
         .map(|n| Ok(Some(n)))
@@ -915,7 +909,7 @@ pub fn date_time_string(lua: &Lua, engine: &Engine, args: &Args, index: usize, n
     let value = args.get(index);
     let text = match value {
         LuaValue::String(text) => Some(text.clone()),
-        LuaValue::Number(_) | LuaValue::Integer(_) => lua.coerce_string(value.clone()).ok().flatten(),
+        LuaValue::Number(_) => lua.coerce_string(value).ok().flatten(),
         _ => None,
     };
     match text {
@@ -933,14 +927,14 @@ pub fn date_time_string(lua: &Lua, engine: &Engine, args: &Args, index: usize, n
 /// is read as milliseconds from its leading number, as C's strtod reads it ("86400" is 86.4 s, "2020-01-01T00:00:00Z"
 /// 2.02 s, "x" 0).
 #[doc(hidden)]
-pub fn date_time_self_cast(value: &LuaValue) -> Result<f64, Flow> {
+pub fn date_time_self_cast(lua: &Lua, value: &LuaValue) -> Result<f64, Flow> {
     if let Some(millis) = date_time_of(value) {
         return Ok(millis);
     }
     match value {
         LuaValue::Nil => raise("Argument 1 missing or nil"),
-        LuaValue::String(text) => Ok(super::convert::in_luacore::leading_number(&text.as_bytes()).unwrap_or(0.0)),
-        other => raise(format!("Unable to cast {} to DateTime", lune_roblox::datatypes::script_error::cast_name(other))),
+        LuaValue::String(text) => Ok(super::convert::in_luacore::leading_number(&text.bytes().expect("live string")).unwrap_or(0.0)),
+        other => raise(format!("Unable to cast {} to DateTime", lune_roblox::datatypes::script_error::cast_name(lua, other))),
     }
 }
 
@@ -1155,5 +1149,5 @@ pub fn parse_iso_date(text: &str) -> Option<f64> {
 /// A DateTime at whole milliseconds (-0 is 0: `fromUnixTimestampMillis(-0.5)` prints 0).
 #[doc(hidden)]
 pub fn make_date_time(lua: &Lua, millis: f64) -> LuaResult<LuaValue> {
-    Ok(LuaValue::UserData(lua.create_any_userdata(LDateTime(millis.floor() + 0.0))?))
+    Ok(LuaValue::UserData(lua.create_userdata(crate::tags::DATE_TIME, LDateTime(millis.floor() + 0.0))?))
 }

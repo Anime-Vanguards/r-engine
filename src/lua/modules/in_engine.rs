@@ -1,7 +1,7 @@
 //! What the crate `engine` has of `lua::modules`, which itself is in `script`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// Whether this engine's module chunks stay interpreted ([`interpret_modules`] or [`interpret_all`]): their Luau is what the work
@@ -53,7 +53,7 @@ pub fn chunk_ended(lua: &Lua, engine: &Rc<Engine>, key: RecordKey, ran: crate::s
 #[doc(hidden)]
 pub fn chunk_outcome(lua: &Lua, engine: &Rc<Engine>, key: RecordKey, ran: crate::scheduler::Ran) -> Result<LuaValue, &'static str> {
     let outcome = match ran {
-        crate::scheduler::Ran::Returned(mut values) if values.len() == 1 => Ok(values.pop_front().unwrap_or(LuaValue::Nil)),
+        crate::scheduler::Ran::Returned(values) if values.len() == 1 => Ok(values.into_iter().next().unwrap_or(LuaValue::Nil)),
         crate::scheduler::Ran::Returned(_) | crate::scheduler::Ran::Yielded => Err(NOT_ONE_VALUE),
         crate::scheduler::Ran::Raised(_) => {
             // (the error a client reports for the module: cost.rs REQUIRE_FAILED)

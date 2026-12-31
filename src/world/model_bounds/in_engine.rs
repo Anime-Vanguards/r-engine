@@ -2,7 +2,7 @@
 //! none of its own, which Model:GetPivot and what hangs from the model (world/in_engine.rs `model_pivot`) both take
 
 use lune_roblox::datatypes::types::float32::{self as f32m, Rot, Vec3};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types::{self as dom, Variant};
 
 use crate::value::Value;

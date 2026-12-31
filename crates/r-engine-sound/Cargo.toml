@@ -16,7 +16,7 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-engine/jit"]
+jit = ["r-engine-engine/jit"]
 bundles = ["r-engine-engine/bundles"]
 meshes = ["r-engine-engine/meshes"]
 cli = ["r-engine-engine/cli"]
@@ -25,7 +25,6 @@ dhat-heap = ["r-engine-engine/dhat-heap"]
 [dependencies]
 r-engine-engine = { path = "../r-engine-engine", default-features = false }
 
-mlua = { workspace = true }
 
 [dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }

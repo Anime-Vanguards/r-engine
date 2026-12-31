@@ -537,7 +537,7 @@ impl AccessoryFieldsInLualib for AccessoryFields {
                 }
                 drop(state);
                 if ids.is_empty() { return crate::lua::instance::read_property(lua, engine, id, name); }
-                Ok(mlua::Value::String(lua.create_string(ids)?))
+                Ok(crate::luau::Value::String(lua.create_string(ids)?))
             }));
         }
         let watch: Vec<_> = ["AccessoryType", "IsLayered", "AssetId", "Position", "Rotation", "Scale", "Order", "Puffiness"].iter().filter_map(|n| r.name_id(n)).collect();

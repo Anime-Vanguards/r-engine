@@ -1,11 +1,11 @@
 use core::fmt;
 use std::ops;
 
+use crate::bindings::*;
 use glam::Vec2;
-use mlua::prelude::*;
 use rbx_dom_weak::types::Rect as DomRect;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -26,60 +26,72 @@ pub struct Rect {
 
 impl Rect {
     fn new(lhs: Vec2, rhs: Vec2) -> Self {
-        Self {
-            min: lhs.min(rhs),
-            max: lhs.max(rhs),
-        }
+        Self { min: lhs.min(rhs), max: lhs.max(rhs) }
     }
 }
 
 impl LuaExportsTable for Rect {
     const EXPORT_NAME: &'static str = "Rect";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
         // Rect.new() (empty), Rect.new(min, max) with two Vector2s checked as a client's Luau checks them, or Rect.new(x0,
         // y0, x1, y1) with four numbers read as a client reads them (a string Luau reads as one, anything else 0), the corners
         // put in order; any other count is the client's count error, without a position (Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        let rect_new = |lua: &Lua, args: LuaMultiValue| match args.len() {
-            0 => Ok(Rect::new(Vec2::ZERO, Vec2::ZERO)),
-            2 => {
-                let corner = |index: usize| {
-                    let value = &args[index - 1];
-                    userdata_of::<Vector2>(Some(value)).map(|v| v.0).ok_or_else(|| invalid_argument(index, Some("new"), "Vector2", value))
-                };
-                Ok(Rect::new(corner(1)?, corner(2)?))
-            }
-            4 => {
-                let n = args.iter().map(|value| luau_number(lua, value).unwrap_or(0.0) as f32).collect::<Vec<_>>();
-                // Vec2 min and max keep the right operand on a tie or NaN. Studio 0.751 keeps the first
-                // coordinate in this overload, so pass the first corner last.
-                Ok(Rect::new(Vec2::new(n[2], n[3]), Vec2::new(n[0], n[1])))
-            }
-            count => Err(script_error(format!("Invalid number of arguments: {count}"), false)),
+        let rect_new: Call = |lua, args| {
+            finish(
+                lua,
+                match args.len() {
+                    0 => Ok(Rect::new(Vec2::ZERO, Vec2::ZERO)),
+                    2 => {
+                        let corner = |index: usize| {
+                            let value = &args[index - 1];
+                            userdata_of::<Vector2>(Some(value))
+                                .map(|v| v.0)
+                                .ok_or_else(|| invalid_argument(lua, index, Some("new"), "Vector2", value))
+                        };
+                        Ok(Rect::new(corner(1)?, corner(2)?))
+                    }
+                    4 => {
+                        let n =
+                            args.iter().map(|value| luau_number(lua, value).unwrap_or(0.0) as f32).collect::<Vec<_>>();
+                        // Vec2 min and max keep the right operand on a tie or NaN. Studio 0.751 keeps the first
+                        // coordinate in this overload, so pass the first corner last.
+                        Ok(Rect::new(Vec2::new(n[2], n[3]), Vec2::new(n[0], n[1])))
+                    }
+                    count => Err(script_error(format!("Invalid number of arguments: {count}"), false)),
+                },
+            )
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", rect_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", rect_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for Rect {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("Rect"));
-        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("Rect"));
-        fields.add_field_method_get("Min", |_, this| Ok(Vector2(this.min)));
-        fields.add_field_method_get("Max", |_, this| Ok(Vector2(this.max)));
-        fields.add_field_method_get("Width", |_, this| Ok(this.max.x - this.min.x));
-        fields.add_field_method_get("Height", |_, this| Ok(this.max.y - this.min.y));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-        // (no arithmetic: a client's -rect, rect + x and rect - x are the VM's 'attempt to perform arithmetic (unm) on Rect',
-        // and an operand that is a Vector2 or a CFrame runs its own operator; Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-    }
+impl Members for Rect {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Min"], |lua, args| {
+            let this = &args.receiver::<Rect>()?;
+            (Vector2(this.min)).results(lua)
+        }),
+        Member::get(&["Max"], |lua, args| {
+            let this = &args.receiver::<Rect>()?;
+            (Vector2(this.max)).results(lua)
+        }),
+        Member::get(&["Width"], |lua, args| {
+            let this = &args.receiver::<Rect>()?;
+            (this.max.x - this.min.x).results(lua)
+        }),
+        Member::get(&["Height"], |lua, args| {
+            let this = &args.receiver::<Rect>()?;
+            (this.max.y - this.min.y).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Rect>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Rect>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Rect {
@@ -113,18 +125,12 @@ impl ops::Sub for Rect {
 
 impl From<DomRect> for Rect {
     fn from(v: DomRect) -> Self {
-        Rect {
-            min: Vec2::new(v.min.x, v.min.y),
-            max: Vec2::new(v.max.x, v.max.y),
-        }
+        Rect { min: Vec2::new(v.min.x, v.min.y), max: Vec2::new(v.max.x, v.max.y) }
     }
 }
 
 impl From<Rect> for DomRect {
     fn from(v: Rect) -> Self {
-        DomRect {
-            min: Vector2(v.min).into(),
-            max: Vector2(v.max).into(),
-        }
+        DomRect { min: Vector2(v.min).into(), max: Vector2(v.max).into() }
     }
 }

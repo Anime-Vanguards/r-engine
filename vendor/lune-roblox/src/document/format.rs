@@ -72,6 +72,7 @@ impl DocumentFormat {
     }
 }
 
+#[allow(clippy::derivable_impls)]
 impl Default for DocumentFormat {
     fn default() -> Self {
         Self::Binary

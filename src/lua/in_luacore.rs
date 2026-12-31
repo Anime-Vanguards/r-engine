@@ -1,13 +1,13 @@
 //! What the crate `luacore` has of `lua`, which itself is in `engine`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 static SIGNAL_MARKER: u8 = 0;
 
 /// The protocol marker (a light userdata no script can forge).
 pub fn signal_marker() -> LuaValue {
-    LuaValue::LightUserData(LuaLightUserData(signal_marker_ptr()))
+    LuaValue::LightUserData(signal_marker_ptr())
 }
 
 #[inline]
@@ -22,7 +22,7 @@ pub enum Flow {
     Error(ScriptError),
     /// Yield the calling coroutine (its resumption is already registered)
     Yield,
-    /// An internal failure (surfaces as an mlua error)
+    /// An internal failure (surfaces as a VM error)
     Fail(LuaError),
     /// Raise a value a script's own code raised while the engine call ran (a dictionary key's `__tostring` during a copy: lua/
     /// bindable.rs), as it was raised: a table as that table, a string with the position it already has
@@ -38,11 +38,11 @@ impl Flow {
         vec![Value::Lua(Box::new(signal_marker())), Value::Number(1.0), Value::String(message), Value::Number(0.0)]
     }
 
-    /// A raised value's text, where an error can only be text (an mlua error, a warning): a string's, else tostring's form
+    /// A raised value's text, where an error can only be text (a VM error, a warning): a string's, else tostring's form
     pub fn raised_text(value: &LuaValue) -> String {
         match value {
             LuaValue::String(text) => text.to_string_lossy(),
-            other => other.to_string().unwrap_or_default(),
+            other => LuaError::Raised(other.clone()).to_string(),
         }
     }
 }
@@ -67,14 +67,14 @@ pub fn encode(lua: &Lua, outcome: Ret) -> LuaResult<LuaMultiValue> {
         Ok(values) => Ok(values),
         Err(Flow::Error(error)) => Ok(LuaMultiValue::from_iter([
             signal_marker(),
-            LuaValue::Integer(1),
+            LuaValue::Number(1.0),
             LuaValue::String(lua.create_string(&error.message)?),
-            LuaValue::Integer(error.level as _),
+            LuaValue::Number(error.level as f64),
         ])),
-        Err(Flow::Yield) => Ok(LuaMultiValue::from_iter([signal_marker(), LuaValue::Integer(2)])),
+        Err(Flow::Yield) => Ok(LuaMultiValue::from_iter([signal_marker(), LuaValue::Number(2.0)])),
         Err(Flow::Fail(error)) => Err(error),
         // (level 0: raised as it is, no position added)
-        Err(Flow::Raised(value)) => Ok(LuaMultiValue::from_iter([signal_marker(), LuaValue::Integer(1), value, LuaValue::Integer(0)])),
+        Err(Flow::Raised(value)) => Ok(LuaMultiValue::from_iter([signal_marker(), LuaValue::Number(1.0), value, LuaValue::Number(0.0)])),
     }
 }
 
@@ -96,7 +96,7 @@ pub fn raise_at_caller<T>(message: impl Into<String>) -> Result<T, Flow> {
 /// `string.gsub` callback or another function called from C (Luau's `lua_isyieldable`; a method call through a C
 /// `__namecall` with a continuation keeps its caller's answer).
 pub fn yieldable(thread: &LuaThread) -> bool {
-    unsafe { mlua::ffi::lua_isyieldable(thread.state()) != 0 }
+    unsafe { crate::luau::ffi::lua_isyieldable(thread.state()) != 0 }
 }
 
 /// What a yielding engine call raises, without a position, where the running thread cannot yield: it is checked before
@@ -131,14 +131,14 @@ pub struct Prelude {
 }
 
 /// Creates a Lua function backed by a type-erased closure so cold callbacks share one
-/// `mlua::Lua::create_function` monomorphization instead of instantiating callback glue per closure.
+/// `crate::luau::Lua::create_function` monomorphization instead of instantiating callback glue per closure.
 #[inline(never)]
 #[doc(hidden)]
 pub fn create_boxed_fn(
     lua: &Lua,
     function: Box<dyn Fn(&Lua, LuaMultiValue) -> LuaResult<LuaMultiValue> + 'static>,
 ) -> LuaResult<LuaFunction> {
-    lua.create_function(move |lua, args: LuaMultiValue| function(lua, args))
+    lua.create_function(c"", move |lua, args| function(lua, args.iter().cloned().collect()))
 }
 
 #[inline(never)]
@@ -147,7 +147,7 @@ pub fn create_boxed_void(
     lua: &Lua,
     function: Box<dyn Fn(&Lua) -> LuaResult<()> + 'static>,
 ) -> LuaResult<LuaFunction> {
-    lua.create_function(move |lua, _: LuaMultiValue| function(lua))
+    lua.create_function(c"", move |lua, _| function(lua).map(|()| none()))
 }
 
 #[inline(never)]
@@ -156,7 +156,7 @@ pub fn create_boxed_void_val(
     lua: &Lua,
     function: Box<dyn Fn(&Lua, LuaValue) -> LuaResult<()> + 'static>,
 ) -> LuaResult<LuaFunction> {
-    lua.create_function(move |lua, arg: LuaValue| function(lua, arg))
+    lua.create_function(c"", move |lua, args| function(lua, args.first().cloned().unwrap_or_default()).map(|()| none()))
 }
 
 #[inline(never)]
@@ -165,7 +165,7 @@ pub fn create_boxed_unit(
     lua: &Lua,
     function: Box<dyn Fn(&Lua) -> LuaResult<LuaValue> + 'static>,
 ) -> LuaResult<LuaFunction> {
-    lua.create_function(move |lua, ()| function(lua))
+    lua.create_function_one(c"", move |lua, _| function(lua))
 }
 
 #[inline(never)]
@@ -174,7 +174,7 @@ pub fn create_boxed_val(
     lua: &Lua,
     function: Box<dyn Fn(&Lua, LuaValue) -> LuaResult<LuaValue> + 'static>,
 ) -> LuaResult<LuaFunction> {
-    lua.create_function(move |lua, arg: LuaValue| function(lua, arg))
+    lua.create_function_one(c"", move |lua, args| function(lua, args.first().cloned().unwrap_or_default()))
 }
 
 #[inline(never)]
@@ -183,24 +183,7 @@ pub fn create_boxed_val2(
     lua: &Lua,
     function: Box<dyn Fn(&Lua, LuaValue, LuaValue) -> LuaResult<LuaValue> + 'static>,
 ) -> LuaResult<LuaFunction> {
-    lua.create_function(move |lua, (a, b): (LuaValue, LuaValue)| function(lua, a, b))
-}
-
-/// Typed thin wrapper over [`create_boxed_fn`] for cold callbacks.
-#[doc(hidden)]
-pub fn lua_fn<A, R, F>(lua: &Lua, function: F) -> LuaResult<LuaFunction>
-where
-    A: FromLuaMulti,
-    R: IntoLuaMulti,
-    F: Fn(&Lua, A) -> LuaResult<R> + 'static,
-{
-    create_boxed_fn(
-        lua,
-        Box::new(move |lua, args| {
-            let args = A::from_lua_args(args, 1, None, lua)?;
-            function(lua, args)?.into_lua_multi(lua)
-        }),
-    )
+    lua.create_function_one(c"", move |lua, args| function(lua, args.first().cloned().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()))
 }
 
 /// Where the running script is: the innermost frame of a script's Luau on `lua`'s running thread (the thread of the callback
@@ -217,7 +200,7 @@ pub fn script_position(lua: &Lua) -> Option<String> {
 ///
 /// # Safety
 /// `state` must be a live thread of the running VM.
-pub unsafe fn script_position_on(state: *mut mlua::ffi::lua_State) -> Option<String> {
+pub unsafe fn script_position_on(state: *mut crate::luau::ffi::lua_State) -> Option<String> {
     // SAFETY: the caller's contract
     unsafe { script_frame(state, |_, id, line| format!("{id}:{line}")) }
 }
@@ -240,8 +223,8 @@ pub fn script_traceback(lua: &Lua) -> String {
 ///
 /// # Safety
 /// `state` must be a live thread of the running VM.
-pub unsafe fn script_traceback_on(state: *mut mlua::ffi::lua_State) -> String {
-    use mlua::ffi;
+pub unsafe fn script_traceback_on(state: *mut crate::luau::ffi::lua_State) -> String {
+    use crate::luau::ffi;
     let mut trace = String::new();
     unsafe {
         let mut debug: ffi::lua_Debug = std::mem::zeroed();
@@ -270,65 +253,3 @@ pub unsafe fn script_traceback_on(state: *mut mlua::ffi::lua_State) -> String {
 /// How many tables [`script_of_thread`] follows past a frame's environment through `__index` for its `script`
 #[doc(hidden)]
 pub const ENV_INDEX_CHAIN: usize = 8;
-
-/// Replaces mlua's `__metatable = false` with Roblox's locked-metatable string for a registered
-/// userdata type (the metatable is shared by every value of the type).
-pub fn lock_metatable(lua: &Lua, sample: &LuaAnyUserData) -> LuaResult<()> {
-    unsafe {
-        lua.exec_raw::<()>(sample, |state| {
-            use mlua::ffi;
-            if ffi::lua_getmetatable(state, -1) != 0 {
-                ffi::lua_pushstring(state, c"The metatable is locked".as_ptr());
-                ffi::lua_setfield(state, -2, c"__metatable".as_ptr());
-                ffi::lua_pop(state, 1);
-            }
-        })
-    }
-}
-
-/// The text a script reads from an error a Rust callback raised through mlua (an mlua error object, caught by pcall) without
-/// the traceback mlua writes after the message: a client's errors are one line (`tostring` of the object; the engine's
-/// own report of an uncaught error leaves it out already: scheduler::error_message). The engine's datatypes raise plain
-/// strings (lune-roblox datatypes::script_error), so this is for any other callback's error. A panic's text has none.
-pub fn strip_callback_tracebacks(lua: &Lua) -> LuaResult<()> {
-    unsafe extern "C-unwind" fn tostring(state: *mut mlua::ffi::lua_State) -> std::ffi::c_int {
-        use mlua::ffi;
-        unsafe {
-            ffi::lua_settop(state, 1);
-            ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
-            ffi::lua_insert(state, 1);
-            ffi::lua_call(state, 1, 1);
-            let mut length = 0;
-            let text = ffi::lua_tolstring(state, -1, &mut length);
-            if !text.is_null() {
-                let bytes = std::slice::from_raw_parts(text.cast::<u8>(), length);
-                let marker = b"\nstack traceback:";
-                if let Some(at) = bytes.windows(marker.len()).position(|window| window == marker) {
-                    ffi::lua_pushlstring(state, text, at);
-                }
-            }
-            1
-        }
-    }
-    let failing = create_boxed_unit(lua, Box::new(|_| Err(LuaError::runtime(""))))?;
-    unsafe {
-        lua.exec_raw::<()>(failing, |state| {
-            use mlua::ffi;
-            // (the error object pcall leaves is mlua's; its metatable is every such object's)
-            if ffi::lua_pcall(state, 0, 0, 0) != ffi::LUA_OK && ffi::lua_type(state, -1) == ffi::LUA_TUSERDATA && ffi::lua_getmetatable(state, -1) != 0 {
-                ffi::lua_pushstring(state, c"__tostring".as_ptr());
-                ffi::lua_rawget(state, -2);
-                if ffi::lua_type(state, -1) == ffi::LUA_TFUNCTION {
-                    ffi::lua_pushcclosurek(state, tostring, c"__tostring".as_ptr(), 1, None);
-                    ffi::lua_pushstring(state, c"__tostring".as_ptr());
-                    ffi::lua_insert(state, -2);
-                    ffi::lua_rawset(state, -3);
-                } else {
-                    ffi::lua_pop(state, 1);
-                }
-                ffi::lua_pop(state, 1);
-            }
-            ffi::lua_settop(state, 0);
-        })
-    }
-}

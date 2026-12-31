@@ -4,8 +4,8 @@ use super::*;
 use r_engine_engine::runtime::lua::simulation::{self, Access};
 use crate::startup::lua::raw::in_services::ApiInServices as _;
 use crate::startup::reflection::ScriptType;
-use mlua::ffi;
-use mlua::prelude::*;
+use crate::luau::ffi;
+use crate::luau::prelude::*;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::ffi::c_int;
@@ -15,14 +15,33 @@ use std::sync::Arc;
 use super::super::Flow;
 use super::super::instance as linstance;
 
+// Only this module can name the app-data key. The VM keeps every raw pointer
+// in Instance payloads and closures valid through lua_close, including when
+// the embedder keeps a Lua handle after dropping the Emulator. Both the engine's
+// lookup and the API's Lua values point back weakly.
+struct Installed(Rc<Api>);
+
+impl Drop for Installed {
+    fn drop(&mut self) {
+        // A failing test may still borrow the engine.
+        if !std::thread::panicking() {
+            self.0.engine.teardown();
+        }
+    }
+}
+
 /// Creates the raw API's tables, fallback functions and bookkeeping (Engine.Start, before any
 /// enum item, signal or instance reaches Luau). The metatable is installed by [`set_metatable`].
 pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+    if lua.app_data_ref::<Installed>().is_some() {
+        return Err(LuaError::message("Instance API already installed"));
+    }
+    lua.reserve_raw_tag(INSTANCE_TAG as u8)?;
     // (a first touch is priced by the instance's class: cost.rs COLD_TOUCH_GUI)
     engine.state.borrow().sched.touched.borrow_mut().set_prices(&engine.reflection);
     let mut keys = Vec::new();
     let (weak_values, weak_values_ref) = registry_table(lua, &mut keys, None)?;
-    weak_values.raw_set("__mode", "v")?;
+    weak_values.raw_put("__mode", "v")?;
     let (anchors, anchors_ref) = registry_table(lua, &mut keys, None)?;
     // A cached list holds all its children. Only a list handed to a script should keep them alive.
     let (values_table, values_ref) = registry_table(lua, &mut keys, Some("v"))?;
@@ -32,39 +51,50 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let (signals, signals_ref) = registry_table(lua, &mut keys, Some("v"))?;
     let (functions, functions_ref) = registry_table(lua, &mut keys, None)?;
     let (replacements, replacements_ref) = registry_table(lua, &mut keys, None)?;
-    let bridge = Rc::new(BridgeSlot::new(lua)?);
-    let bridge_ref = bridge.registry_ref();
-    super::super::globals::install_reuse_bridge(lua, bridge.clone());
-
-    // Fallbacks (mlua functions called from C): (value, message, level) / (message, level)
+    // Fallbacks (typed callbacks called from C): (value, message, level) / (message, level)
     let e = engine.clone();
-    let slow_index = lua.create_function(move |lua, (this, key): (LuaValue, LuaValue)| {
-        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
-        match linstance::get(lua, &e, id, &key) {
-            Ok(value) => Ok((value, LuaValue::Nil, 0)),
-            Err(Flow::Error(error)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(&error.message)?), error.level as i64)),
-            Err(Flow::Fail(error)) => Err(error),
-            Err(Flow::Yield) => Err(LuaError::runtime("attempt to yield across metamethod/C-call boundary")),
-            Err(Flow::Raised(value)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(Flow::raised_text(&value))?), 0)),
-        }
+    let slow_index = lua.create_function(c"", move |lua, input| {
+        use crate::luau::Scalar;
+        let (v0, v1, v2) = (|| -> LuaResult<_> {
+            let this = input.first().cloned().unwrap_or_default();
+            let key = input.get(1).cloned().unwrap_or_default();
+            let Some(id) = instance_id(&this) else { return Err(LuaError::message("invalid Instance")) };
+            match linstance::get(lua, &e, id, &key) {
+                Ok(value) => Ok((value, LuaValue::Nil, 0)),
+                Err(Flow::Error(error)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(&error.message)?), error.level as i64)),
+                Err(Flow::Fail(error)) => Err(error),
+                Err(Flow::Yield) => Err(LuaError::message("attempt to yield across metamethod/C-call boundary")),
+                Err(Flow::Raised(value)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(Flow::raised_text(&value))?), 0)),
+            }
+        })()?;
+        Ok(LuaMultiValue::from([v0.value(lua)?, v1.value(lua)?, v2.value(lua)?]))
     })?;
     let e = engine.clone();
-    let slow_newindex = lua.create_function(move |lua, (this, key, value): (LuaValue, LuaValue, LuaValue)| {
-        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
-        match linstance::assign(lua, &e, id, &key, &value) {
-            Ok(()) => Ok((LuaValue::Nil, 0)),
-            Err(Flow::Error(error)) => Ok((LuaValue::String(lua.create_string(&error.message)?), error.level as i64)),
-            Err(Flow::Fail(error)) => Err(error),
-            Err(Flow::Yield) => Err(LuaError::runtime("attempt to yield across metamethod/C-call boundary")),
-            Err(Flow::Raised(value)) => Ok((LuaValue::String(lua.create_string(Flow::raised_text(&value))?), 0)),
-        }
+    let slow_newindex = lua.create_function(c"", move |lua, input| {
+        use crate::luau::Scalar;
+        let (v0, v1) = (|| -> LuaResult<_> {
+            let this = input.first().cloned().unwrap_or_default();
+            let key = input.get(1).cloned().unwrap_or_default();
+            let value = input.get(2).cloned().unwrap_or_default();
+            let Some(id) = instance_id(&this) else { return Err(LuaError::message("invalid Instance")) };
+            match linstance::assign(lua, &e, id, &key, &value) {
+                Ok(()) => Ok((LuaValue::Nil, 0)),
+                Err(Flow::Error(error)) => Ok((LuaValue::String(lua.create_string(&error.message)?), error.level as i64)),
+                Err(Flow::Fail(error)) => Err(error),
+                Err(Flow::Yield) => Err(LuaError::message("attempt to yield across metamethod/C-call boundary")),
+                Err(Flow::Raised(value)) => Ok((LuaValue::String(lua.create_string(Flow::raised_text(&value))?), 0)),
+            }
+        })()?;
+        Ok(LuaMultiValue::from([v0.value(lua)?, v1.value(lua)?]))
     })?;
     let e = engine.clone();
-    let resolve_call = lua.create_function(move |lua, (this, key): (LuaValue, LuaString)| {
-        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
+    let resolve_call = lua.create_scalar(c"", move |lua, input| {
+        let this = input.first().cloned().unwrap_or_default();
+        let key = LuaValue::argument::<LuaString>(input, 1)?;
+        let Some(id) = instance_id(&this) else { return Err(LuaError::message("invalid Instance")) };
         // (a method Roblox's reflection data lists and the engine lacks: lua/listed_members.rs)
-        let listed = || Ok(super::super::listed_members::method_for_call(lua, &e, id, &key.as_bytes())?.map_or(LuaValue::Nil, LuaValue::Function));
-        let Some(name) = e.reflection.name_id_bytes(&key.as_bytes()) else { return listed() };
+        let listed = || Ok(super::super::listed_members::method_for_call(lua, &e, id, &key.bytes().expect("live string"))?.map_or(LuaValue::Nil, LuaValue::Function));
+        let Some(name) = e.reflection.name_id_bytes(&key.bytes().expect("live string")) else { return listed() };
         let class = e.state.borrow().dom.at(id).class;
         let function = linstance::call_function(lua, &e, class, name)?;
         if function.is_none() {
@@ -72,7 +102,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
         if let (Some(function), Some(api)) = (&function, api(&e)) {
             let slot = api.next_function_slot();
-            api.functions.raw_set(slot, function.clone())?;
+            api.functions.raw_put(slot, function.clone())?;
             let mut member = api.member(class, name);
             member.call_fn = slot;
             api.set_member(class, name, member);
@@ -90,18 +120,14 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         slow_index: registry_function(lua, &mut keys, slow_index)?,
         slow_newindex: registry_function(lua, &mut keys, slow_newindex)?,
         resolve_call: registry_function(lua, &mut keys, resolve_call)?,
-        bridge: bridge_ref,
         replacements: replacements_ref,
     };
 
     let atoms = Arc::ptr_eq(ATOM_REFLECTION.get_or_init(|| engine.reflection.clone()), &engine.reflection);
     let moved: Rc<RefCell<Vec<Moved>>> = Rc::default();
-    // SAFETY: `lua` is open; its main thread lives as long as it does
-    let main = unsafe { ffi::lua_mainthread(lua.state()) };
     let api = Rc::new(Api {
-        engine: Rc::as_ptr(engine),
+        engine: engine.clone(),
         lua: lua.weak(),
-        main,
         atoms,
         refs,
         object_metatable: Cell::new(0),
@@ -112,7 +138,6 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         enum_ids,
         signals,
         functions,
-        bridge,
         create: RefCell::new(None),
         member_ic: vec![Cell::new((0u64, EMPTY_MEMBER)); MEMBER_IC_SIZE].into_boxed_slice(),
         members: RefCell::default(),
@@ -131,9 +156,10 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     });
 
     // The userdata factory for Rust callers (instance_value), with the Api as upvalue
+    lua.set_app_data(Installed(api.clone()))?;
     let api_ptr = Rc::as_ptr(&api) as *mut c_void;
     let create: LuaFunction = unsafe {
-        lua.exec_raw((), |state| {
+        lua.with_state(2, |state| {
             if atoms {
                 (*ffi::lua_callbacks(state)).useratom = Some(user_atom);
             }
@@ -152,12 +178,11 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                     counters,
                 );
             }
-            ffi::lua_pushlightuserdata(state, api_ptr);
-            ffi::lua_pushcclosurek(state, create_instance, c"Instance".as_ptr(), 1, None);
-        })?
+        })?;
+        lua.create_c_function(c"Instance", create_instance, &[LuaValue::LightUserData(api_ptr)], None)?
     };
     *api.create.borrow_mut() = Some(create);
-    engine.lua.borrow_mut().raw = Some(api);
+    engine.lua.borrow_mut().raw = Some(Rc::downgrade(&api));
     // (the collector steps by the scripts' work, not by the host's speed: at the same points in every run;
     // `--native` turns work counters off and lets the collector keep the wall clock)
     if engine.options.native {
@@ -169,9 +194,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
         crate::startup::scheduler::start_cold_tracking(lua, engine);
     }
-    // (the engine's own C functions, mlua's callback among them: the objects they make for a script are priced with their operation)
+    // (the engine's own C functions, the callback trampoline among them: the objects they make for a script are priced with their operation)
     crate::startup::cost::mark_host_functions(
-        lua,
         &[
             meta_index,
             meta_newindex,
@@ -184,9 +208,9 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             super::super::vector_methods::vector_namecall,
             super::super::shared_table::update_c,
             super::super::shared_table::increment_c,
-            lune_roblox::datatypes::script_error::datatype_namecall,
+            crate::luau::CallbackKind::Served.trampoline(),
         ],
-    )?;
+    );
 
     // Parent changes that move a subtree into or out of the DataModel re-anchor its userdata
     engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(move |state, id, old, new| {
@@ -201,18 +225,14 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 }
 
 /// Installs the Instance metatable (`__type`, `__metatable`, `__iter` set by the caller) with the
-/// C metamethods, after checking the Udata header layout `instance_of_ud` reads.
+/// C metamethods.
 pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
-    let key = lua.create_registry_value(metatable)?;
-    let id = key.id();
-    let layout_ok: bool = unsafe {
-        lua.exec_raw((), |state| {
-            let probe = ffi::lua_newuserdatatagged(state, PAYLOAD_SIZE, PROBE_TAG) as *const u8;
-            let ok = *probe.sub(TAG_OFFSET) as c_int == PROBE_TAG
-                && std::ptr::read_unaligned(probe.sub(LEN_OFFSET) as *const i32) as usize == PAYLOAD_SIZE
-                && ffi::lua_userdatatag(state, -1) == PROBE_TAG;
-            ffi::lua_pop(state, 1);
-            ffi::lua_rawgeti_(state, REGISTRY, id);
+    if lua.app_data_ref::<Installed>().is_none() {
+        return Err(LuaError::message("Instance API not installed"));
+    }
+    unsafe {
+        lua.with_protected_state(2, |state| {
+            lua.push_value(&LuaValue::Table(metatable))?;
             // (the three have no name, as a client's: `debug.info(f, "n")` of each is "", measured in Studio 0.750; services.luau's
             // ArgumentError tells a `:` call by the nameless C frame)
             ffi::lua_pushcclosurek(state, meta_index, std::ptr::null(), 0, None);
@@ -224,14 +244,9 @@ pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
             ffi::lua_pushcclosurek(state, meta_tostring, c"__tostring".as_ptr(), 0, None);
             ffi::lua_setfield(state, -2, c"__tostring".as_ptr());
             ffi::lua_setuserdatametatable(state, INSTANCE_TAG);
-            ffi::lua_pushboolean(state, ok as c_int);
+            Ok(())
         })?
-    };
-    lua.remove_registry_value(key)?;
-    if !layout_ok {
-        return Err(LuaError::runtime("engine: unexpected Luau Udata layout (lua/raw.rs)"));
     }
-    Ok(())
 }
 
 // __newindex
@@ -317,7 +332,7 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                         _ => return Out::Slow,
                     },
                     (ScriptType::EnumItem, ffi::LUA_TUSERDATA) if info.enum_name.is_some() => {
-                        ffi::lua_rawgeti_(state, REGISTRY, api.refs.enum_ids);
+                        ffi::lua_rawgeti(state, REGISTRY, api.refs.enum_ids);
                         ffi::lua_pushvalue(state, 3);
                         let found = ffi::lua_rawget(state, -2) == ffi::LUA_TNUMBER;
                         let item = ffi::lua_tonumberx(state, -1, std::ptr::null_mut()) as u32;
@@ -327,9 +342,9 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                         }
                         Value::EnumItem(item)
                     }
-                    // Datatypes, strings for numbers / enums, ...: Coerce on the value as mlua
+                    // Datatypes, strings for numbers / enums, ...: Coerce on the value as the binding
                     // sees it (its errors are left to the fallback)
-                    _ => match bridged_coerce(state, api, engine, info, 3) {
+                    _ => match coerce_slot(state, api, engine, info, 3) {
                         Some(value) if info.passes_over(&value) => {
                             linstance::write_passed_over(engine, id, member.name, &member.write_plan);
                             return Out::Ret(0);
@@ -352,7 +367,7 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                     Value::Number(number)
                 } else {
                     let info = engine.reflection.property(property);
-                    let Some(mut value) = bridged_coerce(state, api, engine, info, 3) else {
+                    let Some(mut value) = coerce_slot(state, api, engine, info, 3) else {
                         return Out::Slow;
                     };
                     if let Value::Number(number) = &mut value {

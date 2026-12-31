@@ -17,7 +17,7 @@ use crate::services::in_engine::method;
 use crate::services::in_engine::strings;
 use crate::value::FontValue;
 use crate::value::Value;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -265,7 +265,7 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
             if loaded(engine, &face.load) {
                 return raise(message);
             }
-            let thread = lua.current_thread();
+            let thread = lua.current_thread()?;
             crate::lua::refuse_unyieldable(&thread, crate::lua::NOT_YIELDABLE)?;
             engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), Flow::raise_on_resume(message.into()));
             return Err(Flow::Yield);
@@ -302,7 +302,7 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
     }
     // The first call of a face waits for it to load (a call that cannot yield raises, and the load goes on: a later call finds it
     // loaded). The client resumes the call when the load is done, which depends on the machine; here at the next resumption point.
-    let thread = lua.current_thread();
+    let thread = lua.current_thread()?;
     crate::lua::refuse_unyieldable(&thread, crate::lua::NOT_YIELDABLE)?;
     engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), vec![bounds]);
     Err(Flow::Yield)

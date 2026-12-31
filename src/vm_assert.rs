@@ -55,7 +55,7 @@ pub struct Resumed(usize);
 impl Resumed {
     #[inline]
     #[doc(hidden)]
-    pub fn enter(state: *mut mlua::ffi::lua_State) -> Resumed {
+    pub fn enter(state: *mut crate::luau::ffi::lua_State) -> Resumed {
         Resumed(RESUMED.with(|resumed| resumed.replace(state as usize)))
     }
 }
@@ -129,7 +129,7 @@ fn report(expression: String, file: String, line: c_int, function: String) {
     let state = RESUMED.with(Cell::get);
     if state != 0 {
         // SAFETY: the state the scheduler is resuming on this thread, live while it does
-        if let Some(script) = unsafe { crate::lua::script_frame(state as *mut mlua::ffi::lua_State, |chunk, _, line| format!("{chunk}:{line}")) } {
+        if let Some(script) = unsafe { crate::lua::script_frame(state as *mut crate::luau::ffi::lua_State, |chunk, _, line| format!("{chunk}:{line}")) } {
             let mut stderr = std::io::stderr().lock();
             let _ = writeln!(stderr, "r-engine: Luau assertion failed in script {script}");
             let _ = stderr.flush();

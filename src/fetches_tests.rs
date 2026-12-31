@@ -17,7 +17,7 @@ use std::{
     time::Duration,
 };
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{
     Engine, Options,
@@ -34,7 +34,7 @@ fn start(name: &str) -> (Lua, Rc<Engine>, crate::test_temp::Temp) {
     let repo = crate::test_temp::Temp::new(name);
     let engine = Engine::new(Options { mode: "play".into(), repo: repo.clone(), ..Options::default() }).expect("engine");
     enable(&engine, Loading { directories: Vec::new(), download: true });
-    (Lua::new(), engine, repo)
+    (Lua::new().expect("VM"), engine, repo)
 }
 
 /// Downloads that end only once the test lets them, and only when `together` of them run at once
@@ -807,7 +807,7 @@ fn offline_providers_submit_before_a_wait_can_be_refused_or_cancelled() {
     let repo = crate::test_temp::Temp::new("provider-offline-cache");
     let engine = Engine::new(Options { mode: "play".into(), offline: true, repo: repo.clone(), ..Options::default() }).expect("engine");
     enable(&engine, Loading { directories: Vec::new(), download: true });
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     begin_for_test(&engine, Mode::Live, |_, path| {
         write_sequence(path);
         Ok(())
@@ -1450,7 +1450,7 @@ fn a_mesh_part_reports_its_download_on_a_client_and_a_server() {
         let engine = Engine::new(Options { mode: "play".into(), run_context, repo: repo.clone(), ..Options::default() }).unwrap();
         enable(&engine, Loading { directories: Vec::new(), download: true });
         begin_for_test(&engine, Mode::Live, |_, _| Err("missing mesh".into()));
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
         dom.insert(dom.root_ref(), InstanceBuilder::new("MeshPart")

@@ -58,7 +58,7 @@ pub mod torsion {
 pub use r_engine_engine::world::physics::constraints::universal;
 
 use std::rc::Rc;
-use mlua::Value as LuaValue;
+use crate::luau::Value as LuaValue;
 use crate::bindings::{Engine, lua::convert, services::{getter, method}, value::Value, world};
 use articulated::{CLASSES, Kind, pose};
 use geometry::{angle, position};

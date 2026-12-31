@@ -1,9 +1,9 @@
 use core::fmt;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_dom_weak::types::Axes as DomAxes;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -24,74 +24,105 @@ pub struct Axes {
 impl LuaExportsTable for Axes {
     const EXPORT_NAME: &'static str = "Axes";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let axes_new = |_: &Lua, args: LuaMultiValue| {
-            let mut x = false;
-            let mut y = false;
-            let mut z = false;
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let axes_new: Call = |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let mut x = false;
+                    let mut y = false;
+                    let mut z = false;
 
-            let mut check = |e: &EnumItem| {
-                if e.parent.desc.name == "Axis" {
-                    match &e.name {
-                        name if name == "X" => x = true,
-                        name if name == "Y" => y = true,
-                        name if name == "Z" => z = true,
-                        _ => {}
-                    }
-                } else if e.parent.desc.name == "NormalId" {
-                    match &e.name {
-                        name if name == "Left" || name == "Right" => x = true,
-                        name if name == "Top" || name == "Bottom" => y = true,
-                        name if name == "Front" || name == "Back" => z = true,
-                        _ => {}
-                    }
-                }
-            };
+                    let mut check = |e: &EnumItem| {
+                        if e.parent.desc.name == "Axis" {
+                            match &e.name {
+                                name if name == "X" => x = true,
+                                name if name == "Y" => y = true,
+                                name if name == "Z" => z = true,
+                                _ => {}
+                            }
+                        } else if e.parent.desc.name == "NormalId" {
+                            match &e.name {
+                                name if name == "Left" || name == "Right" => x = true,
+                                name if name == "Top" || name == "Bottom" => y = true,
+                                name if name == "Front" || name == "Back" => z = true,
+                                _ => {}
+                            }
+                        }
+                    };
 
-            for (index, arg) in args.into_iter().enumerate() {
-                if let LuaValue::UserData(u) = arg {
-                    if let Ok(e) = u.borrow::<EnumItem>() {
-                        check(&e);
-                    } else {
-                        return Err(LuaError::RuntimeError(format!(
-                            "Expected argument #{index} to be an EnumItem, got userdata",
-                        )));
+                    for (index, arg) in args.iter().enumerate() {
+                        if let LuaValue::UserData(u) = arg {
+                            if let Ok(e) = u.snapshot::<EnumItem>() {
+                                check(&e);
+                            } else {
+                                return Err(LuaError::Message(format!(
+                                    "Expected argument #{index} to be an EnumItem, got userdata",
+                                )));
+                            }
+                        } else {
+                            return Err(LuaError::Message(format!(
+                                "Expected argument #{} to be an EnumItem, got {}",
+                                index,
+                                conversion_name(arg)
+                            )));
+                        }
                     }
-                } else {
-                    return Err(LuaError::RuntimeError(format!(
-                        "Expected argument #{} to be an EnumItem, got {}",
-                        index,
-                        arg.type_name()
-                    )));
-                }
-            }
 
-            Ok(Axes { x, y, z })
+                    Ok(Axes { x, y, z })
+                })(),
+            )
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", axes_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", axes_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for Axes {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("X", |_, this| Ok(this.x));
-        fields.add_field_method_get("Y", |_, this| Ok(this.y));
-        fields.add_field_method_get("Z", |_, this| Ok(this.z));
-        fields.add_field_method_get("Left", |_, this| Ok(this.x));
-        fields.add_field_method_get("Right", |_, this| Ok(this.x));
-        fields.add_field_method_get("Top", |_, this| Ok(this.y));
-        fields.add_field_method_get("Bottom", |_, this| Ok(this.y));
-        fields.add_field_method_get("Front", |_, this| Ok(this.z));
-        fields.add_field_method_get("Back", |_, this| Ok(this.z));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+impl Members for Axes {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["X"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.x).results(lua)
+        }),
+        Member::get(&["Y"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.y).results(lua)
+        }),
+        Member::get(&["Z"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.z).results(lua)
+        }),
+        Member::get(&["Left"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.x).results(lua)
+        }),
+        Member::get(&["Right"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.x).results(lua)
+        }),
+        Member::get(&["Top"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.y).results(lua)
+        }),
+        Member::get(&["Bottom"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.y).results(lua)
+        }),
+        Member::get(&["Front"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.z).results(lua)
+        }),
+        Member::get(&["Back"], |lua, args| {
+            let this = &args.receiver::<Axes>()?;
+            (this.z).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Axes>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Axes>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Axes {
@@ -107,11 +138,7 @@ impl fmt::Display for Axes {
 impl From<DomAxes> for Axes {
     fn from(v: DomAxes) -> Self {
         let bits = v.bits();
-        Self {
-            x: (bits & 1) == 1,
-            y: ((bits >> 1) & 1) == 1,
-            z: ((bits >> 2) & 1) == 1,
-        }
+        Self { x: (bits & 1) == 1, y: ((bits >> 1) & 1) == 1, z: ((bits >> 2) & 1) == 1 }
     }
 }
 

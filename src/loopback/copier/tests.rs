@@ -4,7 +4,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::RangesInMotion as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Key, Wire, capture_iter, capture_table, rebuild_table};
 use crate::{Emulator, Engine, Options, lua::bindable::{self, Refused, Tally}, mount::ProjectSpec};
@@ -50,7 +50,7 @@ fn assert_refused_matches_typed(emu: &Emulator, table: &LuaTable, start: (u64, u
 #[test]
 fn colliding_dicts_and_unsupported_values_match_typed_copier() {
     let (emu, env) = harness();
-    let (cases, proxy_hits): (LuaTable, LuaFunction) = emu.lua.load(r#"
+    let (cases, proxy_hits): (LuaTable, LuaFunction) = emu.lua.load_in("=Test", r#"
             local hits = 0
             local proxy = newproxy(true)
             local mt = getmetatable(proxy)
@@ -86,20 +86,20 @@ fn colliding_dicts_and_unsupported_values_match_typed_copier() {
                 { "wrapped bare cframe", { CFrame.new(3, 4, 5) } },
                 { "single brickcolor array", { BrickColor.new("Really red") } },
             }, function() return hits end
-        "#).set_environment(env.clone()).eval().expect("cases");
+        "#, &env).and_then(|f| f.call(&[])).and_then(|v| Ok((v[0].read()?, v[1].read()?))).expect("cases");
     let rebuilt_cases = emu.lua.create_table().expect("rebuilt");
-    for (index, entry) in cases.sequence_values::<LuaTable>().enumerate() {
+    for (index, entry) in cases.sequence::<LuaTable>().enumerate() {
         let entry = entry.expect("entry");
-        let label: String = entry.raw_get(1).expect("label");
-        let table: LuaTable = entry.raw_get(2).expect("case table");
+        let label: String = entry.raw_read(1).expect("label");
+        let table: LuaTable = entry.raw_read(2).expect("case table");
         let wire = assert_matches_typed(&emu, &table, &label);
         let rebuilt = rebuild_table(&emu.lua, &emu.engine, &wire, &|id| Some(id))
             .unwrap_or_else(|e| panic!("{label}: rebuild failed: {e:?}"));
-        rebuilt_cases.raw_set(index + 1, rebuilt).expect("set rebuilt");
+        rebuilt_cases.raw_put(index + 1, rebuilt).expect("set rebuilt");
     }
-    assert_eq!(rebuilt_cases.raw_len(), 24);
-    assert_eq!(proxy_hits.call::<i64>(()).expect("hits"), 0, "newproxy metamethods must not run");
-    let check: LuaFunction = emu.lua.load(r#"return function(v)
+    assert_eq!(rebuilt_cases.raw_len().unwrap(), 24);
+    assert_eq!(proxy_hits.call_one(&[]).and_then(|v| v.read::<i64>()).expect("hits"), 0, "newproxy metamethods must not run");
+    let check: LuaFunction = emu.lua.load_in("=Test", r#"return function(v)
             assert(typeof(v[1]["1"]) == "Color3", "case 1")
             assert(v[2]["2"] == Color3.new(0, 0, 1) or v[2]["2"] == CFrame.new(1, 2, 3), "case 2")
             assert(v[3]["-9223372036854775808"] ~= nil, "case 3")
@@ -116,22 +116,20 @@ fn colliding_dicts_and_unsupported_values_match_typed_copier() {
             assert(v[20][1].a == Color3.new(1, 0, 0) and typeof(v[20][1].b) == "Instance" and v[20][2] == Enum.Material.Wood, "case 20")
             assert(v[21][1][1] == Color3.new(1, 0, 0) and v[21][1][2] == nil and v[21][1][3] == Enum.Material.Wood and v[21][2] == CFrame.new(3, 4, 5), "case 21")
             assert(v[22][1] == Enum.Material.Wood and v[23][1] == CFrame.new(3, 4, 5) and v[24][1] == BrickColor.new("Really red"), "cases 22-24")
-        end"#).set_environment(env.clone()).eval().expect("check");
-    check.call::<()>(rebuilt_cases).expect("rebuilt");
+        end"#, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect("check");
+    check.call_void(&[(rebuilt_cases).into()]).expect("rebuilt");
 
     // (a dictionary's entry that doesn't arrive costs nothing, an array's hole a byte)
     for (label, source, size) in [
         ("dict nil ud", r#"return { [string.rep("x", 995)] = SharedTable.new({ a = 1 }) }"#, 2),
         ("array nil ud", r#"return table.create(1000, SharedTable.new({ b = 2 }))"#, 1003),
     ] {
-        let t: LuaTable = emu.lua.load(source).set_environment(env.clone()).eval().expect(label);
+        let t: LuaTable = emu.lua.load_in("=Test", source, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect(label);
         let w = assert_matches_typed(&emu, &t, label);
         assert_eq!(super::super::wire::encoded_size(std::slice::from_ref(&w)), size, "{label}");
     }
 
-    let args: Vec<LuaValue> = emu.lua
-        .load(r#"return { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, Enum.Material.Wood }, CFrame.new(9, 8, 7), { s = SharedTable.new(), keep = BrickColor.new("Really red") }"#)
-        .set_environment(env).eval::<LuaMultiValue>().expect("args").into_iter().collect();
+    let args: Vec<LuaValue> = emu.lua.load_in("=Test", r#"return { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, Enum.Material.Wood }, CFrame.new(9, 8, 7), { s = SharedTable.new(), keep = BrickColor.new("Really red") }"#, &env).and_then(|f| f.call(&[])).expect("args").into_iter().collect();
     let fast_all = capture_iter(&emu.lua, &emu.engine, args.iter(), 4).expect("capture_iter");
     let mut typed_t = Tally::default();
     let typed_all: Vec<Wire> = args.iter().map(|v| {
@@ -154,7 +152,7 @@ fn fallback_preserves_tally_limits_errors_and_single_tostring() {
         ("bool key", r#"return { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, { [true] = 1 } }"#),
         ("tostring err", r#"local e = { code = 7 } local k = setmetatable({}, { __tostring = function() error(e) end }) return { { SharedTable.new() }, { [k] = 1 } }"#),
     ] {
-        let t: LuaTable = emu.lua.load(source).set_environment(env.clone()).eval().expect(label);
+        let t: LuaTable = emu.lua.load_in("=Test", source, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect(label);
         assert_refused_matches_typed(&emu, &t, (10, 25), label);
     }
 
@@ -162,7 +160,7 @@ fn fallback_preserves_tally_limits_errors_and_single_tostring() {
         ("tally collide", r#"return { [1.2] = "abcd", [1.8] = Color3.new(0, 1, 0) }"#),
         ("tally nil ud", r#"return { a = "abcd", b = SharedTable.new() }"#),
     ] {
-        let t: LuaTable = emu.lua.load(source).set_environment(env.clone()).eval().expect(label);
+        let t: LuaTable = emu.lua.load_in("=Test", source, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect(label);
         for (ok_start, err_start) in [((bindable::COPY_VALUES - 2, 25), (bindable::COPY_VALUES - 1, 25)), ((10, bindable::COPY_BYTES - 6), (10, bindable::COPY_BYTES - 5))] {
             let (mut fast_t, mut typed_t) = (Tally { values: ok_start.0, bytes: ok_start.1 }, Tally { values: ok_start.0, bytes: ok_start.1 });
             let fast = capture_table(&emu.lua, &emu.engine, &t, 2, &mut fast_t).expect("exact limit");
@@ -177,12 +175,12 @@ fn fallback_preserves_tally_limits_errors_and_single_tostring() {
         ("after nil ud", r#"local n = 0 local k = setmetatable({}, { __tostring = function() n += 1 return "k" end }) return { { SharedTable.new() }, { [k] = 1 } }, function() return n end"#),
         ("after collide", r#"local n = 0 local k = setmetatable({}, { __tostring = function() n += 1 return "k" end }) return { { [1.2] = Color3.new(1, 0, 0), [1.8] = Color3.new(0, 1, 0) }, { [k] = 1 } }, function() return n end"#),
     ] {
-        let (t, calls): (LuaTable, LuaFunction) = emu.lua.load(source).set_environment(env.clone()).eval().expect(label);
+        let (t, calls): (LuaTable, LuaFunction) = emu.lua.load_in("=Test", source, &env).and_then(|f| f.call(&[])).and_then(|v| Ok((v[0].read()?, v[1].read()?))).expect(label);
         let (mut fast_t, mut typed_t) = (Tally::default(), Tally::default());
         let fast = capture_table(&emu.lua, &emu.engine, &t, 2, &mut fast_t).expect(label);
-        assert_eq!(calls.call::<i64>(()).expect("calls"), 1, "{label}: __tostring ran more than once");
+        assert_eq!(calls.call_one(&[]).and_then(|v| v.read::<i64>()).expect("calls"), 1, "{label}: __tostring ran more than once");
         let typed = super::super::wire::capture(&emu.lua, &emu.engine, &LuaValue::Table(t.clone()), &mut Vec::new(), 2, &mut typed_t).expect(label);
-        assert_eq!(calls.call::<i64>(()).expect("calls"), 2);
+        assert_eq!(calls.call_one(&[]).and_then(|v| v.read::<i64>()).expect("calls"), 2);
         assert_eq!(format!("{fast:?}"), format!("{typed:?}"), "{label}");
         assert_eq!((fast_t.values, fast_t.bytes), (typed_t.values, typed_t.bytes), "{label}");
     }

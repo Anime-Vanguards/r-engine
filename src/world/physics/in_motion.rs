@@ -194,7 +194,7 @@ pub fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_sensor:
         engine.behaviors.borrow_mut().add_method(workspace, count, crate::services::method(|_, engine, _, _| {
             // Studio 0.747 sleep-writes: a write wakes a part at the simulation step, never inside the write itself.
             let n = engine.state.borrow().physics.as_ref().map_or(0, |scene| scene.awake_parts);
-            Ok(crate::lua::values([mlua::Value::Number(n as f64)]))
+            Ok(crate::lua::values([crate::luau::Value::Number(n as f64)]))
         }));
     }
     constraints::install(engine);
@@ -209,7 +209,7 @@ pub fn install_without_physics(engine: &Rc<Engine>) {
     if let (Some(workspace), Some(count)) = (r.class_id("Workspace"), r.name_id("GetNumAwakeParts")) {
         engine.behaviors.borrow_mut().add_method(workspace, count, crate::services::method(|lua, engine, _, _| {
             engine.missing(lua, "Workspace", "GetNumAwakeParts (the count physics keeps)")?;
-            Ok(crate::lua::values([mlua::Value::Number(0.0)]))
+            Ok(crate::lua::values([crate::luau::Value::Number(0.0)]))
         }));
     }
 }

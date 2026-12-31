@@ -43,7 +43,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::behaviors::{Engine, InstanceId, animation, scheduler::{JobTarget, Muted, TimerKind}, value::Value};
 
@@ -82,13 +82,13 @@ pub fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
     }
     let weak = Rc::downgrade(engine);
-    let job = lua.create_function(move |lua, ()| {
+    let job = lua.create_action(c"", move |lua, _| {
         if let Some(engine) = weak.upgrade() {
             take_character(lua, &engine);
         }
         Ok(())
     })?;
-    let thread = lua.create_thread(job)?;
+    let thread = lua.create_thread(&job)?;
     let mut state = engine.state.borrow_mut();
     if let Some(mood) = state.mood.as_deref_mut() {
         mood.queued = true;
@@ -334,7 +334,7 @@ fn load(lua: &Lua, engine: &Rc<Engine>, ends: bool) {
         }
     }
     let weak = Rc::downgrade(engine);
-    let job = lua.create_function(move |_, ()| {
+    let job = lua.create_action(c"", move |_, _| {
         if let Some(engine) = weak.upgrade() {
             let muted = Muted::raise(&engine.state.borrow().sched.muted);
             // (the track there is now, which a change since may have put there)
@@ -346,7 +346,7 @@ fn load(lua: &Lua, engine: &Rc<Engine>, ends: bool) {
         }
         Ok(())
     });
-    if let Ok(thread) = job.and_then(|job| lua.create_thread(job)) {
+    if let Ok(thread) = job.and_then(|job| lua.create_thread(&job)) {
         engine.state.borrow_mut().sched.schedule_call(TimerKind::Delay, DELAY, thread, Vec::new());
     }
 }

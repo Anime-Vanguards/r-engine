@@ -1,6 +1,6 @@
 //! What the crate `luacore` has of `services::query`, which itself is in `services`
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// Attribute and property comparisons for the engine and the Lune runner. Resolve userdata types
 /// only when a value needs them. Each runtime has its own userdata.
@@ -18,21 +18,20 @@ pub fn value_matches(actual: &LuaValue, name: &str, attribute: bool, expected: O
         let source = if attribute { "attribute" } else { "property" };
         match crate::lua::convert::in_luacore::strtod(expected.as_bytes()) {
             Some((value, used)) if used == expected.len() => Ok(value),
-            _ => Err(LuaError::runtime(format!("Cannot compare numerical {source} {name} to a value '{expected}'"))),
+            _ => Err(LuaError::message(format!("Cannot compare numerical {source} {name} to a value '{expected}'"))),
         }
     };
     match actual {
         LuaValue::Number(n) => Ok(*n == number()?),
-        LuaValue::Integer(n) => Ok(*n as f64 == number()?),
         LuaValue::Boolean(b) => Ok(expected == if *b { "true" } else { "false" }),
-        LuaValue::String(s) => Ok(s.as_bytes() == expected.as_bytes()),
+        LuaValue::String(s) => Ok(s.to_bytes()? == expected.as_bytes()),
         LuaValue::Nil if attribute => Ok(false),
         _ => {
             let kind = kind()?;
             let ty = match (kind.as_str(), attribute) {
                 ("EnumItem", false) => {
                     let LuaValue::UserData(item) = actual else { return Ok(false) };
-                    return Ok(item.get::<String>("Name")? == expected);
+                    return Ok(item.field("Name")?.to_str()? == expected);
                 }
                 ("EnumItem", true) => "Enum",
                 ("Instance", true) => "InstanceRef",
@@ -41,7 +40,7 @@ pub fn value_matches(actual: &LuaValue, name: &str, attribute: bool, expected: O
                 (other, _) => other,
             };
             let source = if attribute { "Attribute" } else { "Property" };
-            Err(LuaError::runtime(format!("{source} {name} of type {ty} is not supported for comparison")))
+            Err(LuaError::message(format!("{source} {name} of type {ty} is not supported for comparison")))
         }
     }
 }

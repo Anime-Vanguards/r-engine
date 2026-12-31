@@ -34,22 +34,21 @@ pub(crate) trait FilterInPhysics: ::core::marker::Sized {
 impl FilterInPhysics for Filter {
     fn read(&mut self, engine: &Engine, world: InstanceId, kind: Params, params: &LuaValue) {
         let data = params_data(engine, kind, params);
-        // (a proxy's stored fields are a plain table: raw reads, without mlua's protected call)
+        // (a proxy's stored fields are a plain table: raw reads, without the binding's protected call)
         let get = |key: &str| match &data {
-            Some(data) => data.raw_get::<LuaValue>(key).unwrap_or(LuaValue::Nil),
+            Some(data) => data.raw_lookup(key).unwrap_or(LuaValue::Nil),
             None => LuaValue::Nil,
         };
         // FilterType Exclude by default, Include also for the legacy Whitelist
         self.include = match get("FilterType") {
             LuaValue::UserData(ud) => ud
-                .borrow::<crate::spatial::lua::types::LEnumItem>()
+                .view::<crate::spatial::lua::types::LEnumItem>()
                 .map(|item| matches!(&*engine.reflection.enum_item_info(item.0).name, "Include" | "Whitelist"))
                 .unwrap_or(false),
             _ => false,
         };
         self.max_parts = match get("MaxParts") {
             LuaValue::Number(n) if n > 0.0 => n as usize,
-            LuaValue::Integer(n) if n > 0 => n as usize,
             _ => 0,
         };
         let descendants = self.read_scanned(&get("FilterDescendantsInstances"));
@@ -59,13 +58,12 @@ impl FilterInPhysics for Filter {
         self.ignore_water = matches!(get("IgnoreWater"), LuaValue::Boolean(true));
         // (the group the params name, Default when none are given, in the queried world's groups)
         let (group_mask, named) = match get("CollisionGroup") {
-            LuaValue::String(name) => super::super::super::services::physics::query_mask(engine, world, &name.as_bytes()),
+            LuaValue::String(name) => super::super::super::services::physics::query_mask(engine, world, &name.bytes().expect("live string")),
             _ => super::super::super::services::physics::query_mask(engine, world, b"Default"),
         };
         self.group_mask = group_mask;
         let number = |key: &str| match get(key) {
             LuaValue::Number(n) => n as f32,
-            LuaValue::Integer(n) => n as f32,
             _ => 0.0,
         };
         self.margin = number("Margin");

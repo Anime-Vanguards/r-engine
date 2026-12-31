@@ -33,7 +33,7 @@ use std::rc::Rc;
 
 use glam::{Affine3A, Mat3, Vec3};
 use lune_roblox::datatypes::types::float32 as f32m;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{camera, query};
 use crate::scene::{
@@ -60,13 +60,13 @@ const EVENTS: [&str; 10] = ["Button1Down", "Button1Up", "Button2Down", "Button2U
 /// named as the PlayerMouse's own events are (`Mouse.Button1Down`).
 pub fn record(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     let record = lua.create_table()?;
-    record.raw_set("X", -1000)?;
-    record.raw_set("Y", -1000)?;
-    record.raw_set("ViewSizeX", 0)?;
-    record.raw_set("ViewSizeY", 0)?;
+    record.raw_put("X", -1000)?;
+    record.raw_put("Y", -1000)?;
+    record.raw_put("ViewSizeX", 0)?;
+    record.raw_put("ViewSizeY", 0)?;
     for name in EVENTS {
         let signal = engine.state.borrow_mut().signals.create_labelled(Str::from(name), Str::from(format!("Mouse.{name}").as_str()));
-        record.raw_set(name, signal_value(lua, engine, signal)?)?;
+        record.raw_put(name, signal_value(lua, engine, signal)?)?;
         if let Some(id) = engine.reflection.name_id(name) {
             engine.state.borrow_mut().collection.tools.mouse_events.push((id, signal));
         }
@@ -80,10 +80,10 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaValue> {
     let Some(class) = reflection.class_id("PlayerMouse") else { return Ok(LuaValue::Nil) };
     let mut events = Vec::new();
     let shared = engine.lua.borrow().shared.clone();
-    if let Some(LuaValue::Table(record)) = shared.map(|shared| shared.raw_get::<LuaValue>(RECORD)).transpose()? {
+    if let Some(LuaValue::Table(record)) = shared.map(|shared| shared.raw_lookup(RECORD)).transpose()? {
         for name in EVENTS {
-            if let (Some(id), LuaValue::UserData(signal)) = (reflection.name_id(name), record.raw_get::<LuaValue>(name)?)
-                && let Ok(signal) = signal.borrow::<LSignal>()
+            if let (Some(id), LuaValue::UserData(signal)) = (reflection.name_id(name), record.raw_lookup(name)?)
+                && let Ok(signal) = signal.view::<LSignal>()
             {
                 events.push((id, signal.0));
             }
@@ -109,9 +109,9 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaValue> {
 pub fn recorded(engine: &Engine, key: &str, default: f64) -> f64 {
     let shared = engine.lua.borrow().shared.clone();
     shared
-        .and_then(|shared| shared.raw_get::<LuaValue>(RECORD).ok())
+        .and_then(|shared| shared.raw_lookup(RECORD).ok())
         .and_then(|record| match record {
-            LuaValue::Table(table) => table.raw_get::<Option<f64>>(key).ok().flatten(),
+            LuaValue::Table(table) => table.raw_read::<Option<f64>>(key).ok().flatten(),
             _ => None,
         })
         .unwrap_or(default)

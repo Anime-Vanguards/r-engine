@@ -4,7 +4,7 @@ use super::*;
 use crate::dispatch::instance as core;
 use crate::dispatch::scheduler::Ran;
 use crate::dispatch::scheduler::Report;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 
@@ -36,7 +36,7 @@ fn covers(reflection: &Reflection, names: &Names, new: &Input, bound: &Input) ->
 #[inline]
 fn passes(names: &Names, value: Option<&LuaValue>) -> bool {
     match value {
-        Some(LuaValue::UserData(item)) => item.borrow::<LEnumItem>().is_ok_and(|item| Some(item.0) == names.result_pass),
+        Some(LuaValue::UserData(item)) => item.view::<LEnumItem>().is_ok_and(|item| Some(item.0) == names.result_pass),
         _ => false,
     }
 }
@@ -53,16 +53,16 @@ pub fn charge(engine: &Engine, seconds: f64) {
 #[doc(hidden)]
 pub fn run(lua: &Lua, engine: &Rc<Engine>, names: &Names, (name, handler): (&Str, &Handler), state: EnumItemId, object: LuaValue, nested: bool) -> LuaResult<bool> {
     let Some(function) = &handler.function else { return Ok(false) };
-    let thread = lua.create_thread(function.clone())?;
+    let thread = lua.create_thread(function)?;
     crate::dispatch::scripts::adopt_if(lua, &thread, handler.binder.as_ref());
     if !crate::dispatch::scripts::may_resume(&engine.state.borrow(), &thread) {
         return Ok(false);
     }
     crate::dispatch::lua::globals::memory_category_from(lua, &thread, handler.binder.as_ref());
-    let args = (lua.create_string(name.as_bytes())?, enum_item_value(lua, engine, state)?, object).into_lua_multi(lua)?;
+    let args = LuaMultiValue::from([lua.create_string(name.as_bytes())?.into(), enum_item_value(lua, engine, state)?, object]);
     let ran = if nested { scheduler::resume_own(lua, engine, &thread, args, Report::Callback) } else { scheduler::resume_apart(lua, engine, &thread, args, Report::Callback) };
     Ok(match ran {
-        Ran::Returned(values) => passes(names, values.front()),
+        Ran::Returned(values) => passes(names, values.first()),
         Ran::Yielded => false,
         Ran::Raised(problem) => {
             let message = match &problem {

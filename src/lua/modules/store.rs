@@ -779,19 +779,19 @@ pub fn abi_info() -> &'static ([u8; 32], String) {
         material.push(0);
         material.extend_from_slice(super::ENGINE_COMPILER_OPTIONS_DESCRIPTOR.as_bytes());
         material.push(0);
-        if let Ok(bc) = super::compiler().compile(PROBE) {
-            material.extend_from_slice(&(bc.len() as u32).to_le_bytes());
-            material.extend_from_slice(&bc);
+        if let Ok(bc) = super::compiler().compile(PROBE.as_bytes()) {
+            material.extend_from_slice(&(bc.as_bytes().len() as u32).to_le_bytes());
+            material.extend_from_slice(bc.as_bytes());
         }
         material.push(0xff);
-        if let Ok(bc) = super::loadmodule_compiler().compile(PROBE) {
-            material.extend_from_slice(&(bc.len() as u32).to_le_bytes());
-            material.extend_from_slice(&bc);
+        if let Ok(bc) = super::loadmodule_compiler().compile(PROBE.as_bytes()) {
+            material.extend_from_slice(&(bc.as_bytes().len() as u32).to_le_bytes());
+            material.extend_from_slice(bc.as_bytes());
         }
         material.push(0xfe);
-        if let Ok(bc) = super::engine_compiler().compile(PROBE) {
-            material.extend_from_slice(&(bc.len() as u32).to_le_bytes());
-            material.extend_from_slice(&bc);
+        if let Ok(bc) = super::engine_compiler().compile(PROBE.as_bytes()) {
+            material.extend_from_slice(&(bc.as_bytes().len() as u32).to_le_bytes());
+            material.extend_from_slice(bc.as_bytes());
         }
         let digest = sha256(&material);
         let tag = format!("v{FORMAT_VERSION}-{}", hex8(&digest));

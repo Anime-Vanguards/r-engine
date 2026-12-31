@@ -125,7 +125,7 @@ use std::{
     rc::Rc,
 };
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::FxHashSet;
 
@@ -662,7 +662,7 @@ pub fn binding_thread(lua: &Lua, idle: &RefCell<Option<LuaThread>>, callback: &L
     let thread = match kept {
         Some(thread) if crate::dispatch::lua::globals::reuse_thread(lua, &thread, callback) => thread,
         _ => {
-            let thread = lua.create_thread(callback.clone())?;
+            let thread = lua.create_thread(callback)?;
             crate::dispatch::scripts::adopt_if(lua, &thread, binder.filter(|binder| crate::dispatch::scripts::scripted(binder)));
             thread
         }
@@ -674,7 +674,7 @@ pub fn binding_thread(lua: &Lua, idle: &RefCell<Option<LuaThread>>, callback: &L
 /// After a binding's call on `thread`: one that returned is the idle thread now ([`binding_thread`])
 #[doc(hidden)]
 pub fn binding_ran(idle: &RefCell<Option<LuaThread>>, thread: LuaThread) {
-    if thread.status() == LuaThreadStatus::Finished {
+    if matches!(thread.status(), Ok(crate::luau::ffi::LUA_COFIN)) {
         *idle.borrow_mut() = Some(thread);
     }
 }
@@ -854,8 +854,8 @@ pub fn install_topbar(engine: &Rc<Engine>) {
     state.topbar = TopBar { shown: true, buttons, start, chat: true, ..TopBar::default() };
     state.sched.add_hook(Phase::PreRender, Rc::new(|_, engine, delta| step_topbar(engine, delta).map_err(|flow| match flow {
         Flow::Fail(error) => error,
-        Flow::Error(error) => LuaError::runtime(error.message),
-        _ => LuaError::runtime("the top bar's step"),
+        Flow::Error(error) => LuaError::message(error.message),
+        _ => LuaError::message("the top bar's step"),
     })));
 }
 
@@ -1029,7 +1029,7 @@ pub fn udim2_argument(engine: &Engine, value: &LuaValue, index: usize) -> Result
         Value::Nil => raise(format!("Argument {index} missing or nil")),
         _ => {
             if let LuaValue::String(text) = value
-                && let Some(value) = udim2_text(&text.as_bytes())
+                && let Some(value) = udim2_text(&text.bytes().expect("live string"))
             {
                 return Ok(value);
             }
@@ -1046,9 +1046,8 @@ pub fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Result<boo
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
         LuaValue::Boolean(on) => Ok(*on),
         LuaValue::Number(number) => Ok(*number != 0.0),
-        LuaValue::Integer(number) => Ok(*number != 0),
-        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"true") => Ok(true),
-        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"false") => Ok(false),
+        LuaValue::String(text) if text.bytes().expect("live string").eq_ignore_ascii_case(b"true") => Ok(true),
+        LuaValue::String(text) if text.bytes().expect("live string").eq_ignore_ascii_case(b"false") => Ok(false),
         other => raise(format!("Unable to cast {} to bool", cast_name(engine, other))),
     }
 }
@@ -1062,7 +1061,7 @@ pub fn client_http_refusal(member: &str) -> &'static str {
     if member == "PostAsync" { "API Disabled in RCC Channel" } else { "Http requests can only be executed by game server" }
 }
 
-/// Tables JSONEncode nests at most. Each level is native stack in the encoder (this copy, mlua's serde, serde_json): a
+/// Tables JSONEncode nests at most. Each level is native stack in the encoder (this copy, the binding's serde, serde_json): a
 /// 1 MiB stack, a library host's main thread, held about 700 before it overflowed and ended the process. Roblox's limit is
 /// not measured (a Studio probe of nesting up to 10,000 and of a cycle, on 2026-10-30, closed Studio); 256 is r-engine's.
 const JSON_DEPTH: usize = 256;
@@ -1073,12 +1072,12 @@ const JSON_DEPTH: usize = 256;
 /// copied for each place it appears).
 #[doc(hidden)]
 pub fn json_safe(lua: &Lua, value: &LuaValue, path: &mut Vec<*const std::ffi::c_void>, tally: &mut super::lua::bindable::Tally) -> Result<LuaValue, Flow> {
-    if let Err(message) = tally.add(if let LuaValue::String(text) = value { text.as_bytes().len() } else { 0 }) {
+    if let Err(message) = tally.add(if let LuaValue::String(text) = value { text.bytes().expect("live string").len() } else { 0 }) {
         return raise(message);
     }
     Ok(match value {
         LuaValue::Table(table) => {
-            let pointer = table.to_pointer();
+            let pointer = table.identity();
             if path.contains(&pointer) {
                 // (Roblox's message as remembered, not measured: see JSON_DEPTH)
                 return raise("tables cannot be cyclic");
@@ -1088,14 +1087,14 @@ pub fn json_safe(lua: &Lua, value: &LuaValue, path: &mut Vec<*const std::ffi::c_
             }
             path.push(pointer);
             let result = lua.create_table()?;
-            for pair in table.pairs::<LuaValue, LuaValue>() {
-                let (key, item) = pair?;
-                result.raw_set(key, json_safe(lua, &item, path, tally)?)?;
+            for pair in table.pairs()? {
+                let (key, item) = pair;
+                result.raw_put(key, json_safe(lua, &item, path, tally)?)?;
             }
             path.pop();
             LuaValue::Table(result)
         }
-        LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::String(_) | LuaValue::Boolean(_) => value.clone(),
+        LuaValue::Number(_) | LuaValue::String(_) | LuaValue::Boolean(_) => value.clone(),
         _ => LuaValue::Nil,
     })
 }

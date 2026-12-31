@@ -2,10 +2,10 @@
 
 use core::fmt;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_dom_weak::types::Faces as DomFaces;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -29,77 +29,92 @@ pub struct Faces {
 impl LuaExportsTable for Faces {
     const EXPORT_NAME: &'static str = "Faces";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let faces_new = |_: &Lua, args: LuaMultiValue| {
-            let mut right = false;
-            let mut top = false;
-            let mut back = false;
-            let mut left = false;
-            let mut bottom = false;
-            let mut front = false;
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let faces_new: Call = |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let mut right = false;
+                    let mut top = false;
+                    let mut back = false;
+                    let mut left = false;
+                    let mut bottom = false;
+                    let mut front = false;
 
-            let mut check = |e: &EnumItem| {
-                if e.parent.desc.name == "NormalId" {
-                    match &e.name {
-                        name if name == "Right" => right = true,
-                        name if name == "Top" => top = true,
-                        name if name == "Back" => back = true,
-                        name if name == "Left" => left = true,
-                        name if name == "Bottom" => bottom = true,
-                        name if name == "Front" => front = true,
-                        _ => {}
+                    let mut check = |e: &EnumItem| {
+                        if e.parent.desc.name == "NormalId" {
+                            match &e.name {
+                                name if name == "Right" => right = true,
+                                name if name == "Top" => top = true,
+                                name if name == "Back" => back = true,
+                                name if name == "Left" => left = true,
+                                name if name == "Bottom" => bottom = true,
+                                name if name == "Front" => front = true,
+                                _ => {}
+                            }
+                        }
+                    };
+
+                    for (index, arg) in args.iter().enumerate() {
+                        if let LuaValue::UserData(u) = arg {
+                            if let Ok(e) = u.snapshot::<EnumItem>() {
+                                check(&e);
+                            } else {
+                                return Err(LuaError::Message(format!(
+                                    "Expected argument #{index} to be an EnumItem, got userdata",
+                                )));
+                            }
+                        } else {
+                            return Err(LuaError::Message(format!(
+                                "Expected argument #{} to be an EnumItem, got {}",
+                                index,
+                                conversion_name(arg)
+                            )));
+                        }
                     }
-                }
-            };
 
-            for (index, arg) in args.into_iter().enumerate() {
-                if let LuaValue::UserData(u) = arg {
-                    if let Ok(e) = u.borrow::<EnumItem>() {
-                        check(&e);
-                    } else {
-                        return Err(LuaError::RuntimeError(format!(
-                            "Expected argument #{index} to be an EnumItem, got userdata",
-                        )));
-                    }
-                } else {
-                    return Err(LuaError::RuntimeError(format!(
-                        "Expected argument #{} to be an EnumItem, got {}",
-                        index,
-                        arg.type_name()
-                    )));
-                }
-            }
-
-            Ok(Faces {
-                right,
-                top,
-                back,
-                left,
-                bottom,
-                front,
-            })
+                    Ok(Faces { right, top, back, left, bottom, front })
+                })(),
+            )
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", faces_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", faces_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for Faces {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("Right", |_, this| Ok(this.right));
-        fields.add_field_method_get("Top", |_, this| Ok(this.top));
-        fields.add_field_method_get("Back", |_, this| Ok(this.back));
-        fields.add_field_method_get("Left", |_, this| Ok(this.left));
-        fields.add_field_method_get("Bottom", |_, this| Ok(this.bottom));
-        fields.add_field_method_get("Front", |_, this| Ok(this.front));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+impl Members for Faces {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Right"], |lua, args| {
+            let this = &args.receiver::<Faces>()?;
+            (this.right).results(lua)
+        }),
+        Member::get(&["Top"], |lua, args| {
+            let this = &args.receiver::<Faces>()?;
+            (this.top).results(lua)
+        }),
+        Member::get(&["Back"], |lua, args| {
+            let this = &args.receiver::<Faces>()?;
+            (this.back).results(lua)
+        }),
+        Member::get(&["Left"], |lua, args| {
+            let this = &args.receiver::<Faces>()?;
+            (this.left).results(lua)
+        }),
+        Member::get(&["Bottom"], |lua, args| {
+            let this = &args.receiver::<Faces>()?;
+            (this.bottom).results(lua)
+        }),
+        Member::get(&["Front"], |lua, args| {
+            let this = &args.receiver::<Faces>()?;
+            (this.front).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Faces>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Faces>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Faces {

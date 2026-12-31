@@ -14,7 +14,7 @@
 
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Behaviors, method, values};
@@ -538,7 +538,7 @@ pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, li
     project::materialize_deep(engine, scope);
     let mut result = match query_descendants(lua, engine, scope, list) {
         Ok((result, _)) => result,
-        Err(LuaError::RuntimeError(message)) if comparison_error(&message) => return raise(message),
+        Err(LuaError::Message(message)) if comparison_error(&message) => return raise(message),
         Err(error) => return Err(error.into()),
     };
     let mut seen = rustc_hash::FxHashSet::default();
@@ -592,7 +592,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         match query_descendants(lua, engine, id, &query.selectors) {
             Ok((result, visited)) => Ok((result, visited.filter(|_| !query.has_properties))),
             // (a comparison Studio does not support raises its own text, with no position)
-            Err(LuaError::RuntimeError(message)) if comparison_error(&message) => raise(message),
+            Err(LuaError::Message(message)) if comparison_error(&message) => raise(message),
             Err(error) => Err(error.into()),
         }
     };
@@ -618,7 +618,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             }
             let table = lua.create_table_with_capacity(found.len(), 0)?;
             for id in found {
-                table.raw_push(instance_value(lua, engine, id)?)?;
+                table.raw_push(&instance_value(lua, engine, id)?)?;
             }
             Ok(values([LuaValue::Table(table)]))
         }));
@@ -632,17 +632,17 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 fn selector(lua: &Lua, engine: &Engine, args: &crate::dispatch::lua::Args) -> Result<Vec<u8>, Flow> {
     let value = args.get(1);
     match value {
-        LuaValue::String(text) => return Ok(text.as_bytes().to_vec()),
-        LuaValue::Number(_) | LuaValue::Integer(_) => {
-            if let Ok(Some(text)) = lua.coerce_string(value.clone()) {
-                return Ok(text.as_bytes().to_vec());
+        LuaValue::String(text) => return Ok(text.bytes().expect("live string").to_vec()),
+        LuaValue::Number(_) => {
+            if let Ok(Some(text)) = lua.coerce_string(value) {
+                return Ok(text.bytes().expect("live string").to_vec());
             }
         }
         _ => {}
     }
     // (the C function the call runs in: the method's own, named so, when it was read as a value (its callback the frame below);
     // __namecall's for a `:` call)
-    let frame = |level: usize| lua.inspect_stack(level, |debug| (debug.names().name.map(|name| name.into_owned()), debug.source().what == "C"));
+    let frame = |level: usize| lua.frame_name(level);
     let named = match frame(0) {
         Some((Some(name), _)) if name == "QueryDescendants" => true,
         Some((Some(name), _)) if name == "__namecall" => false,

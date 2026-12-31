@@ -4,7 +4,7 @@
 use r_engine::lua::globals::CallInSync as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     Engine, Options, RunContext,
@@ -18,7 +18,7 @@ use super::{
 #[inline(never)]
 pub fn start(options: Options) -> (Lua, Rc<Engine>) {
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -36,7 +36,7 @@ pub fn environment(lua: &Lua, engine: &Rc<Engine>) -> LuaTable {
 
 #[inline(never)]
 pub fn compile(lua: &Lua, source: &str, env: LuaTable) -> LuaFunction {
-    lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile")
+    lua.load_in("=Test", source, &env).expect("compile")
 }
 
 /// Runs `source` in `env` on a scheduler thread until it first yields or ends. Panics with the script's error.
@@ -90,9 +90,9 @@ pub fn start_as(run_context: RunContext) -> (Lua, Rc<Engine>) {
 pub fn run_lines(lua: &Lua, engine: &Rc<Engine>, source: &str, until: f64, globals: &[(&str, LuaValue)]) -> Vec<String> {
     let env = environment(lua, engine);
     // (a test script lets its players in as a harness does: Context.Join, record/run.rs)
-    env.set("Context", crate::record::run::players_context(lua, engine)).expect("Context");
+    env.put("Context", crate::record::run::players_context(lua, engine)).expect("Context");
     for (name, value) in globals {
-        env.set(*name, value.clone()).expect("global");
+        env.put(*name, value).expect("global");
     }
     run_script_in(lua, engine, source, env, until)
 }

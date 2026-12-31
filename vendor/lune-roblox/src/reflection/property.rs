@@ -1,11 +1,11 @@
 use std::fmt;
 
-#[cfg(feature = "mlua")]
-use mlua::prelude::*;
+#[cfg(feature = "luau")]
+use crate::bindings::*;
 
 use rbx_reflection::{ClassDescriptor, PropertyDescriptor};
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 use crate::datatypes::{userdata_impl_eq, userdata_impl_to_string};
 
 use super::utils::*;
@@ -62,28 +62,36 @@ impl DatabaseProperty {
         at runtime, if the property should be hidden in Roblox Studio, and more.
     */
     pub fn get_tags_str(&self) -> Vec<&'static str> {
-        self.1
-            .tags
-            .iter()
-            .copied()
-            .map(property_tag_to_str)
-            .collect::<Vec<_>>()
+        self.1.tags.iter().copied().map(property_tag_to_str).collect::<Vec<_>>()
     }
 }
 
-#[cfg(feature = "mlua")]
-impl LuaUserData for DatabaseProperty {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("Name", |_, this| Ok(this.get_name()));
-        fields.add_field_method_get("Datatype", |_, this| Ok(this.get_datatype_name()));
-        fields.add_field_method_get("Scriptability", |_, this| Ok(this.get_scriptability_str()));
-        fields.add_field_method_get("Tags", |_, this| Ok(this.get_tags_str()));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+#[cfg(feature = "luau")]
+impl Members for DatabaseProperty {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Name"], |lua, args| {
+            let this = &args.receiver::<DatabaseProperty>()?;
+            (this.get_name()).results(lua)
+        }),
+        Member::get(&["Datatype"], |lua, args| {
+            let this = &args.receiver::<DatabaseProperty>()?;
+            (this.get_datatype_name()).results(lua)
+        }),
+        Member::get(&["Scriptability"], |lua, args| {
+            let this = &args.receiver::<DatabaseProperty>()?;
+            (this.get_scriptability_str()).results(lua)
+        }),
+        Member::get(&["Tags"], |lua, args| {
+            let this = &args.receiver::<DatabaseProperty>()?;
+            (this.get_tags_str()).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<DatabaseProperty>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<DatabaseProperty>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl PartialEq for DatabaseProperty {
@@ -94,10 +102,6 @@ impl PartialEq for DatabaseProperty {
 
 impl fmt::Display for DatabaseProperty {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "ReflectionDatabaseProperty({} > {})",
-            self.0.name, self.1.name
-        )
+        write!(f, "ReflectionDatabaseProperty({} > {})", self.0.name, self.1.name)
     }
 }

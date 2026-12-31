@@ -1,7 +1,7 @@
 //! What the crate `engine` has of `world::query`, which itself is in `physics`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// Which parts a query sees (RaycastParams / OverlapParams): a part passes both of the params'
 /// filters, FilterType with FilterDescendantsInstances and ExcludeInstances with IncludeInstances.
@@ -166,8 +166,8 @@ impl Filter {
         match value {
             // (from 1 to its length, nil holes skipped: a legacy list as a client reads it, measured; a params list holds no holes)
             LuaValue::Table(table) => {
-                for index in 1..=table.raw_len() {
-                    let value = table.raw_get::<LuaValue>(index).unwrap_or(LuaValue::Nil);
+                for index in 1..=table.raw_len().unwrap_or(0) {
+                    let value = table.raw_lookup(index).unwrap_or(LuaValue::Nil);
                     if value.is_nil() {
                         continue;
                     }
@@ -237,7 +237,7 @@ fn read_instances(value: &LuaValue, ids: &mut Vec<InstanceId>) -> usize {
     ids.clear();
     let mut read = 0;
     match value {
-        LuaValue::Table(table) => ids.extend(table.sequence_values::<LuaValue>().filter_map(|v| v.ok()).inspect(|_| read += 1).filter_map(|v| instance_id(&v))),
+        LuaValue::Table(table) => ids.extend(table.sequence::<LuaValue>().filter_map(|v| v.ok()).inspect(|_| read += 1).filter_map(|v| instance_id(&v))),
         other => {
             ids.extend(instance_id(other));
             read = ids.len();

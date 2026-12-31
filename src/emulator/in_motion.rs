@@ -1,7 +1,7 @@
 //! The `emulator` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::mem::ManuallyDrop;
 use std::rc::Rc;
 use std::time::Instant;
@@ -31,10 +31,10 @@ impl EmulatorInMotion for Emulator {
     }
 
     fn from_template(engine: Rc<Engine>, template: &mount::DomTemplate) -> Result<Emulator, String> {
-        let lua = Lua::new();
+        let lua = Lua::with_ref_limit(crate::startup::lua::refs::SLOTS as usize).map_err(|error| error.to_string())?;
         match template.mount(&lua, &engine, Instant::now()) {
             Ok(project) => {
-                crate::startup::lua::light_keys::keys_registered();
+                crate::startup::lua::light_keys::register_keys(&lua).map_err(|error| error.to_string())?;
                 Ok(Emulator { engine, project, lua: ManuallyDrop::new(lua) })
             }
             Err(error) => {
@@ -50,11 +50,11 @@ impl EmulatorInMotion for Emulator {
         spec: &ProjectSpec,
         prescan: crate::startup::project::Prescan,
     ) -> Result<Emulator, String> {
-        let lua = Lua::new();
+        let lua = Lua::with_ref_limit(crate::startup::lua::refs::SLOTS as usize).map_err(|error| error.to_string())?;
         match mount::mount_project_with_prescan(&lua, &engine, spec, Instant::now(), prescan) {
             Ok(project) => {
                 // (the light userdata keys its registry is keyed by, registered now: lua/light_keys.rs)
-                crate::startup::lua::light_keys::keys_registered();
+                crate::startup::lua::light_keys::register_keys(&lua).map_err(|error| error.to_string())?;
                 Ok(Emulator { engine, project, lua: ManuallyDrop::new(lua) })
             }
             Err(error) => {

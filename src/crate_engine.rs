@@ -188,6 +188,7 @@ pub mod loopback {
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::in_kinds::Side;
 }
 pub mod lua;
+pub use lua::tags;
 pub mod luau_profile {
     pub use r_engine_vm::luau_profile::*;
     #[doc(hidden)]
@@ -962,7 +963,7 @@ pub mod world {
     pub use r_engine_kinds::world::terrain;
     pub use r_engine_kinds::world::wireframe;
 }
-#[allow(unused_imports)] pub(crate) use ::mlua;
+pub use r_engine_vm::luau;
 #[allow(unused_imports)] pub(crate) use crate::dom::Dom;
 #[allow(unused_imports)] pub(crate) use crate::emulator::Emulator;
 #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;

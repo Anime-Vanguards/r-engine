@@ -1,6 +1,6 @@
 //! Timers, hooks, render phases and idle frames driven by a session.
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use r_engine_engine::{
     boundary, dom::InstanceId, in_base::LogLine, in_engine::Engine, lua::raw, luau_profile, profile, profiler, testing, value::{Str, Value},
@@ -82,7 +82,7 @@ fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64
                         state.sched.clear_task_state(&timer.thread);
                     }
                     // (Context.Advance's wait ends with its timer, a cancelled one's too: skip_idle)
-                    if state.sched.advance.is_some_and(|(thread, due)| due == timer.due && thread == timer.thread.to_pointer() as usize) {
+                    if state.sched.advance.is_some_and(|(thread, due)| due == timer.due && thread == timer.thread.identity() as usize) {
                         state.sched.advance = None;
                     }
                     LuaMultiValue::from_iter([LuaValue::Number(elapsed)])

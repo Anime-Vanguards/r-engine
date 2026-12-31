@@ -9,8 +9,21 @@
 
 use std::{ffi::{c_int, CStr}, sync::OnceLock};
 
-use lune_roblox::datatypes::script_error::{raise_script, type_name_at};
-use mlua::{ffi, prelude::*};
+unsafe fn type_name_at(state: *mut ffi::lua_State, index: c_int) -> String {
+    unsafe { std::ffi::CStr::from_ptr(ffi::luaL_typename(state, index)) }.to_string_lossy().into_owned()
+}
+
+unsafe fn raise_script(state: *mut ffi::lua_State, message: String, positioned: bool) -> ! {
+    unsafe {
+        if positioned { ffi::luaL_where(state, 1); }
+        ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
+        drop(message);
+        if positioned { ffi::lua_concat(state, 2); }
+        ffi::lua_error(state)
+    }
+}
+
+use crate::luau::{ffi, prelude::*};
 
 /// The library functions, by method: abs, ceil, floor, sign, dot, cross, max, min
 static LIBRARY: OnceLock<[ffi::lua_CFunction; 8]> = OnceLock::new();
@@ -37,22 +50,20 @@ enum Rest {
 
 /// The methods as C functions by name, over the library functions of `vector` (the global table's).
 pub fn methods(lua: &Lua) -> LuaResult<LuaTable> {
-    let vector: LuaTable = lua.globals().get("vector")?;
+    let vector = lua.globals()?.field("vector")?.as_table()?.clone();
     let names = ["abs", "ceil", "floor", "sign", "dot", "cross", "max", "min"];
     let mut library: [Option<ffi::lua_CFunction>; 8] = [None; 8];
     for (slot, name) in library.iter_mut().zip(names) {
-        let function: LuaFunction = vector.get(name)?;
-        let pointer = unsafe {
-            lua.exec_raw::<LuaLightUserData>(&function, |state| {
-                let function = ffi::lua_tocfunction(state, -1);
-                ffi::lua_pop(state, 1);
-                ffi::lua_pushlightuserdata(state, function.map_or(std::ptr::null_mut(), |f| f as *mut std::ffi::c_void));
-            })?
+        let function = vector.field(name)?;
+        *slot = unsafe {
+            lua.with_state(1, |state| {
+                lua.push_value(&function)?;
+                Ok::<_, LuaError>(ffi::lua_tocfunction(state, -1))
+            })??
         };
-        if pointer.0.is_null() {
-            return Err(LuaError::runtime(format!("vector.{name} is not a C function")));
+        if slot.is_none() {
+            return Err(LuaError::message(format!("vector.{name} is not a C function")));
         }
-        *slot = Some(unsafe { std::mem::transmute::<*mut std::ffi::c_void, ffi::lua_CFunction>(pointer.0) });
     }
     let library = library.map(|function| function.expect("every library function"));
     let _ = LIBRARY.set(library);
@@ -71,12 +82,8 @@ pub fn methods(lua: &Lua) -> LuaResult<LuaTable> {
         (c"lerp", lerp_lower),
     ];
     for (name, function) in entries {
-        let method = unsafe {
-            lua.exec_raw::<LuaFunction>((), |state| {
-                ffi::lua_pushcclosurek(state, function, name.as_ptr(), 0, None);
-            })?
-        };
-        table.raw_set(name.to_str().expect("an ASCII name"), method)?;
+        let method = unsafe { lua.create_c_function(name, function, &[], None)? };
+        table.set_field(name.to_str().expect("an ASCII name"), LuaValue::Function(method))?;
     }
     Ok(table)
 }
@@ -167,9 +174,7 @@ unsafe fn checked(state: *mut ffi::lua_State, name: &str, rest: Rest, index: usi
 /// `<name> is not a valid member of Vector3` for properties or unknown members.
 pub fn namecall(lua: &Lua, extras: LuaTable) -> LuaResult<LuaFunction> {
     unsafe {
-        lua.exec_raw::<LuaFunction>(extras, |state| {
-            ffi::lua_pushcclosurek(state, vector_namecall, c"__namecall".as_ptr(), 1, None);
-        })
+        lua.create_c_function(c"__namecall", vector_namecall, &[extras.into()], None)
     }
 }
 

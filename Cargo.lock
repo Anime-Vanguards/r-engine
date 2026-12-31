@@ -122,16 +122,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bstr"
-version = "1.13.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6bb31b46c14244e20ee9984b11bf5c992b91fb6939fea616e3512c8baecdbe5f"
-dependencies = [
- "memchr",
- "serde_core",
-]
-
-[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -232,18 +222,6 @@ dependencies = [
  "rustversion",
  "ryu",
  "static_assertions",
-]
-
-[[package]]
-name = "console"
-version = "0.16.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e96a4956774c13c126a8b5af4daa79384f4d826534c95a02d76afb39e2ab64e3"
-dependencies = [
- "encode_unicode",
- "libc",
- "unicode-width",
- "windows-sys",
 ]
 
 [[package]]
@@ -493,22 +471,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "dunce"
-version = "1.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
-
-[[package]]
 name = "either"
 version = "1.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "252afb9ae5eaa683babdc6a068b3f5726eb19e05070c731f9b2a23a7c3e8ed34"
-
-[[package]]
-name = "encode_unicode"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34aa73646ffb006b8f5147f3dc182bd4bcb190227ce861fc4a4844bf8e3cb2c0"
 
 [[package]]
 name = "encoding_rs"
@@ -524,17 +490,6 @@ name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
-
-[[package]]
-name = "erased-serde"
-version = "0.4.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2add8a07dd6a8d93ff627029c51de145e12686fbc36ecb298ac22e74cf02dec"
-dependencies = [
- "serde",
- "serde_core",
- "typeid",
-]
 
 [[package]]
 name = "errno"
@@ -902,8 +857,7 @@ name = "lune-roblox"
 version = "0.3.4"
 dependencies = [
  "glam",
- "lune-utils",
- "mlua",
+ "r-engine-luau",
  "rand 0.9.5",
  "rbx_binary",
  "rbx_dom_weak",
@@ -911,19 +865,6 @@ dependencies = [
  "rbx_reflection_database",
  "rbx_xml",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "lune-utils"
-version = "0.3.4"
-dependencies = [
- "console",
- "dunce",
- "mlua",
- "os_str_bytes",
- "parking_lot",
- "path-clean",
- "semver",
 ]
 
 [[package]]
@@ -989,36 +930,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mlua"
-version = "0.12.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a7ae6b65bf54b7fdd4cf5b6f44f60862350ebf3fe3779b3a9cc005e7fa14f81"
-dependencies = [
- "bstr",
- "either",
- "erased-serde",
- "futures-util",
- "libc",
- "mlua-sys",
- "num-traits",
- "parking_lot",
- "rustc-hash 2.1.3",
- "serde",
- "serde-value",
-]
-
-[[package]]
-name = "mlua-sys"
-version = "0.13.0"
-dependencies = [
- "cc",
- "cfg-if",
- "libc",
- "luau0-src",
- "pkg-config",
-]
-
-[[package]]
 name = "num-complex"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1071,24 +982,6 @@ name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
-
-[[package]]
-name = "ordered-float"
-version = "2.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68f19d67e5a2795c94e73e0bb1cc1a7edeb2e28efd39e2e1c9b7a40c1108b11c"
-dependencies = [
- "num-traits",
-]
-
-[[package]]
-name = "os_str_bytes"
-version = "7.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73b489f051c9d2f4299ddf8d55e33c65c86a7b76f49359af15f79ebe541d1595"
-dependencies = [
- "memchr",
-]
 
 [[package]]
 name = "palette"
@@ -1145,12 +1038,6 @@ dependencies = [
  "smallvec",
  "windows-link",
 ]
-
-[[package]]
-name = "path-clean"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17359afc20d7ab31fdb42bb844c8b3bb1dabd7dcf7e68428492da7f16966fcef"
 
 [[package]]
 name = "pin-project-lite"
@@ -1259,20 +1146,17 @@ dependencies = [
  "jsonc-parser",
  "lune-roblox",
  "mimalloc",
- "mlua",
- "mlua-sys",
  "png",
  "r-engine-anim",
  "r-engine-assets",
- "r-engine-base",
  "r-engine-deps",
  "r-engine-engine",
  "r-engine-gui",
  "r-engine-guiserv",
- "r-engine-io",
  "r-engine-kinds",
  "r-engine-luacore",
  "r-engine-lualib",
+ "r-engine-luau",
  "r-engine-motion",
  "r-engine-physics",
  "r-engine-profiler",
@@ -1313,10 +1197,9 @@ version = "0.41.0"
 dependencies = [
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "r-engine-luau",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "serde",
@@ -1327,9 +1210,9 @@ dependencies = [
 name = "r-engine-assets"
 version = "0.41.0"
 dependencies = [
- "mlua-sys",
  "png",
  "r-engine-engine",
+ "r-engine-luau",
 ]
 
 [[package]]
@@ -1358,9 +1241,8 @@ dependencies = [
  "jsonc-parser",
  "lune-roblox",
  "mimalloc",
- "mlua",
- "mlua-sys",
  "png",
+ "r-engine-luau",
  "r-object-archive",
  "r-object-mesh",
  "rayon",
@@ -1388,10 +1270,9 @@ dependencies = [
  "chrono",
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine-kinds",
  "r-engine-luacore",
+ "r-engine-luau",
  "r-engine-project",
  "r-engine-solver",
  "r-engine-vm",
@@ -1412,10 +1293,9 @@ version = "0.41.0"
 dependencies = [
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "r-engine-luau",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
 ]
@@ -1426,10 +1306,9 @@ version = "0.41.0"
 dependencies = [
  "chrono",
  "glam",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "r-engine-luau",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
 ]
@@ -1453,8 +1332,7 @@ dependencies = [
  "bytemuck",
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
+ "r-engine-luau",
  "r-engine-project",
  "r-engine-solver",
  "r-engine-vm",
@@ -1474,8 +1352,7 @@ name = "r-engine-luacore"
 version = "0.41.0"
 dependencies = [
  "lune-roblox",
- "mlua",
- "mlua-sys",
+ "r-engine-luau",
  "r-engine-vm",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
@@ -1487,13 +1364,21 @@ version = "0.41.0"
 dependencies = [
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
+ "r-engine-luau",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
+ "serde_json",
+]
+
+[[package]]
+name = "r-engine-luau"
+version = "0.41.0"
+dependencies = [
+ "cc",
+ "luau0-src",
  "serde_json",
 ]
 
@@ -1502,10 +1387,9 @@ name = "r-engine-motion"
 version = "0.41.0"
 dependencies = [
  "glam",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "r-engine-luau",
  "r-engine-solver",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
@@ -1515,10 +1399,9 @@ dependencies = [
 name = "r-engine-physics"
 version = "0.41.0"
 dependencies = [
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "r-engine-luau",
  "rustc-hash 2.1.3",
 ]
 
@@ -1570,8 +1453,8 @@ version = "0.41.0"
 dependencies = [
  "base64",
  "glam",
- "mlua-sys",
  "r-engine-engine",
+ "r-engine-luau",
  "r-engine-run-api",
  "rayon",
  "rbx_binary",
@@ -1597,9 +1480,8 @@ version = "0.41.0"
 dependencies = [
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
+ "r-engine-luau",
  "rustc-hash 2.1.3",
 ]
 
@@ -1610,10 +1492,9 @@ dependencies = [
  "base64",
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "r-engine-luau",
  "r-engine-project",
  "rayon",
  "rbx_dom_weak",
@@ -1636,9 +1517,8 @@ dependencies = [
 name = "r-engine-sound"
 version = "0.41.0"
 dependencies = [
- "mlua",
- "mlua-sys",
  "r-engine-engine",
+ "r-engine-luau",
 ]
 
 [[package]]
@@ -1649,10 +1529,9 @@ version = "0.41.0"
 name = "r-engine-sync"
 version = "0.41.0"
 dependencies = [
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "r-engine-luau",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "zstd",
@@ -1669,8 +1548,8 @@ dependencies = [
 name = "r-engine-test-base"
 version = "0.1.0"
 dependencies = [
- "mlua-sys",
  "r-engine-base",
+ "r-engine-luau",
  "r-engine-project",
  "r-engine-vm",
  "rustc-hash 2.1.3",
@@ -1681,7 +1560,6 @@ dependencies = [
 name = "r-engine-test-help"
 version = "0.0.0"
 dependencies = [
- "mlua",
  "r-engine",
  "rbx_dom_weak",
  "serde_json",
@@ -1724,8 +1602,8 @@ dependencies = [
 name = "r-engine-tests-in-rest"
 version = "0.0.0"
 dependencies = [
- "mlua-sys",
  "r-engine-base",
+ "r-engine-luau",
  "r-engine-project",
  "r-engine-test-mode",
  "r-engine-vm",
@@ -1739,10 +1617,9 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "glam",
- "mlua",
- "mlua-sys",
  "r-engine",
  "r-engine-base",
+ "r-engine-luau",
  "r-engine-test-help",
  "r-engine-test-mode",
  "r-object-archive",
@@ -1775,9 +1652,8 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "glam",
- "mlua",
- "mlua-sys",
  "r-engine",
+ "r-engine-luau",
  "r-engine-test-help",
  "r-engine-test-mode",
  "rbx_binary",
@@ -1791,9 +1667,8 @@ dependencies = [
 name = "r-engine-tests-script"
 version = "0.0.0"
 dependencies = [
- "mlua",
- "mlua-sys",
  "r-engine",
+ "r-engine-luau",
  "r-engine-test-help",
  "r-engine-test-mode",
  "r-object-archive",
@@ -1811,10 +1686,9 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "glam",
- "mlua",
- "mlua-sys",
  "png",
  "r-engine",
+ "r-engine-luau",
  "r-engine-test-help",
  "r-engine-test-mode",
  "rbx_binary",
@@ -1831,9 +1705,8 @@ dependencies = [
  "base64",
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine",
+ "r-engine-luau",
  "r-engine-test-help",
  "r-engine-test-mode",
  "rayon",
@@ -1850,11 +1723,10 @@ name = "r-engine-top"
 version = "0.41.0"
 dependencies = [
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
+ "r-engine-luau",
  "r-engine-profiler",
  "r-engine-project",
  "r-engine-vm",
@@ -1877,9 +1749,8 @@ dependencies = [
  "cc",
  "chrono",
  "glam",
- "mlua",
- "mlua-sys",
  "r-engine-base",
+ "r-engine-luau",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "serde",
@@ -1893,10 +1764,9 @@ version = "0.41.0"
 dependencies = [
  "glam",
  "lune-roblox",
- "mlua",
- "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "r-engine-luau",
  "r-engine-solver",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
@@ -2279,16 +2149,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde-value"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3a1a3341211875ef120e117ea7fd5228530ae7e7036a779fdc9117be6b3282c"
-dependencies = [
- "ordered-float",
- "serde",
-]
-
-[[package]]
 name = "serde_core"
 version = "1.0.228"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2618,12 +2478,6 @@ name = "twox-hash"
 version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5283634e518fe9e82c7b20520bb4bc209009fd16c82077c802f8111ecbb0117a"
-
-[[package]]
-name = "typeid"
-version = "1.0.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c"
 
 [[package]]
 name = "typenum"

@@ -1,6 +1,6 @@
 # Topic: tables hash light userdata by its place in the program, not its address
 #
-# What it does: a light userdata key whose address lies inside the module the VM is linked into (a static: mlua and the
+# What it does: a light userdata key whose address lies inside the module the VM is linked into (a static: the binding and the
 # engine key registry entries by the addresses of statics) hashes by its offset from the module's base, found once from
 # the module's headers (Windows: the PE image; Linux: its program headers); any other light userdata key hashes by an id
 # handed out the first time it is a key, from a per-thread map (04's ids; 65,536 a thread, then by address). A static's
@@ -55,7 +55,7 @@ index 55cb4f1..7942c23 100644
      return hashpow2(t, mixid(ids[2] * 0x9e3779b1u));
  }
  
-+// A light userdata key hashes by what it points at, not by where the program was loaded: mlua and the engine key the registry by the
++// A light userdata key hashes by what it points at, not by where the program was loaded: the engine keys the registry by the
 +// addresses of statics, which move with the image base (ASLR), so the registry's slots, the order the collector marks it in, the work
 +// of each of its steps and so GCthreshold differed between two runs of one build. An address inside the module the VM is linked into
 +// hashes by its offset from the module's base, the same in every run of one build; any other address by an id handed out the first

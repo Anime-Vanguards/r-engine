@@ -5,8 +5,8 @@ use crate::runtime::lua::simulation::{self, Access};
 use crate::dispatch::instance::Member as Resolved;
 use crate::dispatch::instance::WriteGate;
 use crate::dispatch::lua::instance::in_services::materialize_named;
-use mlua::ffi;
-use mlua::prelude::*;
+use crate::luau::ffi;
+use crate::luau::prelude::*;
 use std::cell::Cell;
 use std::ffi::c_char;
 use std::ffi::c_int;
@@ -134,7 +134,7 @@ pub fn remember_index_function(engine: &Engine, class: ClassId, name: NameId, fu
         return Ok(());
     }
     let slot = api.next_function_slot();
-    api.functions.raw_set(slot, function.clone())?;
+    api.functions.raw_put(slot, function.clone())?;
     member.index_fn = slot;
     api.set_member(class, name, member);
     Ok(())
@@ -269,10 +269,7 @@ pub fn instance_new_function(lua: &Lua, engine: &Engine) -> LuaResult<LuaFunctio
     let api = api(engine).expect("raw Instance API not installed");
     let api_ptr = Rc::as_ptr(&api) as *mut c_void;
     unsafe {
-        lua.exec_raw((), |state| {
-            ffi::lua_pushlightuserdata(state, api_ptr);
-            ffi::lua_pushcclosurek(state, instance_new, c"new".as_ptr(), 1, None);
-        })
+        lua.create_c_function(c"new", instance_new, &[LuaValue::LightUserData(api_ptr)], None)
     }
 }
 
@@ -287,8 +284,8 @@ pub unsafe fn push_value(state: *mut ffi::lua_State, api: &Api, dom_state: &Stat
             Some(Value::Number(n)) => ffi::lua_pushnumber(state, *n),
             Some(Value::String(s)) => push_bytes(state, s.as_bytes()),
             Some(Value::EnumItem(item)) => {
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.enums);
-                let found = ffi::lua_rawgeti_(state, -1, *item as c_int + 1) != ffi::LUA_TNIL;
+                ffi::lua_rawgeti(state, REGISTRY, api.refs.enums);
+                let found = ffi::lua_rawgeti(state, -1, *item as c_int + 1) != ffi::LUA_TNIL;
                 ffi::lua_remove(state, -2);
                 if !found {
                     ffi::lua_pop(state, 1);
@@ -322,7 +319,7 @@ pub unsafe fn push_value(state: *mut ffi::lua_State, api: &Api, dom_state: &Stat
                 crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Values);
                 let Some(lua) = api.lua.try_upgrade() else { return false };
                 let Ok(converted) = super::super::convert::to_lua(&lua, api.engine(), value) else { return false };
-                if !api.bridge.push(state, converted) {
+                if lua.push_to(state, &converted).is_err() {
                     return false;
                 }
             }
@@ -524,22 +521,22 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             }
             Read::Method => {
                 if let Some(slot) = api.replacement(id, class, read.name) {
-                    ffi::lua_rawgeti_(state, REGISTRY, api.refs.replacements);
-                    ffi::lua_rawgeti_(state, -1, slot);
-                    ffi::lua_rawgeti_(state, -1, ENTRY_VALUE);
+                    ffi::lua_rawgeti(state, REGISTRY, api.refs.replacements);
+                    ffi::lua_rawgeti(state, -1, slot);
+                    ffi::lua_rawgeti(state, -1, ENTRY_VALUE);
                     return Out::Ret(1);
                 }
                 if read.index_fn == 0 {
                     return Out::Slow;
                 }
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.functions);
-                ffi::lua_rawgeti_(state, -1, read.index_fn);
+                ffi::lua_rawgeti(state, REGISTRY, api.refs.functions);
+                ffi::lua_rawgeti(state, -1, read.index_fn);
                 Out::Ret(1)
             }
             Read::Event => {
                 let signal = core::event_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name.unwrap_or_default());
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.signals);
-                if ffi::lua_rawgeti_(state, -1, signal as c_int + 1) == ffi::LUA_TNIL {
+                ffi::lua_rawgeti(state, REGISTRY, api.refs.signals);
+                if ffi::lua_rawgeti(state, -1, signal as c_int + 1) == ffi::LUA_TNIL {
                     ffi::lua_pop(state, 2);
                     return Out::Slow;
                 }
@@ -568,9 +565,9 @@ pub unsafe fn namecall_listed(state: *mut ffi::lua_State) -> c_int {
         if key.is_null() {
             raise(state, "invalid namecall".into(), 0)
         }
-        ffi::lua_rawgeti_(state, REGISTRY, api.refs.resolve_call);
+        ffi::lua_rawgeti(state, REGISTRY, api.refs.resolve_call);
         ffi::lua_pushvalue(state, 1);
-        ffi::lua_pushstring_(state, key);
+        ffi::lua_pushstring(state, key);
         ffi::lua_call(state, 2, 1);
         if ffi::lua_type(state, -1) == ffi::LUA_TNIL {
             ffi::lua_pop(state, 1);
@@ -614,15 +611,15 @@ pub unsafe fn namecall_general(state: *mut ffi::lua_State) -> c_int {
             None => (None, 0),
         };
         if slot != 0 {
-            ffi::lua_rawgeti_(state, REGISTRY, api.refs.functions);
-            ffi::lua_rawgeti_(state, -1, slot);
+            ffi::lua_rawgeti(state, REGISTRY, api.refs.functions);
+            ffi::lua_rawgeti(state, -1, slot);
             ffi::lua_remove(state, -2);
         } else {
-            ffi::lua_rawgeti_(state, REGISTRY, api.refs.resolve_call);
+            ffi::lua_rawgeti(state, REGISTRY, api.refs.resolve_call);
             ffi::lua_pushvalue(state, 1);
             match name {
                 Some(name) => push_bytes(state, api.engine().reflection.name(name).as_bytes()),
-                None => ffi::lua_pushstring_(state, key),
+                None => ffi::lua_pushstring(state, key),
             }
             ffi::lua_call(state, 2, 1);
             if ffi::lua_type(state, -1) == ffi::LUA_TNIL {
@@ -808,7 +805,7 @@ pub unsafe extern "C-unwind" fn table_namecall(state: *mut ffi::lua_State) -> c_
         if key.is_null() {
             raise(state, "invalid namecall".into(), 0)
         }
-        ffi::lua_pushstring_(state, key);
+        ffi::lua_pushstring(state, key);
         if ffi::lua_rawget(state, ffi::lua_upvalueindex(1)) == ffi::LUA_TFUNCTION {
             ffi::lua_insert(state, 1);
             let count = ffi::lua_gettop(state) - 1;
@@ -820,7 +817,7 @@ pub unsafe extern "C-unwind" fn table_namecall(state: *mut ffi::lua_State) -> c_
         }
         ffi::lua_pop(state, 1);
         let name = std::ffi::CStr::from_ptr(key).to_string_lossy().into_owned();
-        ffi::lua_pushstring_(state, key);
+        ffi::lua_pushstring(state, key);
         let (message, level) = if ffi::lua_rawget(state, ffi::lua_upvalueindex(3)) == ffi::LUA_TSTRING {
             (format!("attempt to call a {} value", arg_bytes(state, -1).map(String::from_utf8_lossy).unwrap_or_default()), 1)
         } else {
@@ -834,20 +831,16 @@ pub unsafe extern "C-unwind" fn table_namecall(state: *mut ffi::lua_State) -> c_
     }
 }
 
-/// Gives the metatable of `sample`'s type a table-dispatched `__namecall` (see `table_namecall`).
-pub fn set_table_namecall(lua: &Lua, sample: &LuaAnyUserData, methods: LuaTable, type_name: &str, properties: LuaTable) -> LuaResult<()> {
+/// Install direct namecall dispatch on a registered type without creating a sample instance.
+pub fn set_table_namecall(lua: &Lua, tag: u8, methods: LuaTable, type_name: &str, properties: LuaTable) -> LuaResult<()> {
     unsafe {
-        lua.exec_raw::<()>((sample, methods, type_name, properties), |state| {
-            // stack: sample, methods, type name, properties
-            if ffi::lua_getmetatable(state, 1) != 0 {
-                ffi::lua_pushvalue(state, 2);
-                ffi::lua_pushvalue(state, 3);
-                ffi::lua_pushvalue(state, 4);
-                ffi::lua_pushcclosurek(state, table_namecall, c"__namecall".as_ptr(), 3, Some(namecall_continue));
-                ffi::lua_setfield(state, -2, c"__namecall".as_ptr());
-                ffi::lua_pop(state, 1);
-            }
-        })
+        let call = lua.create_c_function(c"__namecall", table_namecall, &[
+            methods.into(), lua.create_string(type_name)?.into(), properties.into(),
+        ], Some(namecall_continue))?;
+        lua.with_state(1, |state| {
+            ffi::lua_getuserdatametatable(state, tag.into());
+            lua.stack_value(-1)?.as_table()?.raw_put("__namecall", call)
+        })?
     }
 }
 

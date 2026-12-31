@@ -6,6 +6,8 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
+pub use r_engine_engine::{luau, tags};
+
 use r_engine_engine::members::meshes;
 use r_engine_engine::{env_track, output, reflection, testing, timing, value};
 use r_engine_engine::dom::in_base::InstanceId;

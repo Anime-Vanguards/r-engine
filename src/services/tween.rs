@@ -12,7 +12,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::values;
 use crate::{
@@ -38,7 +38,7 @@ pub use in_anim::{cast_name, enum_arg};
 #[doc(hidden)]
 pub fn lerp_cframe(a: &LuaValue, b: &LuaValue, t: f64) -> LuaResult<Value> {
     Ok(match a {
-        LuaValue::UserData(ud) => convert::from_lua(&ud.call_method::<LuaValue>("Lerp", (b.clone(), t))?),
+        LuaValue::UserData(ud) => convert::from_lua(&ud.field("Lerp")?.as_function()?.call_one(&[a.clone(), b.clone(), t.into()])?),
         _ => convert::from_lua(b),
     })
 }
@@ -159,20 +159,19 @@ pub fn text_fields(text: &[u8]) -> (f64, f64, f64, bool) {
 pub fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Args) -> Result<LuaMultiValue, Flow> {
     let goals = match args.get(3) {
         LuaValue::Nil => return raise("Argument 3 missing or nil"),
-        LuaValue::Table(goals) if goals.raw_len() == 0 => goals.clone(),
+        LuaValue::Table(goals) if goals.raw_len().unwrap_or(0) == 0 => goals.clone(),
         other => return raise(format!("Unable to cast {} to Dictionary", cast_name(engine, other))),
     };
-    for pair in goals.pairs::<LuaValue, LuaValue>() {
-        let (key, _) = pair?;
-        if !matches!(key, LuaValue::String(_) | LuaValue::Number(_) | LuaValue::Integer(_)) {
+    for (key, _) in goals.pairs()? {
+        if !matches!(key, LuaValue::String(_) | LuaValue::Number(_)) {
             return raise("Invalid table key type used");
         }
     }
     let info_ud = match args.get(2) {
         LuaValue::Nil => return raise("Argument 2 missing or nil"),
         LuaValue::UserData(ud) if ud.is::<LTweenInfo>() => ud.clone(),
-        LuaValue::String(text) if !text.as_bytes().is_empty() => {
-            let (time, delay, repeats, reverses) = text_fields(&text.as_bytes());
+        LuaValue::String(text) if !text.bytes().expect("live string").is_empty() => {
+            let (time, delay, repeats, reverses) = text_fields(&text.bytes().expect("live string"));
             let info = LTweenInfo {
                 time: LuaValue::Number(time),
                 easing_style: engine.reflection.enum_item("EasingStyle", "Linear").unwrap_or(0),
@@ -193,8 +192,7 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Arg
     };
     let reflection: &Reflection = &engine.reflection;
     let mut properties = Vec::new();
-    for pair in goals.pairs::<LuaValue, LuaValue>() {
-        let (key, goal) = pair?;
+    for (key, goal) in goals.pairs()? {
         let Some(target) = target else {
             return raise("TweenService:Create failed because Instance is null");
         };
@@ -202,10 +200,10 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Arg
         let object_name = engine.state.borrow().dom.at(target).name.to_string();
         let key_text = match &key {
             LuaValue::String(s) => s.to_string_lossy(),
-            other => lua.coerce_string(other.clone())?.map(|s| s.to_string_lossy()).unwrap_or_else(|| other.type_name().into()),
+            other => lua.coerce_string(other)?.map(|s| s.to_string_lossy()).unwrap_or_else(|| other.type_name().into()),
         };
         let info = match &key {
-            LuaValue::String(s) => reflection.name_id_bytes(&s.as_bytes()).and_then(|n| reflection.class_property(class, n)),
+            LuaValue::String(s) => reflection.name_id_bytes(&s.bytes().expect("live string")).and_then(|n| reflection.class_property(class, n)),
             _ => None,
         };
         let Some(info) = info else {
@@ -259,7 +257,7 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, args: &super::Arg
         }
     }
     let data = {
-        let info = info_ud.borrow::<LTweenInfo>()?;
+        let info = info_ud.view::<LTweenInfo>()?;
         TweenData {
             target,
             properties,
@@ -581,7 +579,7 @@ pub fn play_gui(lua: &Lua, engine: &Rc<Engine>, member: &str, target: InstanceId
     };
     let ends = lua.create_table()?;
     for (name, end) in goals {
-        ends.raw_set(engine.reflection.name(*name), convert::to_lua(lua, engine, end)?)?;
+        ends.raw_put(engine.reflection.name(*name), convert::to_lua(lua, engine, end)?)?;
     }
     let args = super::Args::new(LuaMultiValue::from_iter([
         LuaValue::Nil,
@@ -590,9 +588,9 @@ pub fn play_gui(lua: &Lua, engine: &Rc<Engine>, member: &str, target: InstanceId
         LuaValue::Table(ends),
     ]));
     let made = create(lua, engine, tweens, &args)?;
-    let Some(tween) = made.front().and_then(crate::lua::raw::instance_id) else { return Ok(false) };
+    let Some(tween) = made.first().and_then(crate::lua::raw::instance_id) else { return Ok(false) };
     if let Some(callback) = callback {
-        let thread = lua.create_thread(callback.clone())?;
+        let thread = lua.create_thread(callback)?;
         tweens.borrow_mut().callbacks.insert(tween, thread);
     }
     play(engine, states, tweens, tween);

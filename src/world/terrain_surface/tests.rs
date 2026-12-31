@@ -120,7 +120,7 @@ fn a_sweep_looks_at_the_chunks_that_hold_cells_alone() {
     let ten = looked(3e6, &voxels);
     assert!(ten <= found * 10, "{ten} boxes for ten cells, {found} for one");
     let engine = crate::Engine::new(crate::Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Default::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&vm, &engine).unwrap();
     crate::world::tests::run(&vm, &engine, r#"
             workspace.Terrain:FillBlock(CFrame.new(2000002, 2, 2), Vector3.one * 4, Enum.Material.Grass)
@@ -179,7 +179,7 @@ fn the_ends_of_the_grid_are_passed() {
 #[test]
 fn rays_meet_the_ground_and_its_water_from_outside() {
     let engine = crate::Engine::new(crate::Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Default::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&vm, &engine).unwrap();
     crate::world::tests::run(&vm, &engine, r#"
             local V, M, terrain = Vector3.new, Enum.Material, workspace.Terrain
@@ -262,7 +262,7 @@ fn casts_use_the_last_simulated_terrain() {
 #[test]
 fn cast_shapes_stop_on_the_ground() {
     let engine = crate::Engine::new(crate::Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Default::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&vm, &engine).unwrap();
     crate::world::tests::run(&vm, &engine, r#"
             local V, M, terrain = Vector3.new, Enum.Material, workspace.Terrain

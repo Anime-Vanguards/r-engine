@@ -45,7 +45,7 @@ fn refusals_are_sorted_and_name_methods_a_script_may_call() {
 fn answered_methods_have_no_behaviour_of_their_own() {
     for options in [client(), server()] {
         let engine = engine(options);
-        crate::lua::start(&Lua::new(), &engine).unwrap();
+        crate::lua::start(&Lua::new().expect("VM"), &engine).unwrap();
         for &(class, method, _) in REFUSALS {
             let refused = refused(&engine, class, method);
             if refused.is_some_and(|refused| refused.0.iter().any(|(_, outcome)| matches!(outcome, Answers(..)))) {

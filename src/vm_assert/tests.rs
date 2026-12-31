@@ -30,7 +30,7 @@ fn an_assertion_says_what_failed_where_and_writes_the_finished_jobs_before_it_st
     let _batch = batch_results(&results, &["done".to_string(), "assert-job".to_string()]);
     let _job = Job::enter("assert-job");
     let engine = crate::Engine::new(crate::Options::default()).expect("engine");
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     let script = {
         let mut state = engine.state.borrow_mut();
@@ -39,9 +39,9 @@ fn an_assertion_says_what_failed_where_and_writes_the_finished_jobs_before_it_st
     };
     let env = crate::lua::modules::environment(&lua, &engine, script).expect("environment");
     // SAFETY: a deliberate api_check failure: the VM asserts before lua_settop touches the stack
-    let broken = lua.create_function(|lua, ()| unsafe { lua.exec_raw::<()>((), |state| mlua::ffi::lua_settop(state, -1000)) }).unwrap();
-    env.raw_set("Break", broken).unwrap();
-    let function = lua.load("local Before = 1\nlocal After = Before + 1\nBreak()\n").set_name("=Assert").set_environment(env).into_function().unwrap();
-    let _ = crate::lua::globals::call(&lua, &engine, function, mlua::MultiValue::new());
+    let broken = lua.create_action(c"", |lua, _| unsafe { lua.with_state(16, |state| crate::luau::ffi::lua_settop(state, -1000)) }).unwrap();
+    env.raw_put("Break", broken).unwrap();
+    let function = lua.load_in("=Assert", "local Before = 1\nlocal After = Before + 1\nBreak()\n", &env).unwrap();
+    let _ = crate::lua::globals::call(&lua, &engine, function, crate::luau::MultiValue::new());
     unreachable!("the VM went on past its assertion");
 }

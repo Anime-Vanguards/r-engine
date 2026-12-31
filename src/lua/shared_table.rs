@@ -51,7 +51,7 @@
 //!
 //! Where the contents live: in the engine, as Roblox keeps them in its own (numbers, booleans, vectors, strings and buffers as
 //! data, the value types the engine has values for as those, a SharedTable it holds as a shared reference), and each userdata
-//! a script holds is a handle of its own. A SharedTable holds none of mlua's reference slots (lua/refs.rs). The entries are a
+//! a script holds is a handle of its own. A SharedTable holds none of the VM's registry roots (lua/refs.rs). The entries are a
 //! persistent hash trie, which Roblox's timings and orders fit ([`Trie`]): a shallow copy shares it, and a write copies only
 //! the nodes on its path that a copy shares, so a shallow copy takes the same time at any size, and a write right after one
 //! pays for the path it copies (measured: 0.47 to 1.16 us for the first write after cloning 10 to 10,000 string-keyed entries,
@@ -91,11 +91,11 @@ use std::ffi::{CStr, c_int, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::{Rc, Weak};
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 use rustc_hash::FxHashMap;
 
 use super::bindable::{self, STACK_FULL, STACK_LIMIT};
-use super::{Args, Flow, convert, lock_metatable, none, raise, raise_at_caller, raw, typeof_value, values, wrapped};
+use super::{Args, Flow, convert, none, raise, raise_at_caller, raw, typeof_value, values, wrapped};
 use super::types::LTweenInfo;
 use crate::{Engine, cost, value::Value};
 use lune_roblox::datatypes::types as lune;
@@ -116,7 +116,7 @@ pub use in_lualib::{EntriesInLualib, TrieInLualib};
 /// ([`TrieKey::make`]).
 enum Probe {
     Number(u32),
-    String(LuaBorrowedBytes, u64),
+    String(crate::luau::StringBytes, u64),
 }
 
 /// A key to look for: an integer, or a string's bytes and their hash.
@@ -510,7 +510,7 @@ impl Store {
         // (what was let go: taken out before any Lua runs, which may collect and let go of more)
         let released = std::mem::take(&mut *self.released.borrow_mut());
         for id in released {
-            self.pool.raw_set(id, LuaValue::Nil)?;
+            self.pool.raw_put(id, LuaValue::Nil)?;
             self.free.borrow_mut().push(id);
         }
         Ok(())
@@ -525,7 +525,7 @@ impl Store {
             self.next.set(self.next.get() + 1);
             self.next.get()
         });
-        self.pool.raw_set(id, value)?;
+        self.pool.raw_put(id, value)?;
         Ok(Rc::new(PoolSlot { id, released: self.released.clone(), made }))
     }
 }
@@ -611,9 +611,9 @@ fn made_string(bytes: usize) -> f64 {
 /// as a string the script built ([`made_string`], cost.rs LUAU_STRING_BYTE a byte). A Get keeps a table under every new name
 /// for the session, so a name made of a buffer's bytes is paid for as the script's own string of them would be.
 pub fn buffer_name(lua: &Lua, engine: &Engine, value: &LuaValue) -> LuaResult<LuaString> {
-    let LuaValue::Buffer(buffer) = value else { return Err(LuaError::runtime("BufferRegistryName: a buffer expected")) };
-    charge(engine, made_string(buffer.len()));
-    lua.create_string(buffer.to_vec())
+    let LuaValue::Buffer(buffer) = value else { return Err(LuaError::message("BufferRegistryName: a buffer expected")) };
+    charge(engine, made_string(buffer.len()?));
+    lua.create_string(buffer.to_bytes()?)
 }
 
 /// What a string of `bytes` bytes a read makes for a script costs (a read, update's old value): [`made_string`]'s price and a
@@ -661,11 +661,10 @@ const WIDE: &[&str] = &["TweenInfo", "Region3", "PhysicalProperties", "Path2DCon
 fn key_of(value: &LuaValue) -> Result<Probe, Flow> {
     let number = match value {
         LuaValue::String(s) => {
-            let bytes = s.as_bytes();
+            let bytes = s.rooted_bytes()?;
             let bits = fnv1a(&bytes);
             return Ok(Probe::String(bytes, bits));
         }
-        LuaValue::Integer(n) => *n as f64,
         LuaValue::Number(n) => *n,
         _ => return raise_at_caller(KEY_TYPE),
     };
@@ -727,8 +726,8 @@ impl Conversion {
 /// a write's price, one inside a converted table at the conversion's.
 fn stored(lua: &Lua, engine: &Engine, store: &Store, value: &LuaValue, conversion: &mut Conversion) -> Result<Option<Stored>, Flow> {
     let bytes = match value {
-        LuaValue::String(s) => s.as_bytes().len(),
-        LuaValue::Buffer(buffer) => buffer.len(),
+        LuaValue::String(s) => s.bytes().expect("live string").len(),
+        LuaValue::Buffer(buffer) => buffer.len()?,
         _ => 0,
     };
     if let Err(message) = conversion.made.add(bytes) {
@@ -738,13 +737,12 @@ fn stored(lua: &Lua, engine: &Engine, store: &Store, value: &LuaValue, conversio
         conversion.tally.seconds += copied_in(bytes, matches!(value, LuaValue::Buffer(_)), !conversion.open.is_empty());
     }
     Ok(Some(match value {
-        LuaValue::Nil | LuaValue::Thread(_) | LuaValue::LightUserData(_) | LuaValue::Error(_) | LuaValue::Other(_) => return Ok(None),
+        LuaValue::Nil | LuaValue::Thread(_) | LuaValue::LightUserData(_) | LuaValue::Opaque(_) => return Ok(None),
         LuaValue::Boolean(b) => Stored::Boolean(*b),
-        LuaValue::Integer(n) => Stored::Number(*n as f64),
         LuaValue::Number(n) => Stored::Number(*n),
-        LuaValue::Vector(v) => Stored::Vector(v.x(), v.y(), v.z()),
-        LuaValue::String(s) => Stored::String(Rc::from(&*s.as_bytes())),
-        LuaValue::Buffer(buffer) => Stored::Buffer(buffer.to_vec().into()),
+        LuaValue::Vector(v) => Stored::Vector(v[0], v[1], v[2]),
+        LuaValue::String(s) => Stored::String(Rc::from(&*s.bytes().expect("live string"))),
+        LuaValue::Buffer(buffer) => Stored::Buffer(buffer.to_bytes()?.into()),
         LuaValue::Function(_) => return refused("Function"),
         // (a SharedTable stored in another, given or converted, is marked: [`Shared::mark`])
         LuaValue::Table(table) => {
@@ -753,7 +751,7 @@ fn stored(lua: &Lua, engine: &Engine, store: &Store, value: &LuaValue, conversio
             Stored::Shared(shared)
         }
         LuaValue::UserData(ud) => {
-            if let Ok(handle) = ud.borrow::<LSharedTable>() {
+            if let Ok(handle) = ud.view::<LSharedTable>() {
                 handle.0.mark();
                 return Ok(Some(Stored::Shared(handle.0.clone())));
             }
@@ -785,7 +783,7 @@ fn stored(lua: &Lua, engine: &Engine, store: &Store, value: &LuaValue, conversio
 /// patches/luau/12-profiling.patch `lua_profiletable`).
 fn empty_slots(table: &LuaTable) -> usize {
     // SAFETY: a live table, which the call holds
-    match unsafe { crate::profiler::vm::table_shape(table.to_pointer() as *mut c_void) } {
+    match unsafe { crate::profiler::vm::table_shape(table.identity() as *mut c_void) } {
         Some(shape) => shape.array.saturating_sub(shape.array_used) as usize + shape.nodes.saturating_sub(shape.nodes_used) as usize,
         None => 0,
     }
@@ -800,7 +798,7 @@ fn empty_slots(table: &LuaTable) -> usize {
 /// priced (cost.rs [`cost::SHARED_EMPTY_SLOT`]) and counted against the guard as a copy's holes are, before its entries.
 #[doc(hidden)]
 pub fn converted(lua: &Lua, engine: &Engine, store: &Store, table: &LuaTable, conversion: &mut Conversion) -> Result<Rc<Shared>, Flow> {
-    let pointer = table.to_pointer();
+    let pointer = table.identity();
     if conversion.open.contains(&pointer) {
         return raise(CYCLIC);
     }
@@ -808,7 +806,7 @@ pub fn converted(lua: &Lua, engine: &Engine, store: &Store, table: &LuaTable, co
         return raise(STACK_FULL);
     }
     // SAFETY: the table is held for the call (its pointer read while `table` lives)
-    if let Some((array, nodes)) = unsafe { crate::profiler::vm::table_slots(table.to_pointer().cast_mut()) }
+    if let Some((array, nodes)) = unsafe { crate::profiler::vm::table_slots(table.identity().cast_mut()) }
         && let Err(message) = conversion.made.check_values(u64::from(array) + u64::from(nodes))
     {
         return raise(message);
@@ -822,90 +820,85 @@ pub fn converted(lua: &Lua, engine: &Engine, store: &Store, table: &LuaTable, co
     conversion.height += NESTED;
     let mut entries = Entries::default();
     // Walk entries directly on the C stack with `lua_next` so primitive/string/buffer/thread
-    // pairs avoid per-entry mlua registry refs; pause onto `key_of` + `stored` only when a value
-    // is a nested table or userdata (which may recurse or call into mlua/typeof).
+    // pairs avoid per-entry registry refs; pause onto `key_of` + `stored` only when a value
+    // is a nested table or userdata (which may recurse or call into typeof).
     let mut cursor = LuaValue::Nil;
     loop {
         let mut paused = false;
         let mut failed: Option<Flow> = None;
         let (paused_key, paused_val): (LuaValue, LuaValue) = unsafe {
-            lua.exec_raw((table, cursor), |state| {
-                while ffi::lua_next(state, 1) != 0 {
-                    // stack: 1 = table, 2 = key, 3 = value
-                    let val_type = ffi::lua_type(state, 3);
+            lua.with_protected_state(4, |state| {
+                lua.push_value(&LuaValue::from(table))?;
+                lua.push_value(&cursor)?;
+                let table_slot = ffi::lua_gettop(state) - 1;
+                while ffi::lua_next(state, table_slot) != 0 {
+                    let val_type = ffi::lua_type(state, -1);
                     if val_type == ffi::LUA_TTABLE || val_type == ffi::LUA_TUSERDATA {
-                        // Leave [key, value] on the stack for `exec_raw` to return and resume after.
-                        ffi::lua_remove(state, 1);
                         paused = true;
-                        return;
+                        return Ok::<_, LuaError>((lua.stack_value(-2)?, lua.stack_value(-1)?));
                     }
-                    let key_type = ffi::lua_type(state, 2);
+                    let key_type = ffi::lua_type(state, -2);
                     let (is_string, key_len, num_key, str_ptr, str_bits) = match key_type {
                         ffi::LUA_TNUMBER => {
-                            let number = ffi::lua_tonumber(state, 2);
+                            let number = ffi::lua_tonumber(state, -2);
                             if !((0.0..4294967296.0).contains(&number) && number.fract() == 0.0) {
-                                ffi::lua_settop(state, 0);
                                 failed = Some(raise_at_caller::<()>(KEY_NUMBER).unwrap_err());
-                                return;
+                                return Ok((LuaValue::Nil, LuaValue::Nil));
                             }
                             (false, 0usize, number as u32, std::ptr::null(), 0u64)
                         }
                         ffi::LUA_TSTRING => {
                             let mut len = 0usize;
-                            let ptr = ffi::lua_tolstring(state, 2, &mut len) as *const u8;
+                            let ptr = ffi::lua_tolstring(state, -2, &mut len) as *const u8;
                             let bytes = if len == 0 { &[] } else { std::slice::from_raw_parts(ptr, len) };
                             (true, len, 0u32, ptr, fnv1a(bytes))
                         }
                         _ => {
-                            ffi::lua_settop(state, 0);
                             failed = Some(raise_at_caller::<()>(KEY_TYPE).unwrap_err());
-                            return;
+                            return Ok((LuaValue::Nil, LuaValue::Nil));
                         }
                     };
                     conversion.tally.count(is_string);
                     conversion.tally.seconds += key_price(key_len);
                     if let Err(message) = conversion.made.add_bytes(key_len) {
-                        ffi::lua_settop(state, 0);
                         failed = Some(raise::<()>(message).unwrap_err());
-                        return;
+                        return Ok((LuaValue::Nil, LuaValue::Nil));
                     }
                     let val_bytes = if val_type == ffi::LUA_TSTRING || val_type == ffi::LUA_TBUFFER {
-                        ffi::lua_objlen(state, 3) as usize
+                        ffi::lua_objlen(state, -1) as usize
                     } else {
                         0
                     };
                     if let Err(message) = conversion.made.add(val_bytes) {
-                        ffi::lua_settop(state, 0);
                         failed = Some(raise::<()>(message).unwrap_err());
-                        return;
+                        return Ok((LuaValue::Nil, LuaValue::Nil));
                     }
                     if val_type == ffi::LUA_TSTRING || val_type == ffi::LUA_TBUFFER {
                         conversion.tally.seconds += copied_in(val_bytes, val_type == ffi::LUA_TBUFFER, !conversion.open.is_empty());
                     }
                     let value = match val_type {
                         ffi::LUA_TNIL | ffi::LUA_TTHREAD | ffi::LUA_TLIGHTUSERDATA => None,
-                        ffi::LUA_TBOOLEAN => Some(Stored::Boolean(ffi::lua_toboolean(state, 3) != 0)),
-                        ffi::LUA_TNUMBER => Some(Stored::Number(ffi::lua_tonumber(state, 3))),
+                        ffi::LUA_TBOOLEAN => Some(Stored::Boolean(ffi::lua_toboolean(state, -1) != 0)),
+                        ffi::LUA_TNUMBER => Some(Stored::Number(ffi::lua_tonumber(state, -1))),
                         ffi::LUA_TVECTOR => {
-                            let v = ffi::lua_tovector(state, 3);
+                            let v = ffi::lua_tovector(state, -1);
                             Some(Stored::Vector(*v, *v.add(1), *v.add(2)))
                         }
                         ffi::LUA_TSTRING => {
                             let mut len = 0usize;
-                            let ptr = ffi::lua_tolstring(state, 3, &mut len) as *const u8;
+                            let ptr = ffi::lua_tolstring(state, -1, &mut len) as *const u8;
                             let bytes = if len == 0 { &[] } else { std::slice::from_raw_parts(ptr, len) };
                             Some(Stored::String(Rc::from(bytes)))
                         }
                         ffi::LUA_TBUFFER => {
                             let mut len = 0usize;
-                            let ptr = ffi::lua_tobuffer(state, 3, &mut len) as *const u8;
+                            let ptr = ffi::lua_tobuffer(state, -1, &mut len) as *const u8;
                             let bytes = if len == 0 { &[] } else { std::slice::from_raw_parts(ptr, len) };
                             Some(Stored::Buffer(Rc::from(bytes)))
                         }
                         ffi::LUA_TFUNCTION => {
-                            ffi::lua_settop(state, 0);
                             failed = Some(refused::<()>("Function").unwrap_err());
-                            return;
+                            return Ok((LuaValue::Nil, LuaValue::Nil));
                         }
                         _ => None,
                     };
@@ -920,9 +913,9 @@ pub fn converted(lua: &Lua, engine: &Engine, store: &Store, table: &LuaTable, co
                     conversion.tally.seconds += work.price(is_string);
                     ffi::lua_pop(state, 1);
                 }
-                ffi::lua_settop(state, 0);
+                    Ok((LuaValue::Nil, LuaValue::Nil))
             })
-        }?;
+        }??;
         if let Some(flow) = failed {
             return Err(flow);
         }
@@ -957,7 +950,7 @@ fn load(lua: &Lua, engine: &Engine, store: &Store, stored: &Stored, read: bool) 
         Stored::Nil => LuaValue::Nil,
         Stored::Boolean(b) => LuaValue::Boolean(*b),
         Stored::Number(n) => LuaValue::Number(*n),
-        Stored::Vector(x, y, z) => LuaValue::Vector(mlua::Vector::new(*x, *y, *z)),
+        Stored::Vector(x, y, z) => LuaValue::Vector([*x, *y, *z]),
         Stored::String(bytes) => {
             charge(engine, if read { read_string(bytes.len()) } else { made_string(bytes.len()) });
             LuaValue::String(lua.create_string(&**bytes)?)
@@ -972,7 +965,7 @@ fn load(lua: &Lua, engine: &Engine, store: &Store, stored: &Stored, read: bool) 
         }
         Stored::Pooled(slot) => {
             charge(engine, made(slot.made));
-            fresh(lua, engine, store, store.pool.raw_get(slot.id)?)?
+            fresh(lua, engine, store, store.pool.raw_lookup(slot.id)?)?
         }
         Stored::Shared(shared) => {
             charge(engine, made(cost::SHARED_MADE_HANDLE));
@@ -991,10 +984,10 @@ fn fresh(lua: &Lua, engine: &Engine, store: &Store, value: LuaValue) -> LuaResul
     let LuaValue::UserData(ud) = &value else { return Ok(value) };
     macro_rules! copied {
         ($(($kind:ty, $ctor:ident)),*) => {$(
-            if let Ok(held) = ud.borrow::<$kind>() {
+            if let Ok(held) = ud.view::<$kind>() {
                 let copy = *held;
                 drop(held);
-                return Ok(LuaValue::UserData(lune_roblox::datatypes::create::$ctor(lua, copy)?));
+                return Ok(LuaValue::UserData(lune_roblox::Datatype::store(copy, lua)?));
             }
         )*};
     }
@@ -1008,10 +1001,10 @@ fn fresh(lua: &Lua, engine: &Engine, store: &Store, value: LuaValue) -> LuaResul
         (lune::Vector2int16, vector2int16),
         (lune::Vector3int16, vector3int16)
     );
-    if ud.is::<super::types::LInstanceHandle>() {
+    if ud.is::<super::types::RootedInstanceHandle>() {
         return super::types::copy_instance_handle(lua, ud);
     }
-    if let Ok(info) = ud.borrow::<LTweenInfo>() {
+    if let Ok(info) = ud.view::<LTweenInfo>() {
         let copy = LTweenInfo {
             time: info.time.clone(),
             easing_style: info.easing_style,
@@ -1022,20 +1015,19 @@ fn fresh(lua: &Lua, engine: &Engine, store: &Store, value: LuaValue) -> LuaResul
             delay_time: info.delay_time.clone(),
         };
         drop(info);
-        let userdata = lua.create_any_userdata(copy)?;
-        engine_work(engine, || super::lock_metatable(lua, &userdata))?;
+        let userdata = lua.create_userdata(crate::tags::TWEEN_INFO, copy)?;
         return Ok(LuaValue::UserData(userdata));
     }
     let cached = store.copy_proxy.borrow().clone();
     let copy = match cached {
         Some(copy) => copy,
         None => {
-            let copy: LuaFunction = engine.prelude().exports.get("CopyProxy")?;
+            let copy: LuaFunction = engine.prelude().exports.read("CopyProxy")?;
             *store.copy_proxy.borrow_mut() = Some(copy.clone());
             copy
         }
     };
-    engine_work(engine, || copy.call(value))
+    engine_work(engine, || copy.call_one(&[value]))
 }
 
 /// A deep copy under way: the SharedTables it has copied, by the original's address (a table held twice, or holding itself, is
@@ -1150,7 +1142,7 @@ pub fn copy(store: &Store, shared: &Rc<Shared>, deep: bool, frozen: bool, tally:
 /// got nil)", each at the script's line).
 fn shared_arg(engine: &Engine, args: &Args, index: usize, function: &str) -> Result<Rc<Shared>, Flow> {
     match args.get(index) {
-        LuaValue::UserData(ud) if ud.is::<LSharedTable>() => Ok(ud.borrow::<LSharedTable>()?.0.clone()),
+        LuaValue::UserData(ud) if ud.is::<LSharedTable>() => Ok(ud.view::<LSharedTable>()?.0.clone()),
         _ if index >= args.len() => raise_at_caller(format!("missing argument #{} to '{function}' (SharedTable expected)", index + 1)),
         other => raise_at_caller(format!("invalid argument #{} to '{function}' (SharedTable expected, got {})", index + 1, typeof_value(engine, other))),
     }
@@ -1159,7 +1151,7 @@ fn shared_arg(engine: &Engine, args: &Args, index: usize, function: &str) -> Res
 /// The SharedTable a metamethod was called on.
 fn this(args: &Args) -> Result<Rc<Shared>, Flow> {
     match args.get(0) {
-        LuaValue::UserData(ud) => Ok(ud.borrow::<LSharedTable>()?.0.clone()),
+        LuaValue::UserData(ud) => Ok(ud.view::<LSharedTable>()?.0.clone()),
         _ => raise("invalid SharedTable"),
     }
 }
@@ -1235,92 +1227,53 @@ fn write(lua: &Lua, engine: &Engine, store: &Store, shared: &Shared, key: &Probe
     Ok(())
 }
 
-/// What update's and increment's C functions reach their Rust through (their first upvalue): the engine, the SharedTables'
-/// store and a table values cross in (their second upvalue, as lua/raw.rs bridges values). The Rust runs in the C function's
-/// own frame, as raw.rs's does, not as a function the C function calls, so what it does for the script (the objects it makes
-/// through mlua) is part of the one C call a script's call to update or increment is (cost.rs LUAU_CCALL), as to a client's.
+/// Shared by the raw update and increment callbacks as their sole upvalue.
 struct Library {
-    lua: mlua::WeakLua,
     engine: Rc<Engine>,
     store: Rc<Store>,
-    bridge: LuaTable,
 }
 
-/// What a step of update's or increment's Rust leaves its C function: `n` values in the bridge (1..=n), or an error to raise
-/// at the script's line (level 1) or as it is (level 0).
 enum Step {
     Values(usize),
     Raise(Vec<u8>, c_int),
+    Raised,
 }
 
 impl Library {
-    /// Bridge slot `slot`, taken out (the bridge holds nothing between calls).
-    fn take(&self, slot: usize) -> LuaResult<LuaValue> {
-        let value = self.bridge.raw_get(slot)?;
-        self.bridge.raw_set(slot, LuaValue::Nil)?;
-        Ok(value)
+    fn args(lua: &Lua, count: c_int) -> LuaResult<Args> {
+        Ok(Args::new((1..=count.min(3)).map(|slot| lua.stack_value(slot)).collect::<LuaResult<_>>()?))
     }
 
-    /// The call's `count` arguments, which the C function put in the bridge, taken out.
-    fn args(&self, count: c_int) -> LuaResult<Args> {
-        let values = (1..=count as usize).map(|slot| self.take(slot)).collect::<LuaResult<Vec<_>>>()?;
-        Ok(Args::new(LuaMultiValue::from_vec(values)))
-    }
-
-    /// Runs a step of the Rust under a C function: the values it gives are put in the bridge, its error (or a panic's message, as
-    /// raw.rs's `guard` gives one) is left to raise. No Rust value of the step outlives it.
-    fn step(&self, body: impl FnOnce(&Lua) -> Result<Vec<LuaValue>, Flow>) -> Step {
-        let run = || -> Step {
-            let Some(lua) = self.lua.try_upgrade() else { return Step::Raise(b"the engine has ended".to_vec(), 0) };
-            let values = match body(&lua) {
-                Ok(values) => values,
-                Err(Flow::Error(error)) => return Step::Raise(error.message.into_bytes(), error.level.into()),
-                Err(Flow::Yield) => return Step::Raise(b"SharedTable functions cannot yield".to_vec(), 0),
-                Err(Flow::Fail(error)) => return Step::Raise(error.to_string().into_bytes(), 0),
-                Err(Flow::Raised(value)) => return Step::Raise(Flow::raised_text(&value).into_bytes(), 0),
-            };
-            let count = values.len();
-            for (slot, value) in values.into_iter().enumerate() {
-                if let Err(error) = self.bridge.raw_set(slot + 1, value) {
-                    return Step::Raise(error.to_string().into_bytes(), 0);
-                }
-            }
-            Step::Values(count)
+    /// The caller reserves space for the result above the original arguments.
+    unsafe fn step(&self, state: *mut ffi::lua_State, body: impl FnOnce(&Lua) -> Result<Vec<LuaValue>, Flow>) -> Step {
+        let run = || unsafe {
+            Lua::with_active(state, |lua| {
+                let values = match body(lua) {
+                    Ok(values) => values,
+                    Err(Flow::Error(error)) => return Ok(Step::Raise(error.message.into_bytes(), error.level.into())),
+                    Err(Flow::Yield) => return Ok(Step::Raise(b"SharedTable functions cannot yield".to_vec(), 0)),
+                    Err(Flow::Fail(error)) => return Err(error),
+                    Err(Flow::Raised(value)) => {
+                        lua.push_value(&value)?;
+                        return Ok(Step::Raised);
+                    }
+                };
+                for value in &values { lua.push_value(value)?; }
+                Ok(Step::Values(values.len()))
+            }).and_then(std::convert::identity)
         };
         match catch_unwind(AssertUnwindSafe(run)) {
-            Ok(step) => step,
-            Err(panic) if super::refs::is_exhaustion(&*panic) => Step::Raise(super::refs::message().into_bytes(), 0),
-            Err(panic) => {
-                let message = panic.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_else(|| "panic".into());
-                Step::Raise(format!("engine error: {message}").into_bytes(), 0)
-            }
+            Ok(Ok(step)) => step,
+            Ok(Err(error)) => Step::Raise(error.to_string().into_bytes(), 0),
+            Err(_) => Step::Raise(b"engine error: SharedTable callback panicked".to_vec(), 0),
         }
-    }
-}
-
-/// Puts the values at `from..=to` on the stack in the bridge of the running C function, at 1, 2, ...
-unsafe fn bridge_in(state: *mut ffi::lua_State, from: c_int, to: c_int) {
-    unsafe {
-        for (slot, index) in (from..=to).enumerate() {
-            ffi::lua_pushvalue(state, index);
-            ffi::lua_rawseti_(state, ffi::lua_upvalueindex(2), slot as c_int + 1);
-        }
-    }
-}
-
-/// Pushes bridge slot `slot` of the running C function, and empties it.
-unsafe fn bridge_take(state: *mut ffi::lua_State, slot: c_int) {
-    unsafe {
-        ffi::lua_rawgeti_(state, ffi::lua_upvalueindex(2), slot);
-        ffi::lua_pushnil(state);
-        ffi::lua_rawseti_(state, ffi::lua_upvalueindex(2), slot);
     }
 }
 
 /// Raises `message` at the script's line (level 1) or as it is (level 0), the message dropped first.
 unsafe fn raise_bytes(state: *mut ffi::lua_State, message: Vec<u8>, level: c_int) -> ! {
     unsafe {
-        ffi::lua_pushlstring_(state, message.as_ptr().cast(), message.len());
+        ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
         drop(message);
         raw::raise_top(state, level)
     }
@@ -1328,7 +1281,10 @@ unsafe fn raise_bytes(state: *mut ffi::lua_State, message: Vec<u8>, level: c_int
 
 /// The library of the running C function (its first upvalue).
 unsafe fn library<'a>(state: *mut ffi::lua_State) -> &'a Library {
-    unsafe { &*(ffi::lua_touserdata(state, ffi::lua_upvalueindex(1)) as *const Library) }
+    unsafe {
+        let p = ffi::lua_touserdatatagged(state, ffi::lua_upvalueindex(1), crate::tags::SHARED_LIBRARY.into());
+        &*p.cast::<Library>()
+    }
 }
 
 /// An update in progress (SharedTable.update: [`update_c`]): its table, its key (looked at and hashed once, in
@@ -1368,11 +1324,11 @@ impl Updating {
 }
 
 /// SharedTable.update's checks, in a client's order, and the copy for its callback's first call (`updating`): the value the
-/// callback gets. `count` is the call's count of arguments, of which only the first three are in the bridge ([`update_c`]):
+/// callback gets. `count` is the call's count of arguments, of which only the first three are read ([`update_c`]):
 /// they are all update looks at, and give the same answers to its checks (an argument missing or nil).
 fn update_begin(lua: &Lua, library: &Library, count: c_int, updating: &mut Option<Updating>) -> Result<Vec<LuaValue>, Flow> {
     let (engine, store) = (&*library.engine, &*library.store);
-    let args = library.args(count.min(3))?;
+    let args = Library::args(lua, count)?;
     let shared = shared_arg(engine, &args, 0, "update")?;
     let key = key_of(args.get(1))?;
     charge(engine, key.price());
@@ -1386,11 +1342,11 @@ fn update_begin(lua: &Lua, library: &Library, count: c_int, updating: &mut Optio
     Ok(vec![updating.copy(lua, engine, store)?])
 }
 
-/// The callback's result for the update in progress (bridge slot 1): stored when no write, increment, clear or update of the
+/// The callback's result for the update in progress (the top value): stored when no write, increment, clear or update of the
 /// table completed during the call (no value), else the value then current for another call.
 fn update_commit(lua: &Lua, library: &Library, updating: &mut Option<Updating>) -> Result<Vec<LuaValue>, Flow> {
     let (engine, store) = (&*library.engine, &*library.store);
-    let result = library.take(1)?;
+    let result = lua.stack_value(-1)?;
     let Some(updating) = updating else { return raise("SharedTable.update has no update in progress") };
     // (the result converted first, above update's arguments, the copy still held: it raises before the change check)
     let value = convert_value(lua, engine, store, &result, updating.height, 0.0);
@@ -1425,16 +1381,13 @@ pub unsafe extern "C-unwind" fn update_c(state: *mut ffi::lua_State) -> c_int {
         let library = library(state);
         let count = ffi::lua_gettop(state);
         ffi::luaL_checkstack(state, 4, c"update".as_ptr());
-        // (update looks at its first three arguments only: the bridge takes no more, however many a script passes)
-        bridge_in(state, 1, count.min(3));
         let mut updating = None;
-        if let Step::Raise(message, level) = library.step(|lua| update_begin(lua, library, count, &mut updating)) {
-            drop(updating);
-            raise_bytes(state, message, level)
+        match library.step(state, |lua| update_begin(lua, library, count, &mut updating)) {
+            Step::Raise(message, level) => { drop(updating); raise_bytes(state, message, level) }
+            Step::Raised => { drop(updating); raw::raise_top(state, 0) }
+            Step::Values(_) => {}
         }
-        // (the value the callback gets, above the arguments)
         let value = count + 1;
-        bridge_take(state, 1);
         loop {
             // (the callback, update's third argument, which update_begin checked)
             ffi::lua_pushvalue(state, 3);
@@ -1447,16 +1400,15 @@ pub unsafe extern "C-unwind" fn update_c(state: *mut ffi::lua_State) -> c_int {
             // update's own raises below drop `updating` first, as raw.rs's rule says.)
             ffi::lua_call(state, 1, 1);
             // (its result, for update_commit)
-            bridge_in(state, value + 1, value + 1);
-            ffi::lua_settop(state, value);
-            match library.step(|lua| update_commit(lua, library, &mut updating)) {
+            match library.step(state, |lua| update_commit(lua, library, &mut updating)) {
+                Step::Raised => { drop(updating); raw::raise_top(state, 0) }
                 Step::Values(0) => {
                     drop(updating);
                     return 0;
                 }
                 Step::Values(_) => {
-                    bridge_take(state, 1);
                     ffi::lua_replace(state, value);
+                    ffi::lua_settop(state, value);
                 }
                 Step::Raise(message, level) => {
                     drop(updating);
@@ -1479,17 +1431,13 @@ pub unsafe extern "C-unwind" fn increment_c(state: *mut ffi::lua_State) -> c_int
         let count = ffi::lua_gettop(state);
         ffi::luaL_checkstack(state, 4, c"increment".as_ptr());
         // (increment looks at its first three arguments only, and they give the same answers to its checks: a delta left out)
-        bridge_in(state, 1, count.min(3));
-        let step = library.step(|lua| {
-            let args = library.args(count.min(3))?;
-            Ok(increment(lua, &library.engine, &args)?.into_vec())
-        });
-        if let Step::Raise(message, level) = step {
-            raise_bytes(state, message, level)
-        }
-        // (false and the old value, or true and the problem)
-        for slot in 1..=2 {
-            bridge_take(state, slot);
+        match library.step(state, |lua| {
+            let args = Library::args(lua, count)?;
+            Ok(increment(lua, &library.engine, &args)?.into_iter().collect())
+        }) {
+            Step::Raise(message, level) => raise_bytes(state, message, level),
+            Step::Raised => raw::raise_top(state, 0),
+            Step::Values(_) => {}
         }
         if ffi::lua_toboolean(state, -2) == 0 {
             return 1;
@@ -1498,20 +1446,9 @@ pub unsafe extern "C-unwind" fn increment_c(state: *mut ffi::lua_State) -> c_int
     }
 }
 
-/// A C closure of `function`, named `name` for `debug.info` and errors, over a [`Library`] (its first upvalue) and the library's
-/// bridge (its second).
 fn library_closure(lua: &Lua, engine: &Rc<Engine>, store: &Rc<Store>, function: ffi::lua_CFunction, name: &'static CStr) -> LuaResult<LuaFunction> {
-    let bridge = lua.create_table()?;
-    let library = Library { lua: lua.weak(), engine: engine.clone(), store: store.clone(), bridge: bridge.clone() };
-    // SAFETY: the bridge is pushed as the argument and the library's userdata made beside it, both taken by the closure, which is
-    // left as the one result
-    unsafe {
-        lua.exec_raw(bridge, move |state| {
-            ffi::lua_newuserdata_t(state, library);
-            ffi::lua_insert(state, -2);
-            ffi::lua_pushcclosurek(state, function, name.as_ptr(), 2, None);
-        })
-    }
+    let library = lua.create_userdata(crate::tags::SHARED_LIBRARY, Library { engine: engine.clone(), store: store.clone() })?;
+    unsafe { lua.create_c_function(name, function, &[library.into()], None) }
 }
 
 /// SharedTable.increment: adds `delta` to the number at `key` and returns the old one, as (false, old); a missing or
@@ -1529,7 +1466,6 @@ fn increment(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue, F
         return raise(FROZEN);
     }
     let delta = match args.get(2) {
-        LuaValue::Integer(n) => *n as f64,
         LuaValue::Number(n) => *n,
         _ => return raise("Variant cast failed"),
     };
@@ -1568,6 +1504,7 @@ fn increment(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiValue, F
 
 /// Registers the SharedTable type and its library (types.rs).
 pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+    lua.register_userdata::<Library>(crate::tags::SHARED_LIBRARY, &lua.create_table()?)?;
     let store = Rc::new(Store::new(lua)?);
 
     let (e, s) = (engine.clone(), store.clone());
@@ -1587,49 +1524,55 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         Ok(none())
     })?;
     let (e, s) = (engine.clone(), store.clone());
-    let iter = super::lua_fn(lua, move |lua, handle: LuaAnyUserData| {
+    let iter = lua.create_scalar(c"", move |lua, input| {
+        let handle = LuaValue::argument::<LuaAnyUserData>(input, 0)?;
         // (the entries as they are now, shared, walked an entry a step: a loop stopped at its first entry costs Roblox the same at
         // any size, measured 0.24 to 0.73 us from 3 to 200,000 entries, and a step its entry, its key's string and its value)
-        let entries = handle.borrow::<LSharedTable>()?.0.entries.borrow().clone();
+        let entries = handle.view::<LSharedTable>()?.0.entries.borrow().clone();
         charge(&e, cost::SHARED_LOOP);
-        let mut walk = Walk { numbers: Cursor::new(&entries.numbers), strings: Cursor::new(&entries.strings), _started: entries };
+        let walk = std::cell::RefCell::new(Walk { numbers: Cursor::new(&entries.numbers), strings: Cursor::new(&entries.strings), _started: entries });
         let (e, s) = (e.clone(), s.clone());
-        lua.create_function_mut(move |lua, _: LuaMultiValue| {
+        lua.create_function(c"", move |lua, _| {
             // (the whole walk, the entries it started on too: a closure that named only its cursors would take only those)
-            let walk = &mut walk;
+            let mut walk = walk.try_borrow_mut().map_err(|_| LuaError::message("iterator is already running"))?;
             if let Some((n, value)) = walk.numbers.next() {
                 charge(&e, cost::SHARED_LOOP_INTEGER_ENTRY);
-                return Ok((LuaValue::Number(f64::from(n)), load(lua, &e, &s, &value, false)?));
+                return Ok(LuaMultiValue::from([LuaValue::Number(f64::from(n)), load(lua, &e, &s, &value, false)?]));
             }
             if let Some((key, value)) = walk.strings.next() {
                 charge(&e, cost::SHARED_LOOP_STRING_ENTRY + made_string(key.len()));
-                return Ok((LuaValue::String(lua.create_string(&*key)?), load(lua, &e, &s, &value, false)?));
+                return Ok(LuaMultiValue::from([LuaValue::String(lua.create_string(&*key)?), load(lua, &e, &s, &value, false)?]));
             }
-            Ok((LuaValue::Nil, LuaValue::Nil))
+            Ok(LuaMultiValue::from([LuaValue::Nil, LuaValue::Nil]))
         })
     })?;
-    let tostring = super::lua_fn(lua, |_, handle: LuaAnyUserData| Ok(format!("SharedTable: 0x{:016x}", handle.to_pointer() as usize)))?;
+    let tostring = lua.create_scalar(c"", |_, input| {
+        let handle = LuaValue::argument::<LuaAnyUserData>(input, 0)?;
+        Ok(format!("SharedTable: 0x{:016x}", handle.identity() as usize))
+    })?;
     // (two handles are equal when they are of one SharedTable: [`handle`])
     let equal = super::create_boxed_val2(lua, Box::new(|_, a, b| {
         let table = |value: &LuaValue| match value {
-            LuaValue::UserData(ud) => ud.borrow::<LSharedTable>().ok().map(|held| Rc::as_ptr(&held.0)),
+            LuaValue::UserData(ud) => ud.view::<LSharedTable>().ok().map(|held| Rc::as_ptr(&held.0)),
             _ => None,
         };
         Ok(LuaValue::Boolean(matches!((table(&a), table(&b)), (Some(a), Some(b)) if a == b)))
     }))?;
-    lua.register_userdata_type::<LSharedTable>(|registry| {
-        registry.add_meta_field("__type", "SharedTable");
-        registry.add_meta_field("__index", index);
-        registry.add_meta_field("__newindex", newindex);
-        registry.add_meta_field("__iter", iter);
-        registry.add_meta_field("__tostring", tostring);
-        registry.add_meta_field("__eq", equal);
-    })?;
-    lock_metatable(lua, &lua.create_any_userdata(LSharedTable(Shared::new(Entries::default(), false)))?)?;
+    {
+        let mt = lua.create_table()?;
+        mt.raw_put("__metatable", "The metatable is locked")?;
+        mt.raw_put("__type", "SharedTable")?;
+        mt.raw_put("__index", index)?;
+        mt.raw_put("__newindex", newindex)?;
+        mt.raw_put("__iter", iter)?;
+        mt.raw_put("__tostring", tostring)?;
+        mt.raw_put("__eq", equal)?;
+        lua.register_userdata::<LSharedTable>(crate::tags::SHARED_TABLE, &mt)?;
+    }
 
     let library = lua.create_table()?;
     let (e, s) = (engine.clone(), store.clone());
-    library.set(
+    library.put(
         "new",
         super::library_function(lua, "new", move |lua, args| {
             let args = Args::new(args);
@@ -1653,7 +1596,7 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     )?;
     for (name, frozen) in [("clone", false), ("cloneAndFreeze", true)] {
         let (e, s) = (engine.clone(), store.clone());
-        library.set(
+        library.put(
             name,
             super::library_function(lua, name, move |lua, args| {
                 let args = Args::new(args);
@@ -1676,11 +1619,11 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         )?;
     }
     let e = engine.clone();
-    library.set("isFrozen", super::library_function(lua, "isFrozen", move |_, args| Ok(values([LuaValue::Boolean(shared_arg(&e, &Args::new(args), 0, "isFrozen")?.is_frozen())])))?)?;
+    library.put("isFrozen", super::library_function(lua, "isFrozen", move |_, args| Ok(values([LuaValue::Boolean(shared_arg(&e, &Args::new(args), 0, "isFrozen")?.is_frozen())])))?)?;
     // (clear set before size: a plain table's node order, so the library loops as a client's does (measured: cloneAndFreeze,
     // clear, clone, isFrozen, size, increment, update, new))
     let e = engine.clone();
-    library.set(
+    library.put(
         "clear",
         super::library_function(lua, "clear", move |_, args| {
             let shared = shared_arg(&e, &Args::new(args), 0, "clear")?;
@@ -1697,15 +1640,15 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })?,
     )?;
     let e = engine.clone();
-    library.set(
+    library.put(
         "size",
         super::library_function(lua, "size", move |_, args| Ok(values([LuaValue::Number(shared_arg(&e, &Args::new(args), 0, "size")?.entries.borrow().len() as f64)])))?,
     )?;
     // (increment and update are C functions, as a client's are: lua/raw.rs marks them as the engine's own, so a script's call to
     // one is one C call)
-    library.set("increment", library_closure(lua, engine, &store, increment_c, c"increment")?)?;
-    library.set("update", library_closure(lua, engine, &store, update_c, c"update")?)?;
-    library.set_readonly(true);
+    library.put("increment", library_closure(lua, engine, &store, increment_c, c"increment")?)?;
+    library.put("update", library_closure(lua, engine, &store, update_c, c"update")?)?;
+    library.set_readonly(true)?;
     engine.lua.borrow_mut().libraries.insert("SharedTable", library);
     Ok(())
 }

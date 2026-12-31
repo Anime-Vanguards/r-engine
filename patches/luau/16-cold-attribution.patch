@@ -14,8 +14,8 @@
 # instruction that made it, a C function, a host function) with who paid it and whether anything else touched it in the frame
 # (lua_profilecoldobjects; the exclusive share per instruction and node), books what the host charges next to a thread about to
 # resume or a handler about to run (lua_profilebooknext), tells the host which instruction a booking goes to now
-# (lua_profilecurrent) and how often a thread was resumed (lua_profileresumes: two readings a yield came between), keeps each function's lines per phase, and books the work of the binding's helper chunks ("=__mlua...")
-# to the script instruction that called them, as the host's own Luau's is.
+# (lua_profilecurrent) and how often a thread was resumed (lua_profileresumes: two readings a yield came between), keeps per-phase line data and attributes engine work
+# to the script instruction that called it.
 #
 # Why upstream lacks it: a host's work clock models a client's cold caches; a real CPU pays them itself, and Roblox's profilers
 # live in its engine.
@@ -57,7 +57,7 @@ index 97a6fb0..11c0973 100644
  typedef struct lua_ProfileFunction
  {
      const char* source; // the chunk's name as lua_getinfo's short_src gives it
-@@ -549,6 +558,15 @@ typedef struct lua_ProfileFunction
+@@ -549,6 +558,13 @@ typedef struct lua_ProfileFunction
      double nativework; // booked while its native code ran
      int ninlines; // copies of other functions inlined into it (while stepping)
      const lua_ProfileInline* inlines;
@@ -68,8 +68,6 @@ index 97a6fb0..11c0973 100644
 +    // its lines in each phase that ran it (sizecode entries each)
 +    int nphaselines;
 +    const lua_ProfilePhaseLines* phaselines;
-+    // a helper chunk of the host's binding ("=__mlua..."): its work is booked to the script instruction that called it
-+    int binding;
  } lua_ProfileFunction;
  
  typedef struct lua_ProfileNode
@@ -578,7 +576,7 @@ diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
 index eb335c5..6a29212 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
-@@ -91,6 +91,46 @@ struct ProfFunction
+@@ -91,6 +91,43 @@ struct ProfFunction
      std::vector<int> fallbackof;
      // each site record by (pc, call-tree node, phase): siteof's value for it (siteof holds the record the last step used)
      std::unordered_map<uint64_t, int> sitekeys;
@@ -592,9 +590,6 @@ index eb335c5..6a29212 100644
 +    std::vector<std::vector<double>> phasework;
 +    std::vector<std::vector<double>> phasecold;
 +    int lastphaseline = -1;
-+    // a helper chunk of the host's binding (mlua's "=__mlua..."): its instructions are a script's but its work is booked to the
-+    // script instruction that called it, as an engine call's is
-+    bool binding = false;
 +};
 +
 +// a cold charge for an object in the frame now (luaP_cold): who paid it (function, instruction, tree node) and the object's name for
@@ -673,11 +668,10 @@ index eb335c5..6a29212 100644
  };
  
  static lua_ProfileState* stateof(lua_State* L)
-@@ -547,7 +605,10 @@ static int functionof(lua_ProfileState* s, Proto* p)
+@@ -547,7 +605,9 @@ static int functionof(lua_ProfileState* s, Proto* p)
          f.name = getstr(p->debugname);
      f.linedefined = p->linedefined;
      f.flags = ((p->flags & LUAU_PROTO_WORK_EXEMPT) ? LUA_PROFILE_EXEMPT : 0) | (p->execdata ? LUA_PROFILE_NATIVE : 0);
-+    f.binding = p->source && p->source->len >= 7 && memcmp(getstr(p->source), "=__mlua", 7) == 0;
      f.code.assign(p->code, p->code + p->sizecode);
 +    for (int pc = 0; pc < p->sizecode; pc += Luau::getOpLength(LuauOpcode(LUAU_INSN_OP(f.code[pc]))))
 +        f.code[pc] &= ~Instruction(LUAU_INSN_COLD);
@@ -742,7 +736,7 @@ index eb335c5..6a29212 100644
 -        Proto* p = it->cl->l.p;
          CallInfo* ci = L->base_ci + it->depth;
 +        Proto* p = ci->p;
-+        if (!p || (p->flags & LUAU_PROTO_WORK_EXEMPT) || s->functions[functionof(s, p)].binding)
++        if (!p || (p->flags & LUAU_PROTO_WORK_EXEMPT))
 +            continue;
          s->hosttarget = functionof(s, p);
          s->hosttargetpc = (ci->flags & LUA_CALLINFO_NATIVE) ? -1 : pcRel(ci->savedpc, p);
@@ -1016,7 +1010,7 @@ index eb335c5..6a29212 100644
      int op = LUAU_INSN_OP(*pc);
  
      if (s->pending.kind != PENDING_NONE)
-@@ -1793,11 +1972,15 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -1793,11 +1972,13 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
      }
  
      int function = functionof(s, p);
@@ -1028,8 +1022,6 @@ index eb335c5..6a29212 100644
      ProfFunction& f = s->functions[function];
      int node = s->lastnode;
      bool exempt = (p->flags & LUAU_PROTO_WORK_EXEMPT) != 0;
-+    // (the binding's helper chunks book like the host's own Luau, though their instructions count as a script's)
-+    bool booksbelow = exempt || s->functions[function].binding;
      int at = -1;
  
      if (op == LOP_NATIVECALL)
@@ -1041,15 +1033,6 @@ index eb335c5..6a29212 100644
          s->nodes[node].insns++;
          if (!f.inlinesfound)
              findinlines(s, function);
-@@ -1883,7 +2067,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
-         }
-     }
- 
--    if (exempt)
-+    if (booksbelow)
-     {
-         s->target = s->hosttarget;
-         s->targetpc = s->hosttargetpc;
 @@ -1897,6 +2081,57 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
      }
      s->lastop = op;
@@ -1121,8 +1104,8 @@ index eb335c5..6a29212 100644
      f.flags |= LUA_PROFILE_NATIVE;
      s->nativeseen = true;
 -    if (cl->l.p->flags & LUAU_PROTO_WORK_EXEMPT)
-+    // (the host's own Luau and the binding's helper chunks, natively compiled too, book to the script line that called them)
-+    if ((L->ci->p->flags & LUAU_PROTO_WORK_EXEMPT) || f.binding)
++    // (engine chunks, natively compiled too, book to the script line that called them)
++    if ((L->ci->p->flags & LUAU_PROTO_WORK_EXEMPT))
      {
          s->target = s->hosttarget;
          s->targetpc = s->hosttargetpc;
@@ -1318,7 +1301,7 @@ index eb335c5..6a29212 100644
 +            continue;
 +        reconcile(s, co);
 +        Proto* p = ci->p;
-+        if ((p->flags & LUAU_PROTO_WORK_EXEMPT) || s->functions[functionof(s, p)].binding)
++        if ((p->flags & LUAU_PROTO_WORK_EXEMPT))
 +        {
 +            s->target = s->hosttarget;
 +            s->targetpc = s->hosttargetpc;
@@ -1386,7 +1369,7 @@ index eb335c5..6a29212 100644
      s->stepping = false;
  }
  
-@@ -2120,6 +2579,18 @@ int lua_profilefunctions(lua_State* L, void (*each)(void* ud, int id, const lua_
+@@ -2120,6 +2579,17 @@ int lua_profilefunctions(lua_State* L, void (*each)(void* ud, int id, const lua_
          out.nativework = f.nativework;
          out.ninlines = int(f.inlines.size());
          out.inlines = f.inlines.empty() ? NULL : f.inlines.data();
@@ -1401,7 +1384,6 @@ index eb335c5..6a29212 100644
 +        }
 +        out.nphaselines = int(lined.phaselines.size());
 +        out.phaselines = lined.phaselines.empty() ? NULL : lined.phaselines.data();
-+        out.binding = f.binding ? 1 : 0;
          each(ud, int(i), &out);
      }
      return int(s->functions.size());

@@ -272,7 +272,7 @@ pub struct Sample {
 
 /// Every 7th handler run while a profile is active, at most 16 per
 /// profile, is sampled. `name` is the signal's name. (Callers check [`sample_callbacks`] first.)
-pub fn begin_callback(callback: &mlua::Function, name: impl FnOnce() -> String) -> Option<Sample> {
+pub fn begin_callback(callback: &crate::luau::Function, name: impl FnOnce() -> String) -> Option<Sample> {
     if !active() {
         return None;
     }
@@ -287,7 +287,7 @@ pub fn begin_callback(callback: &mlua::Function, name: impl FnOnce() -> String) 
         state.sample_count += 1;
         Some((state.generation, (state.layout)()))
     })??;
-    let info = callback.info();
+    let info = callback.info().unwrap_or_default();
     let source = info.short_src.or(info.source).unwrap_or_default();
     let line = info.line_defined;
     Some(Sample { generation, started: clock(), layout, source, line, name: name() })

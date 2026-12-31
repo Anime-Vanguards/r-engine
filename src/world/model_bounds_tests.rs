@@ -13,7 +13,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{Engine, InstanceId, Options, lua as engine_lua};
 
@@ -24,14 +24,14 @@ fn lines(source: &str, native: bool, collect: bool) -> Vec<String> {
     let job = crate::env_track::Job::new([("R_ENGINE_NATIVE_MODEL_BOUNDS", Some(if native { "1" } else { "0" }))]).unwrap();
     let _here = crate::env_track::enter(Some(job));
     let engine: Rc<Engine> = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     // (as a play's client runs its scripts: each instruction is charged)
     engine_lua::modules::interpret_all(&lua, &engine);
     engine_lua::start(&lua, &engine).expect("start");
     // (the Luau versions leave garbage, so on its own the collector runs at other times and frees handles a later read then makes
     // again, at a charge: a play's work clock differs by that alone, some us either way. Held off, or run whole at the same points,
     // it charges both alike)
-    lua.gc_stop();
+    lua.gc_running(false).unwrap();
     // (as from a played place's first frame: the frame's first use of a function, its code or a table is charged)
     crate::scheduler::start_cold_tracking(&lua, &engine);
     assert!(engine.state.borrow().sched.cold_tracking);
@@ -44,32 +44,38 @@ fn lines(source: &str, native: bool, collect: bool) -> Vec<String> {
     let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
     let id = |value: &LuaValue| -> InstanceId { engine_lua::instance_id(value).expect("an instance") };
     let e = engine.clone();
-    let poke = lua.create_function(move |_, (part, name, value): (LuaValue, String, LuaValue)| {
+    let poke = lua.create_action(c"", move |_, input| {
+        let part = input.first().cloned().unwrap_or_default();
+        let name = LuaValue::argument::<String>(input, 1)?;
+        let value = input.get(2).cloned().unwrap_or_default();
         let name = e.reflection.name_id(&name).expect("a property");
         crate::instance::raw_set_silent(&mut e.state.borrow_mut(), &e.reflection, id(&part), name, engine_lua::convert::from_lua(&value));
         Ok(())
     });
-    env.raw_set("Poke", poke.unwrap()).unwrap();
+    env.raw_put("Poke", poke.unwrap()).unwrap();
     let e = engine.clone();
-    let answers = lua.create_function(move |_, model: LuaValue| Ok(!native || super::model_bounds::bounding_box(&e, id(&model)).is_some()));
-    env.raw_set("Native", answers.unwrap()).unwrap();
+    let answers = lua.create_scalar(c"", move |_, input| {
+        let model = input.first().cloned().unwrap_or_default();
+        Ok(!native || super::model_bounds::bounding_box(&e, id(&model)).is_some())
+    });
+    env.raw_put("Native", answers.unwrap()).unwrap();
     // (a frame's start, as the render step marks it: what the frame touches first costs more)
     let (e, frame) = (engine.clone(), std::cell::Cell::new(1000));
-    let next_frame = lua.create_function(move |lua, ()| {
+    let next_frame = lua.create_action(c"", move |lua, _| {
         frame.set(frame.get() + 1);
         crate::cost::cold_frame(lua);
         e.state.borrow().sched.touched.borrow_mut().begin_frame(frame.get());
         if collect {
             lua.gc_collect()?;
-            lua.gc_stop();
+            lua.gc_running(false).unwrap();
         }
         Ok(())
     });
-    env.raw_set("NextFrame", next_frame.unwrap()).unwrap();
+    env.raw_put("NextFrame", next_frame.unwrap()).unwrap();
     let e = engine.clone();
-    let work = lua.create_function(move |_, ()| Ok(e.state.borrow().sched.work_total()));
-    env.raw_set("Work", work.unwrap()).unwrap();
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let work = lua.create_scalar(c"", move |_, _| Ok(e.state.borrow().sched.work_total()));
+    env.raw_put("Work", work.unwrap()).unwrap();
+    let function = lua.load_in("=Test", source, &env).expect("compile");
     let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
     if let Err(message) = call.finish(&lua, &engine) {
         panic!("native {native}: {message}");

@@ -3,14 +3,10 @@
 # What it does: keeps luaconf.h's LUAI_MAXCSTACK at Luau's 8,000 for every library function (table.unpack, string.byte,
 # utf8.codepoint, select, coroutine.resume and wrap, the unpack builtin), as a Roblox client has it, and adds
 # LUAI_MAXHOSTCSTACK with lua_hostcheckstack, which reserves up to that many slots for the host. luau0-src builds with
-# 8,000 and 1,000,000 (MAX_CSTACK_SIZE, MAX_HOST_CSTACK_SIZE) and hands both numbers on (Artifacts), so mlua-sys binds
-# the very ones the libraries were built with (patches/mlua-sys.patch). The pseudo-indices lie past the host's limit, so
-# no index into a stack the host filled reads as one. Before, mlua-sys built the VM with LUAI_MAXCSTACK at 1,000,000 for
-# everything, so `table.unpack(table.create(8000, 0))` returned 8,000 values where a client raises "too many results to
-# unpack".
+# 8,000 and 1,000,000 (MAX_CSTACK_SIZE, MAX_HOST_CSTACK_SIZE) and passes both to the Rust binding.
+# The shared pseudo-indices lie outside the largest stack the host may reserve.
 #
-# Why upstream lacks it: upstream has one limit. mlua needs more than 8,000 for itself: it keeps every value Rust holds
-# on one thread's stack, which the engine's queued threads and arguments fill well past 8,000.
+# Why upstream lacks it: a host can return more values than a script library may unpack.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
 index 8e4ca7d..b1f41d2 100644
@@ -104,8 +100,8 @@ index 5a8ea0e..536d9c3 100644
 +/// calls reach, as in Roblox (`table.unpack`, `string.byte`, `coroutine.resume` past it raise their errors).
 +pub const MAX_CSTACK_SIZE: usize = 8000;
 +
-+/// The stack slots the host can reserve with `lua_hostcheckstack` (LUAI_MAXHOSTCSTACK): mlua keeps every value
-+/// Rust holds on one thread's stack. The pseudo-indices (`LUA_REGISTRYINDEX` and those after it) lie past it.
++/// The stack slots the host can reserve with `lua_hostcheckstack` (LUAI_MAXHOSTCSTACK): the host can return
++/// more results than a script library may unpack. The pseudo-indices (`LUA_REGISTRYINDEX` and those after it) lie past it.
 +pub const MAX_HOST_CSTACK_SIZE: usize = 1_000_000;
 +
  /// Represents the configuration for building Luau artifacts.

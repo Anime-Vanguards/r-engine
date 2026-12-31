@@ -10,7 +10,7 @@ use crate::behaviors::services::content_provider::Status;
 use crate::behaviors::services::content_provider;
 use crate::behaviors::services::method;
 use crate::behaviors::services::strings;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use std::sync::Arc;
 use crate::behaviors::lua::instance_value;
@@ -520,7 +520,7 @@ fn playing_tracks(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names
     let table = lua.create_table()?;
     if let Some(animator) = animator_of(engine, names, owner, false)? {
         for id in shared.borrow().animator_active_tracks(animator) {
-            table.raw_push(instance_value(lua, engine, id)?)?;
+            table.raw_push(&instance_value(lua, engine, id)?)?;
         }
     }
     Ok(values([LuaValue::Table(table)]))
@@ -705,7 +705,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add(behaviors, "Animator", "GetTrackByAnimationId", method(move |lua, engine, id, args| {
         let wanted = match args.get(1) {
             LuaValue::Nil => return Err(Flow::Error(ScriptError::plain("Argument 1 missing or nil"))),
-            LuaValue::String(text) => text.as_bytes().to_vec(),
+            LuaValue::String(text) => text.bytes().expect("live string").to_vec(),
             other => return Err(Flow::Error(ScriptError::plain(format!("Unable to cast {} to ContentId", crate::behaviors::services::tween::cast_name(engine, other))))),
         };
         let found = s.borrow().animator_active_tracks(id);
@@ -735,7 +735,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let delta = match args.get(1) {
             LuaValue::Nil => return Err(Flow::Error(ScriptError::plain("Argument 1 missing or nil"))),
             LuaValue::Number(n) => *n,
-            LuaValue::Integer(n) => *n as f64,
             LuaValue::Boolean(flag) => *flag as u8 as f64,
             LuaValue::String(text) => match text.to_string_lossy().trim().parse::<f64>() {
                 Ok(number) => number,

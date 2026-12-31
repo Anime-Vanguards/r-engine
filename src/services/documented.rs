@@ -17,7 +17,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, cast_write, set_property};
 use crate::{

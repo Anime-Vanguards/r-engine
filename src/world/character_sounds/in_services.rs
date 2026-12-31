@@ -4,7 +4,7 @@ use super::*;
 use crate::dispatch::reflection::ClassId;
 use crate::dispatch::scheduler::JobTarget;
 use crate::dispatch::value::Str;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -39,13 +39,13 @@ pub fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
     }
     let weak = Rc::downgrade(engine);
-    let job = lua.create_function(move |lua, ()| {
+    let job = lua.create_action(c"", move |lua, _| {
         if let Some(engine) = weak.upgrade() {
             look(lua, &engine);
         }
         Ok(())
     })?;
-    let thread = lua.create_thread(job)?;
+    let thread = lua.create_thread(&job)?;
     let mut state = engine.state.borrow_mut();
     if let Some(characters) = state.sounds.characters.as_deref_mut() {
         characters.queued = true;

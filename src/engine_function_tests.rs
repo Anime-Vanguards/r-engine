@@ -10,7 +10,7 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     RunContext,
@@ -517,21 +517,21 @@ fn players_friends_methods_answer_as_a_client_and_a_server_do_for_the_offline_pl
 #[test]
 fn the_engines_own_functions_have_the_addresses_they_are_known_by() {
     use engine_lua::cfunction::{self, Kind};
-    use mlua::ffi;
+    use crate::luau::ffi;
     use std::collections::BTreeSet;
     use std::ffi::{CStr, c_int};
 
     fn address(lua: &Lua, function: &LuaFunction) -> Option<ffi::lua_CFunction> {
         let mut found = None;
         // SAFETY: the function is pushed as the argument; its address is read and nothing is left but it
-        unsafe { lua.exec_raw::<()>(function, |state| found = ffi::lua_tocfunction(state, -1)) }.expect("address");
+        unsafe { lua.with_state(1, |state| { lua.push_value(&(function).into()).unwrap(); found = ffi::lua_tocfunction(state, -1) }) }.expect("address");
         found
     }
     fn metamethod(lua: &Lua, value: LuaValue, name: &CStr) -> Option<ffi::lua_CFunction> {
         let mut found = None;
         // SAFETY: the value is pushed as the argument; its metatable is asked for one field, whose address is read
         unsafe {
-            lua.exec_raw::<()>(value, |state| {
+            lua.with_protected_state(3, |state| { lua.push_value(&value).unwrap();
                 if ffi::lua_getmetatable(state, -1) != 0 {
                     ffi::lua_pushstring(state, name.as_ptr());
                     ffi::lua_rawget(state, -2);
@@ -551,11 +551,11 @@ fn the_engines_own_functions_have_the_addresses_they_are_known_by() {
     };
     let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
     let source = "return { part = Instance.new('Part'), new = Instance.new, typeof = typeof, signal = workspace.Changed, vector = Vector3.new(1, 2, 3),
-        frame = CFrame.new(1, 2, 3), increment = SharedTable.increment, update = SharedTable.update }";
-    let held: LuaTable = lua.load(source).set_name("=Test").set_environment(env).eval().expect("what a script holds");
-    let value = |name: &str| held.get::<LuaValue>(name).unwrap();
-    let function = |name: &str| address(&lua, &held.get::<LuaFunction>(name).unwrap());
-    let create = engine.lua.borrow().raw.as_ref().and_then(|api| api.create.borrow().clone()).expect("the maker of Instances");
+        frame = CFrame.new(1, 2, 3), inverse = CFrame.identity.Inverse, increment = SharedTable.increment, update = SharedTable.update }";
+    let held: LuaTable = lua.load_in("=Test", source, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read()).expect("what a script holds");
+    let value = |name: &str| held.lookup(name).unwrap();
+    let function = |name: &str| address(&lua, &held.read::<LuaFunction>(name).unwrap());
+    let create = engine_lua::raw::api(&engine).and_then(|api| api.create.borrow().clone()).expect("the maker of Instances");
     let found = [
         ("an Instance's __index", metamethod(&lua, value("part"), c"__index")),
         ("an Instance's __newindex", metamethod(&lua, value("part"), c"__newindex")),
@@ -564,12 +564,13 @@ fn the_engines_own_functions_have_the_addresses_they_are_known_by() {
         ("a signal's __namecall", metamethod(&lua, value("signal"), c"__namecall")),
         ("a vector's __namecall", metamethod(&lua, value("vector"), c"__namecall")),
         ("a CFrame's __namecall", metamethod(&lua, value("frame"), c"__namecall")),
+        ("a served datatype method", function("inverse")),
         ("Instance.new", function("new")),
         ("typeof", function("typeof")),
         ("SharedTable.increment", function("increment")),
         ("SharedTable.update", function("update")),
         ("the maker of Instances", address(&lua, &create)),
-        ("a Rust callback", address(&lua, &lua.create_function(|_, ()| Ok(())).unwrap())),
+        ("a Rust callback", address(&lua, &lua.create_function(c"", |_, _| Ok(LuaMultiValue::new())).unwrap())),
     ];
     let marked = crate::cost::host_functions();
     for (name, function) in &found {
@@ -583,10 +584,10 @@ fn the_engines_own_functions_have_the_addresses_they_are_known_by() {
     unsafe fn nothing(_: *mut ffi::lua_State) -> c_int {
         0
     }
-    let body = || lua.create_function(|_, ()| Ok(())).unwrap();
+    let body = || lua.create_function(c"", |_, _| Ok(LuaMultiValue::new())).unwrap();
     let mut made = Vec::new();
     for kind in [Kind::Library, Kind::Served] {
-        made.push(("over Rust", kind, false, cfunction::over_rust(&lua, "Rust", kind, body()).unwrap()));
+        made.push(("over Rust", kind, false, cfunction::named(&lua, "Rust", kind, body()).unwrap()));
         made.push(("over Luau", kind, false, cfunction::over_luau(&lua, "Luau", kind, body()).unwrap()));
     }
     made.push(("raw", Kind::Library, true, cfunction::raw(&lua, "Raw", nothing, None, Vec::new()).unwrap()));
@@ -596,9 +597,34 @@ fn the_engines_own_functions_have_the_addresses_they_are_known_by() {
         for function in [function.clone(), cfunction::copy(&lua, function).unwrap()] {
             let mut known = false;
             // SAFETY: the function is pushed as the argument, a valid index
-            unsafe { lua.exec_raw::<()>(&function, |state| known = cfunction::is_engine_function(state, -1)) }.unwrap();
+            unsafe { lua.with_state(1, |state| { lua.push_value(&(&function).into()).unwrap(); known = cfunction::is_engine_function(state, -1) }) }.unwrap();
             assert!(known, "{name}, {kind:?}: not known as an engine function");
             assert_eq!(cfunction::in_luacore::is_raw(address(&lua, &function).unwrap()), *raw, "{name}, {kind:?}: raw or not");
         }
     }
+}
+
+/// Closing a coroutine calls its finalizer synchronously inside task.cancel.
+/// The enclosing host callback has a continuation, but the nested close must
+/// finish before Rust inspects the results or releases its stack frame.
+#[test]
+fn task_cancel_finishes_the_coroutine_finalizer_before_returning() {
+    let output = run(
+        RunContext::Client,
+        r#"
+        local order = {}
+        local thread = task.spawn(function()
+            coroutine.finally(coroutine.running(), function(reason)
+                table.insert(order, reason)
+            end)
+            task.wait(1)
+            error("cancelled thread resumed")
+        end)
+        task.cancel(thread)
+        table.insert(order, coroutine.status(thread))
+        print(table.concat(order, ","))
+        "#,
+        1.1,
+    );
+    assert_eq!(output, ["print: cancelled,dead"]);
 }

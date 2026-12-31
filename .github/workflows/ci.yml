@@ -51,7 +51,7 @@ jobs:
       matrix:
         include:
           - part: library tests
-            args: -p 'r-engine-tests-*' -p r-engine-test-mode -p r-engine-profile-view --lib
+            args: -p 'r-engine-tests-*' -p r-engine-test-mode -p r-engine-luau -p r-engine-profile-view --lib
           - part: integration tests and binaries
             args: >-
               --bins --test '*'
@@ -113,7 +113,7 @@ jobs:
       - name: Doctests
         if: ${{ !cancelled() && strategy.job-index == 1 }}
         # Explicit --doc overrides doctest = false. tools/ci/test.mjs checks the selection against Cargo metadata.
-        run: cargo test --release --locked --doc -p r-engine -p r-engine-engine -p r-engine-gui -p r-engine-profile-view
+        run: cargo test --release --locked --doc -p r-engine -p r-engine-engine -p r-engine-gui -p r-engine-luau -p r-engine-profile-view
       # A plain release build checks the features the shipped binaries use. The second part's test build has already built
       # the same artifacts, so this finds them fresh.
       - name: Build release binaries

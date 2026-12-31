@@ -3,7 +3,7 @@
 
 use std::{cell::RefCell, collections::HashSet, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::dispatch::{
     Engine, InstanceId,
@@ -31,9 +31,9 @@ pub fn install(engine: &Rc<Engine>) {
             return Ok(());
         }
         let _muted = Muted::raise(&engine.state.borrow().sched.muted);
-        let watch: LuaFunction = lua.named_registry_value::<LuaTable>(stubs::STUBS)?.raw_get("WatchSpawn")?;
+        let watch: LuaFunction = lua.named()?.raw_read::<LuaTable>(stubs::STUBS)?.raw_read("WatchSpawn")?;
         for spawn in found {
-            watch.call::<()>(instance_value(lua, engine, spawn)?)?;
+            watch.call_void(&[instance_value(lua, engine, spawn)?])?;
         }
         Ok(())
     }), idle);

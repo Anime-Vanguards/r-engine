@@ -1,7 +1,7 @@
 //! What the crate `script` has of `scheduler`, which itself is in `engine`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use serde_json::Value as Json;
 use std::rc::Rc;
 

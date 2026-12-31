@@ -1,13 +1,13 @@
-//! The wire's copier on Luau's C API (wire.rs's rules, without mlua's typed values per entry): a captured table is walked
+//! The wire's copier on Luau's C API (wire.rs's rules, without the binding's typed values per entry): a captured table is walked
 //! with `lua_rawgeti` / `lua_next` in one protected call, and a rebuilt one is made presized with `lua_createtable` and
-//! filled with raw sets. Only the values mlua must make (instances, datatypes, a Random, a TweenInfo, a DateTime, a User) cross
+//! filled with raw sets. Only the values the binding must make (instances, datatypes, a Random, a TweenInfo, a DateTime, a User) cross
 //! through it: a capture keeps their stack slots in a side table and converts them after; a rebuild makes them first and
 //! pushes them from a sequence. The results are the typed copier's (tools/parity/probes/loopback/remote_values.luau and
 //! remote_tables.luau, run by tests/parity.rs; loopback_tests).
 
 use std::{ffi::{c_int, c_void}, rc::Rc};
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 
 use super::wire::{Key, Wire};
 use crate::{Engine, InstanceId, lua::bindable::{self, Refused, Tally}, value::Str};
@@ -16,7 +16,7 @@ use crate::{Engine, InstanceId, lua::bindable::{self, Refused, Tally}, value::St
 pub use r_engine_engine::runtime::loopback::copier::in_script as in_anim;
 pub use in_anim::rebuild_table;
 
-/// A value whose capture mlua finishes (an object's slot in the side table)
+/// A value whose capture the binding finishes (an object's slot in the side table)
 const PENDING: u32 = u32::MAX;
 
 /// The arguments of a call, captured (its tables here, the rest as wire.rs captures them), tables starting above the call's frame
@@ -56,21 +56,20 @@ pub fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize
     };
     let mut walk = Walk { error: None, objects: 0, numbered: false, lost: false, tally };
     let mut tree: Option<Wire> = None;
-    // (the side table: the objects' values in the order the walk met them, finished by mlua below)
+    // (the side table: the objects' values in the order the walk met them, finished by the binding below)
     let objects: LuaTable = unsafe {
-        lua.exec_raw(table, |state| {
+        lua.with_protected_state(5, |state| {
+            lua.push_value(&LuaValue::from(table))?;
             ffi::lua_createtable(state, 0, 0);
             let side = ffi::lua_gettop(state);
             let mut ancestors: Vec<*const c_void> = Vec::new();
-            match walk_table(state, 1, side, &mut ancestors, height, &mut walk) {
+            match walk_table(state, side - 1, side, &mut ancestors, height, &mut walk) {
                 Ok(wire) => tree = Some(wire),
                 Err(message) => walk.error = Some(message),
             }
             // (the side table returned: a walk that stopped early leaves its key and value above it)
-            ffi::lua_pushvalue(state, side);
-            ffi::lua_replace(state, 1);
-            ffi::lua_settop(state, 1);
-        })
+            lua.stack_value(side)?.read()
+        }).and_then(std::convert::identity)
     }
     .map_err(|error| error.to_string())?;
     if let Some(message) = walk.error {
@@ -83,7 +82,7 @@ pub fn capture_table(lua: &Lua, engine: &Engine, table: &LuaTable, height: usize
     if walk.objects > 0 {
         let mut finished = Vec::with_capacity(walk.objects as usize);
         for index in 1..=walk.objects {
-            let value: LuaValue = objects.raw_get(index).map_err(|error| error.to_string())?;
+            let value: LuaValue = objects.raw_lookup(index).map_err(|error| error.to_string())?;
             // (an object, counted by the walk: no table)
             finished.push(super::wire::capture(lua, engine, &value, &mut Vec::new(), height, &mut Tally::default())?);
         }
@@ -120,7 +119,7 @@ fn drop_entries(wire: &mut Wire, numbered: bool) {
     *entries = Rc::from(left);
 }
 
-/// Replaces the walk's placeholders (in the walk's order) with the objects mlua captured
+/// Replaces the walk's placeholders (in the walk's order) with the objects the binding captured
 fn fill_objects(wire: &mut Wire, objects: &mut std::vec::IntoIter<Wire>) {
     match wire {
         Wire::Instance(id) if id.index == PENDING && id.generation == PENDING => *wire = objects.next().unwrap_or(Wire::Nil),
@@ -161,7 +160,7 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
             // (each item at the slot above the table's walk; lua_rawgeti gives its type)
             let top = ffi::lua_gettop(state) + 1;
             for item in 1..=length {
-                let kind = ffi::lua_rawgeti_(state, index, item as c_int);
+                let kind = ffi::lua_rawgeti(state, index, item as c_int);
                 // (every slot, a hole too: walking it is the copy's work)
                 let wire = match walk.tally.add(stack_bytes(state, top, kind)).and_then(|()| item_height(kind, height, true)) {
                     Ok(inner) => walk_typed(state, top, kind, side, ancestors, inner, walk),
@@ -196,7 +195,7 @@ unsafe fn walk_table(state: *mut ffi::lua_State, index: c_int, side: c_int, ance
                 let key = match key_name(state, top - 1) {
                     Some(key) => key,
                     None => {
-                        // (other keys are named as bindable.rs names them: through mlua, rare)
+                        // (other keys are named as bindable.rs names them: through the binding, rare)
                         slow_key(state, top - 1)?
                     }
                 };
@@ -243,7 +242,7 @@ unsafe fn stack_bytes(state: *mut ffi::lua_State, index: c_int, kind: c_int) -> 
     if kind == ffi::LUA_TSTRING || kind == ffi::LUA_TBUFFER { unsafe { ffi::lua_objlen(state, index) as usize } } else { 0 }
 }
 
-/// A string or number key's text without mlua (a number truncated to a 64-bit integer, as bindable.rs `key_name`)
+/// A string or number key's text without the binding (a number truncated to a 64-bit integer, as bindable.rs `key_name`)
 unsafe fn key_name(state: *mut ffi::lua_State, index: c_int) -> Option<Str> {
     unsafe {
         match ffi::lua_type(state, index) {
@@ -263,7 +262,7 @@ unsafe fn key_name(state: *mut ffi::lua_State, index: c_int) -> Option<Str> {
 }
 
 /// What a key other than a string or a number gives: a boolean's or thread's error, else [`FALLBACK`] (its text is named
-/// through mlua, as bindable.rs names it: the typed copier takes the whole value)
+/// through the binding, as bindable.rs names it: the typed copier takes the whole value)
 unsafe fn slow_key(state: *mut ffi::lua_State, index: c_int) -> Result<Str, String> {
     unsafe {
         match ffi::lua_type(state, index) {

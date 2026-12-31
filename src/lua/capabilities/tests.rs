@@ -44,7 +44,7 @@ fn every_behaviour_of_a_refused_method_is_guarded() {
     let server = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() };
     for options in [client, server] {
         let engine = Engine::new(options).unwrap();
-        crate::lua::start(&Lua::new(), &engine).unwrap();
+        crate::lua::start(&Lua::new().expect("VM"), &engine).unwrap();
         let behaviors = engine.behaviors.borrow();
         let mut open = Vec::new();
         for (class, name) in behaviors.method_keys() {
@@ -62,7 +62,7 @@ fn printed(options: Options, replace: bool, script: &str) -> Vec<String> {
     if replace {
         for (class, method) in [("Instance", "GetDebugId"), ("ScrollingFrame", "ScrollToTop")] {
             let (class, method) = (engine.class_id(class).unwrap(), engine.reflection.name_id(method).unwrap());
-            engine.behaviors.borrow_mut().add_method(class, method, std::rc::Rc::new(|lua, _, _, _| Ok(super::super::values([mlua::Value::String(lua.create_string("a host's")?)]))));
+            engine.behaviors.borrow_mut().add_method(class, method, std::rc::Rc::new(|lua, _, _, _| Ok(super::super::values([crate::luau::Value::String(lua.create_string("a host's")?)]))));
         }
         engine.clear_member_cache();
     }

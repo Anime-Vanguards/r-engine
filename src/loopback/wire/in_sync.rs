@@ -13,7 +13,7 @@ pub fn delivered(lua: &Lua, engine: &Engine, wire: Wire, map: &dyn Fn(InstanceId
         // (the message's own copy, kept: each handler rebuilds its table or buffer, or makes its handle, from it, copier.rs)
         mut kept @ (Wire::Table(_) | Wire::Numbers(_) | Wire::Buffer(_) | Wire::Handle(_)) => {
             map_instances(&mut kept, map);
-            Value::Lua(Box::new(LuaValue::UserData(lua.create_userdata(Delivered(Rc::new(kept)))?)))
+            Value::Lua(Box::new(LuaValue::UserData(lua.create_userdata(crate::tags::DELIVERED, Delivered(Rc::new(kept)))?)))
         }
         other => return delivered_ref(lua, engine, &other, map),
     })

@@ -9,7 +9,7 @@ use crate::members::animation::curve::time_of;
 use crate::members::value::Value;
 use glam::Affine3A;
 use glam::Quat;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use super::super::Flow;
 use super::super::convert;
 
@@ -48,15 +48,13 @@ impl LRotationCurveKey {
 
 pub fn float_key_value(lua: &Lua, key: &FloatKey) -> LuaResult<LuaValue> {
     let key = LFloatCurveKey { time: Some(time_of(key.tick)), value: Some(key.value), mode: key.mode, left: key.left, right: key.right };
-    let userdata = lua.create_any_userdata(key)?;
-    lock_metatable(lua, &userdata)?;
+    let userdata = lua.create_userdata(crate::tags::FLOAT_CURVE_KEY, std::cell::RefCell::new(key))?;
     Ok(LuaValue::UserData(userdata))
 }
 
 pub fn rotation_key_value(lua: &Lua, key: &RotationKey) -> LuaResult<LuaValue> {
     let key = LRotationCurveKey { time: Some(time_of(key.tick)), rotation: key.rotation, mode: key.mode, left: key.left, right: key.right };
-    let userdata = lua.create_any_userdata(key)?;
-    lock_metatable(lua, &userdata)?;
+    let userdata = lua.create_userdata(crate::tags::ROTATION_CURVE_KEY, std::cell::RefCell::new(key))?;
     Ok(LuaValue::UserData(userdata))
 }
 

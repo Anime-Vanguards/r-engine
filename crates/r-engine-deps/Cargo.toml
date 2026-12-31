@@ -15,7 +15,7 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit"]
+jit = ["r-engine-luau/jit"]
 bundles = ["dep:sha2"]
 meshes = ["dep:r-object-mesh"]
 cli = ["dep:mimalloc", "dep:sha2"]
@@ -25,8 +25,7 @@ dhat-heap = ["dep:dhat"]
 chrono = { workspace = true }
 glam = { workspace = true }
 lune-roblox = { workspace = true }
-mlua = { workspace = true }
-mlua-sys = { workspace = true }
+r-engine-luau = { workspace = true }
 png = { workspace = true }
 rayon = { workspace = true }
 rbx_binary = { workspace = true }

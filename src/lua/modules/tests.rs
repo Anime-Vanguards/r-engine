@@ -28,7 +28,7 @@ fn a_compiled_module_follows_the_file_not_its_listing() {
     let deleted = read_file(&engine, &path);
     assert_eq!(&*original.0, b"return 'before 1'");
     assert_eq!(&*edited.0, b"return 'before two'");
-    assert_eq!(Lua::new().load(&*edited.1.unwrap()).eval::<String>().unwrap(), "before two");
+    assert_eq!(eval_stored::<String>(&edited.1.unwrap()), "before two");
     assert_eq!(deleted.unwrap_err().kind(), std::io::ErrorKind::NotFound);
 }
 
@@ -104,7 +104,7 @@ fn a_file_the_store_knows_by_its_stamp_loads_without_being_read_and_any_edit_is_
     let abi = [11u8; 32];
     let store = store::Store::open_at(folder.clone(), abi);
     let load = |store: &store::Store| load_file(&path, true, true, true, false, Some(store)).unwrap();
-    let value = |read: &FileRead| Lua::new().load(&**read.bytecode.as_ref().expect("bytecode")).eval::<String>().unwrap();
+    let value = |read: &FileRead| eval_stored::<String>(read.bytecode.as_ref().expect("bytecode"));
     let set_modified = |time: std::time::SystemTime| std::fs::File::options().write(true).open(&file).unwrap().set_modified(time).unwrap();
     let read_bytes = crate::files::source_bytes_read;
     let text_a = b"return 'stamp index a'";
@@ -199,7 +199,7 @@ fn a_required_module_the_store_knows_is_loaded_from_its_bytecode_and_pins_the_te
     // an engine that requires the module: (engine, VM, module, the module's value, source bytes read by the require)
     let run = || {
         let engine = Engine::new(crate::Options::default()).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         crate::lua::start(&lua, &engine).unwrap();
         let module = {
             let mut state = engine.state.borrow_mut();
@@ -247,7 +247,7 @@ fn a_pinned_file_written_before_its_text_is_read_gives_no_text_and_never_the_new
     let text_a = b"return 'text a'";
     std::fs::write(&file, text_a).unwrap();
     let engine = Engine::new(crate::Options::default()).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     // (as a batch's require pins it: the file's name, length and digest, the text unread, with A's bytecode)
     let read = load_file(&path, true, true, true, false, None).unwrap();
@@ -269,7 +269,7 @@ fn a_pinned_file_written_before_its_text_is_read_gives_no_text_and_never_the_new
     assert_eq!(source_of(&engine, module), None, "the file's new text is not the module's source");
     assert!(source_lost(&engine, module));
     assert_eq!(read_source(&engine, module).err(), Some(format!("Pinned: {SOURCE_LOST}")), "a harness's read raises it too");
-    let source: LuaResult<String> = lua.load("return (...).Source").call(instance_value(&lua, &engine, module).unwrap());
+    let source: LuaResult<String> = lua.load("=Test", "return (...).Source").unwrap().call_one(&[instance_value(&lua, &engine, module).unwrap()]).and_then(|v| v.read());
     let message = source.expect_err("a Source read raises").to_string();
     assert!(message.contains(SOURCE_LOST), "{message}");
     // the module still loads, from the bytecode of the text it was pinned with
@@ -296,7 +296,7 @@ fn a_services_kept_source_is_checked_by_the_files_whole_stamp() {
     // (a service: sources kept between runs, each read checked against the file)
     let read = || compiled.read_as(&path, true, false, Some(&store), true, false).unwrap();
     let text = |read: &FileRead| read.text.bytes().expect("a held text").to_vec();
-    let value = |read: &FileRead| Lua::new().load(&**read.bytecode.as_ref().expect("bytecode")).eval::<String>().unwrap();
+    let value = |read: &FileRead| eval_stored::<String>(read.bytecode.as_ref().expect("bytecode"));
     let set_modified = |file: &std::path::Path, time: std::time::SystemTime| std::fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
     let read_bytes = crate::files::source_bytes_read;
     let len = b"return 'live a'".len() as u64;
@@ -481,15 +481,15 @@ return module
 /// "global" (and what the VM held for lazily loaded chunks before and after the calls)
 fn probe_lines(lua: &Lua, load: impl FnOnce(&LuaTable) -> LuaResult<LuaFunction>) -> Vec<String> {
     let env = lua.create_table().unwrap();
-    env.raw_set("marker", "global").unwrap();
+    env.raw_put("marker", "global").unwrap();
     let meta = lua.create_table().unwrap();
-    meta.raw_set("__index", lua.globals()).unwrap();
-    env.set_metatable(Some(meta)).unwrap();
+    meta.raw_put("__index", lua.globals().unwrap()).unwrap();
+    env.set_metatable(Some(&meta)).unwrap();
     let chunk = load(&env).unwrap();
-    let module: LuaTable = chunk.call(()).unwrap();
+    let module: LuaTable = chunk.call_one(&[]).unwrap().read().unwrap();
     let out = lua.create_table().unwrap();
-    let count: usize = module.get::<LuaFunction>("describe").unwrap().call(&out).unwrap();
-    let lines: Vec<String> = out.sequence_values::<String>().map(Result::unwrap).collect();
+    let count: usize = module.read::<LuaFunction>("describe").unwrap().call_one(&[(&out).into()]).unwrap().read().unwrap();
+    let lines: Vec<String> = out.sequence::<String>().map(Result::unwrap).collect();
     assert_eq!(lines.len(), count);
     lines
 }
@@ -499,17 +499,17 @@ fn probe_lines(lua: &Lua, load: impl FnOnce(&LuaTable) -> LuaResult<LuaFunction>
 /// are built when they are first called: the VM holds the bytecode while one is unbuilt and no longer.
 #[test]
 fn a_lazily_loaded_chunk_behaves_as_one_loaded_whole_and_builds_its_functions_when_called() {
-    let bytecode = StoredBytes::from_vec(compiler().compile(LAZY_PROBE).unwrap());
+    let bytecode = StoredBytes::from_vec(compiler().compile(LAZY_PROBE).unwrap().into_bytes());
     let whole = {
-        let lua = Lua::new();
-        probe_lines(&lua, |env| lua.load(&*bytecode).set_mode(mlua::chunk::ChunkMode::Binary).set_name("=Workspace.Probe").set_environment(env.clone()).into_function())
+        let lua = Lua::new().expect("VM");
+        probe_lines(&lua, |env| unsafe { lua.load_trusted("=Workspace.Probe", &bytecode, Some(env)) })
     };
     assert!(whole.iter().any(|line| line == "error false Workspace.Probe:19: boom"), "{whole:#?}");
     assert!(whole.iter().any(|line| line.starts_with("deep\nWorkspace.Probe:23 function deep\nWorkspace.Probe:25 function deep\n")), "{whole:#?}");
     assert!(whole.iter().any(|line| line == "info Workspace.Probe 3 counter 0 false"), "{whole:#?}");
     assert!(whole.iter().any(|line| line == "setfenv replaced replaced global"), "{whole:#?}");
 
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let held = lazy_backings_here();
     let lazy = probe_lines(&lua, |env| load_lazy(&lua, &bytecode, "=Workspace.Probe", env));
     assert_eq!(lazy, whole);
@@ -530,31 +530,31 @@ fn the_vm_holds_a_lazy_chunks_bytecode_until_no_unbuilt_function_is_left() {
     // another thread, a `--native` engine of any test among them)
     const SOURCE: &str = "local function a() return 'a' end\nlocal function b() return 'b' .. a() end\nreturn { a = a, b = b, c = function() return 'c' end }";
     let held = |before: isize| lazy_backings_here() - before;
-    let compiled = compiler().compile(SOURCE).unwrap();
+    let compiled = compiler().compile(SOURCE).unwrap().into_bytes();
 
     // every function built: the VM lets go of the bytecode with the last
     let before = lazy_backings_here();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let module: LuaTable = {
         let bytecode = StoredBytes::from_vec(compiled.clone());
-        let chunk = load_lazy(&lua, &bytecode, "=Lazy", &lua.globals()).unwrap();
+        let chunk = load_lazy(&lua, &bytecode, "=Lazy", &lua.globals().unwrap()).unwrap();
         // (the caller's own handle goes here: the VM's keeps the bytes)
         drop(bytecode);
-        chunk.call(()).unwrap()
+        chunk.call_one(&[]).unwrap().read().unwrap()
     };
     assert_eq!(held(before), 1, "three unbuilt functions hold the bytecode");
     lua.gc_collect().unwrap();
     // (the compiler inlined `a` into `b`: calling `b` builds `b` alone)
-    assert_eq!(module.get::<LuaFunction>("b").unwrap().call::<String>(()).unwrap(), "ba");
-    assert_eq!(module.get::<LuaFunction>("c").unwrap().call::<String>(()).unwrap(), "c");
+    assert_eq!(module.read::<LuaFunction>("b").unwrap().call_one(&[]).and_then(|v| v.read::<String>()).unwrap(), "ba");
+    assert_eq!(module.read::<LuaFunction>("c").unwrap().call_one(&[]).and_then(|v| v.read::<String>()).unwrap(), "c");
     assert_eq!(held(before), 1, "a is not built yet");
-    assert_eq!(module.get::<LuaFunction>("a").unwrap().call::<String>(()).unwrap(), "a");
+    assert_eq!(module.read::<LuaFunction>("a").unwrap().call_one(&[]).and_then(|v| v.read::<String>()).unwrap(), "a");
     assert_eq!(held(before), 0, "the last function was built: the bytecode is released");
-    assert_eq!(module.get::<LuaFunction>("b").unwrap().call::<String>(()).unwrap(), "ba");
+    assert_eq!(module.read::<LuaFunction>("b").unwrap().call_one(&[]).and_then(|v| v.read::<String>()).unwrap(), "ba");
 
     // unbuilt functions that are collected release it too
-    let chunk = load_lazy(&lua, &StoredBytes::from_vec(compiled.clone()), "=Lazy", &lua.globals()).unwrap();
-    let unused: LuaTable = chunk.call(()).unwrap();
+    let chunk = load_lazy(&lua, &StoredBytes::from_vec(compiled.clone()), "=Lazy", &lua.globals().unwrap()).unwrap();
+    let unused: LuaTable = chunk.call_one(&[]).unwrap().read().unwrap();
     assert_eq!(held(before), 1);
     drop((chunk, unused));
     lua.gc_collect().unwrap();
@@ -562,22 +562,22 @@ fn the_vm_holds_a_lazy_chunks_bytecode_until_no_unbuilt_function_is_left() {
     assert_eq!(held(before), 0, "the chunk's functions were collected unbuilt");
 
     // a chunk of one function needs its bytecode no more once it is loaded
-    let single = load_lazy(&lua, &StoredBytes::from_vec(compiler().compile("return 41 + 1").unwrap()), "=Single", &lua.globals()).unwrap();
-    assert_eq!((held(before), single.call::<i64>(()).unwrap()), (0, 42));
+    let single = load_lazy(&lua, &StoredBytes::from_vec(compiler().compile("return 41 + 1").unwrap().into_bytes()), "=Single", &lua.globals().unwrap()).unwrap();
+    assert_eq!((held(before), single.call_one(&[]).and_then(|v| v.read::<i64>()).unwrap()), (0, 42));
 
     // bytes that are no bytecode: an error, as from a whole load, and nothing held
-    let broken = load_lazy(&lua, &StoredBytes::from_vec(b"\0=Broken:1: not bytecode".to_vec()), "=Broken", &lua.globals());
+    let broken = load_lazy(&lua, &StoredBytes::from_vec(b"\0=Broken:1: not bytecode".to_vec()), "=Broken", &lua.globals().unwrap());
     assert!(broken.is_err());
     assert_eq!(held(before), 0);
 
     // a VM that closes with unbuilt functions lets go of all of it
     {
-        let closing = Lua::new();
+        let closing = Lua::new().expect("VM");
         let kept: Vec<LuaTable> = (0..3)
-            .map(|_| load_lazy(&closing, &StoredBytes::from_vec(compiled.clone()), "=Lazy", &closing.globals()).unwrap().call(()).unwrap())
+            .map(|_| load_lazy(&closing, &StoredBytes::from_vec(compiled.clone()), "=Lazy", &closing.globals().unwrap()).unwrap().call_one(&[]).unwrap().read().unwrap())
             .collect();
         assert_eq!(held(before), 3);
-        assert_eq!(kept[1].get::<LuaFunction>("a").unwrap().call::<String>(()).unwrap(), "a");
+        assert_eq!(kept[1].read::<LuaFunction>("a").unwrap().call_one(&[]).and_then(|v| v.read::<String>()).unwrap(), "a");
         drop(kept);
     }
     assert_eq!(held(before), 0, "a closed VM holds no bytecode");
@@ -598,7 +598,7 @@ fn an_engine_that_loads_lazily_requires_a_module_as_one_that_loads_whole() {
     std::fs::write(&file, format!("-- {nanos}\n{LAZY_PROBE}")).unwrap();
     let run = |lazy: Option<bool>, native: bool| {
         let engine = Engine::new(crate::Options { native, ..Default::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         crate::lua::start(&lua, &engine).unwrap();
         if !native {
             interpret_modules(&engine);
@@ -619,8 +619,8 @@ fn an_engine_that_loads_lazily_requires_a_module_as_one_that_loads_whole() {
             other => panic!("the module's value: {other:?}"),
         };
         let out = lua.create_table().unwrap();
-        let count: usize = value.get::<LuaFunction>("describe").unwrap().call(&out).unwrap();
-        let lines: Vec<String> = out.sequence_values::<String>().map(Result::unwrap).collect();
+        let count: usize = value.read::<LuaFunction>("describe").unwrap().call_one(&[(&out).into()]).unwrap().read().unwrap();
+        let lines: Vec<String> = out.sequence::<String>().map(Result::unwrap).collect();
         assert_eq!(lines.len(), count);
         (on, lines)
     };
@@ -636,8 +636,8 @@ fn an_engine_that_loads_lazily_requires_a_module_as_one_that_loads_whole() {
     // (the default: an engine that counts its scripts' Luau loads whole, a `--native` one lazily)
     if lazy_override().is_none() {
         assert!(!run(None, false).0, "the default mode's work clock counts a script's instructions: whole loads");
-        #[cfg(feature = "jit")]
-        if unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        if unsafe { crate::luau::ffi::luau_codegen_supported() } != 0 {
             let (native_on, native) = run(None, true);
             assert!(native_on, "a --native engine loads lazily");
             assert_eq!(native, whole);
@@ -650,7 +650,7 @@ fn an_engine_that_loads_lazily_requires_a_module_as_one_that_loads_whole() {
 #[test]
 fn no_engine_loads_lazily_under_a_time_or_an_allocation_profile() {
     let engine = Engine::new(crate::Options::default()).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     interpret_modules(&engine);
     set_lazy_chunks(&engine, true);
@@ -732,7 +732,7 @@ fn a_panicking_engine_compile_wakes_waiters_and_falls_back() {
     let (waiter_tx, waiter_rx) = std::sync::mpsc::channel();
     let waiter = std::thread::spawn(move || {
         let res = ensure_engine_bytecode_with(TEST_SOURCE, true, None, |src| {
-            engine_compiler().compile(src).map_err(|e| e.to_string())
+            engine_compiler().compile(src).map(crate::luau::Bytecode::into_bytes).map_err(|e| e.to_string())
         });
         let _ = waiter_tx.send(res);
     });
@@ -756,7 +756,7 @@ fn a_panicking_engine_compile_wakes_waiters_and_falls_back() {
         .expect("foreground fallback compile");
     owner.join().unwrap();
     waiter.join().unwrap();
-    assert_eq!(Lua::new().load(&*bytecode).eval::<i64>().unwrap(), 42);
+    assert_eq!(eval_stored::<i64>(&bytecode), 42);
     let still_inflight = ENGINE_INFLIGHT
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -774,7 +774,7 @@ fn engine_chunks_that_start_at_one_address_are_told_apart_by_their_length() {
     let start: &'static str = &WHOLE[..8];
     assert_eq!((start, start.as_ptr()), ("return 1", WHOLE.as_ptr()));
     assert_ne!(engine_key(start), engine_key(WHOLE));
-    let binary = |bytecode: &StoredBytes| Lua::new().load(&**bytecode).set_mode(mlua::chunk::ChunkMode::Binary).eval::<i64>().unwrap();
+    let binary = |bytecode: &StoredBytes| eval_stored::<i64>(bytecode);
     for order in [[WHOLE, start], [start, WHOLE]] {
         forget_engine_bytecode(WHOLE);
         forget_engine_bytecode(start);
@@ -811,7 +811,7 @@ fn an_engine_chunk_one_process_compiled_is_the_next_ones_from_the_module_store()
     let compiles = std::cell::Cell::new(0);
     let compile = |source: &'static str| {
         compiles.set(compiles.get() + 1);
-        engine_compiler().compile(source).map_err(|error| error.to_string())
+        engine_compiler().compile(source).map(crate::luau::Bytecode::into_bytes).map_err(|error| error.to_string())
     };
     // the first process: its store holds nothing, so it compiles the chunk and puts it there
     let first_store = store::Store::open_at(folder.clone(), abi);
@@ -831,7 +831,7 @@ fn an_engine_chunk_one_process_compiled_is_the_next_ones_from_the_module_store()
     assert_eq!(&*second, &*first);
     assert!(second_stored);
     assert!(engine_store_reads() > reads);
-    assert_eq!(Lua::new().load(&*second).eval::<i64>().unwrap(), 42);
+    assert_eq!(eval_stored::<i64>(&second), 42);
     // its key is the engine compiler's: another compiler's digest names another entry, and so does a script's text
     let key = engine_store_key(SOURCE, engine_compiler_digest());
     assert_eq!(key.kind, store::KIND_ENGINE_BYTECODE);
@@ -865,19 +865,19 @@ fn an_engine_chunk_whose_stored_bytes_do_not_load_is_compiled_again() {
     drop(written);
     forget_engine_bytecode(SOURCE);
     let disk = store::Store::open_at(folder.clone(), abi);
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     let compiles = engine_compiles();
     let function = load_engine_luau_from(&lua, || Some(disk.clone()), SOURCE, "=r-interface.test", None).unwrap();
-    assert_eq!(function.call::<i64>(()).unwrap(), 42);
+    assert_eq!(function.call_one(&[]).and_then(|v| v.read::<i64>()).unwrap(), 42);
     assert!(engine_compiles() > compiles);
     let (kept, stored) = kept_engine_bytecode(engine_key(SOURCE)).unwrap();
     assert!(!stored, "the process kept the stored bytes that did not load");
     assert_ne!(&*kept, &*unloadable);
     // (a second VM loads what the process compiled: no more compiles)
     let compiles = engine_compiles_here();
-    let second = Lua::new();
+    let second = Lua::new().expect("VM");
     let function = load_engine_luau_from(&second, || Some(disk.clone()), SOURCE, "=r-interface.test", None).unwrap();
-    assert_eq!(function.call::<i64>(()).unwrap(), 42);
+    assert_eq!(function.call_one(&[]).and_then(|v| v.read::<i64>()).unwrap(), 42);
     assert_eq!(engine_compiles_here(), compiles);
     forget_engine_bytecode(SOURCE);
     drop((kept, disk));
@@ -905,18 +905,18 @@ fn two_concurrent_loaders_both_recover_from_corrupt_stored_engine_bytecode() {
     assert!(from_store_a && from_store_b);
 
     // Loader A fails to load and recovers first, replacing ENGINE_BYTECODE with `stored = false`.
-    let lua_a = Lua::new();
-    assert!(lua_a.load(&*bc_a).set_mode(mlua::chunk::ChunkMode::Binary).into_function().is_err());
+    let lua_a = Lua::new().expect("VM");
+    assert!(unsafe { lua_a.load_trusted("=store", &bc_a, None) }.is_err());
     let recovered_a = recompile_engine_bytecode(SOURCE).unwrap();
-    assert_eq!(lua_a.load(&*recovered_a).set_mode(mlua::chunk::ChunkMode::Binary).eval::<i64>().unwrap(), 42);
+    assert_eq!(unsafe { lua_a.load_trusted("=store", &recovered_a, None) }.and_then(|f| f.call_one(&[])).and_then(|v| v.read::<i64>()).unwrap(), 42);
     assert_eq!(kept_engine_bytecode(engine_key(SOURCE)).map(|(_, s)| s), Some(false));
 
     // Loader B now fails to load its stale `bc_b` and uses its own `from_store_b == true` flag to recover.
-    let lua_b = Lua::new();
-    assert!(lua_b.load(&*bc_b).set_mode(mlua::chunk::ChunkMode::Binary).into_function().is_err());
+    let lua_b = Lua::new().expect("VM");
+    assert!(unsafe { lua_b.load_trusted("=store", &bc_b, None) }.is_err());
     let recovered_b = recompile_engine_bytecode(SOURCE).unwrap();
     assert_eq!(recovered_a.ptr_id(), recovered_b.ptr_id(), "loader B reuses loader A's fresh compile");
-    assert_eq!(lua_b.load(&*recovered_b).set_mode(mlua::chunk::ChunkMode::Binary).eval::<i64>().unwrap(), 42);
+    assert_eq!(unsafe { lua_b.load_trusted("=store", &recovered_b, None) }.and_then(|f| f.call_one(&[])).and_then(|v| v.read::<i64>()).unwrap(), 42);
 
     forget_engine_bytecode(SOURCE);
     drop((bc_a, bc_b, recovered_a, recovered_b, disk));
@@ -976,4 +976,10 @@ fn files_compiled_ahead_go_into_their_repos_store() {
     if let Some(store) = store::for_repo(&repo) {
         assert!(store.get(&store::key_for(store::KIND_STD_BYTECODE, source.as_bytes())).is_some());
     }
+}
+
+/// All inputs are bytes produced by our compiler or a stored compiler diagnostic.
+fn eval_stored<T: crate::luau::ReadValue>(bytes: &[u8]) -> T {
+    let lua = Lua::new().unwrap();
+    unsafe { lua.load_trusted("=stored", bytes, None) }.unwrap().call_one(&[]).unwrap().read().unwrap()
 }

@@ -17,7 +17,7 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-base/jit"]
+jit = ["r-engine-luau/jit", "r-engine-base/jit"]
 bundles = ["r-engine-base/bundles"]
 meshes = ["r-engine-base/meshes"]
 cli = ["r-engine-base/cli"]
@@ -28,7 +28,7 @@ r-engine-base = { path = "../r-engine-base", default-features = false }
 
 chrono = { workspace = true }
 glam = { workspace = true }
-mlua = { workspace = true }
+r-engine-luau = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rustc-hash = { workspace = true }
 serde = { workspace = true }
@@ -36,7 +36,7 @@ serde_json = { workspace = true }
 zstd = { workspace = true }
 
 [dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }
 
 [build-dependencies]
 cc = "1.5.1"

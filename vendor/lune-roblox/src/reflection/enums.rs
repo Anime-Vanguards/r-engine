@@ -1,11 +1,11 @@
 use std::{collections::HashMap, fmt};
 
-#[cfg(feature = "mlua")]
-use mlua::prelude::*;
+#[cfg(feature = "luau")]
+use crate::bindings::*;
 
 use rbx_reflection::EnumDescriptor;
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 use crate::datatypes::{userdata_impl_eq, userdata_impl_to_string};
 
 type DbEnum = &'static EnumDescriptor<'static>;
@@ -38,25 +38,28 @@ impl DatabaseEnum {
     */
     #[must_use]
     pub fn get_items(&self) -> HashMap<String, u32> {
-        self.0
-            .items
-            .iter()
-            .map(|(k, v)| (k.to_string(), *v))
-            .collect()
+        self.0.items.iter().map(|(k, v)| (k.to_string(), *v)).collect()
     }
 }
 
-#[cfg(feature = "mlua")]
-impl LuaUserData for DatabaseEnum {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("Name", |_, this| Ok(this.get_name()));
-        fields.add_field_method_get("Items", |_, this| Ok(this.get_items()));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+#[cfg(feature = "luau")]
+impl Members for DatabaseEnum {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Name"], |lua, args| {
+            let this = &args.receiver::<DatabaseEnum>()?;
+            (this.get_name()).results(lua)
+        }),
+        Member::get(&["Items"], |lua, args| {
+            let this = &args.receiver::<DatabaseEnum>()?;
+            (this.get_items()).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<DatabaseEnum>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<DatabaseEnum>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl PartialEq for DatabaseEnum {

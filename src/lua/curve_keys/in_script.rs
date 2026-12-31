@@ -1,7 +1,7 @@
 //! What the crate `script` has of `lua::curve_keys`, which itself is in `services`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use super::super::Flow;
 use super::super::enum_item_value;
 use super::super::types::LEnumItem;
@@ -11,8 +11,7 @@ use super::super::types::LEnumItem;
 pub fn number_of(lua: &Lua, value: &LuaValue) -> Option<f32> {
     match value {
         LuaValue::Number(n) => Some(*n as f32),
-        LuaValue::Integer(n) => Some(*n as f32),
-        LuaValue::String(_) => lua.coerce_number(value.clone()).ok().flatten().map(|n| n as f32),
+        LuaValue::String(_) => lua.coerce_number(value).ok().flatten().map(|n| n as f32),
         _ => None,
     }
 }
@@ -20,7 +19,7 @@ pub fn number_of(lua: &Lua, value: &LuaValue) -> Option<f32> {
 #[doc(hidden)]
 pub fn mode_of(engine: &Engine, value: &LuaValue) -> Result<u8, Flow> {
     let item = match value {
-        LuaValue::UserData(ud) => ud.borrow::<LEnumItem>().ok().map(|item| item.0),
+        LuaValue::UserData(ud) => ud.view::<LEnumItem>().ok().map(|item| item.0),
         _ => None,
     };
     let Some(item) = item else { return raise("Invalid value for enum 'KeyInterpolationMode'") };

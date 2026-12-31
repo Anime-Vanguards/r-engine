@@ -5,7 +5,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::session::{
     Engine, InstanceId, K, NameId, dom::flags, instance as core, lua::instance::set_property,

@@ -27,7 +27,7 @@
 use std::{collections::hash_map::Entry, rc::Rc};
 
 use glam::{Affine3A, Vec3};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{camera, frame, joints, query::Shape};
@@ -54,7 +54,7 @@ pub fn charge(engine: &Engine, seconds: f64) {
 pub fn list(lua: &Lua, engine: &Engine, ids: &[InstanceId]) -> Ret {
     let table = lua.create_table_with_capacity(ids.len(), 0)?;
     for &id in ids {
-        table.raw_push(instance_value(lua, engine, id)?)?;
+        table.raw_push(&instance_value(lua, engine, id)?)?;
     }
     Ok(values([LuaValue::Table(table)]))
 }
@@ -80,7 +80,6 @@ pub fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<bool, Fl
         LuaValue::Nil => Ok(false),
         LuaValue::Boolean(on) => Ok(*on),
         LuaValue::Number(number) => Ok(*number != 0.0),
-        LuaValue::Integer(number) => Ok(*number != 0),
         LuaValue::String(_) => raise("Unable to cast string to bool"),
         other => raise(format!("Unable to cast {} to bool", camera::cast_name(engine, other))),
     }
@@ -861,7 +860,6 @@ pub fn int_argument(engine: &Engine, args: &Args, at: usize) -> Result<f32, Flow
     match args.get(at) {
         LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
         LuaValue::Number(number) => Ok(number.round() as f32),
-        LuaValue::Integer(number) => Ok(*number as f32),
         other => raise(format!("Unable to cast {} to int", camera::cast_name(engine, other))),
     }
 }

@@ -113,10 +113,10 @@ test("building the engine alone enables the same default features on its crates 
 test("the library part runs directly and only the integration part uses the core runner", () => {
 	const job = jobText("test");
 	const args = /part: library tests\r?\n +args: (.+)\r?$/m.exec(job)?.[1];
-	assert.equal(args, "-p 'r-engine-tests-*' -p r-engine-test-mode -p r-engine-profile-view --lib");
+	assert.equal(args, "-p 'r-engine-tests-*' -p r-engine-test-mode -p r-engine-luau -p r-engine-profile-view --lib");
 	const selected = [], enabled = [];
 	for (const { name, targets } of workspace().packages) {
-		if (name.startsWith("r-engine-tests-") || name === "r-engine-test-mode" || name === "r-engine-profile-view") selected.push(name);
+		if (name.startsWith("r-engine-tests-") || name === "r-engine-test-mode" || name === "r-engine-luau" || name === "r-engine-profile-view") selected.push(name);
 		if (targets.some(t => t.kind.includes("lib") && t.test)) enabled.push(name);
 	}
 	assert.deepEqual(selected.sort(), enabled.sort(), "select each library with tests and no empty test executables");
@@ -148,6 +148,7 @@ function workspace() {
 // alongside their owners and fail closed on a new one. The four examples displayed on individual items are tested
 // from lib.rs, where all the crates are available.
 const exampleOwners = new Map([
+	["crates/r-engine-luau/src/lib.rs", "r-engine-luau"],
 	["src/lib.rs", "r-engine"],
 	["src/styles/in_engine.rs", "r-engine-engine"],
 	["src/styles/mod.rs", "r-engine-gui"],
@@ -335,7 +336,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	}
 
 	// A focused check of these crates, including their tests, shouldn't build the VM or warm the full library.
-	const vm = ["r-engine-vm", "r-engine-deps", "lune-roblox", "lune-utils", "mlua", "mlua-sys", "luau0-src"];
+	const vm = ["r-engine-vm", "r-engine-deps", "lune-roblox", "r-engine-luau", "luau0-src"];
 	const plan = JSON.parse(fs.readFileSync(new URL("../../split.json", import.meta.url), "utf8"));
 	assert.equal(plan.package, root.name);
 	assert.deepEqual(plan.standaloneChecks, ["r-engine-support", "r-engine-base", "r-engine-io", "r-engine-project", "r-engine-run-api", "r-engine-solver", "r-engine-profiler"]);
@@ -358,7 +359,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	for (const name of ["lualib", "motion", "sync"]) independent("record", name);
 	const direct = name => packages.get("r-engine-" + name).dependencies.filter(dep => dep.kind !== "dev" && packages.has(dep.name)).map(dep => dep.name);
 	for (const name of ["base", "io"]) assert.deepEqual(direct(name), ["r-engine-support"]);
-	assert.deepEqual(direct("vm"), ["r-engine-base"]);
+	assert.deepEqual(direct("vm").sort(), ["r-engine-base", "r-engine-luau"]);
 	assert.deepEqual(direct("project").sort(), ["r-engine-base", "r-engine-io"]);
 	assert.deepEqual(direct("run-api"), ["r-engine-project"]);
 	for (const name of ["project", "solver", "physics"]) assert.ok(!direct("gui").includes("r-engine-" + name), name);
@@ -371,7 +372,7 @@ test("outside libraries cannot pull Luau into data, IO or project builds", () =>
 	const selected = ["base", "io", "project", "run-api"].flatMap(name => ["-p", "r-engine-" + name]);
 	const tree = command("cargo", ["tree", "--locked", "--target", "all", "--all-features", ...selected,
 		"--edges", "normal,build,dev", "--prefix", "none", "--format", "{p} {f}"]);
-	assert.doesNotMatch(tree, /^(?:mlua(?:-sys)?|luau0-src|lune-roblox|lune-utils|r-engine-vm) /m);
+	assert.doesNotMatch(tree, /^(?:r-engine-luau|luau0-src|lune-roblox|r-engine-vm) /m);
 	assert.match(tree, /^num-traits .*\bi128\b/m);
 	const base = command("cargo", ["tree", "--locked", "-p", "r-engine-base", "--prefix", "none", "--format", "{p} {f}"]);
 	assert.match(base, /^num-traits \S+ default,i128,std$/m);

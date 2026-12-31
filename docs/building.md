@@ -91,7 +91,7 @@ The explicit `--lib` selects the standalone target even with `test = false`. It 
 The regular suite skips this target because it already runs the same 19 tests alongside the loading, scripting and playback checks.
 Run those together with `cargo test --profile iter --locked -p r-engine-tests-sim -p r-engine-tests-in-world animation::`.
 
-The patched Luau VM (`vendor/luau0-src`), `vendor/mlua-sys`, `vendor/ustr`, and Lune's Roblox datatypes (`vendor/lune-roblox`, `vendor/lune-utils`) are vendored in-tree from pinned upstream archives plus `patches/`. Never edit `vendor/` directly; edit `patches/` and run `node tools/vendor.mjs` (verify with `node tools/vendor.mjs --check`). The archives are downloaded into `.cache/vendor/` and checked against their SHA-256; a download that fails on the network or with HTTP 5xx or 429 is tried again after 2, 4 and 8 s, while any other HTTP error and a checksum mismatch fail at once.
+The patched Luau VM (`vendor/luau0-src`), `vendor/ustr`, and Lune's Roblox datatypes (`vendor/lune-roblox`) are vendored in-tree from pinned upstream archives plus `patches/`. Never edit `vendor/` directly; edit `patches/` and run `node tools/vendor.mjs` (verify with `node tools/vendor.mjs --check`). The archives are downloaded into `.cache/vendor/` and checked against their SHA-256; a download that fails on the network or with HTTP 5xx or 429 is tried again after 2, 4 and 8 s, while any other HTTP error and a checksum mismatch fail at once.
 
 **Release profile & Cargo features:**
 - `--release` uses `rust-lld` and Cargo's default ThinLTO across crate codegen units (`lto = false`) for cross-module inlining (~7 s vs. ~12 s incremental rebuilds, 5–25% faster property access; identical floating-point results).
@@ -114,11 +114,11 @@ Useful `bump` flags: `--crate <version>` (switch `luau0-src` crate version if up
 
 **Post-bump checklist** (clean rebases don't guarantee that new upstream code paths are covered by topic hooks):
 1. Audit upstream diffs touching any file patched by a topic (new call opcodes, allocations, table lookups, or free paths often need corresponding counters/hooks; every new non-opcode `lua_WorkCounters` write must set its bit in `global_State::workdirty`, `27-profile-dirty-mask`; a new entry into the interpreter or a new place that catches errors needs the float mode's set and restore, `19-float-mode`).
-2. If Luau's C API or type tags changed (e.g., Luau 0.747 removing the integer type tag), update `mlua` and `mlua-sys` pins in `Cargo.toml` / `tools/vendor.mjs` (or temporarily bridge with `patches/mlua-sys.patch`). Keep the stack limits: the VM is built with Luau's own `LUAI_MAXCSTACK` (8,000) and a larger `LUAI_MAXHOSTCSTACK` for the host, both numbers come from `luau0-src` alone, and `mlua-sys` binds the ones the VM was built with (its pseudo-indices and `lua_checkstack`, which is `lua_hostcheckstack`).
+2. Check `crates/r-engine-luau/src/ffi.rs` and the protected C++ bridge against the vendored headers. Run the ABI and semantics tests with and without `jit`. The leaf's build script invokes `luau0-src` once and generates pseudo-indices from its limits. The script C stack has 8,000 slots. Explicit host result pushes can reserve up to 1,000,000 slots. The `luau-asserts` feature preserves assertions in test builds.
 3. Verify build, tests, and vendor integrity: `cargo build --release && cargo test --release && node tools/vendor.mjs --check`.
 4. Run differential parity probes: `node tools/parity/run.mjs --diff`.
 5. Check work-clock calibration in `tools/cost-parity/` and refit shifted prices without overfitting held-out rows.
-6. Update downstream pins (`r-engine`, `luau0-src`, `mlua-sys`) in dependent crates (`r-interface`) and run their checks.
+6. Update downstream pins (`r-engine`) in dependent crates (`r-interface`) and run their checks.
 7. Update version entries in `THIRD_PARTY_NOTICES.md`.
 
 A daily GitHub Actions workflow (`.github/workflows/luau-upstream.yml` → `node tools/luau-release.mjs`) tracks upstream Luau's releases and keeps one open tracking issue with conflict diagnostics and this checklist (test locally with `node tools/luau-release.mjs --dry-run`).

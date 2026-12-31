@@ -1,68 +1,29 @@
-use mlua::prelude::*;
+use crate::bindings::*;
 
-/**
-    Trait for any item that should be exported as part of the `roblox` built-in library.
-
-    This may be an enum or a struct that should export constants and/or constructs.
-
-    ### Example usage
-
-    ```rs
-    use mlua::prelude::*;
-
-    struct MyType(usize);
-
-    impl MyType {
-        pub fn new(n: usize) -> Self {
-            Self(n)
-        }
-    }
-
-    impl LuaExportsTable for MyType {
-        const EXPORT_NAME: &'static str = "MyType";
-
-        fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-            let my_type_new = |lua, n: Option<usize>| {
-                Self::new(n.unwrap_or_default())
-            };
-
-            TableBuilder::new(lua)?
-                .with_function("new", my_type_new)?
-                .build_readonly()
-        }
-    }
-
-    impl LuaUserData for MyType {
-        // ...
-    }
-    ```
-*/
-pub trait LuaExportsTable {
+pub(crate) trait LuaExportsTable {
     const EXPORT_NAME: &'static str;
-
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable>;
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable>;
 }
 
-/**
-    Exports a single item that implements the [`LuaExportsTable`] trait.
+pub(crate) struct TableBuilder<'a> {
+    pub lua: &'a Lua,
+    table: LuaTable,
+}
 
-    Returns the name of the export, as well as the export table.
-
-    ### Example usage
-
-    ```rs
-    let lua: mlua::Lua::new();
-
-    let (name1, table1) = export::<Type1>(lua)?;
-    let (name2, table2) = export::<Type2>(lua)?;
-    ```
-*/
-pub fn export<T>(lua: Lua) -> LuaResult<(&'static str, LuaValue)>
-where
-    T: LuaExportsTable,
-{
-    Ok((
-        T::EXPORT_NAME,
-        <T as LuaExportsTable>::create_exports_table(lua.clone())?.into_lua(&lua)?,
-    ))
+impl<'a> TableBuilder<'a> {
+    pub fn new(lua: &'a Lua) -> LuaResult<Self> {
+        Ok(Self { table: lua.create_table()?, lua })
+    }
+    pub fn with_value(self, key: &str, value: impl IntoValue) -> LuaResult<Self> {
+        self.table.set_field(key, value.into_value(self.lua)?)?;
+        Ok(self)
+    }
+    pub fn with_function(self, key: &'static str, call: Call) -> LuaResult<Self> {
+        let function = function(self.lua, "", key, call)?;
+        self.with_value(key, LuaValue::Function(function))
+    }
+    pub fn build_readonly(self) -> LuaResult<LuaTable> {
+        self.table.set_readonly(true)?;
+        Ok(self.table)
+    }
 }

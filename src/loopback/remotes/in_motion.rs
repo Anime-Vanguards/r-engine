@@ -5,7 +5,7 @@ use crate::reflection::NameId;
 use crate::scheduler::DispatchKind;
 use crate::scheduler::JobTarget;
 use crate::signal::ConnectionId;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// Whether `player` is a joined client's (one of the server's connections that has not left)
@@ -135,20 +135,21 @@ pub fn run_callback(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bri
     let mut arguments = LuaMultiValue::with_capacity(args.len() + 1);
     if endpoint.side == Side::Server {
         let player = caller;
-        arguments.push_back(match player {
+        arguments.push(match player {
             Some(player) => instance_value(lua, engine, player)?,
             None => LuaValue::Nil,
         });
     }
     for arg in args {
-        arguments.push_back(wire::rebuilt(lua, engine, arg, &map)?);
+        arguments.push(wire::rebuilt(lua, engine, arg, &map)?);
     }
     let finished = {
         let engine = engine.clone();
-        lua.create_function(move |lua, outcome: LuaTable| {
-            let ok: bool = outcome.raw_get(1)?;
-            let count: usize = outcome.raw_get::<Option<usize>>("n")?.unwrap_or(1);
-            let results: LuaMultiValue = (2..=count).map(|index| outcome.raw_get::<LuaValue>(index)).collect::<LuaResult<_>>()?;
+        lua.create_action(c"", move |lua, input| {
+            let outcome = LuaValue::argument::<LuaTable>(input, 0)?;
+            let ok: bool = outcome.raw_read(1)?;
+            let count: usize = outcome.raw_read::<Option<usize>>("n")?.unwrap_or(1);
+            let results: LuaMultiValue = (2..=count).map(|index| outcome.raw_lookup(index)).collect::<LuaResult<_>>()?;
             answered(lua, &engine, call, ok, results, to)
         })?
     };
@@ -173,7 +174,6 @@ fn answered(lua: &Lua, engine: &Rc<Engine>, call: u32, ok: bool, results: LuaMul
     } else {
         match results.into_iter().next().unwrap_or(LuaValue::Nil) {
             LuaValue::String(text) => Err(text.to_string_lossy()),
-            LuaValue::Integer(number) => Err(number.to_string()),
             LuaValue::Number(number) => Err(number.to_string()),
             // (a table or other value thrown arrives as an empty text: measured)
             _ => Err(String::new()),

@@ -4,7 +4,7 @@
 //! during that frame", one per patch per substep. Recording runs only while a part is subscribed, and reads the contacts the
 //! standard solver steps; it changes nothing the solver does.
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use crate::{Engine, InstanceId, State, dom::flags, signal::SignalId, value::Value};
 
 #[doc(hidden)]
@@ -52,19 +52,19 @@ pub fn deliver(lua: &Lua, engine: &Engine) -> LuaResult<bool> {
         }
         (found, fired)
     };
-    let vector = |v: Vec3| LuaValue::Vector(mlua::Vector::new(v.x, v.y, v.z));
+    let vector = |v: Vec3| LuaValue::Vector([v.x, v.y, v.z]);
     let mut arrays = Vec::with_capacity(fired.len());
     for &(part, signal) in &fired {
         let array = lua.create_table()?;
         for summary in found.iter().filter(|summary| summary.part0 == part) {
             let entry = lua.create_table_with_capacity(0, 7)?;
-            entry.raw_set("Time", summary.time)?;
-            entry.raw_set("Part0", crate::lua::convert::to_lua(lua, engine, &Value::Instance(summary.part0))?)?;
-            entry.raw_set("Part1", crate::lua::convert::to_lua(lua, engine, &Value::Instance(summary.part1))?)?;
-            entry.raw_set("Point", vector(summary.point))?;
-            entry.raw_set("Normal", vector(summary.normal))?;
-            entry.raw_set("RelativeVelocity", vector(summary.relative_velocity))?;
-            entry.raw_set("Area", summary.area as f64)?;
+            entry.raw_put("Time", summary.time)?;
+            entry.raw_put("Part0", crate::lua::convert::to_lua(lua, engine, &Value::Instance(summary.part0))?)?;
+            entry.raw_put("Part1", crate::lua::convert::to_lua(lua, engine, &Value::Instance(summary.part1))?)?;
+            entry.raw_put("Point", vector(summary.point))?;
+            entry.raw_put("Normal", vector(summary.normal))?;
+            entry.raw_put("RelativeVelocity", vector(summary.relative_velocity))?;
+            entry.raw_put("Area", summary.area as f64)?;
             array.raw_push(entry)?;
         }
         arrays.push((signal, array));

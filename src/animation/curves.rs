@@ -46,7 +46,7 @@
 use std::cell::RefCell;
 
 use rustc_hash::FxHashMap;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::curve::{self, MarkerKey, Timed};
 use crate::{
@@ -64,9 +64,8 @@ fn number_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<f
     match value {
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
         LuaValue::Number(n) => Ok(*n),
-        LuaValue::Integer(n) => Ok(*n as f64),
         LuaValue::Boolean(flag) => Ok(*flag as u8 as f64),
-        LuaValue::String(_) => match lua.coerce_number(value.clone()).ok().flatten() {
+        LuaValue::String(_) => match lua.coerce_number(value).ok().flatten() {
             Some(number) => Ok(number),
             None => raise("Unable to cast string to int"),
         },
@@ -149,7 +148,7 @@ pub fn key_at<'a, K>(keys: &'a [K], index: i64, class: &str) -> Result<&'a K, Fl
 pub fn key_table<'a>(engine: &Engine, args: &'a Args) -> Result<&'a LuaTable, Flow> {
     match args.get(1) {
         LuaValue::Nil => raise("Argument 1 missing or nil"),
-        LuaValue::Table(table) if table.raw_len() == 0 && !table.is_empty() => raise("Unable to cast Dictionary to Array"),
+        LuaValue::Table(table) if table.raw_len().unwrap_or(0) == 0 && !table.is_empty().unwrap_or(true) => raise("Unable to cast Dictionary to Array"),
         LuaValue::Table(table) => Ok(table),
         other => raise(format!("Unable to cast {} to Array", cast_name(engine, other))),
     }
@@ -290,7 +289,7 @@ pub fn triple(lua: &Lua, found: [Option<f32>; 3]) -> LuaResult<LuaMultiValue> {
     let table = lua.create_table()?;
     for (index, value) in found.into_iter().enumerate() {
         if let Some(value) = value {
-            table.raw_set(index + 1, value as f64)?;
+            table.raw_put(index + 1, value as f64)?;
         }
     }
     Ok(values([LuaValue::Table(table)]))
@@ -301,7 +300,7 @@ pub fn triple(lua: &Lua, found: [Option<f32>; 3]) -> LuaResult<LuaMultiValue> {
 fn value_key_arg(engine: &Engine, args: &Args) -> Result<(), Flow> {
     match args.get(1) {
         LuaValue::Nil => raise("Argument 1 missing or nil"),
-        LuaValue::UserData(ud) if ud.is::<LRotationCurveKey>() => raise("Unable to cast null to ValueCurveKey"),
+        LuaValue::UserData(ud) if ud.is::<std::cell::RefCell<LRotationCurveKey>>() => raise("Unable to cast null to ValueCurveKey"),
         other if typeof_value(engine, other) == "ValueCurveKey" => Ok(()),
         other => raise(format!("Unable to cast {} to ValueCurveKey", crate::services::tween::cast_name(engine, other))),
     }
@@ -318,8 +317,8 @@ pub fn install_value_curves(add: &dyn Fn(&mut Behaviors, &str, &str, crate::serv
     let empty = |lua: &Lua| -> LuaResult<LuaMultiValue> { Ok(values([LuaValue::Table(lua.create_table()?)])) };
     add(behaviors, "ValueCurve", "GetKeyAtIndex", method(|lua, engine, _, args| {
         index_arg(lua, engine, args, 1)?;
-        let make: LuaFunction = engine.prelude().exports.raw_get("ValueCurveKeyOfNone")?;
-        Ok(values([make.call::<LuaValue>(())?]))
+        let make: LuaFunction = engine.prelude().exports.raw_read("ValueCurveKeyOfNone")?;
+        Ok(values([make.call_one(&[])?]))
     }));
     add(behaviors, "ValueCurve", "GetKeyIndicesAtTime", method(move |lua, engine, _, args| {
         time_arg(lua, engine, args, 1)?;

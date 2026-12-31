@@ -6,8 +6,8 @@ fn the_public_cap_and_require_signatures_stay_as_they_were() {
     assert_eq!(cap(Some(5.0), 1.0), 5.0);
     assert!(super::checked_cap_seconds(Some(f64::NAN), 1.0).is_err());
     assert_eq!(super::checked_cap_seconds(Some(0.0), 1.0), Ok(0.0));
-    type Begin = fn(&mlua::Lua, &std::rc::Rc<crate::Engine>, (mlua::Value, mlua::Value, crate::lua::modules::Vm)) -> mlua::Result<mlua::MultiValue>;
-    type Run = fn(&mlua::Lua, &std::rc::Rc<crate::Engine>, (mlua::Function, mlua::Value, crate::lua::modules::Vm)) -> mlua::Result<mlua::MultiValue>;
+    type Begin = fn(&crate::luau::Lua, &std::rc::Rc<crate::Engine>, (crate::luau::Value, crate::luau::Value, crate::lua::modules::Vm)) -> crate::luau::Result<crate::luau::MultiValue>;
+    type Run = fn(&crate::luau::Lua, &std::rc::Rc<crate::Engine>, (crate::luau::Function, crate::luau::Value, crate::lua::modules::Vm)) -> crate::luau::Result<crate::luau::MultiValue>;
     let _begin: Begin = crate::lua::modules::require_begin;
     let _run: Run = crate::lua::modules::require_run;
 }

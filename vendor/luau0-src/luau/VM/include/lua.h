@@ -413,6 +413,8 @@ LUA_API void lua_setfenvguard(lua_FenvGuard guard);
 // charges nanoseconds to the script below the native function that asks (a datatype operation priced from Studio's own cost; negative when
 // the instructions that called it already count more than Studio spent on the whole operation)
 LUA_API void lua_workhostnanos(lua_State* L, int nanos);
+// One first-use charge per frame for a script's direct read of a datatype property.
+LUA_API void lua_workgetter(lua_State* L, int tag, int field);
 // on: one more level of muting; off: one less (the engine's Luau prices a whole call itself, as Scheduler.muted does for the host's charges)
 LUA_API void lua_workmute(lua_State* L, int on);
 // turns the VM's work counters on or off (default on); off, scripts run without per-instruction or per-allocation counting
@@ -455,7 +457,7 @@ LUA_API void lua_coldstep(lua_State* L);
 // Luau (work exempt), made before the frame, is counted in these slots of the work counters' hostops, which no opcode reaches (the
 // counters keep their size: the state's size counts in totalbytes)
 #define LUA_WORK_COLDCFUNCS 255
-#define LUA_WORK_COLDHOSTFUNCS 254 // a value's property too, whose getter the host's binding calls for a script's read
+#define LUA_WORK_COLDHOSTFUNCS 254
 // and of those functions a script's work ran first in a frame (coldprotos), the ones whose code did not run in the frame before
 #define LUA_WORK_RAREPROTOS 253
 // work that grows with a library or engine function's input, counted for a script in more slots of hostops no opcode reaches:
@@ -631,8 +633,6 @@ typedef struct lua_ProfileFunction
     // its lines in each phase that ran it (sizecode entries each)
     int nphaselines;
     const lua_ProfilePhaseLines* phaselines;
-    // a helper chunk of the host's binding ("=__mlua..."): its work is booked to the script instruction that called it
-    int binding;
 } lua_ProfileFunction;
 
 typedef struct lua_ProfileNode

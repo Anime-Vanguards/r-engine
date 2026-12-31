@@ -83,16 +83,36 @@ The library calls no allocator's functions itself, so a program links it with wh
 ```toml
 [dependencies]
 r-engine = { git = "https://github.com/Anime-Vanguards/r-engine", rev = "<commit>" }
-
-# Cargo only applies [patch.crates-io] from the workspace root, so dependents must repeat
-# the patched Luau VM and mlua-sys pins at the exact same commit:
-[patch.crates-io]
-luau0-src = { git = "https://github.com/Anime-Vanguards/r-engine", rev = "<the same commit>" }
-mlua-sys = { git = "https://github.com/Anime-Vanguards/r-engine", rev = "<the same commit>" }
 ```
 
-Take `mlua` and `mlua-sys` at the exact versions `Cargo.toml` here names (`=x.y.z`), with the `[patch.crates-io]` lines above: they bind the vendored VM's C API.
-`jsonc-parser` is exact too (Rojo 7.6.1's JSON reader, whose edge cases a newer release reads otherwise). Every other crate you share with the engine (`rbx-dom`, `serde`, `serde_json`, ...) can be at any version Cargo calls compatible with the one `Cargo.toml` names.
+The engine owns its Luau compiler, VM and bindings. The engine's path dependencies select all three together.
+To use the engine's smaller initial name table, repeat the `ustr` override from the root workspace at the same revision.
+
+## Embedding Luau
+
+Import `r_engine::luau` for VM types and `r_engine::lune_roblox` for Roblox datatypes. A VM belongs to one thread.
+Keep it alive while using handles. Cloning a handle shares one registry root. A handle from a different VM is rejected.
+`Lua::load(name, text)` accepts source. Use `Lua::load_in(name, text, &environment)` to resolve imports in a specific table.
+`Compiler::compile` returns a `Bytecode` for `Lua::load_bytecode`, which accepts
+an optional environment. Treat arbitrary bytes as untrusted. `Function::call` accepts a slice of `Value` and returns
+all results, including nils. `call_one` and `call_void` select one or zero results. `Error::Raised` retains the script's value.
+
+A watchdog can transfer a cancellation token to a worker while the VM stays on its owner thread.
+
+```rust
+use r_engine::luau::{Cancel, Lua, Result};
+
+fn run(lua: &Lua, cancel: Cancel, source: &str) -> Result<()> {
+    let _watch = lua.watch_vm(cancel, "execution cancelled")?;
+    lua.load("=batch", source)?.call_void(&[])
+}
+```
+
+Create a fresh `Cancel::default()` for each run. Give the worker a clone and call `fire()` there to cancel.
+The VM polls at interrupt points outside GC. The guard removes the watch on drop, including early return.
+A second simultaneous watch on the same VM returns an error. `Lua::set_interrupt` installs a separate local poll.
+
+`jsonc-parser` is exact (Rojo 7.6.1's JSON reader, whose edge cases a newer release reads otherwise). Every other crate you share with the engine (`rbx-dom`, `serde`, `serde_json`, ...) can be at any version Cargo calls compatible with the one `Cargo.toml` names.
 The engine turns on `rbx_reflection_database`'s `debug_always_use_bundled` feature, so your program's rbx-dom crates also read the database compiled into that crate, never a `database.msgpack` in the local data folder's `.rbxreflection` or the file `RBX_DATABASE` names.
 Releases and `Cargo.lock` carry the versions they were tested with, and a weekly CI job builds and tests the newest compatible ones.
 When developing against a local checkout of both repos, add a path patch in an untracked `.cargo/config.toml`:

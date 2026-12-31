@@ -22,8 +22,8 @@ fn destroyed_collections_compact_and_keep_pending_gc_roots() {
     let emulator = play();
     // (how many handles each change walks)
     let engine = Rc::downgrade(&emulator.engine);
-    let mark = emulator.lua.create_function(move |_, ()| Ok(engine.upgrade().map(|engine| engine.state.borrow().collection.handles.list.len()))).expect("mark");
-    emulator.engine.lua.borrow().shared_globals().expect("shared").raw_set("Mark", mark).expect("set");
+    let mark = emulator.lua.create_scalar(c"", move |_, _| Ok(engine.upgrade().map(|engine| engine.state.borrow().collection.handles.list.len()))).expect("mark");
+    emulator.engine.lua.borrow().shared_globals().expect("shared").raw_put("Mark", mark).expect("set");
     run(&emulator, "Churn", r##"
             local CS = game:GetService("CollectionService")
             local ActiveRoot, A, B, GoneRoot =

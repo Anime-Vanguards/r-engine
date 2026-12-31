@@ -55,7 +55,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, FIRST, MethodFn, QUIET_FIRST, StringParam, bool_param, cast_strings, method, values};
 use crate::input::{
@@ -162,7 +162,7 @@ fn name_argument(lua: &Lua, engine: &Engine, args: &Args) -> Result<Str, Flow> {
 fn text_argument(lua: &Lua, engine: &Engine, args: &Args, params: &[StringParam]) -> Result<Str, Flow> {
     let cast = cast_strings(lua, engine, args, params)?;
     let args = cast.as_ref().unwrap_or(args);
-    Ok(args.string(1).map_or_else(|| Str::new(b""), |text| Str::new(&text.as_bytes())))
+    Ok(args.string(1).map_or_else(|| Str::new(b""), |text| Str::new(&text.bytes().expect("live string"))))
 }
 
 /// The function: a function, or what casts to none (a newproxy, an Enum, a thread)
@@ -181,9 +181,9 @@ fn function_argument(engine: &Engine, value: &LuaValue, at: usize) -> Result<Opt
 #[inline]
 fn hotkey(engine: &Engine, names: &Names, value: &LuaValue) -> Option<Input> {
     match value {
-        LuaValue::String(text) => Some(Input::Text(Str::new(&text.as_bytes()))),
+        LuaValue::String(text) => Some(Input::Text(Str::new(&text.bytes().expect("live string")))),
         LuaValue::UserData(item) => {
-            let item = item.borrow::<LEnumItem>().ok()?.0;
+            let item = item.view::<LEnumItem>().ok()?.0;
             let enum_type = Some(engine.reflection.enum_item_info(item).enum_type);
             (enum_type == names.key_code || enum_type == names.user_input_type || enum_type == names.player_actions).then_some(Input::Item(item))
         }
@@ -214,7 +214,7 @@ fn bind(lua: &Lua, engine: &Rc<Engine>, names: &Names, args: &Args, at_priority:
         inputs.push(input);
     }
     unbind(lua, engine, names, &name)?;
-    let binder = crate::input::scripts::current_scripted(lua).then(|| lua.current_thread());
+    let binder = crate::input::scripts::current_scripted(lua).then(|| lua.current_thread()).transpose()?;
     let buttons = {
         let mut state = engine.state.borrow_mut();
         state.sched.charge(cost::ACTION_BOUND);
@@ -249,7 +249,7 @@ fn setter(shown: Option<&'static str>, field: fn(&mut Binding) -> &mut Option<St
         let cast = cast_strings(lua, engine, args, FIRST_TWO)?;
         let args = cast.as_ref().unwrap_or(args);
         let (Some(name), Some(value)) = (args.string(1), args.string(2)) else { return Ok(none()) };
-        if !set_text(engine, &Str::new(&name.as_bytes()), &Str::new(&value.as_bytes()), field) {
+        if !set_text(engine, &Str::new(&name.bytes().expect("live string")), &Str::new(&value.bytes().expect("live string")), field) {
             engine.warn(NOT_BOUND);
         } else if let Some(shown) = shown {
             let buttons = engine.state.borrow().context_actions.touch.clone();
@@ -278,17 +278,17 @@ fn info(lua: &Lua, engine: &Rc<Engine>, at: usize) -> LuaResult<LuaTable> {
                 Input::Text(text) => inputs.raw_push(lua.create_string(text.as_bytes())?)?,
             }
         }
-        table.raw_set("inputTypes", inputs)?;
+        table.raw_put("inputTypes", inputs)?;
     }
-    table.raw_set("priorityLevel", binding.priority)?;
-    table.raw_set("stackOrder", at + 1)?;
+    table.raw_put("priorityLevel", binding.priority)?;
+    table.raw_put("stackOrder", at + 1)?;
     if binding.touch {
-        table.raw_set("createTouchButton", true)?;
+        table.raw_put("createTouchButton", true)?;
     }
     let mut texts = 0;
     for (key, text) in [("title", &binding.title), ("image", &binding.image), ("description", &binding.description)] {
         if let Some(text) = text {
-            table.raw_set(key, lua.create_string(text.as_bytes())?)?;
+            table.raw_put(key, lua.create_string(text.as_bytes())?)?;
             texts += 1;
         }
     }
@@ -371,7 +371,7 @@ pub fn activations(engine: &Engine, input: InstanceId) -> usize {
 
 /// Calls the action `name`'s handler with `state` (a UserInputState's name) and `input`, as a touch button does: whether it is bound
 pub fn call(lua: &Lua, engine: &Rc<Engine>, name: &LuaString, state: &str, input: LuaValue) -> LuaResult<bool> {
-    let name = Str::new(&name.as_bytes());
+    let name = Str::new(&name.bytes().expect("live string"));
     let (names, handler) = {
         let s = engine.state.borrow();
         let handler = s.context_actions.bound.iter().find(|binding| binding.name.as_bytes() == name.as_bytes()).map(|binding| binding.handler.clone());
@@ -502,7 +502,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         charge(engine, names.len() as f64 * cost::ACTION_INFO_LISTED);
         let all = lua.create_table()?;
         for (at, name) in names.iter().enumerate() {
-            all.raw_set(lua.create_string(name.as_bytes())?, info(lua, engine, at)?)?;
+            all.raw_put(lua.create_string(name.as_bytes())?, info(lua, engine, at)?)?;
         }
         Ok(values([LuaValue::Table(all)]))
     }));

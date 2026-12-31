@@ -75,7 +75,7 @@ pub use r_engine_vm::profiler::vm;
 
 use std::{cell::{Cell, RefCell}, rc::{Rc, Weak}, time::Instant};
 
-use mlua::{Lua, ffi::lua_State};
+use crate::luau::{Lua, ffi::lua_State};
 use rustc_hash::FxHashMap;
 
 use crate::Engine;
@@ -317,7 +317,7 @@ pub fn repriced(lua: &Lua, place: u64, moved: f64) {
         && kinds().steps()
         && let Some(prices) = vm::prices(place)
     {
-        unsafe { vm::reprice(mlua::ffi::lua_mainthread(lua.state()), &prices, place, moved) };
+        unsafe { vm::reprice(crate::luau::ffi::lua_mainthread(lua.state()), &prices, place, moved) };
     }
 }
 
@@ -329,7 +329,7 @@ pub fn install(lua: &Lua) {
         return;
     }
     let Some(engine) = lua.app_data_ref::<Rc<Engine>>().map(|engine| engine.clone()) else { return };
-    let state = unsafe { mlua::ffi::lua_mainthread(lua.state()) };
+    let state = unsafe { crate::luau::ffi::lua_mainthread(lua.state()) };
     let kinds = kinds();
     let (work, drained, counters) = {
         let engine_state = engine.state.borrow();
@@ -387,7 +387,7 @@ pub fn install(lua: &Lua) {
     }
     if kinds.has(Kinds::TIMELINE) {
         // threads made: the VM's thread callback (census.rs chains the same function)
-        unsafe { (*mlua::ffi::lua_callbacks(state)).userthread = Some(crate::census::userthread) };
+        unsafe { (*crate::luau::ffi::lua_callbacks(state)).userthread = Some(crate::census::userthread) };
     }
     // (the run's CPU figures start with its VM: the command's startup is not the run's)
     with_state(|s| s.cpu.start());
@@ -412,7 +412,7 @@ pub fn install(lua: &Lua) {
         if counting && profiling_vm {
             unsafe { vm::set_calls(state, Some(call_hook), std::ptr::null_mut()) };
             // (and where a Luau thread holding a sampled call resumes and stops, so what it runs is booked to it)
-            let callbacks = unsafe { &mut *mlua::ffi::lua_callbacks(state) };
+            let callbacks = unsafe { &mut *crate::luau::ffi::lua_callbacks(state) };
             callbacks.preresume = Some(resume_hook);
             callbacks.postresume = Some(suspend_hook);
         }
@@ -476,7 +476,7 @@ pub fn collect(_lua: &Lua) {
     }
     unsafe { vm::stop(state) };
     if kinds.has(Kinds::HW) {
-        let callbacks = unsafe { &mut *mlua::ffi::lua_callbacks(state) };
+        let callbacks = unsafe { &mut *crate::luau::ffi::lua_callbacks(state) };
         callbacks.preresume = None;
         callbacks.postresume = None;
     }
@@ -498,7 +498,7 @@ pub fn collect(_lua: &Lua) {
     let allocations = if kinds.has(Kinds::ALLOC) || kinds.has(Kinds::HEAP) { unsafe { memory::stop(state) } } else { None };
     if kinds.has(Kinds::TIMELINE) && !crate::census::installed() {
         // (the thread callback stays while a census uses it)
-        unsafe { (*mlua::ffi::lua_callbacks(state)).userthread = None };
+        unsafe { (*crate::luau::ffi::lua_callbacks(state)).userthread = None };
     }
     if kinds.has(Kinds::TIME) {
         let ticks = crate::luau_profile::ticks();

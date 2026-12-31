@@ -94,7 +94,6 @@ pub mod lua {
         pub(crate) use crate::members::world::frame;
         pub(crate) use crate::in_engine::Engine;
         pub(crate) use crate::lua::Args;
-        pub(crate) use r_engine_luacore::lua::in_luacore::lock_metatable;
         pub(crate) use r_engine_luacore::lua::in_luacore::raise;
         pub(crate) use crate::runtime::lua::curve_keys::in_script::mode_of;
         pub(crate) use crate::runtime::lua::curve_keys::in_script::number_of;

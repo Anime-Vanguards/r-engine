@@ -190,15 +190,15 @@ pub mod lua {
         pub(crate) use r_engine_engine::in_engine::Engine;
         pub(crate) use r_engine_kinds::lua::raw::in_kinds::Moved;
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::ATOM_REFLECTION;
-        pub(crate) use r_engine_luacore::lua::raw::in_luacore::BridgeSlot;
+
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::EMPTY_MEMBER;
-        pub(crate) use r_engine_luacore::lua::raw::in_luacore::LEN_OFFSET;
+
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::MEMBER_IC_SIZE;
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::Out;
-        pub(crate) use r_engine_luacore::lua::raw::in_luacore::PROBE_TAG;
+
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::REGISTRY;
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::Refs;
-        pub(crate) use r_engine_luacore::lua::raw::in_luacore::TAG_OFFSET;
+
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::Write;
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::arg_bytes;
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::guard;
@@ -240,9 +240,7 @@ pub mod lua {
         pub(crate) use r_engine_engine::in_engine::Engine;
         pub(crate) use r_engine_engine::lua::Args;
         pub(crate) use r_engine_engine::lua::typeof_value;
-        pub(crate) use r_engine_luacore::lua::cfunction::in_luacore::Kind::Library;
         pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
-        pub(crate) use r_engine_luacore::lua::in_luacore::lock_metatable;
         pub(crate) use r_engine_luacore::lua::in_luacore::raise;
         pub(crate) use r_engine_script::lua::types::in_services::read_only;
         pub(crate) use r_engine_script::lua::types::in_services::register_content;
@@ -264,9 +262,7 @@ pub mod lua {
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_fn;
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_unit;
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_val2;
-    pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_void;
-    pub use r_engine_engine::dispatch::lua::cfunction::over_rust as named;
-    pub use r_engine_engine::dispatch::lua::in_services::wrapped;
+    pub use r_engine_engine::dispatch::lua::in_services::{wrapped, library_function};
 }
 pub mod luau_profile {
     pub use r_engine_vm::luau_profile::*;
@@ -397,7 +393,6 @@ pub use r_engine_vm::sort;
 pub mod styles {
     pub(crate) use crate::behaviors::styles::in_services::install;
 }
-pub use r_engine_vm::testing;
 pub use r_engine_kinds::text_measure;
 pub use r_engine_vm::timing;
 pub use r_engine_engine::trace;

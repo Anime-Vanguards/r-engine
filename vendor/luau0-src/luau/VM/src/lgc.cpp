@@ -1732,6 +1732,8 @@ struct ColdParts
 
 struct ColdState
 {
+    // A type has at most 256 descriptors. Aliases share a field index.
+    uint64_t getters[LUA_UTAG_LIMIT][4] = {};
     GCObject** touched = nullptr;
     size_t touchedcount = 0;
     size_t touchedcapacity = 0;
@@ -2283,6 +2285,23 @@ void luaC_coldfreed(lua_State* L, Proto* p)
     p->coldslot = 0;
 }
 
+LUA_API void lua_workgetter(lua_State* L, int tag, int field)
+{
+    global_State* g = L->global;
+    if (!g->coldon || unsigned(tag) >= LUA_UTAG_LIMIT || unsigned(field) >= 256 || !luaE_scriptwork(L))
+        return;
+    uint64_t& word = coldstates[g->coldslot]->getters[tag][field >> 6];
+    uint64_t bit = uint64_t(1) << (field & 63);
+    if (word & bit)
+        return;
+    word |= bit;
+    g->work.hostops[LUA_WORK_COLDHOSTFUNCS]++;
+    luaE_workmarkhostop(g, LUA_WORK_COLDHOSTFUNCS);
+    if (luaP_state)
+        luaP_cold(L, obj2gco(ci_func(L->ci)), LUA_COLD_CFUNCTION,
+            int(offsetof(lua_WorkCounters, hostops) / sizeof(uint64_t)) + LUA_WORK_COLDHOSTFUNCS, -1);
+}
+
 void luaC_coldfreedcall(lua_State* L, Closure* cl)
 {
     if (!L->global->coldslot)
@@ -2297,16 +2316,11 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
     global_State* g = L->global;
     if (!g->coldon || testbit(cl->marked, COLDBIT))
         return;
-    // a getter the binding's helper chunk calls for a read of a value's property (a CFrame's Position): the engine's code for it runs
-    // cold at a script's first read in the frame, as a method's does. Read by the host's own Luau, it stays cold for the script's.
-    bool getter = !host && caller && luaE_bindingproto(caller) && self && L->top == self + 1 && ttisuserdata(self);
-    if (getter && !luaE_scriptframe(L, L->ci - 2))
-        return;
     l_setbit(cl->marked, COLDBIT);
     coldpush(L, obj2gco(cl));
     // a C function the host's own code calls (a method its __namecall dispatches to, the binding's calls while it serves a
-    // script's read) runs inside an engine path the host prices where the script called it
-    if (!host && !getter && (!caller || luaE_bindingproto(caller)))
+    // script's read, a getter its helper chunks call) runs inside an engine path the host prices where the script called it
+    if (!host && !caller)
         return;
     // (a method call dispatched by its object's __namecall: the host prices a member's first use itself)
     if (!host && self && ttisuserdata(self))
@@ -2318,13 +2332,12 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
     // (an engine function the host serves, a datatype's constructor or an object's method, is priced as the host's own Luau that
     // stood for it, and booked as the C function it is: lua_setenginecfunction)
     bool served = !host && cl->isC && luaE_cfunctionkind(cl) == LUAE_SERVEDCFUNCTION;
-    int slot = host || served || getter ? LUA_WORK_COLDHOSTFUNCS : LUA_WORK_COLDCFUNCS;
+    int slot = host || served ? LUA_WORK_COLDHOSTFUNCS : LUA_WORK_COLDCFUNCS;
     g->work.hostops[slot]++;
     luaE_workmarkhostop(g, slot);
-    // (the host's own Luau is priced as code no frame before ran: its calls are the host's to price, not a script's habit; a getter was
-    // measured read every frame only)
-    bool rare = !getter;
-    if (cl->isC && !getter)
+    // (the host's own Luau is priced as code no frame before ran: its calls are the host's to price, not a script's habit)
+    bool rare = true;
+    if (cl->isC)
     {
         ColdState* c = coldstates[g->coldslot];
         uint32_t& last = c->calllast[cl];
@@ -2439,6 +2452,7 @@ static void coldtrim(lua_State* L, ColdState* c)
 // clears the marks of the objects marked since the last frame and returns the pages freed since then to the allocator
 static void coldclear(lua_State* L, ColdState* c)
 {
+    memset(c->getters, 0, sizeof(c->getters));
     for (uint16_t slotId : c->activeSlots)
     {
         if (!slotId)

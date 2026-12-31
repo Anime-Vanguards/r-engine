@@ -4,7 +4,7 @@ use super::*;
 use crate::lua::none;
 use crate::services::getter;
 use crate::services::method;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 #[doc(hidden)]

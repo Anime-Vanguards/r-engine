@@ -6,6 +6,8 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
+pub use r_engine_engine::{luau, tags};
+
 pub mod animation;
 pub(crate) use r_engine_engine::boundary;
 pub(crate) use r_engine_engine::content_id;

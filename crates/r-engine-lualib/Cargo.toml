@@ -16,7 +16,7 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-engine/jit", "r-engine-kinds/jit", "r-engine-luacore/jit"]
+jit = ["r-engine-engine/jit", "r-engine-kinds/jit", "r-engine-luacore/jit"]
 bundles = ["r-engine-engine/bundles", "r-engine-kinds/bundles", "r-engine-luacore/bundles"]
 meshes = ["r-engine-engine/meshes", "r-engine-kinds/meshes", "r-engine-luacore/meshes"]
 cli = ["r-engine-engine/cli", "r-engine-kinds/cli", "r-engine-luacore/cli"]
@@ -29,10 +29,9 @@ r-engine-luacore = { path = "../r-engine-luacore", default-features = false }
 
 glam = { workspace = true }
 lune-roblox = { workspace = true }
-mlua = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rustc-hash = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }

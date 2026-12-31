@@ -903,7 +903,7 @@ fn closing_row(s: &Scoped, work: &Work, listed: &WorkSet) -> Issue {
 }
 
 /// Each node's owner in the calling-context tree: the nearest script function on its path, itself for one. A C function's,
-/// the engine's own Luau's and mlua's work goes with the code that called them, as the summary puts it
+/// the engine's own Luau's and legacy binding work goes with the code that called them, as the summary puts it
 fn owners(p: &Profile, nodes: &[crate::model::RawNode]) -> Vec<Option<usize>> {
     let mut owner: Vec<Option<usize>> = Vec::with_capacity(nodes.len());
     for node in nodes {

@@ -4,7 +4,7 @@ use super::*;
 use glam::Mat3;
 use glam::Quat;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types::Variant;
 
 /// The places Player:RequestStreamAroundAsync has the server stream around for `player` now ([`request_focus`])
@@ -45,7 +45,7 @@ pub fn physical_properties(state: &State, setup: &Setup, part: InstanceId) -> [f
         // (a script's PhysicalProperties.new(...) is kept as it was given)
         Some(Value::Lua(value)) => match &**value {
             LuaValue::UserData(data) => data
-                .borrow::<lune_roblox::datatypes::types::PhysicalProperties>()
+                .view::<lune_roblox::datatypes::types::PhysicalProperties>()
                 .ok()
                 .map(|properties| rbx_dom_weak::types::CustomPhysicalProperties::from(*properties)),
             _ => None,

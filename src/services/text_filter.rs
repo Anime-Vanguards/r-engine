@@ -23,7 +23,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, connected, method, values};
 use crate::{
@@ -72,7 +72,7 @@ fn user_id(engine: &Engine, args: &Args, at: usize) -> Result<f64, Flow> {
 
 /// The first argument, a string already cast
 fn text(args: &Args) -> Vec<u8> {
-    args.string(1).map(|text| text.as_bytes().to_vec()).unwrap_or_default()
+    args.string(1).map(|text| text.bytes().expect("live string").to_vec()).unwrap_or_default()
 }
 
 /// The sender of a string to filter, or what a client's script and a sender who is not there get
@@ -163,7 +163,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         if text.is_empty() {
             return Ok(values([LuaValue::String(lua.create_string("")?)]));
         }
-        let thread = lua.current_thread();
+        let thread = lua.current_thread()?;
         crate::lua::refuse_unyieldable(&thread, crate::lua::NOT_YIELDABLE)?;
         let answer = if engine.options.studio && engine.options.server() && engine.options.profile.game.published == Some(false) {
             Flow::raise_on_resume(Str::new(b"HTTP post exception: HTTP 403 (Forbidden)"))

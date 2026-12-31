@@ -354,7 +354,7 @@ static LuaNode* hashuserdata(const LuaTable* t, Udata* u)
     return hashpow2(t, mixid(ids[2] * 0x9e3779b1u));
 }
 
-// A light userdata key hashes by what it points at, not by where the program was loaded: mlua and the engine key the registry by the
+// A light userdata key hashes by what it points at, not by where the program was loaded: the engine keys the registry by the
 // addresses of statics, which move with the image base (ASLR), so the registry's slots, the order the collector marks it in, the work
 // of each of its steps and so GCthreshold differed between two runs of one build. An address inside the module the VM is linked into
 // hashes by its offset from the module's base, the same in every run of one build; any other address by an id handed out the first
@@ -465,7 +465,7 @@ static LUAU_NOINLINE LuaNode* hashlightudoutside(const LuaTable* t, const void* 
     return hashpow2(t, mixid((id ^ 0x5bd1e995u) * 0x9e3779b1u));
 }
 
-// A light userdata key inside the module (a static mlua or the engine keys the registry by, or a function's code) hashes by its
+// A light userdata key inside the module (a static the engine keys the registry by, or a function's code) hashes by its
 // registration index: its place in the order the process first used such keys while registration was open, not its offset in the
 // image, which moves with any change to the build (an unrelated static added moved a client's collector work and heap: the
 // registry's slots, the order the collector marks it in and so when a step comes due). The host closes registration

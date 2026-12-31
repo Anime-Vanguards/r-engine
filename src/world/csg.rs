@@ -30,7 +30,7 @@
 use std::rc::Rc;
 
 use glam::{Affine3A, DMat3, DVec3, I64Vec3, Vec3};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types::Variant;
 use rustc_hash::FxHashMap;
 
@@ -951,7 +951,7 @@ pub fn meshed(engine: &Engine, main: InstanceId, others: &[InstanceId]) -> bool 
 #[doc(hidden)]
 pub fn instances_of(value: &LuaValue) -> Vec<InstanceId> {
     match value {
-        LuaValue::Table(table) => table.clone().sequence_values::<LuaValue>().filter_map(|value| value.ok().and_then(|value| crate::geometry::lua::raw::instance_id(&value))).collect(),
+        LuaValue::Table(table) => table.clone().sequence::<LuaValue>().filter_map(|value| value.ok().and_then(|value| crate::geometry::lua::raw::instance_id(&value))).collect(),
         _ => Vec::new(),
     }
 }

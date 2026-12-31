@@ -9,7 +9,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::Lua;
+use crate::luau::Lua;
 
 use crate::{Engine, Options, RunContext, lua as engine_lua};
 
@@ -134,7 +134,7 @@ fn enabled_physics_keeps_mixed_joint_lists_in_activation_order() {
 fn an_edit_session_lists_a_constraint_that_needs_one_attachment() {
     let engine = Engine::new(Options { mode: "edit".into(), ..Options::default() }).unwrap();
     assert!(engine.options.edit_mode());
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
         local function part(name)
@@ -180,7 +180,7 @@ fn an_edit_session_lists_a_constraint_that_needs_one_attachment() {
 
 fn mixed_joint_lists(physics: bool) {
     let engine = Engine::new(Options { physics, mode: "play".into(), ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
         local function part(name)
@@ -257,7 +257,7 @@ fn mixed_joint_lists(physics: bool) {
 fn one_ended_constraints_keep_the_front_of_a_parts_list() {
     for physics in [false, true] {
         let engine = Engine::new(Options { physics, mode: "play".into(), ..Options::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).unwrap();
         run(
             &lua,
@@ -346,7 +346,7 @@ fn one_ended_constraints_keep_the_front_of_a_parts_list() {
 fn a_one_ended_constraint_stays_listed_when_its_attachment1_part_enters() {
     for physics in [false, true] {
         let engine = Engine::new(Options { physics, mode: "play".into(), ..Options::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).unwrap();
         run(&lua, &engine, r#"
             local Storage = game:GetService("ReplicatedStorage")
@@ -373,7 +373,7 @@ fn a_one_ended_constraint_stays_listed_when_its_attachment1_part_enters() {
 
 fn start_server() -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options { mode: "play".into(), run_context: RunContext::Server, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -898,7 +898,7 @@ fn a_drawn_part_is_placed_whatever_moves_it() {
     for draws in [true, false] {
         let profile = crate::client_profile::ClientProfile::parse(&format!(r#"{{"device":{{"draws":{draws}}}}}"#)).expect("a profile");
         let engine = Engine::new(Options { mode: "play".into(), profile, ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         run(&lua, &engine, &format!("{HELPERS}\nlocal Draws = {draws}\n{}", r#"
         local Far = Vector3.new(0, 0, 100)
@@ -950,7 +950,7 @@ fn a_motors_offset_waits_for_a_read() {
         let profile = crate::client_profile::ClientProfile::parse(&format!(r#"{{"device":{{"draws":{draws}}}}}"#)).expect("a profile");
         let run_context = if server { crate::RunContext::Server } else { crate::RunContext::Client };
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context, local_player: !server, profile, ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         run(&lua, &engine, &format!("{HELPERS}\nlocal Draws, Side = {draws}, 'server {server}, drawn {draws}'\n{}", r#"
         local function Seen(Name, Anchored)

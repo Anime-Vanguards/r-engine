@@ -6,6 +6,8 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
+pub use r_engine_engine::{luau, tags};
+
 pub mod cost {
     pub(crate) use r_engine_engine::cost::*;
     pub(crate) use r_engine_engine::scene::cost::in_world;

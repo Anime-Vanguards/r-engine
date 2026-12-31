@@ -23,7 +23,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types::{self as dom, Variant};
 
 use super::{Flow, types};
@@ -125,7 +125,7 @@ impl StandIn {
     /// Refuses a call that would wait in a thread that cannot (before it reports itself)
     #[doc(hidden)]
     pub fn check(&self, lua: &Lua) -> Result<(), Flow> {
-        if self.waits { super::refuse_unyieldable(&lua.current_thread(), super::NOT_YIELDABLE) } else { Ok(()) }
+        if self.waits { super::refuse_unyieldable(&lua.current_thread()?, super::NOT_YIELDABLE) } else { Ok(()) }
     }
 
     #[doc(hidden)]

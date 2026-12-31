@@ -16,7 +16,7 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-engine/jit", "r-engine-kinds/jit"]
+jit = ["r-engine-engine/jit", "r-engine-kinds/jit"]
 bundles = ["r-engine-engine/bundles", "r-engine-kinds/bundles"]
 meshes = ["r-engine-engine/meshes", "r-engine-kinds/meshes"]
 cli = ["r-engine-engine/cli", "r-engine-kinds/cli"]
@@ -26,10 +26,9 @@ dhat-heap = ["r-engine-engine/dhat-heap", "r-engine-kinds/dhat-heap"]
 r-engine-engine = { path = "../r-engine-engine", default-features = false }
 r-engine-kinds = { path = "../r-engine-kinds", default-features = false }
 
-mlua = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rustc-hash = { workspace = true }
 zstd = { workspace = true }
 
 [dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }

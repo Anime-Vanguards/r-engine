@@ -85,7 +85,7 @@ index eb7b387..605920e 100644
 +    coldpush(L, obj2gco(cl));
      // a C function the host's own code calls (a method its __namecall dispatches to, the binding's calls while it serves a
      // script's read, a getter its helper chunks call) runs inside an engine path the host prices where the script called it
-     if (!host && (!caller || (caller->source && strncmp(getstr(caller->source), "=__mlua", 7) == 0)))
+     if (!host && !caller)
 @@ -2037,7 +2055,18 @@ void luaC_coldmade(lua_State* L, GCObject* o)
      l_setbit(o->gch.marked, COLDBIT);
      global_State* g = L->global;

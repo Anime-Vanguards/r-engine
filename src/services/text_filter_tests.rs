@@ -19,7 +19,7 @@ fn server() -> Options {
 fn run(options: Options, source: &str) -> (Vec<String>, Vec<String>) {
     let (lua, engine) = test_script::start(options);
     let env = test_script::environment(&lua, &engine);
-    env.raw_set("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
+    env.raw_put("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
     // (its players load no characters: a character's lines are no filter's)
     test_script::run_script_in(&lua, &engine, &format!("{TRY}game:GetService('Players').CharacterAutoLoads = false\n{source}\nprint('done')"), env, 2.0);
     let (lines, missing) = outcome(&engine);

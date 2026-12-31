@@ -5,7 +5,6 @@
 #include "ldo.h"
 #include "lobject.h"
 #include "lstate.h"
-#include <string.h>
 
 /*
 ** Default settings for GC tunables (settable via lua_gc)
@@ -162,18 +161,8 @@ LUAI_FUNC const char* luaC_statename(int state);
 LUAI_FUNC void luaC_coldtouch(lua_State* L, GCObject* o);
 // a script's call of a C function (host 0) or of the host's own Luau (host 1): its first in a frame is counted (LUA_WORK_COLDCFUNCS);
 // `self` is the call's first argument, when it has one (a userdata's __namecall that dispatches a method call is not a library call)
-// `caller` is the calling function's (NULL: unknown): a call from the binding's own helper chunks (mlua's, "=__mlua...") is the binding's
+// An unknown caller denotes host work.
 LUAI_FUNC void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, const Proto* caller);
-
-// A binding helper can run in either VM. Its own instructions stay exempt. luaC_coldcall
-// checks that a script made the read before it marks the getter warm.
-inline void luaC_coldgetter(lua_State* L, Closure* ccl, const Proto* caller)
-{
-    if (LUAU_UNLIKELY(L->global->coldon && !testbit(ccl->marked, COLDBIT)) && !L->global->workoff &&
-        caller && luaE_bindingproto(caller) && L->top == L->base + 1 && ttisuserdata(L->base))
-        luaC_coldcall(L, ccl, 0, L->base, caller);
-}
-
 // a new table, closure or function: touched in the frame that made it
 LUAI_FUNC void luaC_coldmade(lua_State* L, GCObject* o);
 // whether a collected object's page waits for the next frame to go back to the allocator (true: the page is kept, lmem.cpp freepage)

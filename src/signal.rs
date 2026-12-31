@@ -41,13 +41,13 @@ pub struct Signals {
     /// A disconnected connection lets go of its handler: the closure and the instances it captures
     /// must be collectable, as in Roblox. (Kept, a UI a story removed stayed alive through the
     /// handlers it had disconnected.)
-    handlers: Option<mlua::Table>,
+    handlers: Option<crate::luau::Table>,
     /// Context.Label at Connect, independent of the connector and its later label changes.
-    labels: Option<mlua::Table>,
+    labels: Option<crate::luau::Table>,
     /// By connection slot + 1, the thread of a connection's last run when that run returned (its next run goes on it, as a
     /// client's does), and by -(slot + 1) the thread that connected it while memory categories are in use (a new thread of the
     /// connection's takes its category then): one Luau table, as the handlers are ([`Signals::take_threads`])
-    threads: Option<mlua::Table>,
+    threads: Option<crate::luau::Table>,
     /// How many connected connections are ConnectParallel ones
     parallel_connections: usize,
     /// The signals whose next fire reaches only the handlers they had when they were frozen ([`Signals::freeze`]), a frame's events at
@@ -73,23 +73,23 @@ impl Signals {
     }
 
     /// Keeps handlers in `table` from now on (the engine's Luau state gives one at start).
-    pub fn hold_in(&mut self, table: mlua::Table, threads: mlua::Table) {
+    pub fn hold_in(&mut self, table: crate::luau::Table, threads: crate::luau::Table) {
         self.handlers = Some(table);
         self.threads = Some(threads);
     }
 
     /// The thread that connected `id` (Connect, Once), kept while memory categories are in use (lua/globals.rs)
-    pub fn set_connector(&mut self, id: ConnectionId, thread: mlua::Thread) {
+    pub fn set_connector(&mut self, id: ConnectionId, thread: crate::luau::Thread) {
         if let (Some(threads), Some(_)) = (&self.threads, self.connection(id)) {
-            let _ = threads.raw_set(-(id.index as i64 + 1), thread);
+            let _ = threads.raw_put(-(id.index as i64 + 1), thread);
         }
     }
 
     /// The thread that connected `id`, when it was kept (memory categories in use, or a script run's thread: [`Self::set_connector`])
-    pub fn connector(&self, id: ConnectionId) -> Option<mlua::Thread> {
+    pub fn connector(&self, id: ConnectionId) -> Option<crate::luau::Thread> {
         let threads = self.threads.as_ref()?;
         self.connection(id)?;
-        threads.raw_get::<Option<mlua::Thread>>(-(id.index as i64 + 1)).ok().flatten()
+        threads.raw_read::<Option<crate::luau::Thread>>(-(id.index as i64 + 1)).ok().flatten()
     }
 
     /// The owner tag of the script run whose thread made `id` (scripts.rs), while it is connected
@@ -106,24 +106,24 @@ impl Signals {
 
     /// For a handler of `id` about to run (before [`Self::begin_handler`]): the thread its last run returned on, taken (its next
     /// run goes on it), and the thread that connected it, if kept
-    pub fn take_threads(&mut self, id: ConnectionId) -> (Option<mlua::Thread>, Option<mlua::Thread>) {
+    pub fn take_threads(&mut self, id: ConnectionId) -> (Option<crate::luau::Thread>, Option<crate::luau::Thread>) {
         let Some(threads) = &self.threads else { return (None, None) };
         if self.connection(id).is_none() {
             return (None, None);
         }
         let key = id.index as i64 + 1;
-        let kept = threads.raw_get::<Option<mlua::Thread>>(key).ok().flatten();
+        let kept = threads.raw_read::<Option<crate::luau::Thread>>(key).ok().flatten();
         if kept.is_some() {
-            let _ = threads.raw_set(key, mlua::Value::Nil);
+            let _ = threads.raw_put(key, crate::luau::Value::Nil);
         }
-        let connector = if crate::lua::globals::memory_categories_set() { threads.raw_get::<Option<mlua::Thread>>(-key).ok().flatten() } else { None };
+        let connector = if crate::lua::globals::memory_categories_set() { threads.raw_read::<Option<crate::luau::Thread>>(-key).ok().flatten() } else { None };
         (kept, connector)
     }
 
     /// A handler of `id` returned on `thread` without yielding: its next run goes on it, while `id` stays connected
-    pub fn keep_thread(&mut self, id: ConnectionId, thread: &mlua::Thread) {
+    pub fn keep_thread(&mut self, id: ConnectionId, thread: &crate::luau::Thread) {
         if let (Some(threads), Some(_)) = (&self.threads, self.connection(id)) {
-            let _ = threads.raw_set(id.index as i64 + 1, thread);
+            let _ = threads.raw_put(id.index as i64 + 1, thread);
         }
     }
 
@@ -237,11 +237,11 @@ impl Signals {
         self.connection(id).is_some_and(|data| !data.fired && !data.destroyed)
     }
 
-    pub fn connect(&mut self, signal: SignalId, callback: mlua::Function, once: bool) -> ConnectionId {
+    pub fn connect(&mut self, signal: SignalId, callback: crate::luau::Function, once: bool) -> ConnectionId {
         self.connect_with(signal, callback, once, false)
     }
 
-    pub fn connect_with(&mut self, signal: SignalId, callback: mlua::Function, once: bool, parallel: bool) -> ConnectionId {
+    pub fn connect_with(&mut self, signal: SignalId, callback: crate::luau::Function, once: bool, parallel: bool) -> ConnectionId {
         let shared = self.signals[signal as usize].shared;
         let signal = if shared != SignalId::MAX { shared } else { signal };
         let index = match self.free_connections.pop() {
@@ -252,7 +252,7 @@ impl Signals {
             }
         };
         let callback = match &self.handlers {
-            Some(table) if table.raw_set(index as i64 + 1, &callback).is_ok() => None,
+            Some(table) if table.raw_put(index as i64 + 1, &callback).is_ok() => None,
             _ => Some(callback),
         };
         let serial = self.next_serial();
@@ -278,24 +278,22 @@ impl Signals {
         data.fired = false;
         data.destroyed = false;
         data.generation = data.generation.wrapping_add(1);
-        if data.callback.take().is_none() {
-            if let Some(table) = &self.handlers {
-                let _ = table.raw_set(index as i64 + 1, mlua::Value::Nil);
-            }
+        if data.callback.take().is_none() && let Some(table) = &self.handlers {
+            let _ = table.raw_put(index as i64 + 1, crate::luau::Value::Nil);
         }
         if let Some(threads) = &self.threads {
-            let _ = threads.raw_set(index as i64 + 1, mlua::Value::Nil);
-            let _ = threads.raw_set(-(index as i64 + 1), mlua::Value::Nil);
+            let _ = threads.raw_put(index as i64 + 1, crate::luau::Value::Nil);
+            let _ = threads.raw_put(-(index as i64 + 1), crate::luau::Value::Nil);
         }
         if let Some(labels) = &self.labels {
-            let _ = labels.raw_set(index as i64 + 1, mlua::Value::Nil);
+            let _ = labels.raw_put(index as i64 + 1, crate::luau::Value::Nil);
         }
         self.free_connections.push(index);
         crate::census::released(self, index);
     }
 
     /// Registers a thread blocked in :Wait() (resumed once by the next fire).
-    pub fn wait(&mut self, signal: SignalId, thread: mlua::Thread) {
+    pub fn wait(&mut self, signal: SignalId, thread: crate::luau::Thread) {
         let shared = self.signals[signal as usize].shared;
         let signal = if shared != SignalId::MAX { shared } else { signal };
         self.signals[signal as usize].handlers.push(Handler::Thread(thread));
@@ -464,7 +462,7 @@ impl Signals {
     /// A thread can wait on the same signal again before the outer fire returns. Match the
     /// registration, not just the coroutine, so the new wait survives.
     #[doc(hidden)]
-    pub fn claim_wait(&mut self, signal: SignalId, waiter: &std::rc::Rc<mlua::Thread>) -> bool {
+    pub fn claim_wait(&mut self, signal: SignalId, waiter: &std::rc::Rc<crate::luau::Thread>) -> bool {
         let handlers = &mut self.signals[signal as usize].handlers;
         if let Some(index) = handlers.iter().rposition(|h| matches!(h, Handler::PendingWait(w) if std::rc::Rc::ptr_eq(w, waiter))) {
             handlers.remove(index);
@@ -531,30 +529,30 @@ impl Signals {
     }
 
     #[doc(hidden)]
-    pub fn snapshot_label(&mut self, lua: &mlua::Lua, id: ConnectionId) -> mlua::Result<()> {
+    pub fn snapshot_label(&mut self, lua: &crate::luau::Lua, id: ConnectionId) -> crate::luau::Result<()> {
         if let Some(label) = crate::lua::globals::in_engine::Labels::current(lua) {
             let labels = match &self.labels {
                 Some(labels) => labels,
                 None => self.labels.insert(lua.create_table()?),
             };
-            labels.raw_set(id.index as i64 + 1, label)?;
+            labels.raw_put(id.index as i64 + 1, label)?;
         }
         Ok(())
     }
 
     /// Take the label before begin_handler releases a Once connection's slot.
     #[doc(hidden)]
-    pub fn begin_labelled_handler(&mut self, id: ConnectionId) -> Option<(mlua::Function, SignalId, Option<mlua::LuaString>)> {
-        let label = self.labels.as_ref().and_then(|labels| labels.raw_get::<Option<mlua::LuaString>>(id.index as i64 + 1).ok().flatten());
+    pub fn begin_labelled_handler(&mut self, id: ConnectionId) -> Option<(crate::luau::Function, SignalId, Option<crate::luau::LuaString>)> {
+        let label = self.labels.as_ref().and_then(|labels| labels.raw_read::<Option<crate::luau::LuaString>>(id.index as i64 + 1).ok().flatten());
         self.begin_handler(id).map(|(callback, signal)| (callback, signal, label))
     }
 
     /// For a connection handler about to run: whether it is still connected (a :Once()
     /// connection disconnects here), its callback and its signal.
-    pub fn begin_handler(&mut self, connection: ConnectionId) -> Option<(mlua::Function, SignalId)> {
+    pub fn begin_handler(&mut self, connection: ConnectionId) -> Option<(crate::luau::Function, SignalId)> {
         let data = self.connection(connection)?;
         let (once, fired, held, signal) = (data.once, data.fired, data.callback.clone(), data.signal);
-        let callback = held.or_else(|| self.handlers.as_ref()?.raw_get::<Option<mlua::Function>>(connection.index as i64 + 1).ok()?);
+        let callback = held.or_else(|| self.handlers.as_ref()?.raw_read::<Option<crate::luau::Function>>(connection.index as i64 + 1).ok()?);
         if fired {
             // (it left the signal's handlers when the signal fired)
             self.release(connection.index);
@@ -565,7 +563,7 @@ impl Signals {
     }
 
     /// Threads blocked in :Wait() on any signal (diagnostics: census.rs).
-    pub fn visit_waiting(&self, visit: &mut dyn FnMut(&mlua::Thread)) {
+    pub fn visit_waiting(&self, visit: &mut dyn FnMut(&crate::luau::Thread)) {
         for signal in &self.signals {
             for handler in &signal.handlers {
                 if let Some(thread) = handler.waiting() {
@@ -576,16 +574,16 @@ impl Signals {
     }
 
     /// The handler of a connected connection (lua/loading.rs release_loads)
-    pub fn callback(&self, id: ConnectionId) -> Option<mlua::Function> {
+    pub fn callback(&self, id: ConnectionId) -> Option<crate::luau::Function> {
         let data = self.connection(id)?;
-        data.callback.clone().or_else(|| self.handlers.as_ref()?.raw_get::<Option<mlua::Function>>(id.index as i64 + 1).ok()?)
+        data.callback.clone().or_else(|| self.handlers.as_ref()?.raw_read::<Option<crate::luau::Function>>(id.index as i64 + 1).ok()?)
     }
 
     /// Takes the threads at these addresses out of every signal they wait on (lua/loading.rs release_loads); those that joined a
     /// frozen signal after it froze leave its count ([`Self::freeze`])
     pub fn forget_waiting(&mut self, gone: &rustc_hash::FxHashSet<usize>) {
         for (index, signal) in self.signals.iter_mut().enumerate() {
-            let goes = |handler: &Handler| handler.waiting().is_some_and(|thread| gone.contains(&(thread.to_pointer() as usize)));
+            let goes = |handler: &Handler| handler.waiting().is_some_and(|thread| gone.contains(&(thread.identity() as usize)));
             if let Some((_, added)) = self.frozen.iter_mut().find(|(frozen, _)| *frozen as usize == index) {
                 *added -= signal.handlers.iter().rev().take(*added).filter(|handler| goes(handler)).count();
             }
@@ -607,14 +605,14 @@ impl Signals {
     }
 
     /// The connected handlers of a signal with their callbacks (diagnostics: `lua::leaks`).
-    pub fn connected(&self, signal: SignalId) -> Vec<mlua::Function> {
+    pub fn connected(&self, signal: SignalId) -> Vec<crate::luau::Function> {
         self.signals[signal as usize]
             .handlers
             .iter()
             .filter_map(|handler| match handler {
                 Handler::Connection(id) => {
                     let data = self.connection(*id)?;
-                    data.callback.clone().or_else(|| self.handlers.as_ref()?.raw_get::<Option<mlua::Function>>(id.index as i64 + 1).ok()?)
+                    data.callback.clone().or_else(|| self.handlers.as_ref()?.raw_read::<Option<crate::luau::Function>>(id.index as i64 + 1).ok()?)
                 }
                 Handler::Thread(_) | Handler::PendingWait(_) => None,
             })

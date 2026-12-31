@@ -6,7 +6,7 @@ use crate::behaviors::lua::curve_keys::LFloatCurveKey;
 use crate::behaviors::lua::curve_keys;
 use crate::behaviors::services::getter;
 use glam::Affine3A;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use super::super::clip::EngineTree;
@@ -88,9 +88,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     let float_key = |engine: &Engine, value: &LuaValue| -> Result<(f32, FloatKey), Flow> {
         match value {
-            LuaValue::UserData(ud) if ud.is::<LFloatCurveKey>() => Ok(ud.borrow::<LFloatCurveKey>()?.stored()),
+            LuaValue::UserData(ud) if ud.is::<std::cell::RefCell<LFloatCurveKey>>() => Ok(ud.view::<std::cell::RefCell<LFloatCurveKey>>()?.borrow().stored()),
             // (measured: a RotationCurveKey is "null" here, a FloatCurveKey keeps its name for a RotationCurve)
-            LuaValue::UserData(ud) if ud.is::<LRotationCurveKey>() => raise("Unable to cast null to FloatCurveKey"),
+            LuaValue::UserData(ud) if ud.is::<std::cell::RefCell<LRotationCurveKey>>() => raise("Unable to cast null to FloatCurveKey"),
             other => raise(format!("Unable to cast {} to FloatCurveKey", cast_name(engine, other))),
         }
     };
@@ -113,10 +113,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     add(behaviors, "FloatCurve", "SetKeys", method(move |_, engine, id, args| {
         let table = key_table(engine, args)?;
-        let mut given = Vec::with_capacity(table.raw_len());
-        for value in table.sequence_values::<LuaValue>() {
+        let mut given = Vec::with_capacity(table.raw_len()?);
+        for value in table.sequence::<LuaValue>() {
             match value? {
-                LuaValue::UserData(ud) if ud.is::<LFloatCurveKey>() => given.push(ud.borrow::<LFloatCurveKey>()?.stored()),
+                LuaValue::UserData(ud) if ud.is::<std::cell::RefCell<LFloatCurveKey>>() => given.push(ud.view::<std::cell::RefCell<LFloatCurveKey>>()?.borrow().stored()),
                 _ => return raise("Variant cast failed"),
             }
         }
@@ -154,7 +154,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add(behaviors, "RotationCurve", "InsertKey", method(move |lua, engine, id, args| {
         let (_, key): (f32, RotationKey) = match args.get(1) {
             LuaValue::Nil => return raise("Argument 1 missing or nil"),
-            LuaValue::UserData(ud) if ud.is::<LRotationCurveKey>() => ud.borrow::<LRotationCurveKey>()?.stored(),
+            LuaValue::UserData(ud) if ud.is::<std::cell::RefCell<LRotationCurveKey>>() => ud.view::<std::cell::RefCell<LRotationCurveKey>>()?.borrow().stored(),
             other => return raise(format!("Unable to cast {} to RotationCurveKey", cast_name(engine, other))),
         };
         let mut keys = rotations(engine, id);
@@ -171,7 +171,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     add(behaviors, "RotationCurve", "SetKeys", method(move |_, engine, id, args| {
         // Measured: any key in the table fails, RotationCurveKeys included; an empty table clears the curve
-        if key_table(engine, args)?.raw_len() > 0 {
+        if key_table(engine, args)?.raw_len()? > 0 {
             return raise("Variant cast failed");
         }
         store(engine, id, stored, curve::encode_rotations(&[]));
@@ -200,8 +200,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }
     fn marker_value(lua: &Lua, marker: &MarkerKey) -> LuaResult<LuaValue> {
         let table = lua.create_table()?;
-        table.raw_set("Time", curve::time_of(marker.tick) as f64)?;
-        table.raw_set("Value", lua.create_string(&marker.value)?)?;
+        table.raw_put("Time", curve::time_of(marker.tick) as f64)?;
+        table.raw_put("Value", lua.create_string(&marker.value)?)?;
         Ok(LuaValue::Table(table))
     }
     let (at_index, all, insert, remove) = (markers.clone(), markers.clone(), (markers.clone(), keep.clone()), (markers, keep));

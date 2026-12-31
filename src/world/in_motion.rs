@@ -2,7 +2,7 @@
 
 use super::*;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::lua::none;
 use super::super::lua::values;

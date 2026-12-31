@@ -426,16 +426,16 @@ fn policy_verdicts(engine: &Engine, policy: &str, aliases: &[(String, String)]) 
     if !engine.reflection.is_a(class, "ModuleScript") {
         return Err(format!("a {}, not a ModuleScript", engine.reflection.class(class).name));
     }
-    let failed = |error: mlua::Error| crate::dispatch::scheduler::error_message(&error);
+    let failed = |error: crate::luau::Error| crate::dispatch::scheduler::error_message(&error);
     let exports = crate::dispatch::lua::modules::require(&lua, engine, module).map_err(|error| format!("requiring it failed: {}", failed(error)))?;
     let ask = match &exports {
-        mlua::Value::Table(table) => table.get::<mlua::Value>("IsUnavailable").ok(),
+        crate::luau::Value::Table(table) => table.read::<crate::luau::Value>("IsUnavailable").ok(),
         _ => None,
     };
-    let Some(mlua::Value::Function(ask)) = ask else { return Err("it returns no IsUnavailable function".into()) };
+    let Some(crate::luau::Value::Function(ask)) = ask else { return Err("it returns no IsUnavailable function".into()) };
     let unavailable = |path: &str| -> Result<bool, String> {
-        let answer = ask.call::<mlua::Value>(path).map_err(|error| format!("IsUnavailable(\"{path}\") raised: {}", failed(error)))?;
-        Ok(!matches!(answer, mlua::Value::Nil | mlua::Value::Boolean(false)))
+        let answer = lua.create_string(path).and_then(|path| ask.call_one(&[path.into()])).map_err(|error| format!("IsUnavailable(\"{path}\") raised: {}", failed(error)))?;
+        Ok(!matches!(answer, crate::luau::Value::Nil | crate::luau::Value::Boolean(false)))
     };
     let mut withheld = Vec::new();
     for (key, model) in aliases {

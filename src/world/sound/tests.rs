@@ -928,7 +928,7 @@ return {{
 #[test]
 fn overridden_sound_getter_bypasses_fast_read() {
     let engine = crate::Engine::new(crate::Options::default()).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).unwrap();
     let sound = engine.reflection.class_id("Sound").unwrap();
     let tp = engine.reflection.name_id("TimePosition").unwrap();
@@ -937,11 +937,11 @@ fn overridden_sound_getter_bypasses_fast_read() {
         crate::instance::create(&mut state, &engine.reflection, sound)
     };
     let ud = crate::lua::instance_value(&lua, &engine, id).unwrap();
-    let default_read: f64 = lua.load("local s = ...; return s.TimePosition").call(ud.clone()).unwrap();
+    let default_read: f64 = lua.load("=Test", "local s = ...; return s.TimePosition").unwrap().call_one(std::slice::from_ref(&ud)).unwrap().read().unwrap();
     assert_eq!(default_read, 0.0);
-    engine.behaviors.borrow_mut().add_getter(sound, tp, crate::services::getter(|_, _, _| Ok(mlua::Value::Number(42.5))));
+    engine.behaviors.borrow_mut().add_getter(sound, tp, crate::services::getter(|_, _, _| Ok(crate::luau::Value::Number(42.5))));
     engine.clear_member_cache();
-    let overridden: f64 = lua.load("local s = ...; return s.TimePosition").call(ud).unwrap();
+    let overridden: f64 = lua.load("=Test", "local s = ...; return s.TimePosition").unwrap().call_one(&[ud]).unwrap().read().unwrap();
     assert_eq!(overridden, 42.5);
 }
 

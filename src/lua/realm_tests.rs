@@ -10,7 +10,7 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use std::cell::RefCell;
 use std::ffi::c_int;
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 
 use super::vms::{self, Vm};
 use crate::{Emulator, Engine, Options, mount::ProjectSpec};
@@ -23,9 +23,9 @@ fn environments(lua: &Lua, engine: &std::rc::Rc<Engine>) -> Vec<(&'static str, L
     let forged = |vm: LuaValue| {
         let env = lua.create_table().unwrap();
         let meta = lua.create_table().unwrap();
-        meta.raw_set("r-engine.vm", vm).unwrap();
-        meta.raw_set("__index", lua.globals()).unwrap();
-        env.set_metatable(Some(meta)).unwrap();
+        meta.raw_put("r-engine.vm", vm).unwrap();
+        meta.raw_put("__index", lua.globals().unwrap()).unwrap();
+        env.set_metatable(Some(&meta)).unwrap();
         LuaValue::Table(env)
     };
     vec![
@@ -66,7 +66,9 @@ fn an_environments_realm_is_read_with_the_stack_left_as_it_was() {
         let got = std::cell::Cell::new(None);
         // SAFETY: the sentinel and the environment are pushed as the arguments; the closure leaves the stack as it found it
         unsafe {
-            lua.exec_raw::<()>(("sentinel", env), |state| {
+            lua.with_protected_state(6, |state| {
+                lua.push_value(&lua.create_string("sentinel").unwrap().into()).unwrap();
+                lua.push_value(&(&env).into()).unwrap();
                 ffi::lua_rawcheckstack(state, 4);
                 let top = ffi::lua_gettop(state);
                 let realm = vms::env_realm(state, game_meta);
@@ -100,12 +102,13 @@ fn a_threads_vm_is_read_with_the_stack_left_as_it_was() {
     let (lua, engine) = (&*emulator.lua, &emulator.engine);
     for (name, env, (vm, _)) in environments(lua, engine) {
         let LuaValue::Table(env) = env else { continue };
-        let thread = lua.create_thread(lua.create_function(|_, ()| Ok(())).unwrap()).unwrap();
+        let thread = lua.create_thread(&lua.create_function(c"", |_, _| Ok(LuaMultiValue::new())).unwrap()).unwrap();
         crate::scripts::set_thread(lua, &thread, Some(&env), 0);
         let got = std::cell::Cell::new(None);
         // SAFETY: the sentinel is pushed as the argument; `thread` is a live thread of the VM, not running
         unsafe {
-            lua.exec_raw::<()>("sentinel", |state| {
+            lua.with_protected_state(6, |state| {
+                lua.push_value(&lua.create_string("sentinel").unwrap().into()).unwrap();
                 let top = ffi::lua_gettop(state);
                 got.set(Some(vms::thread_vm_raw(state, thread.state(), engine)));
                 assert_eq!(ffi::lua_gettop(state), top, "{name}: thread_vm_raw's stack");
@@ -145,9 +148,9 @@ fn a_requires_realm_is_one_rule_on_either_path_with_the_stack_as_its_contract_sa
     let cases = environments(lua, engine);
     let game_meta = engine.game_env_meta.get();
     // SAFETY: `probe` follows the C function protocol
-    let probe_function = unsafe { lua.create_c_function(probe) }.unwrap();
+    let probe_function = unsafe { lua.create_c_function(c"probe", probe, &[], None) }.unwrap();
     let actor_reader = lua
-        .create_function(|lua, ()| {
+        .create_scalar(c"reader", |lua, _| {
             // SAFETY: the running thread of `lua`
             let top = unsafe { ffi::lua_gettop(lua.state()) };
             let vm = super::actors::caller_vm(lua);
@@ -175,12 +178,12 @@ fn a_requires_realm_is_one_rule_on_either_path_with_the_stack_as_its_contract_sa
                 }))
             });
             if from_function {
-                let chunk = lua.load("local probe = ... probe()").set_name("=probe").set_environment(env.clone()).into_function().unwrap();
-                chunk.call::<()>(probe_function.clone()).unwrap();
+                let chunk = lua.load_in("=probe", "local probe = ... probe()", &env).unwrap();
+                chunk.call_void(&[(probe_function.clone()).into()]).unwrap();
             } else {
-                let thread = lua.create_thread(probe_function.clone()).unwrap();
+                let thread = lua.create_thread(&probe_function).unwrap();
                 crate::scripts::set_thread(lua, &thread, Some(&env), 0);
-                thread.resume::<()>(()).unwrap();
+                thread.resume(&[]).unwrap();
             }
             let seen = seen.borrow();
             let (vm, script, realm_value) = seen[0];
@@ -194,8 +197,8 @@ fn a_requires_realm_is_one_rule_on_either_path_with_the_stack_as_its_contract_sa
             };
             assert_eq!(script, expected_script, "{name}, {place}: the requiring script");
         }
-        let chunk = lua.load("local read = ... return read()").set_name("=probe").set_environment(env.clone()).into_function().unwrap();
-        let vm = super::vms::from_lua(&chunk.call::<LuaValue>(actor_reader.clone()).unwrap());
+        let chunk = lua.load_in("=probe", "local read = ... return read()", &env).unwrap();
+        let vm = super::vms::from_lua(&chunk.call_one(&[(actor_reader.clone()).into()]).and_then(|v| v.read::<LuaValue>()).unwrap());
         assert_eq!(vm, realm.0, "{name}: the Actor checks' VM");
     }
     PROBE.with(|cell| cell.borrow_mut().take());
@@ -216,9 +219,9 @@ fn the_requiring_code_is_the_nearest_that_is_not_the_engines_own() {
     let builtins = engine.lua.borrow().shared.clone().unwrap();
     let api = super::raw::api(engine).expect("the engine's raw API");
     // SAFETY: `probe` follows the C function protocol
-    let probe_function = unsafe { lua.create_c_function(probe) }.unwrap();
+    let probe_function = unsafe { lua.create_c_function(c"probe", probe, &[], None) }.unwrap();
     for (name, middle, engine_own, harness_realm) in [
-        ("a script's function in the VM's globals", lua.globals(), false, false),
+        ("a script's function in the VM's globals", lua.globals().unwrap(), false, false),
         ("a script's function in the builtins table", builtins.clone(), false, false),
         ("a script's function in a game environment", game.clone(), false, false),
         ("the engine's own Luau in a game environment", game.clone(), true, true),
@@ -234,10 +237,10 @@ fn the_requiring_code_is_the_nearest_that_is_not_the_engines_own() {
                 ffi::lua_pop(state, 2);
             }))
         });
-        let function = lua.load("local probe = ... probe()").set_name("=Middle").set_environment(middle).into_function().unwrap();
+        let function = lua.load_in("=Middle", "local probe = ... probe()", &middle).unwrap();
         let function = if engine_own { crate::cost::engine_luau(lua, function).unwrap() } else { function };
-        let caller = lua.load("local middle, probe = ... middle(probe)").set_name("=Harness").set_environment(harness.clone()).into_function().unwrap();
-        caller.call::<()>((function, probe_function.clone())).unwrap();
+        let caller = lua.load_in("=Harness", "local middle, probe = ... middle(probe)", &harness).unwrap();
+        caller.call_void(&[(function).into(), (probe_function.clone()).into()]).unwrap();
         let expected = if harness_realm { ffi::LUA_TLIGHTUSERDATA } else { ffi::LUA_TNIL };
         assert_eq!(seen.get(), Some(expected), "{name}: the requiring code's realm");
     }
@@ -266,24 +269,32 @@ fn the_realm_table_lives_and_goes_with_its_luau_state() {
     }
     let second = emulator();
     let lua = &*second.lua;
-    assert!(lua.named_registry_value::<Option<LuaTable>>("r-engine.realms").unwrap().is_none(), "a new VM has no realm table of its own yet");
+    // Check the registry entry read by meta_realm directly on this VM.
+    let realms_of = || unsafe {
+        lua.with_protected_state(1, |state| {
+            ffi::lua_rawgetfield(state, ffi::LUA_REGISTRYINDEX, c"r-engine.realms".as_ptr());
+            lua.stack_value(-1).unwrap().read::<Option<LuaTable>>().unwrap()
+        }).unwrap()
+    };
+    assert!(realms_of().is_none(), "a new VM has no realm table of its own yet");
     let script = second.engine.world().workspace;
     let actor = super::modules::environment_in(lua, &second.engine, script, Vm::Actor(5)).unwrap();
-    let realms: LuaTable = lua.named_registry_value("r-engine.realms").unwrap();
-    assert_eq!(realms.pairs::<LuaValue, LuaValue>().count(), 1, "the new VM's realm table holds its own metatable alone");
+    let realms = realms_of().expect("registered realm table");
+    assert_eq!(realms.pairs().unwrap().len(), 1, "the new VM's realm table holds its own metatable alone");
     for (env, expected) in [(LuaValue::Table(actor), (Vm::Actor(5), false))].into_iter().chain(
         (0..64).map(|_| {
             let env = lua.create_table().unwrap();
             let meta = lua.create_table().unwrap();
-            meta.raw_set("r-engine.vm", 3).unwrap();
-            env.set_metatable(Some(meta)).unwrap();
+            meta.raw_put("r-engine.vm", 3).unwrap();
+            env.set_metatable(Some(&meta)).unwrap();
             (LuaValue::Table(env), (Vm::Game, false))
         }),
     ) {
         let got = std::cell::Cell::new(None);
         // SAFETY: the environment is pushed as the argument; the closure leaves the stack as it found it
         unsafe {
-            lua.exec_raw::<()>(env, |state| {
+            lua.with_protected_state(6, |state| {
+                lua.push_value(&(&env).into()).unwrap();
                 ffi::lua_rawcheckstack(state, 4);
                 got.set(Some(vms::env_realm(state, std::ptr::null())));
                 ffi::lua_settop(state, 0);
@@ -308,13 +319,14 @@ fn an_actors_whole_key_is_kept_past_two_to_the_fifty_three() {
     let script = engine.world().workspace;
     let api = super::raw::api(engine).expect("the engine's raw API");
     // SAFETY: `probe` follows the C function protocol
-    let probe_function = unsafe { lua.create_c_function(probe) }.unwrap();
+    let probe_function = unsafe { lua.create_c_function(c"probe", probe, &[], None) }.unwrap();
     for key in [(1u64 << 53) - 1, 1 << 53, (1 << 53) + 1, u64::MAX] {
         let env = super::modules::environment_in(lua, engine, script, Vm::Actor(key)).unwrap();
         let got = std::cell::Cell::new(None);
         // SAFETY: the environment is pushed as the argument; the closure leaves the stack as it found it
         unsafe {
-            lua.exec_raw::<()>(LuaValue::Table(env.clone()), |state| {
+            lua.with_protected_state(6, |state| {
+                lua.push_value(&(&env).into()).unwrap();
                 ffi::lua_rawcheckstack(state, 4);
                 got.set(Some(vms::env_realm(state, std::ptr::null())));
                 ffi::lua_settop(state, 0);
@@ -322,10 +334,10 @@ fn an_actors_whole_key_is_kept_past_two_to_the_fifty_three() {
             .unwrap();
         }
         assert_eq!(got.get(), Some((Vm::Actor(key), false)), "the realm table's key {key}");
-        let thread = lua.create_thread(lua.create_function(|_, ()| Ok(())).unwrap()).unwrap();
+        let thread = lua.create_thread(&lua.create_function(c"", |_, _| Ok(LuaMultiValue::new())).unwrap()).unwrap();
         crate::scripts::set_thread(lua, &thread, Some(&env), 0);
         // SAFETY: `thread` is a live thread of the VM, not running
-        let vm = unsafe { lua.exec_raw::<()>((), |state| got.set(Some((vms::thread_vm_raw(state, thread.state(), engine), false)))) };
+        let vm = unsafe { lua.with_protected_state(16, |state| got.set(Some((vms::thread_vm_raw(state, thread.state(), engine), false)))) };
         vm.unwrap();
         assert_eq!(got.get(), Some((Vm::Actor(key), false)), "the thread's VM, key {key}");
         let pushed: std::rc::Rc<RefCell<Option<(Vm, bool)>>> = Default::default();
@@ -346,11 +358,28 @@ fn an_actors_whole_key_is_kept_past_two_to_the_fifty_three() {
                 ffi::lua_pop(state, 2);
             }))
         });
-        let chunk = lua.load("local probe = ... probe()").set_name("=probe").set_environment(env).into_function().unwrap();
-        chunk.call::<()>(probe_function.clone()).unwrap();
+        let chunk = lua.load_in("=probe", "local probe = ... probe()", &env).unwrap();
+        chunk.call_void(&[(probe_function.clone()).into()]).unwrap();
         assert_eq!(*pushed.borrow(), Some((Vm::Actor(key), false)), "the realm a require is made in, key {key}");
         let value = vms::actor_key_value(lua, key).unwrap();
         assert_eq!(super::modules::realm_of(&value), (Vm::Actor(key), false), "RequireBegin's reading of it, key {key}");
     }
     PROBE.with(|cell| cell.borrow_mut().take());
+}
+
+#[test]
+fn copy_table_raw_reports_readonly_without_disturbing_the_stack() {
+    let lua = Lua::new().unwrap();
+    let source = lua.create_table().unwrap();
+    source.raw_put("key", 42).unwrap();
+    let dest = lua.create_table().unwrap();
+    dest.set_readonly(true).unwrap();
+    let before = lua.stack_top().unwrap();
+    let error = vms::copy_table_raw(&lua, &source, &dest).unwrap_err();
+    assert!(error.to_string().contains("readonly"), "{error}");
+    assert_eq!(lua.stack_top().unwrap(), before);
+    dest.set_readonly(false).unwrap();
+    vms::copy_table_raw(&lua, &source, &dest).unwrap();
+    assert_eq!(dest.read::<i32>("key").unwrap(), 42);
+    assert_eq!(lua.stack_top().unwrap(), before);
 }

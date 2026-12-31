@@ -1,7 +1,7 @@
 //! The `lua::actors` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A frame event's parallel point, after its serial handlers and the flush of their deferred work: the parallel work waiting
@@ -41,9 +41,9 @@ pub fn parallel_point(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                     if let Some((callback, _, label)) = begun {
                         let mut values = LuaMultiValue::with_capacity(args.len());
                         for value in &args {
-                            values.push_back(super::super::convert::to_lua(lua, engine, value)?);
+                            values.push(super::super::convert::to_lua(lua, engine, value)?);
                         }
-                        let thread = lua.create_thread(callback)?;
+                        let thread = lua.create_thread(&callback)?;
                         crate::dispatch::scripts::adopt_if(lua, &thread, maker.as_ref());
                         crate::dispatch::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                         threads.push((thread, values));

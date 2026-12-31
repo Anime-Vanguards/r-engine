@@ -447,8 +447,8 @@ mod tests {
     #[test]
     fn a_script_heap_takes_its_pages_from_the_pool() {
         let before = super::script_pages::made();
-        let lua = mlua::Lua::new();
-        let kept: mlua::Table = lua.load("local kept = {} for i = 1, 200000 do kept[i] = { i } end return kept").eval().unwrap();
+        let lua = r_engine::luau::Lua::new().unwrap();
+        let kept: r_engine::luau::Table = lua.load("=pages", "local kept = {} for i = 1, 200000 do kept[i] = { i } end return kept").unwrap().call_one(&[]).unwrap().read().unwrap();
         let after = super::script_pages::made();
         assert!(after >= before + 500, "{before} pages before, {after} after");
         drop(kept);
@@ -465,8 +465,8 @@ mod tests {
         }
         let count = || unsafe { super::cpp_heap::r_engine_cpp_heap_allocations() };
         let before = count();
-        let bytecode = mlua::chunk::Compiler::new().compile("local List = {} for Index = 1, 100 do List[Index] = tostring(Index) end return List").expect("compiles");
-        assert!(!bytecode.is_empty());
+        let bytecode = r_engine::luau::Compiler::default().compile("local List = {} for Index = 1, 100 do List[Index] = tostring(Index) end return List").expect("compiles");
+        assert!(!bytecode.as_bytes().is_empty());
         assert!(count() > before, "the compiler allocated through this binary's operator new");
         let block = unsafe { super::cpp_heap::r_engine_cpp_test_new(4096) };
         assert!(!block.is_null() && unsafe { mi_is_in_heap_region(block) }, "a block of mimalloc's");

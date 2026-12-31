@@ -1,7 +1,7 @@
 //! The `services::tween` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 // (a tween method's casts name a value as every other's do: tools/parity/probes/tween_args.luau)
 #[doc(hidden)]

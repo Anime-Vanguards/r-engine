@@ -4,7 +4,7 @@ use super::*;
 use crate::reflection::ClassId;
 use crate::reflection::EnumId;
 use crate::reflection::NameId;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// An input an action is bound to

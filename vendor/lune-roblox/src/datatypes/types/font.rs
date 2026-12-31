@@ -1,12 +1,10 @@
 use core::fmt;
 use std::str::FromStr;
 
-use mlua::prelude::*;
-use rbx_dom_weak::types::{
-    Font as DomFont, FontStyle as DomFontStyle, FontWeight as DomFontWeight,
-};
+use crate::bindings::*;
+use rbx_dom_weak::types::{Font as DomFont, FontStyle as DomFontStyle, FontWeight as DomFontWeight};
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -31,65 +29,69 @@ impl Font {
             .iter()
             .find(|props| props.0 == material_enum_item.name && props.1.is_some())
             .map(|props| props.1.as_ref().unwrap())
-            .map(|props| Font {
-                family: props.0.to_string(),
-                weight: props.1,
-                style: props.2,
-                cached_id: None,
-            })
+            .map(|props| Font { family: props.0.to_string(), weight: props.1, style: props.2, cached_id: None })
     }
 }
 
 impl LuaExportsTable for Font {
     const EXPORT_NAME: &'static str = "Font";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let font_from_enum = |_: &Lua, value: LuaUserDataRef<EnumItem>| {
-            if value.parent.desc.name == "Font" {
-                match Font::from_enum_item(&value) {
-                    Some(props) => Ok(props),
-                    None => Err(LuaError::RuntimeError(format!(
-                        "Found unknown Font '{}'",
-                        value.name
-                    ))),
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let font_from_enum: Call = |lua, args| {
+            let value: Snapshot<EnumItem> = args.read(lua, 1)?;
+            finish(lua, {
+                if value.parent.desc.name == "Font" {
+                    match Font::from_enum_item(&value) {
+                        Some(props) => Ok(props),
+                        None => Err(LuaError::Message(format!("Found unknown Font '{}'", value.name))),
+                    }
+                } else {
+                    Err(LuaError::Message(format!("Expected argument #1 to be a Font, got {}", value.parent.desc.name)))
                 }
-            } else {
-                Err(LuaError::RuntimeError(format!(
-                    "Expected argument #1 to be a Font, got {}",
-                    value.parent.desc.name
-                )))
-            }
+            })
         };
 
-        let font_from_name =
-            |_: &Lua, (file, weight, style): (String, Option<FontWeight>, Option<FontStyle>)| {
+        let font_from_name: Call = |lua, args| {
+            let file: String = args.read(lua, 1)?;
+            let weight: Option<FontWeight> = args.read(lua, 2)?;
+            let style: Option<FontStyle> = args.read(lua, 3)?;
+            finish(lua, {
                 Ok(Font {
                     family: format!("rbxasset://fonts/families/{file}.json"),
                     weight: weight.unwrap_or_default(),
                     style: style.unwrap_or_default(),
                     cached_id: None,
                 })
-            };
+            })
+        };
 
-        let font_from_id =
-            |_: &Lua, (id, weight, style): (i32, Option<FontWeight>, Option<FontStyle>)| {
+        let font_from_id: Call = |lua, args| {
+            let id: i32 = args.read(lua, 1)?;
+            let weight: Option<FontWeight> = args.read(lua, 2)?;
+            let style: Option<FontStyle> = args.read(lua, 3)?;
+            finish(lua, {
                 Ok(Font {
                     family: format!("rbxassetid://{id}"),
                     weight: weight.unwrap_or_default(),
                     style: style.unwrap_or_default(),
                     cached_id: None,
                 })
-            };
+            })
+        };
 
-        let font_new =
-            |_: &Lua, (family, weight, style): (String, Option<FontWeight>, Option<FontStyle>)| {
+        let font_new: Call = |lua, args| {
+            let family: String = args.read(lua, 1)?;
+            let weight: Option<FontWeight> = args.read(lua, 2)?;
+            let style: Option<FontStyle> = args.read(lua, 3)?;
+            finish(lua, {
                 Ok(Font {
                     family,
                     weight: weight.unwrap_or_default(),
                     style: style.unwrap_or_default(),
                     cached_id: None,
                 })
-            };
+            })
+        };
 
         TableBuilder::new(lua)?
             .with_function("fromEnum", font_from_enum)?
@@ -100,36 +102,76 @@ impl LuaExportsTable for Font {
     }
 }
 
-impl LuaUserData for Font {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
+impl Members for Font {
+    const MEMBERS: &'static [Member] = &[
         // Getters
-        fields.add_field_method_get("Family", |_, this| Ok(this.family.clone()));
-        fields.add_field_method_get("Weight", |_, this| Ok(this.weight));
-        fields.add_field_method_get("Style", |_, this| Ok(this.style));
-        fields.add_field_method_get("Bold", |_, this| Ok(this.weight.as_u16() >= 600));
+        Member::get(&["Family"], |lua, args| {
+            let this = &args.receiver::<Font>()?;
+            (this.family.clone()).results(lua)
+        }),
+        Member::get(&["Weight"], |lua, args| {
+            let this = &args.receiver::<Font>()?;
+            (this.weight).results(lua)
+        }),
+        Member::get(&["Style"], |lua, args| {
+            let this = &args.receiver::<Font>()?;
+            (this.style).results(lua)
+        }),
+        Member::get(&["Bold"], |lua, args| {
+            let this = &args.receiver::<Font>()?;
+            (this.weight.as_u16() >= 600).results(lua)
+        }),
         // Setters
-        fields.add_field_method_set("Weight", |_, this, value: FontWeight| {
-            this.weight = value;
-            Ok(())
-        });
-        fields.add_field_method_set("Style", |_, this, value: FontStyle| {
-            this.style = value;
-            Ok(())
-        });
-        fields.add_field_method_set("Bold", |_, this, value: bool| {
-            if value {
-                this.weight = FontWeight::Bold;
-            } else {
-                this.weight = FontWeight::Regular;
-            }
-            Ok(())
-        });
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+        Member::set(&["Weight"], |lua, args| {
+            let value: FontWeight = args.read(lua, 3)?;
+            finish(
+                lua,
+                args[0].as_userdata()?.with::<std::cell::RefCell<Font>, _>(|cell| {
+                    let this = &mut *cell.try_borrow_mut().map_err(|_| LuaError::message("Font is borrowed"))?;
+                    {
+                        this.weight = value;
+                        Ok(())
+                    }
+                })?,
+            )
+        }),
+        Member::set(&["Style"], |lua, args| {
+            let value: FontStyle = args.read(lua, 3)?;
+            finish(
+                lua,
+                args[0].as_userdata()?.with::<std::cell::RefCell<Font>, _>(|cell| {
+                    let this = &mut *cell.try_borrow_mut().map_err(|_| LuaError::message("Font is borrowed"))?;
+                    {
+                        this.style = value;
+                        Ok(())
+                    }
+                })?,
+            )
+        }),
+        Member::set(&["Bold"], |lua, args| {
+            let value: bool = args.read(lua, 3)?;
+            finish(
+                lua,
+                args[0].as_userdata()?.with::<std::cell::RefCell<Font>, _>(|cell| {
+                    let this = &mut *cell.try_borrow_mut().map_err(|_| LuaError::message("Font is borrowed"))?;
+                    {
+                        if value {
+                            this.weight = FontWeight::Bold;
+                        } else {
+                            this.weight = FontWeight::Regular;
+                        }
+                        Ok(())
+                    }
+                })?,
+            )
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<Font>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<Font>()?, ())?.results(lua)
+        }),
+    ];
 }
 
 impl fmt::Display for Font {
@@ -140,23 +182,13 @@ impl fmt::Display for Font {
 
 impl From<DomFont> for Font {
     fn from(v: DomFont) -> Self {
-        Self {
-            family: v.family,
-            weight: v.weight.into(),
-            style: v.style.into(),
-            cached_id: v.cached_face_id,
-        }
+        Self { family: v.family, weight: v.weight.into(), style: v.style.into(), cached_id: v.cached_face_id }
     }
 }
 
 impl From<Font> for DomFont {
     fn from(v: Font) -> Self {
-        DomFont {
-            family: v.family,
-            weight: v.weight.into(),
-            style: v.style.into(),
-            cached_face_id: v.cached_id,
-        }
+        DomFont { family: v.family, weight: v.weight.into(), style: v.style.into(), cached_face_id: v.cached_id }
     }
 }
 
@@ -238,6 +270,7 @@ impl FontWeight {
     }
 }
 
+#[allow(clippy::derivable_impls)]
 impl Default for FontWeight {
     fn default() -> Self {
         Self::Regular
@@ -282,41 +315,32 @@ impl std::fmt::Display for FontWeight {
     }
 }
 
-impl FromLua for FontWeight {
+impl Input for FontWeight {
     fn from_lua(lua_value: LuaValue, _: &Lua) -> LuaResult<Self> {
         let mut message = None;
         if let LuaValue::UserData(ud) = &lua_value {
-            let value = ud.borrow::<EnumItem>()?;
+            let value = ud.snapshot::<EnumItem>()?;
             if value.parent.desc.name == "FontWeight" {
                 if let Ok(value) = FontWeight::from_str(&value.name) {
                     return Ok(value);
                 }
-                message = Some(format!(
-                    "Found unknown Enum.FontWeight value '{}'",
-                    value.name
-                ));
+                message = Some(format!("Found unknown Enum.FontWeight value '{}'", value.name));
             } else {
-                message = Some(format!(
-                    "Expected Enum.FontWeight, got Enum.{}",
-                    value.parent.desc.name
-                ));
+                message = Some(format!("Expected Enum.FontWeight, got Enum.{}", value.parent.desc.name));
             }
         }
-        Err(LuaError::FromLuaConversionError {
-            from: lua_value.type_name(),
-            to: "Enum.FontWeight".to_string(),
-            message,
-        })
+        Err(LuaError::message(
+            message
+                .unwrap_or_else(|| format!("error converting Lua {} to Enum.FontWeight", conversion_name(&lua_value))),
+        ))
     }
 }
 
-impl IntoLua for FontWeight {
-    fn into_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
+impl IntoValue for FontWeight {
+    fn into_value(self, lua: &Lua) -> LuaResult<LuaValue> {
         match EnumItem::from_enum_name_and_name("FontWeight", self.to_string()) {
-            Some(enum_item) => Ok(LuaValue::UserData(lua.create_userdata(enum_item)?)),
-            None => Err(LuaError::RuntimeError(format!(
-                "Found unknown Enum.FontWeight value '{self}'"
-            ))),
+            Some(enum_item) => Ok(LuaValue::UserData(enum_item.store(lua)?)),
+            None => Err(LuaError::Message(format!("Found unknown Enum.FontWeight value '{self}'"))),
         }
     }
 }
@@ -344,6 +368,7 @@ impl FontStyle {
     }
 }
 
+#[allow(clippy::derivable_impls)]
 impl Default for FontStyle {
     fn default() -> Self {
         Self::Normal
@@ -374,41 +399,32 @@ impl std::fmt::Display for FontStyle {
     }
 }
 
-impl FromLua for FontStyle {
+impl Input for FontStyle {
     fn from_lua(lua_value: LuaValue, _: &Lua) -> LuaResult<Self> {
         let mut message = None;
         if let LuaValue::UserData(ud) = &lua_value {
-            let value = ud.borrow::<EnumItem>()?;
+            let value = ud.snapshot::<EnumItem>()?;
             if value.parent.desc.name == "FontStyle" {
                 if let Ok(value) = FontStyle::from_str(&value.name) {
                     return Ok(value);
                 }
-                message = Some(format!(
-                    "Found unknown Enum.FontStyle value '{}'",
-                    value.name
-                ));
+                message = Some(format!("Found unknown Enum.FontStyle value '{}'", value.name));
             } else {
-                message = Some(format!(
-                    "Expected Enum.FontStyle, got Enum.{}",
-                    value.parent.desc.name
-                ));
+                message = Some(format!("Expected Enum.FontStyle, got Enum.{}", value.parent.desc.name));
             }
         }
-        Err(LuaError::FromLuaConversionError {
-            from: lua_value.type_name(),
-            to: "Enum.FontStyle".to_string(),
-            message,
-        })
+        Err(LuaError::message(
+            message
+                .unwrap_or_else(|| format!("error converting Lua {} to Enum.FontStyle", conversion_name(&lua_value))),
+        ))
     }
 }
 
-impl IntoLua for FontStyle {
-    fn into_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
+impl IntoValue for FontStyle {
+    fn into_value(self, lua: &Lua) -> LuaResult<LuaValue> {
         match EnumItem::from_enum_name_and_name("FontStyle", self.to_string()) {
-            Some(enum_item) => Ok(LuaValue::UserData(lua.create_userdata(enum_item)?)),
-            None => Err(LuaError::RuntimeError(format!(
-                "Found unknown Enum.FontStyle value '{self}'"
-            ))),
+            Some(enum_item) => Ok(LuaValue::UserData(enum_item.store(lua)?)),
+            None => Err(LuaError::Message(format!("Found unknown Enum.FontStyle value '{self}'"))),
         }
     }
 }

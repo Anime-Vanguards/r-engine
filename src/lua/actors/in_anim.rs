@@ -1,7 +1,7 @@
 //! The `lua::actors` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::none;
 

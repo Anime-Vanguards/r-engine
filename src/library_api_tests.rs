@@ -2,7 +2,7 @@
 
 use std::{path::{Path, PathBuf}, rc::Rc, time::Instant};
 
-use mlua::{Lua, Table};
+use crate::luau::{Lua, Table};
 use r_engine::{Emulator, Engine, InstanceId, launch::Host, record::{Recorder, batch_profile::Profiled, run::*}};
 use serde_json::Value as Json;
 
@@ -48,7 +48,7 @@ fn layout_and_clock_are_available_through_the_library() {
     let _: fn(&pass::Pass<'_>) = |pass| {
         let _: &dyn TextLayouter = pass.text;
     };
-    let _: fn(&Lua, &Rc<Engine>, f64) -> mlua::Result<()> = r_engine::scheduler::in_services::heartbeat_handlers;
+    let _: fn(&Lua, &Rc<Engine>, f64) -> crate::luau::Result<()> = r_engine::scheduler::in_services::heartbeat_handlers;
 }
 
 #[test]

@@ -13,7 +13,7 @@ const FRAMES: u32 = 4;
 #[inline(never)]
 fn frame_profile(source: &str) -> serde_json::Value {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     engine_lua::modules::interpret_all(&lua, &engine);
     engine.state.borrow_mut().sched.frozen_clock = false;
@@ -50,48 +50,48 @@ fn close(actual: f64, expected: f64, context: &str) {
 #[test]
 fn newly_loaded_code_pays_once_even_before_the_first_render() {
     let (lua, _engine) = start();
-    let leaf: LuaFunction = lua.load("return function(X) return X + 1 end").eval().unwrap();
+    let leaf: LuaFunction = lua.load("=Test", "return function(X) return X + 1 end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
     let cold = || cold_code(&lua);
     let rare = || rare_protos(&lua);
     let rare_before = rare();
     let before = cold();
-    assert_eq!(leaf.call::<i32>(1).unwrap(), 2);
+    assert_eq!(leaf.call_one(&[(1).into()]).and_then(|v| v.read::<i32>()).unwrap(), 2);
     assert_eq!(cold() - before, 2, "ADDK and RETURN ran");
     let before = cold();
-    assert_eq!(leaf.call::<i32>(2).unwrap(), 3);
+    assert_eq!(leaf.call_one(&[(2).into()]).and_then(|v| v.read::<i32>()).unwrap(), 3);
     assert_eq!(cold(), before, "the same two instructions are warm");
     crate::cost::cold_frame(&lua);
-    assert_eq!(leaf.call::<i32>(3).unwrap(), 4);
+    assert_eq!(leaf.call_one(&[(3).into()]).and_then(|v| v.read::<i32>()).unwrap(), 4);
     assert_eq!(cold() - before, 2, "the next frame is cold again");
     assert_eq!(rare(), rare_before, "code that ran in its creation frame is not rare in the next frame");
     crate::cost::cold_frame(&lua);
     crate::cost::cold_frame(&lua);
-    assert_eq!(leaf.call::<i32>(4).unwrap(), 5);
+    assert_eq!(leaf.call_one(&[(4).into()]).and_then(|v| v.read::<i32>()).unwrap(), 5);
     assert_eq!(rare() - rare_before, 1, "missing a frame makes its next call rare once");
 }
 
 #[test]
 fn breakpoint_changes_preserve_whether_an_instruction_ran() {
     let (lua, _engine) = start();
-    let leaf: LuaFunction = lua.load("local M = {}\nfunction M.Leaf(X)\nreturn X + 1\nend\nreturn M.Leaf").eval().unwrap();
+    let leaf: LuaFunction = lua.load("=Test", "local M = {}\nfunction M.Leaf(X)\nreturn X + 1\nend\nreturn M.Leaf").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
     let breakpoint = |enabled| unsafe {
-        lua.exec_raw::<()>(&leaf, |state| {
-            assert_eq!(mlua::ffi::lua_breakpoint(state, -1, 3, enabled), 3);
+        lua.with_protected_state(1, |state| { lua.push_value(&(&leaf).into()).unwrap();
+            assert_eq!(crate::luau::ffi::lua_breakpoint(state, -1, 3, enabled), 3);
         }).unwrap();
     };
     let cold = || cold_code(&lua);
     breakpoint(1);
     breakpoint(0);
     let before = cold();
-    assert_eq!(leaf.call::<i32>(1).unwrap(), 2);
+    assert_eq!(leaf.call_one(&[(1).into()]).and_then(|v| v.read::<i32>()).unwrap(), 2);
     assert_eq!(cold() - before, 2);
     breakpoint(1);
-    assert_eq!(leaf.call::<i32>(2).unwrap(), 3);
+    assert_eq!(leaf.call_one(&[(2).into()]).and_then(|v| v.read::<i32>()).unwrap(), 3);
     assert_eq!(cold() - before, 2, "a breakpoint on warm code does not make it cold");
     crate::cost::cold_frame(&lua);
     breakpoint(0);
     let before = cold();
-    assert_eq!(leaf.call::<i32>(3).unwrap(), 4);
+    assert_eq!(leaf.call_one(&[(3).into()]).and_then(|v| v.read::<i32>()).unwrap(), 4);
     assert_eq!(cold() - before, 2, "removing a breakpoint on cold code does not make it warm");
 }
 
@@ -99,18 +99,18 @@ fn breakpoint_changes_preserve_whether_an_instruction_ran() {
 fn tracking_can_restart_after_prototypes_are_collected() {
     let (lua, _engine) = start();
     for _ in 0..3 {
-        let leaf: LuaFunction = lua.load("return function(X) return X + 1 end").eval().unwrap();
+        let leaf: LuaFunction = lua.load("=Test", "return function(X) return X + 1 end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
         let cold = || cold_code(&lua);
         let before = cold();
-        assert_eq!(leaf.call::<i32>(1).unwrap(), 2);
+        assert_eq!(leaf.call_one(&[(1).into()]).and_then(|v| v.read::<i32>()).unwrap(), 2);
         assert_eq!(cold() - before, 2);
         crate::cost::cold_tracking(&lua, false);
         let before = cold();
-        assert_eq!(leaf.call::<i32>(2).unwrap(), 3);
+        assert_eq!(leaf.call_one(&[(2).into()]).and_then(|v| v.read::<i32>()).unwrap(), 3);
         assert_eq!(cold(), before);
         crate::cost::cold_tracking(&lua, true);
         let before = cold();
-        assert_eq!(leaf.call::<i32>(3).unwrap(), 4);
+        assert_eq!(leaf.call_one(&[(3).into()]).and_then(|v| v.read::<i32>()).unwrap(), 4);
         assert_eq!(cold() - before, 2);
         drop(leaf);
         lua.gc_collect().unwrap();
@@ -121,12 +121,12 @@ fn tracking_can_restart_after_prototypes_are_collected() {
 #[test]
 fn marking_a_loaded_engine_chunk_revokes_its_cold_code() {
     let (lua, _engine) = start();
-    let function = lua.load("return function(X) local function Inner(Y) return Y + 1 end return Inner(X) end").eval().unwrap();
+    let function = lua.load("=Test", "return function(X) local function Inner(Y) return Y + 1 end return Inner(X) end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
     let function = crate::cost::engine_luau(&lua, function).unwrap();
     let cold = || cold_code(&lua);
     for _ in 0..3 {
         let before = cold();
-        assert_eq!(function.call::<i32>(1).unwrap(), 2);
+        assert_eq!(function.call_one(&[(1).into()]).and_then(|v| v.read::<i32>()).unwrap(), 2);
         assert_eq!(cold(), before, "the host prices its engine chunk as an operation");
         crate::cost::cold_frame(&lua);
     }
@@ -143,10 +143,8 @@ fn marking_a_loaded_engine_chunk_revokes_its_cold_code() {
 fn a_loop_that_never_yields_gives_back_the_memory_its_collector_frees() {
     let (lua, _engine) = start();
     let limit = lua.used_memory() + (48 << 20);
-    lua.set_memory_limit(limit).unwrap();
-    let result = lua
-        .load(
-            r#"
+    lua.set_memory_limit(limit);
+    let result = lua.load("=never-yields", r#"
         -- long strings (each over 1 KB from 1,025 letters on: a page of its own)
         local S = ""
         for _ = 1, 30000 do
@@ -158,11 +156,8 @@ fn a_loop_that_never_yields_gives_back_the_memory_its_collector_frees() {
             T = string.rep("x", 100 + I % 400)
         end
         return #S + #T
-    "#,
-        )
-        .set_name("=never-yields")
-        .eval::<i64>();
-    lua.set_memory_limit(0).unwrap();
+    "#).and_then(|f| f.call_one(&[])).and_then(|v| v.read::<i64>());
+    lua.set_memory_limit(0);
     let length = result.unwrap_or_else(|error| panic!("the loop ran out of the 48 MB above its heap: {error}"));
     assert_eq!(length, 30000 + 100 + 500000 % 400);
 }
@@ -173,10 +168,8 @@ fn a_loop_that_never_yields_gives_back_the_memory_its_collector_frees() {
 fn trimming_the_marked_objects_within_a_frame_keeps_their_marks() {
     let (lua, _engine) = start();
     let tables = || unsafe { (*crate::cost::lua_workcounters(main_state(&lua))).coldtables };
-    let touch: LuaFunction = lua.load("local Old = { 1 }\nreturn function() return Old[1] end").set_name("=old").eval().unwrap();
-    let churn: LuaFunction = lua
-        .load(
-            r#"return function()
+    let touch: LuaFunction = lua.load("=old", "local Old = { 1 }\nreturn function() return Old[1] end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
+    let churn: LuaFunction = lua.load("=churn", r#"return function()
         -- 1.2 million tables made in the frame (a list entry each), every 64th kept; then 128 MB of long strings collected
         local Kept = {}
         for I = 1, 1200000 do
@@ -190,43 +183,41 @@ fn trimming_the_marked_objects_within_a_frame_keeps_their_marks() {
             S ..= "nnnn"
         end
         return #Kept + #S
-    end"#,
-        )
-        .set_name("=churn")
-        .eval()
+    end"#).and_then(|f| f.call_one(&[])).and_then(|v| v.read())
         .unwrap();
     crate::cost::cold_frame(&lua);
     let before = tables();
-    assert_eq!(touch.call::<i64>(()).unwrap(), 1);
+    assert_eq!(touch.call_one(&[]).and_then(|v| v.read::<i64>()).unwrap(), 1);
     assert_eq!(tables() - before, 1, "the table made in an earlier frame is cold at its first touch");
-    assert_eq!(churn.call::<i64>(()).unwrap(), 1200000 / 64 + 32000);
+    assert_eq!(churn.call_one(&[]).and_then(|v| v.read::<i64>()).unwrap(), 1200000 / 64 + 32000);
     let before = tables();
-    assert_eq!(touch.call::<i64>(()).unwrap(), 1);
+    assert_eq!(touch.call_one(&[]).and_then(|v| v.read::<i64>()).unwrap(), 1);
     assert_eq!(tables(), before, "still marked after the trims");
     crate::cost::cold_frame(&lua);
     let before = tables();
-    assert_eq!(touch.call::<i64>(()).unwrap(), 1);
+    assert_eq!(touch.call_one(&[]).and_then(|v| v.read::<i64>()).unwrap(), 1);
     assert_eq!(tables() - before, 1, "cold again in the next frame");
 }
 
 #[test]
-fn a_binding_helpers_code_belongs_to_its_executing_frame() {
+fn a_helpers_cold_code_belongs_to_its_executing_frame() {
     let (lua, _engine) = start();
-    let helper: LuaFunction = lua.load("local M = {} function M.Helper(X) return X + 1 end return M.Helper").set_name("=__mlua.cold-test").eval().unwrap();
-    let caller: LuaFunction = lua.load("return function(Helper) return Helper(1) end").set_name("=cold-caller").eval().unwrap();
+    let helper: LuaFunction = lua.load("=cold-helper", "local M = {} function M.Helper(X) return X + 1 end return M.Helper").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
+    let caller: LuaFunction = lua.load("=cold-caller", "return function(Helper) return Helper(1) end").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();
     // Price only code so the objects' first touches cannot obscure which frame owns it.
     let mut prices = vec![0.0; std::mem::size_of::<crate::cost::VmCounters>() / 8];
     prices[std::mem::offset_of!(crate::cost::VmCounters, coldcode) / 8] = crate::cost::LUAU_COLD_CODE * 1e-9;
     let state = main_state(&lua);
     assert!(unsafe { vm::start(state, true, Some(&prices), None) });
     unsafe { vm::split(state, &crate::cost::slot_kinds(), std::ptr::null()) };
-    assert_eq!(caller.call::<i32>(helper).unwrap(), 2);
+    assert_eq!(caller.call_one(&[(helper).into()]).and_then(|v| v.read::<i32>()).unwrap(), 2);
     unsafe { vm::stop(state) };
     let results = unsafe { vm::results(state) };
     unsafe { vm::free(state) };
     let function = results.functions.iter().position(|function| function.name == "Helper").unwrap();
     let helper = &results.functions[function];
-    assert!(helper.binding);
+    assert!(!helper.exempt());
+    assert_eq!(helper.source, "cold-helper");
     assert_eq!(helper.counts.iter().sum::<u64>(), 2, "ADDK and RETURN");
     let expected = 2.0 * crate::cost::LUAU_COLD_CODE * 1e-9;
     close(helper.split.chunks(vm::SPLITS).map(|split| split[vm::COLD]).sum(), expected, "helper's cold column");

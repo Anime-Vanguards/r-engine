@@ -1,7 +1,7 @@
 //! What the crate `anim` has of `services::context_actions`, which itself is in `guiserv`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// A number rounded half away from zero to a 32-bit int (non-finite or out-of-range values become -2147483648).
 /// What an int parameter makes of it (Roblox 0.751).
@@ -20,8 +20,7 @@ pub fn int_argument(lua: &Lua, engine: &Engine, value: &LuaValue, at: usize) -> 
         LuaValue::Nil => return raise(format!("Argument {at} missing or nil")),
         LuaValue::Boolean(on) => f64::from(u8::from(*on)),
         LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
-        text @ LuaValue::String(_) => match lua.coerce_number(text.clone())? {
+        text @ LuaValue::String(_) => match lua.coerce_number(text)? {
             Some(number) => number,
             None => return raise("Unable to cast string to int"),
         },

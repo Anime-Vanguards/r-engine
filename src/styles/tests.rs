@@ -12,7 +12,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::{path::Path, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use r_engine_test_help::world::tests::start;
 
@@ -160,7 +160,7 @@ fn a_model_files_style_instances_read_as_a_client_reads_them() {
         assert_eq!(seen, blobs.len());
     }
     let holder = engine_lua::instance_value(&lua, &engine, loaded[0]).unwrap();
-    engine.lua.borrow().shared.as_ref().unwrap().raw_set("__styles", holder).unwrap();
+    engine.lua.borrow().shared.as_ref().unwrap().raw_put("__styles", holder).unwrap();
     let output = run_in(
         &lua,
         &engine,
@@ -415,7 +415,7 @@ fn rule_values_transitions_and_conditions_are_kept_as_given() {
 
 fn start_play() -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -472,7 +472,7 @@ fn a_run_with_no_link_runs_no_pass() {
 #[test]
 fn a_style_link_adds_work_to_styled_reads_and_tag_changes() {
     let (lua, engine) = start_play();
-    let (plain, linked) = lua.load(r#"
+    let (plain, linked) = lua.load_in("=Test", r#"
         local Gui = Instance.new("ScreenGui", workspace)
         local Sheet = Instance.new("StyleSheet", Gui)
         local Rule = Instance.new("StyleRule", Sheet)
@@ -481,18 +481,18 @@ fn a_style_link_adds_work_to_styled_reads_and_tag_changes() {
         local Link = Instance.new("StyleLink", Gui)
         Link.StyleSheet = Sheet
         return Instance.new("Frame", workspace), Instance.new("Frame", Gui)
-    "#).set_environment(crate::test_script::environment(&lua, &engine)).eval::<(LuaValue, LuaValue)>().unwrap();
+    "#, &crate::test_script::environment(&lua, &engine)).and_then(|f| f.call(&[])).map(|v| (v[0].clone(), v[1].clone())).unwrap();
     frames(&lua, &engine, 2);
 
     let [read, other, blank, pseudo, add, remove] = [
         "F:GetStyled('BackgroundTransparency')", "F:GetStyled('Parent')",
         "F:GetStyled('BackgroundTransparency', ' ')", "F:GetStyled('Thickness', '::UIStroke')",
         "F:AddTag('T')", "F:RemoveTag('T')",
-    ].map(|call| lua.load(format!("return function(F) {call} end")).eval::<LuaFunction>().unwrap());
+    ].map(|call| lua.load("=Test", &format!("return function(F) {call} end")).and_then(|f| f.call_one(&[])).and_then(|v| v.read::<LuaFunction>()).unwrap());
     let work = engine.state.borrow().sched.work.clone();
     let charge = |call: &LuaFunction, frame: &LuaValue| {
         let before = work.get();
-        call.call::<()>(frame.clone()).unwrap();
+        call.call_void(std::slice::from_ref(frame)).unwrap();
         work.get() - before
     };
     // Warm both instances and the first and second calls of each member in this frame.
@@ -950,7 +950,7 @@ fn a_devices_queries_hold_its_preferred_input() {
         let mut options = Options { mode: "play".into(), ..Options::default() };
         options.profile.device.kind = Some(kind);
         let engine = Engine::new(options).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         run_in(&lua, &engine, source, 0.2)
     };
@@ -1032,7 +1032,7 @@ fn a_styled_interactable_counts_for_gui_state() {
             ..Options::default()
         })
         .expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         styled_interactable_case(&lua, &engine, server);
     }
@@ -1666,7 +1666,7 @@ fn built_in_queries_match_without_a_style_query() {
         let mut options = Options { mode: "play".into(), ..Options::default() };
         options.profile.device.kind = Some(kind);
         let engine = Engine::new(options).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         run_in(&lua, &engine, source, 0.2)
     };

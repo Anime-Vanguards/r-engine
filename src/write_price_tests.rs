@@ -12,7 +12,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::{collections::HashMap, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     Engine, Options, RunContext,
@@ -51,7 +51,7 @@ fn start(server: bool) -> (Lua, Rc<Engine>) {
         Options { mode: "play".into(), ..Options::default() }
     };
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }

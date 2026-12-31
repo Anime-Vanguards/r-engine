@@ -46,7 +46,7 @@ fn cloning_and_enumerating_materialize_real_bundle_children() {
     let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Part").with_name("RealPart").with_property("Size", Vector3::new(2., 3., 4.))));
     write_model(&model_file, &dom);
     let engine = Engine::new(Options::default()).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     let root = folder(&engine, engine.world().game, "TestModels");
     let mut pending = FxHashMap::default();
@@ -55,14 +55,14 @@ fn cloning_and_enumerating_materialize_real_bundle_children() {
     }
     engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(Box::new(Files(model_file))), project: directory.clone(), pending, ..Default::default() };
     let (_, env) = script_env(&vm, &engine, "Models", root);
-    vm.load(r#"
+    vm.load_in("=Test", r#"
             local Copy = Models:FindFirstChild("Clone"):Clone()
             assert(Copy.RealPart.Size == Vector3.new(2, 3, 4))
             local Descendants = Models.Descendants:GetDescendants()
             assert(#Descendants == 1 and Descendants[1].Name == "RealPart")
             local Results = Models.Query:QueryDescendants("Part")
             assert(#Results == 1 and Results[1].Name == "RealPart")
-        "#).set_environment(env).exec().unwrap();
+        "#, &env).and_then(|f| f.call_void(&[])).unwrap();
     let mut state = engine.state.borrow_mut();
     assert!(state.project.model_assets.pending.is_empty());
     state.project.model_assets.source = None;
@@ -94,13 +94,13 @@ fn write_model(file: &Path, dom: &WeakDom) {
 }
 
 /// A new ModuleScript and its script environment, with `root` as the global `name`
-fn script_env(vm: &mlua::Lua, engine: &Rc<Engine>, name: &str, root: InstanceId) -> (InstanceId, mlua::Table) {
+fn script_env(vm: &crate::luau::Lua, engine: &Rc<Engine>, name: &str, root: InstanceId) -> (InstanceId, crate::luau::Table) {
     let module = {
         let mut state = engine.state.borrow_mut();
         core::create_named(&mut state, &engine.reflection, engine.reflection.class_id("ModuleScript").unwrap(), "Test")
     };
     let env = crate::lua::modules::environment(vm, engine, module).unwrap();
-    env.set(name, crate::lua::instance_value(vm, engine, root).unwrap()).unwrap();
+    env.put(name, crate::lua::instance_value(vm, engine, root).unwrap()).unwrap();
     (module, env)
 }
 
@@ -189,7 +189,7 @@ fn an_uploaded_bundle_is_its_instance_at_its_path() {
     crate::sort::ord(&mut keys);
 
     let engine = Engine::new(Options::default()).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     let root = folder(&engine, engine.world().game, "Assets");
     let pending = place_all(&engine, root, keys.iter().map(String::as_str), BundleShape::Uploaded);
@@ -201,7 +201,7 @@ fn an_uploaded_bundle_is_its_instance_at_its_path() {
         state.dom.find_child(machines, b"Untouched").unwrap()
     };
     let (module, env) = script_env(&vm, &engine, "Assets", root);
-    vm.load(r#"
+    vm.load_in("=Test", r#"
             local Machines = Assets.Models.Machines
             local function Check(Machine, Name, Parent)
                 assert(Machine.Name == Name, Name)
@@ -248,7 +248,7 @@ fn an_uploaded_bundle_is_its_instance_at_its_path() {
 
             local Two = Assets.Models.Odd.Two
             assert(Two.ClassName == "Folder" and Two.A:IsA("Part") and Two.B:IsA("Part"))
-        "#).set_environment(env).exec().unwrap();
+        "#, &env).and_then(|f| f.call_void(&[])).unwrap();
 
     let fetched = fetched.borrow();
     assert!(!fetched.iter().any(|key| key == "Models/Machines/Untouched"), "fetched only what was looked at: {fetched:?}");
@@ -263,13 +263,13 @@ fn an_uploaded_bundle_is_its_instance_at_its_path() {
     drop(fetched);
     // CollectionService lists every machine, the untouched one imported for it, as the game has every bundle in place
     let env = lua::modules::environment(&vm, &engine, module).unwrap();
-    env.set("Assets", lua::instance_value(&vm, &engine, root).unwrap()).unwrap();
-    vm.load(r#"
+    env.put("Assets", lua::instance_value(&vm, &engine, root).unwrap()).unwrap();
+    vm.load_in("=Test", r#"
             local Tagged = game:GetService("CollectionService"):GetTagged("Machine")
             assert(#Tagged == 8, #Tagged)
             assert(table.find(Tagged, Assets.Models.Machines.ByIndex) and table.find(Tagged, Assets.Models.Machines.Untouched))
             assert(Assets.Models.Machines.Untouched.ClassName == "Model")
-        "#).set_environment(env).exec().unwrap();
+        "#, &env).and_then(|f| f.call_void(&[])).unwrap();
     let mut state = engine.state.borrow_mut();
     assert!(state.project.model_assets.pending.is_empty(), "the untouched bundle waits");
     state.project.model_assets.source = None;
@@ -484,7 +484,7 @@ fn an_alias_is_a_copy_of_the_model_it_names() {
     crate::sort::ord(&mut keys);
 
     let engine = Engine::new(Options::default()).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     let root = folder(&engine, engine.world().game, "Assets");
     let pending = place_all(&engine, root, keys.iter().map(String::as_str), BundleShape::Uploaded);
@@ -499,7 +499,7 @@ fn an_alias_is_a_copy_of_the_model_it_names() {
         ..Default::default()
     };
     let (_, env) = script_env(&vm, &engine, "Assets", root);
-    vm.load(r#"
+    vm.load_in("=Test", r#"
             assert(#Assets.Models:GetChildren() == 2, "a listing makes no alias or alias folder")
             local Racing = Assets.Models:FindFirstChild("Racing")
             assert(Racing and Racing.ClassName == "Folder", "the aliases' folder, asked for")
@@ -519,7 +519,7 @@ fn an_alias_is_a_copy_of_the_model_it_names() {
             assert(Copy.ClassName == "Model" and Copy.PrimaryPart == Copy.Torso and Copy ~= Arena.Hall.Giant, "an alias inside a folder bundle")
             assert(#Arena.Hall:GetChildren() == 3, "the hall holds the giant, the shield and the copy, not the spare")
             assert(Assets.Models.Loop:FindFirstChild("A") == nil and Assets.Models.Loop:FindFirstChild("B") == nil, "a loop")
-        "#).set_environment(env.clone()).exec().unwrap();
+        "#, &env).and_then(|f| f.call_void(&[])).unwrap();
 
     let mut fetched = fetched.borrow().clone();
     crate::sort::ord(&mut fetched);
@@ -573,7 +573,7 @@ fn a_policy_module_withholds_the_aliases_it_calls_unavailable() {
     // output and the run's warnings)
     let run = |policy: &str, source: &str, script: &str| -> Vec<String> {
         let engine = Engine::new(Options::default()).unwrap();
-        let vm = mlua::Lua::new();
+        let vm = crate::luau::Lua::new().expect("VM");
         lua::start(&vm, &engine).unwrap();
         let root = folder(&engine, engine.world().game, "Assets");
         let pending = place_all(&engine, root, keys.iter().map(String::as_str), BundleShape::Uploaded);
@@ -597,7 +597,7 @@ fn a_policy_module_withholds_the_aliases_it_calls_unavailable() {
             ..Default::default()
         };
         let (_, env) = script_env(&vm, &engine, "Assets", root);
-        let printed: Vec<String> = vm.load(script).set_environment(env).eval::<Vec<String>>().unwrap();
+        let printed: Vec<String> = vm.load_in("=Test", script, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read::<Vec<String>>()).unwrap();
         let warned = engine.state.borrow().output.entries.iter().filter(|entry| entry.kind == "warn").map(|entry| format!("warn: {}", entry.message)).collect::<Vec<_>>();
         engine.state.borrow_mut().project.model_assets.source = None;
         printed.into_iter().chain(warned).collect()
@@ -650,14 +650,14 @@ fn a_listed_placeholder_becomes_the_instance_when_touched() {
     }
     let keys: Vec<String> = files.keys().cloned().collect();
     let engine = Engine::new(Options::default()).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     let root = folder(&engine, engine.world().game, "Assets");
     let pending = place_all(&engine, root, keys.iter().map(String::as_str), BundleShape::Uploaded);
     let fetched = Rc::new(RefCell::new(Vec::new()));
     engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(Box::new(Uploaded(files, fetched.clone()))), shape: BundleShape::Uploaded, project: directory.clone(), pending, ..Default::default() };
     let (_, env) = script_env(&vm, &engine, "Assets", root);
-    vm.load(r#"
+    vm.load_in("=Test", r#"
             local Listed = {}
             for _, Child in Assets.Machines:GetChildren() do
                 Listed[Child.Name] = Child
@@ -668,7 +668,7 @@ fn a_listed_placeholder_becomes_the_instance_when_touched() {
             assert(Listed.Called:GetAttribute("Reach") == 5)
             assert(Listed.Read.PrimaryPart.Name == "Body")
             assert(Assets.Machines.Renamed == Listed.Written)
-        "#).set_environment(env).exec().unwrap();
+        "#, &env).and_then(|f| f.call_void(&[])).unwrap();
     let mut fetched = fetched.borrow().clone();
     crate::sort::ord(&mut fetched);
     assert_eq!(fetched, ["Machines/Called", "Machines/Read", "Machines/Written"], "a name read fetched nothing");
@@ -738,7 +738,7 @@ fn bundles_are_ready_before_a_script_looks() {
         std::fs::create_dir_all(&kept).unwrap();
         let source = Downloads { model: model.clone(), folder: kept, ran: Default::default(), gate: Arc::new((Mutex::new(!ahead), Condvar::new())) };
         let engine = Engine::new(Options::default()).unwrap();
-        let vm = mlua::Lua::new();
+        let vm = crate::luau::Lua::new().expect("VM");
         lua::start(&vm, &engine).unwrap();
         let root = folder(&engine, engine.world().game, "Assets");
         let pending = place_all(&engine, root, keys.iter().map(String::as_str), BundleShape::Uploaded);

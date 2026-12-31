@@ -13,15 +13,15 @@ use super::*;
 use crate::world::physics::collide::Pose;
 use crate::{Options, lua};
 use glam::DVec3;
-use mlua::Lua;
+use crate::luau::Lua;
 use rbx_dom_weak::{InstanceBuilder, WeakDom, types as dom};
 
 const UNION_DEFAULT: &str = "Q1NHUEhTCAAAAAYAKLUv/WAEAHUDANQDAgAAABAAAAAYAAAACAAAAAwALsBAwAAAwL9AQAAAwD8p7lMLtxsAAAA/AAAAwD/AQIAAwL8APwA/wL+AvxegcNRGxvoGACsg2g5OXJIjcdApLwDZnLf4ub/vy34Yk9PD6Bx4lrXWCdeZwzBT";
 
 /// The function `source` returns, run in a script environment
 #[track_caller]
-fn script_function(lua: &Lua, engine: &Rc<Engine>, source: &str) -> mlua::Function {
-    lua.load(source).set_environment(crate::test_script::environment(lua, engine)).eval::<mlua::Function>().unwrap()
+fn script_function(lua: &Lua, engine: &Rc<Engine>, source: &str) -> crate::luau::Function {
+    lua.load_in("=Test", source, &crate::test_script::environment(lua, engine)).and_then(|f| f.call_one(&[])).and_then(|v| v.read::<crate::luau::Function>()).unwrap()
 }
 
 fn tetra(engine: &Engine, class: &str, with_mass: bool) -> InstanceId {
@@ -57,7 +57,7 @@ fn tetra_sized(engine: &Engine, class: &str, with_mass: bool, centre: Vec3, init
 #[test]
 fn zero_initial_axes_keep_finite_hull_scaling_and_use_box_mass() {
     let engine = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let stored = Vec3::splat(2.0);
     let mesh = tetra_sized(&engine, "MeshPart", true, Vec3::splat(0.5), Vec3::new(2.0, 0.0, 2.0), stored);
@@ -88,7 +88,7 @@ fn zero_initial_axes_keep_finite_hull_scaling_and_use_box_mass() {
 #[test]
 fn file_mass_and_collision_are_independent_and_scaled_in_the_original_part_frame() {
     let engine = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
     let union = tetra(&engine, "UnionOperation", true);
@@ -122,15 +122,15 @@ fn file_mass_and_collision_are_independent_and_scaled_in_the_original_part_frame
     assert_eq!(mass(&state, mesh, size, 2.5).unwrap().0, 5.0);
     drop(state);
     let check = script_function(&lua, &engine, "return function(p) p.Size=Vector3.new(3,1,4); return p.MeshSize == Vector3.one * 2 end");
-    assert!(check.call::<bool>(lua::instance_value(&lua, &engine, union).unwrap()).unwrap());
+    assert!(check.call_one(&[lua::instance_value(&lua, &engine, union).unwrap()]).and_then(|v| v.read::<bool>()).unwrap());
 }
 
 #[test]
 fn a_client_can_decode_a_shared_file_before_any_server_part_uses_it() {
     let server = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
     let client = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
-    let server_lua = Lua::new();
-    let client_lua = Lua::new();
+    let server_lua = Lua::new().expect("VM");
+    let client_lua = Lua::new().expect("VM");
     lua::start(&server_lua, &server).unwrap();
     lua::start(&client_lua, &client).unwrap();
     let sent = tetra(&server, "MeshPart", true);
@@ -147,7 +147,7 @@ fn a_client_can_decode_a_shared_file_before_any_server_part_uses_it() {
 #[test]
 fn saved_center_outside_the_collision_bounds_uses_the_scaled_padded_box_tensor() {
     let engine = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let part = tetra_center(&engine, "MeshPart", true, Vec3::new(0.125, -0.25, 0.375));
     let (weight, tensor, centre) = mass(&engine.state.borrow(), part, Vec3::new(3.0, 1.0, 4.0), 1.0).unwrap();
@@ -182,7 +182,7 @@ fn mass_limits_use_scaled_bounds_and_an_absolute_center_tolerance() {
 #[test]
 fn a_partial_saved_mass_record_is_nan_before_and_after_parenting() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let size = dom::Vector3::new(2.0, 2.0, 2.0);
     let model = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("MeshPart")
@@ -209,15 +209,15 @@ fn a_partial_saved_mass_record_is_nan_before_and_after_parenting() {
             end
         end
     "#);
-    let after_step = inspect.call::<mlua::Function>(lua::instance_value(&lua, &engine, part).unwrap()).unwrap();
+    let after_step = inspect.call_one(&[lua::instance_value(&lua, &engine, part).unwrap()]).and_then(|v| v.read::<crate::luau::Function>()).unwrap();
     crate::world::physics::step(&engine, 1.0 / 60.0);
-    after_step.call::<()>(()).unwrap();
+    after_step.call_void(&[]).unwrap();
 }
 
 #[test]
 fn a_welded_partial_mass_uses_the_root_centre_and_identity_for_torque_reads() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let partial = tetra_center(&engine, "MeshPart", true, Vec3::NAN);
     let complete = tetra(&engine, "MeshPart", true);
@@ -256,13 +256,13 @@ fn a_welded_partial_mass_uses_the_root_centre_and_identity_for_torque_reads() {
         end
     "#);
     let instance = |id| lua::instance_value(&lua, &engine, id).unwrap();
-    check.call::<()>((instance(partial), instance(complete))).unwrap();
+    check.call_void(&[instance(partial), instance(complete)]).unwrap();
 }
 
 #[test]
 fn a_rotated_weld_uses_the_stored_joint_frame_for_inertia() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let part = tetra(&engine, "MeshPart", true);
     let check = script_function(&lua, &engine, r#"
@@ -290,13 +290,13 @@ fn a_rotated_weld_uses_the_stored_joint_frame_for_inertia() {
             end
         end
     "#);
-    check.call::<()>(lua::instance_value(&lua, &engine, part).unwrap()).unwrap();
+    check.call_void(&[lua::instance_value(&lua, &engine, part).unwrap()]).unwrap();
 }
 
 #[test]
 fn a_welded_tetrahedron_accumulates_child_tensors_in_each_parent_frame() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let part = tetra(&engine, "MeshPart", true);
     let check = script_function(&lua, &engine, r#"
@@ -342,13 +342,13 @@ fn a_welded_tetrahedron_accumulates_child_tensors_in_each_parent_frame() {
             end
         end
     "#);
-    check.call::<()>(lua::instance_value(&lua, &engine, part).unwrap()).unwrap();
+    check.call_void(&[lua::instance_value(&lua, &engine, part).unwrap()]).unwrap();
 }
 
 #[test]
 fn disabled_mesh_physics_preserves_the_file_without_decoding_it() {
     let engine = Engine::new(Options { physics: false, ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let part = tetra(&engine, "MeshPart", true);
     let state = engine.state.borrow();
@@ -361,7 +361,7 @@ fn disabled_mesh_physics_preserves_the_file_without_decoding_it() {
 #[test]
 fn touching_parts_finds_the_saved_mesh_overhang_in_both_directions() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
     let check = script_function(&lua, &engine, r#"
@@ -380,13 +380,13 @@ fn touching_parts_finds_the_saved_mesh_overhang_in_both_directions() {
             end
         end
     "#);
-    check.call::<()>(lua::instance_value(&lua, &engine, mesh).unwrap()).unwrap();
+    check.call_void(&[lua::instance_value(&lua, &engine, mesh).unwrap()]).unwrap();
 }
 
 #[test]
 fn a_ball_meets_the_saved_tetrahedron_outside_its_nominal_box() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
     let scene = script_function(&lua, &engine, r#"
@@ -405,9 +405,9 @@ fn a_ball_meets_the_saved_tetrahedron_outside_its_nominal_box() {
             end
         end
     "#);
-    let observe = scene.call::<mlua::Function>(lua::instance_value(&lua, &engine, mesh).unwrap()).unwrap();
+    let observe = scene.call_one(&[lua::instance_value(&lua, &engine, mesh).unwrap()]).and_then(|v| v.read::<crate::luau::Function>()).unwrap();
     for _ in 0..24 { crate::world::physics::step(&engine, 1.0 / 60.0); }
-    let (sideways, gap_y) = observe.call::<(f32, f32)>(()).unwrap();
+    let (sideways, gap_y) = observe.call(&[]).and_then(|v| Ok((v[0].read::<f32>()?, v[1].read::<f32>()?))).unwrap();
     assert!(sideways > 0.1, "the ball missed the sloping face beyond Size / 2: {sideways}");
     assert!(gap_y < -3.0, "the empty corner caught a ball at {gap_y}");
 }
@@ -415,7 +415,7 @@ fn a_ball_meets_the_saved_tetrahedron_outside_its_nominal_box() {
 #[test]
 fn applying_the_same_size_mesh_refreshes_luau_mass_reads_on_a_welded_member_and_its_clone() {
     let engine = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let source = tetra(&engine, "MeshPart", true);
     let check = script_function(&lua, &engine, r#"
@@ -448,7 +448,7 @@ fn applying_the_same_size_mesh_refreshes_luau_mass_reads_on_a_welded_member_and_
             assert((copy:AngularAccelerationToTorque(Vector3.xAxis, Vector3.zero) - Vector3.new(1.275, 0.075, 0.3)).Magnitude < 1e-5)
         end
     "#);
-    check.call::<()>(lua::instance_value(&lua, &engine, source).unwrap()).unwrap();
+    check.call_void(&[lua::instance_value(&lua, &engine, source).unwrap()]).unwrap();
 }
 
 #[test]
@@ -519,7 +519,7 @@ fn extruded_channels_keep_distinct_collision_surfaces() {
 #[test]
 fn a_saved_tetrahedron_keeps_its_sharp_query_vertices_when_admitted_to_the_solver() {
     let engine = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
     let state = engine.state.borrow();
@@ -543,7 +543,7 @@ fn a_saved_tetrahedron_keeps_its_sharp_query_vertices_when_admitted_to_the_solve
 #[test]
 fn shed_decoded_releases_cached_hulls_and_rebuilds_identically() {
     let engine = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
     let state = engine.state.borrow();
@@ -745,7 +745,7 @@ fn every_piece_from_the_authored_collision_files_constructs_a_hull() {
 #[test]
 fn workspace_rays_hit_the_saved_mesh_surface_beyond_the_parts_bounds() {
     let engine = Engine::new(Options { physics: true, ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let sheet_bytes = base64::decode(SHEET_HULL).unwrap();
     let flat_bytes = base64::decode("Q1NHUEhTCAAAAAIAKLUv/SC0vQEAmAB4QMDAvwAAQEA/AgwBAwIBDMAQgHByc3sQb2DgHYP307izPxQZyNcCgJWsoDK95IBhzTkBOQ==").unwrap();
@@ -837,13 +837,13 @@ fn workspace_rays_hit_the_saved_mesh_surface_beyond_the_parts_bounds() {
         end
     "#);
     let instance = |id| lua::instance_value(&lua, &engine, id).unwrap();
-    check.call::<()>((instance(ids[0]), instance(ids[1]), instance(tetra))).unwrap();
+    check.call_void(&[instance(ids[0]), instance(ids[1]), instance(tetra)]).unwrap();
 }
 
 #[test]
 fn spatial_queries_meet_the_saved_tetrahedron_beyond_its_part_box() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra(&engine, "MeshPart", true);
     let check = script_function(&lua, &engine, r#"
@@ -889,13 +889,13 @@ fn spatial_queries_meet_the_saved_tetrahedron_beyond_its_part_box() {
             end
         end
     "#);
-    check.call::<()>(lua::instance_value(&lua, &engine, mesh).unwrap()).unwrap();
+    check.call_void(&[lua::instance_value(&lua, &engine, mesh).unwrap()]).unwrap();
 }
 
 #[test]
 fn reparenting_restores_a_partial_mesh_as_a_query_target() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let mesh = tetra_center(&engine, "MeshPart", true, Vec3::NAN);
     let start = script_function(&lua, &engine, r#"
@@ -928,15 +928,15 @@ fn reparenting_restores_a_partial_mesh_as_a_query_target() {
             end
         end
     "#);
-    let after_step = start.call::<mlua::Function>(lua::instance_value(&lua, &engine, mesh).unwrap()).unwrap();
+    let after_step = start.call_one(&[lua::instance_value(&lua, &engine, mesh).unwrap()]).and_then(|v| v.read::<crate::luau::Function>()).unwrap();
     crate::world::physics::step(&engine, 1.0 / 60.0);
-    after_step.call::<()>(()).unwrap();
+    after_step.call_void(&[]).unwrap();
 }
 
 #[test]
 fn compound_ray_starts_and_shapecast_overrides_use_the_saved_pieces() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     let size = dom::Vector3::new(6.0, 3.0, 3.0);
     let mesh = InstanceBuilder::new("UnionOperation")
@@ -967,7 +967,7 @@ fn compound_ray_starts_and_shapecast_overrides_use_the_saved_pieces() {
             end
         end
     "#);
-    check.call::<()>(lua::instance_value(&lua, &engine, ids[0]).unwrap()).unwrap();
+    check.call_void(&[lua::instance_value(&lua, &engine, ids[0]).unwrap()]).unwrap();
 }
 
 struct Rng(u64);

@@ -23,7 +23,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, method};
 use crate::{
@@ -78,22 +78,19 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let run = match cached {
                 Some(run) => run,
                 None => {
-                    let run = lua
-                        .load(RUN_CALLBACK)
-                        .set_name("=r-interface.editor")
-                        .set_environment(lua.globals())
-                        .into_function()?
-                        .call::<LuaFunction>(())?;
+                    let run = lua.load("=r-interface.editor", RUN_CALLBACK)?.call_one(&[])?.read::<LuaFunction>()?;
                     *runner.borrow_mut() = Some(run.clone());
                     run
                 }
             };
-            let (finished, results): (bool, LuaTable) = run.call((callback, lua.create_string(&text)?))?;
-            let count = results.raw_get::<i64>("n")? - 1;
-            if !results.raw_get::<bool>(1)? {
-                let message = match results.raw_get::<LuaValue>(2)? {
+            let answer = run.call(&[callback.into(), lua.create_string(&text)?.into()])?;
+            let finished = LuaValue::argument::<bool>(&answer, 0)?;
+            let results = LuaValue::argument::<LuaTable>(&answer, 1)?;
+            let count = results.raw_read::<i64>("n")? - 1;
+            if !results.raw_read::<bool>(1)? {
+                let message = match results.raw_lookup(2)? {
                     LuaValue::String(text) => text.to_string_lossy(),
-                    value @ (LuaValue::Number(_) | LuaValue::Integer(_)) => lua.coerce_string(value)?.map(|text| text.to_string_lossy()).unwrap_or_default(),
+                    value @ LuaValue::Number(_) => lua.coerce_string(&value)?.map(|text| text.to_string_lossy()).unwrap_or_default(),
                     _ => String::new(),
                 };
                 return raise(format!("ScriptEditorService: Unexpected error (Unexpected error ({message}) while invoking callback) while invoking UpdateSourceAsync"));
@@ -101,7 +98,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             if !finished || count != 1 {
                 return raise(RETURN_COUNT);
             }
-            let result = results.raw_get::<LuaValue>(2)?;
+            let result = results.raw_lookup(2)?;
             if !result.is_nil() {
                 let source = text_of(lua, engine, &result)?;
                 crate::lua::instance::write_source(engine, script, &source);
@@ -137,17 +134,16 @@ fn read(engine: &Engine, script: InstanceId) -> Result<Vec<u8>, Flow> {
 /// as its tostring "1, 2, 3"); another value as its tostring (not measured)
 fn text_of(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Vec<u8>, Flow> {
     Ok(match value {
-        LuaValue::String(text) => text.as_bytes().to_vec(),
+        LuaValue::String(text) => text.bytes().expect("live string").to_vec(),
         LuaValue::Number(number) => percent_g(*number, 20).into_bytes(),
-        LuaValue::Integer(number) => percent_g(*number as f64, 20).into_bytes(),
         LuaValue::Boolean(flag) => flag.to_string().into_bytes(),
         LuaValue::Table(_) => b"{}".to_vec(),
         LuaValue::Function(_) => b"function".to_vec(),
         other if crate::lua::instance_id(other).is_some() => b"Instance".to_vec(),
         other => {
             let _ = engine;
-            let text: LuaString = lua.globals().get::<LuaFunction>("tostring")?.call(other.clone())?;
-            text.as_bytes().to_vec()
+            let text: LuaString = lua.globals()?.read::<LuaFunction>("tostring")?.call_one(std::slice::from_ref(other))?.read()?;
+            text.to_bytes()?
         }
     })
 }

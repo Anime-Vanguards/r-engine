@@ -45,7 +45,7 @@ r-engine is an emulated Roblox engine in Rust that runs a game's own Luau offlin
 with Studio's properties, defaults and events, Roblox's datatypes, deferred signals, a virtual-time scheduler,
 services, `require` over a Rojo project, the 3D world scripts see, and a recorder whose output
 [r-object](https://github.com/Anime-Vanguards/r-object) draws. The Luau runs in an
-embedded, patched Luau VM (mlua). It is a crate (`r_engine`) and a command line (`r-engine`);
+embedded, patched Luau VM (r-engine-luau). It is a crate (`r_engine`) and a command line (`r-engine`);
 [r-interface](https://github.com/Anime-Vanguards/r-interface) builds its UI previews on it and adds
 the GUI side as a layer. README.md and docs/ (index: [docs/README.md](docs/README.md)) say how to build, run and embed
 it; [docs/engine.md](docs/engine.md) is the contract (the APIs other code builds against, the measured rules, the
@@ -74,8 +74,8 @@ nearly every file.
 
 ## Layout
 
-The library is 25 crates, `crates/r-engine-*` (docs/layout.md "Crates" has the list and the rules). Every source file is under
-`src/` where it always was; the package `r-engine` passes on all of their modules under the old paths.
+The library has 26 crates under `crates/r-engine-*` (see "Crates" in docs/layout.md). The Luau binding owns its
+sources in `crates/r-engine-luau/src/`. The engine modules live in `src/` and the `r-engine` package re-exports them.
 
 - `src/lib.rs` Engine, Options, State, Hooks, Layer, Extension; `src/launch.rs` command-line options; `src/mount.rs` the
   project mount; `src/main.rs` the `r-engine` binary.
@@ -98,7 +98,7 @@ The library is 25 crates, `crates/r-engine-*` (docs/layout.md "Crates" has the l
 
 - **One change per PR.** Keep diffs focused. Don't reformat files you aren't otherwise changing.
 - **Tests come with every behavior change.** A new test should fail without the fix. Run the full test command before you finish, and report what you ran and what it printed.
-- **Match the surrounding style.** Rust uses 4 spaces and long lines; Luau, JavaScript and JSON use tabs; keep the existing naming and module layout. Don't add dependencies without saying why in the PR. Requirements are Cargo's compatible ones (`x.y.z`), so a host can take newer releases of the crates it shares with the engine; only mlua and mlua-sys (they bind the vendored VM's C API) and jsonc-parser (Rojo 7.6.1's JSON reader) are exact (`=x.y.z`), each with its reason in Cargo.toml. Cargo.lock carries the tested versions (CI builds `--locked`; don't `cargo update` it in passing), and a weekly CI job builds and tests the newest compatible ones.
+- **Match the surrounding style.** Rust uses 4 spaces and long lines; Luau, JavaScript and JSON use tabs; keep the existing naming and module layout. Don't add dependencies without saying why in the PR. Requirements are Cargo's compatible ones (`x.y.z`), so a host can take newer releases of the crates it shares with the engine; only jsonc-parser (Rojo 7.6.1's JSON reader) is exact (`=x.y.z`), with its reason in Cargo.toml. Cargo.lock carries the tested versions (CI builds `--locked`; don't `cargo update` it in passing), and a weekly CI job builds and tests the newest compatible ones.
 - **A probe names its own parity-page group.** A probe joins the parity page's Networking or Physics category through a `-- parity-page: ...` line at its top, never a new row in `tools/parity-page/collect.mjs` ([tools/parity/README.md](tools/parity/README.md), "Authoring a probe").
 - **Parity claims need an allowed source.** Only the sources in "Sources" above. Say what was measured (Studio version, the scene, the numbers before and after) and end the commit with a `Source:` line.
 - **Only content you're allowed to share.** No models, places, images, meshes, fonts or text from Roblox games or from Roblox itself. Tests and fixtures build their own scenes.
@@ -119,7 +119,7 @@ The library is 25 crates, `crates/r-engine-*` (docs/layout.md "Crates" has the l
   TextBounds, scrolling) with text measured by `src/text_measure.rs`; no fonts, FreeType or other C library come in. A
   host adds its fonts (a `gui::text::TextLayouter`), input, drawing and scene export as a `Layer` with an `Extension`
   (docs/engine.md "Layers and extensions").
-- **The VM is vendored.** The Luau VM, mlua-sys and Lune's datatypes come from pinned archives plus patches/ (the VM's are a topic
+- **The VM is vendored.** The Luau VM and Lune's datatypes come from pinned archives plus patches/ (the VM's are a topic
   series, patches/luau/NN-<topic>.patch): change a patch (`node tools/vendor.mjs edit` for a topic in the middle), run
   `node tools/vendor.mjs`, commit both; never edit vendor/ by hand. Run `node tools/vendor.mjs --check` (seconds, no
   build) before every commit that touches vendor/ or patches/: CI fails a push where they disagree.

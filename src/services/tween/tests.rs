@@ -54,7 +54,7 @@ fn a_text_gives_a_tween_info_its_numbers_in_order() {
 #[test]
 fn coerce_fast_matches_assign_bit_for_bit_on_float_edges() {
     let engine = Engine::new(crate::Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     let reflection = &engine.reflection;
     let check_num = |class_name: &str, prop_name: &str, cases: &[f64]| {
@@ -145,7 +145,7 @@ fn run_chunk(lua: &Lua, engine: &Rc<Engine>, source: &str) {
         core::create_named(&mut state, &engine.reflection, class, "TweenIndexTest")
     };
     let env = crate::lua::modules::environment(lua, engine, script).expect("env");
-    let function = lua.load(source).set_name("=TweenIndexTest").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=TweenIndexTest", source, &env).expect("compile");
     let call = crate::lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     if let crate::lua::globals::CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("test script failed: {message}");
@@ -159,7 +159,7 @@ fn run_chunk(lua: &Lua, engine: &Rc<Engine>, source: &str) {
 #[test]
 fn active_by_target_displaced_and_owners_stay_in_sync_across_edge_cases() {
     let engine = Engine::new(crate::Options { mode: "play".into(), ..crate::Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     let shared = engine.tweens.clone();
 

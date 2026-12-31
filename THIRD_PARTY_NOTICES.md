@@ -10,9 +10,7 @@ the third-party components below, each under its own license.
 |---|---|---|---|---|
 | [Luau](https://github.com/luau-lang/luau) 0.751 (Copyright Roblox Corporation), including code from Lua 5.1 (Copyright Lua.org, PUC-Rio) | `vendor/luau0-src/luau/` | MIT | [vendor/luau0-src/luau/LICENSE.txt](vendor/luau0-src/luau/LICENSE.txt), [lua_LICENSE.txt](vendor/luau0-src/luau/lua_LICENSE.txt) | modified by the topic series in [patches/luau/](patches/luau/) |
 | [luau0-src](https://github.com/mlua-rs/luau-src-rs) 0.22.0 (Copyright Aleksandr Orlenko), the crate that builds Luau | `vendor/luau0-src/` | MIT | [vendor/luau0-src/LICENSE](vendor/luau0-src/LICENSE) | its build script and manifest, by the same series |
-| [mlua-sys](https://github.com/mlua-rs/mlua) 0.13.0 (Copyright A. Orlenko, rlua), mlua's FFI layer | `vendor/mlua-sys/` | MIT | [vendor/mlua-sys/LICENSE](vendor/mlua-sys/LICENSE) (mlua's: the crate ships none) | the C API the vendored Luau moved, by [patches/mlua-sys.patch](patches/mlua-sys.patch), and its bytecode version range, set to the vendored Luau's by `tools/vendor.mjs` |
 | [Lune](https://github.com/lune-org/lune) 0.10.4: the `lune-roblox` crate | `vendor/lune-roblox/` | MPL-2.0 | [vendor/lune-roblox/LICENSE.txt](vendor/lune-roblox/LICENSE.txt) | modified by [patches/lune.patch](patches/lune.patch) |
-| [Lune](https://github.com/lune-org/lune) 0.10.4: the `lune-utils` crate | `vendor/lune-utils/` | MPL-2.0 | [vendor/lune-utils/LICENSE.txt](vendor/lune-utils/LICENSE.txt) | modified by [patches/lune.patch](patches/lune.patch) |
 | [ustr](https://github.com/anderslanglands/ustr) 1.1.0 (Copyright Anders Langlands), the table of names under rbx-dom | `vendor/ustr/` | BSD-2-Clause-Patent | [vendor/ustr/LICENSE.md](vendor/ustr/LICENSE.md) | the table's starting size, by [patches/ustr.patch](patches/ustr.patch) |
 | [AOCL-LibM](https://github.com/amd/aocl-libm-ose) 6.0.0 (Copyright Advanced Micro Devices, Inc.): the float32 arccosine, sine and cosine | `src/animation/arc_cosine.rs`, `src/animation/sine.rs` | BSD-3-Clause | [licenses/AOCL-LibM.txt](licenses/AOCL-LibM.txt) | ported to Rust from `src/ref/acosf.c`, with fused products, and from `sinf_fma3.S`, `cosf_fma3.S` and `trig_func.h` in `src/isa/avx2` |
 
@@ -26,7 +24,7 @@ GPL code (its section 3.3).
 
 ## Rust crates
 
-`cargo build` fetches the crates in [Cargo.lock](Cargo.lock) from crates.io and git (mlua, rbx-dom's crates, glam,
+`cargo build` fetches the crates in [Cargo.lock](Cargo.lock) from crates.io and git (rbx-dom's crates, glam,
 serde, zstd, mimalloc and others). They are not part of this repository; the `r-engine` binary links them, each under its
 own license (most are MIT or Apache-2.0; tools such as `cargo about` list them). `r-object-mesh` comes from
 [r-object](https://github.com/Anime-Vanguards/r-object), which is GPL-2.0-or-later like

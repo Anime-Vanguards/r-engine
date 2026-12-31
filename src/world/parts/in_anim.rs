@@ -2,7 +2,7 @@
 
 use super::*;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 #[doc(hidden)]
 pub fn vector_value(lua: &Lua, engine: &Engine, vector: Vec3) -> Ret {

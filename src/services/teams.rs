@@ -34,7 +34,7 @@
 
 use std::rc::{Rc, Weak};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, method, values};
 use crate::dispatch::{
@@ -216,7 +216,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             };
             let table = lua.create_table()?;
             for player in members {
-                table.raw_push(instance_value(lua, engine, player)?)?;
+                table.raw_push(&instance_value(lua, engine, player)?)?;
             }
             Ok(values([LuaValue::Table(table)]))
         }));
@@ -227,7 +227,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let teams = teams_of(&engine.state.borrow(), &names, Some(this));
             let table = lua.create_table()?;
             for team in teams {
-                table.raw_push(instance_value(lua, engine, team)?)?;
+                table.raw_push(&instance_value(lua, engine, team)?)?;
             }
             Ok(values([LuaValue::Table(table)]))
         }));

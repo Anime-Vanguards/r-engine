@@ -1,7 +1,7 @@
 //! The `services::players` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A player a play run's harness lets in (Context.Join, record/run.rs): a new Player named and identified as `profile` gives

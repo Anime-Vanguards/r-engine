@@ -43,7 +43,7 @@ use std::rc::Rc;
 #[doc(hidden)]
 pub use r_engine_engine::loopback::replicate::streaming;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Endpoint, Side, bridge::{Bridge, Msg, Node}};

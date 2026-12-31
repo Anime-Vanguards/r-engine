@@ -1,7 +1,7 @@
 use core::fmt;
 use std::sync::OnceLock;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_dom_weak::types::EnumItem as DomEnumItem;
 
 use super::{super::*, Enum};
@@ -34,11 +34,7 @@ impl EnumItem {
         let enum_name = name.as_ref();
         let listed = parent.desc.items.iter().find_map(|(name, v)| {
             if *name == enum_name {
-                Some(Self {
-                    parent: parent.clone(),
-                    name: enum_name.to_string(),
-                    value: *v,
-                })
+                Some(Self { parent: parent.clone(), name: enum_name.to_string(), value: *v })
             } else {
                 None
             }
@@ -51,22 +47,11 @@ impl EnumItem {
 
     pub(crate) fn from_enum_and_value(parent: &Enum, value: u32) -> Option<Self> {
         parent.desc.items.iter().find_map(|(name, v)| {
-            if *v == value {
-                Some(Self {
-                    parent: parent.clone(),
-                    name: name.to_string(),
-                    value,
-                })
-            } else {
-                None
-            }
+            if *v == value { Some(Self { parent: parent.clone(), name: name.to_string(), value }) } else { None }
         })
     }
 
-    pub(crate) fn from_enum_name_and_name(
-        enum_name: impl AsRef<str>,
-        name: impl AsRef<str>,
-    ) -> Option<Self> {
+    pub(crate) fn from_enum_name_and_name(enum_name: impl AsRef<str>, name: impl AsRef<str>) -> Option<Self> {
         let parent = Enum::from_name(enum_name)?;
         Self::from_enum_and_name(&parent, name)
     }
@@ -77,29 +62,35 @@ impl EnumItem {
     }
 }
 
-impl LuaUserData for EnumItem {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_field_method_get("Name", |_, this| Ok(this.name.clone()));
-        fields.add_field_method_get("Value", |_, this| Ok(this.value));
-        fields.add_field_method_get("EnumType", |_, this| Ok(this.parent.clone()));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-    }
+impl Members for EnumItem {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Name"], |lua, args| {
+            let this = &args.receiver::<EnumItem>()?;
+            (this.name.clone()).results(lua)
+        }),
+        Member::get(&["Value"], |lua, args| {
+            let this = &args.receiver::<EnumItem>()?;
+            (this.value).results(lua)
+        }),
+        Member::get(&["EnumType"], |lua, args| {
+            let this = &args.receiver::<EnumItem>()?;
+            (this.parent.clone()).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            userdata_impl_eq(lua, &args.receiver::<EnumItem>()?, args.read(lua, 2)?)?.results(lua)
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<EnumItem>()?, ())?.results(lua)
+        }),
+    ];
 }
 
-impl FromLua for EnumItem {
+impl Input for EnumItem {
     fn from_lua(value: LuaValue, _: &Lua) -> LuaResult<Self> {
         if let LuaValue::UserData(ud) = value {
-            Ok(ud.borrow::<EnumItem>()?.to_owned())
+            Ok(ud.snapshot::<EnumItem>()?.to_owned())
         } else {
-            Err(LuaError::FromLuaConversionError {
-                from: value.type_name(),
-                to: "EnumItem".to_string(),
-                message: None,
-            })
+            Err(LuaError::message(format!("error converting Lua {} to {}", conversion_name(&value), "EnumItem")))
         }
     }
 }
@@ -118,10 +109,7 @@ impl PartialEq for EnumItem {
 
 impl From<EnumItem> for DomEnumItem {
     fn from(v: EnumItem) -> Self {
-        DomEnumItem {
-            ty: v.parent.desc.name.to_string(),
-            value: v.value,
-        }
+        DomEnumItem { ty: v.parent.desc.name.to_string(), value: v.value }
     }
 }
 

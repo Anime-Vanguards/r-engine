@@ -72,7 +72,7 @@ use std::rc::Rc;
 
 use glam::Vec3;
 use lune_roblox::datatypes::types as lune;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -111,7 +111,7 @@ fn region_argument(engine: &Engine, args: &Args, at: usize) -> Result<(Vec3, Vec
         return raise(format!("Argument {at} missing or nil"));
     }
     if let LuaValue::UserData(ud) = value
-        && let Ok(region) = ud.borrow::<lune::Region3>()
+        && let Ok(region) = ud.view::<lune::Region3>()
     {
         let region = dom::Region3::from(*region);
         return Ok((Vec3::new(region.min.x, region.min.y, region.min.z), Vec3::new(region.max.x, region.max.y, region.max.z)));
@@ -136,8 +136,8 @@ fn max_parts_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Res
 fn touching_entries(engine: &Engine, args: &Args, at: usize) -> Result<Vec<Option<InstanceId>>, Flow> {
     let table = super::objects_arg(args, at)?;
     let (mut entries, mut listed, mut holes) = (Vec::new(), 0usize, 0usize);
-    for index in 1..=table.raw_len() {
-        match table.raw_get::<LuaValue>(index)? {
+    for index in 1..=table.raw_len().unwrap_or(0) {
+        match table.raw_lookup(index)? {
             LuaValue::Nil => {
                 if holes == 0 {
                     entries.push(None);

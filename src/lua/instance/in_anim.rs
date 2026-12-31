@@ -1,7 +1,7 @@
 //! The `lua::instance` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A property read. Each read of a datatype value other than a Vector3 (a Color3, CFrame, UDim2, Vector2, UDim, Rect,
@@ -25,14 +25,12 @@ pub fn read_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameI
 /// a Region3, the int16 vectors: kept as the script's userdata, since rbx-dom's conversion would round a Ray's vectors), so each
 /// read hands out a new value as a client's does; None for any other value.
 pub fn copied_datatype(lua: &Lua, value: &LuaValue) -> LuaResult<Option<LuaValue>> {
-    use lune_roblox::datatypes::{create, types as lune};
+    use lune_roblox::datatypes::types as lune;
     let LuaValue::UserData(ud) = value else { return Ok(None) };
     macro_rules! copied {
         ($(($kind:ty, $ctor:ident)),*) => {$(
-            if let Ok(held) = ud.borrow::<$kind>() {
-                let copy = *held;
-                drop(held);
-                return Ok(Some(LuaValue::UserData(create::$ctor(lua, copy)?)));
+            if let Ok(copy) = <$kind as lune_roblox::Datatype>::read(ud) {
+                return Ok(Some(LuaValue::UserData(lune_roblox::Datatype::store(copy, lua)?)));
             }
         )*};
     }

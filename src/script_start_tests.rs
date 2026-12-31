@@ -14,7 +14,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     Engine, Options, RunContext,
@@ -26,7 +26,7 @@ use super::{
 #[inline(never)]
 fn run(options: Options, source: &str) -> (Vec<String>, Vec<String>) {
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     run_on(&lua, &engine, source)
 }
@@ -42,8 +42,8 @@ fn run_on(lua: &Lua, engine: &Rc<Engine>, source: &str) -> (Vec<String>, Vec<Str
     };
     let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
     // (a test script lets its players in as a harness does: Context.Join, record/run.rs)
-    env.set("Context", crate::record::run::players_context(lua, engine)).expect("Context");
-    let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    env.put("Context", crate::record::run::players_context(lua, engine)).expect("Context");
+    let function = lua.load_in("=Harness", source, &env).expect("compile");
     let call = engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call");
     if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
         panic!("test harness failed: {message}");
@@ -158,7 +158,7 @@ fn a_client_script_runs_anywhere_in_the_data_model_and_a_server_script_on_a_serv
     // RunContext as the place sets it (a game script may not write it in play mode): the engine writes it
     for (options, context, wanted) in [(client(), "Client", "start Ctx"), (server(), "Server", "start Ctx")] {
         let engine = Engine::new(options).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         let script = {
             let reflection = &engine.reflection;
@@ -197,7 +197,7 @@ fn a_client_script_runs_anywhere_in_the_data_model_and_a_server_script_on_a_serv
 fn a_plugin_script_starts_nowhere_on_a_client_or_a_server() {
     for (options, containers) in [(client(), "{ workspace, RS, game:GetService('ReplicatedFirst'), game:GetService('Lighting') }"), (server(), "{ workspace, game:GetService('ServerScriptService'), game:GetService('ServerStorage'), RS }")] {
         let engine = Engine::new(options).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         {
             let reflection = &engine.reflection;

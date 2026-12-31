@@ -1,7 +1,7 @@
 use thiserror::Error;
 
-#[cfg(feature = "mlua")]
-use mlua::prelude::*;
+#[cfg(feature = "luau")]
+use crate::bindings::*;
 
 #[derive(Debug, Clone, Error)]
 pub enum DocumentError {
@@ -23,9 +23,9 @@ pub enum DocumentError {
     FromInstanceArrayInvalidArgs,
 }
 
-#[cfg(feature = "mlua")]
+#[cfg(feature = "luau")]
 impl From<DocumentError> for LuaError {
     fn from(value: DocumentError) -> Self {
-        Self::RuntimeError(value.to_string())
+        Self::Message(value.to_string())
     }
 }

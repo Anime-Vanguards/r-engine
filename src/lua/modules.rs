@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 
 use super::{instance_value, raw::instance_of_ud};
@@ -87,7 +87,7 @@ fn compile_std_keyed(store: Option<&store::Store>, source: &[u8]) -> (Option<Sto
     }
     let Ok(compiled) = compiler().compile(source) else { return (None, hash) };
     crate::runtime::profiler::caches::miss(crate::runtime::profiler::caches::Cache::Bytecode);
-    let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_boxed_slice());
+    let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_bytes().into_boxed_slice());
     if let Some(store) = store {
         store.put(key, arc.clone());
     }
@@ -683,12 +683,12 @@ pub fn interpret_modules(engine: &Engine) {
 pub fn interpret_all(lua: &Lua, engine: &Engine) {
     interpret_all_from_start(engine);
     crate::runtime::scheduler::start_cold_tracking(lua, engine);
-    #[cfg(feature = "jit")]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     {
-        lua.enable_jit(false);
+        lua.set_eager_jit(false);
         let _ = set_work_clocked(lua, engine, false);
     }
-    #[cfg(not(feature = "jit"))]
+    #[cfg(not(all(feature = "jit", not(target_arch = "wasm32"))))]
     let _ = lua;
 }
 
@@ -703,12 +703,12 @@ pub fn jit_scripts(engine: &Engine) {
 
 /// Whether this engine's script modules compile to work-clocked native code once hot: [`jit_scripts`], or a VM that
 /// interprets modules but not everything ([`interpret_modules`]), unless `R_ENGINE_DISABLE_WORK_JIT=1`
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[doc(hidden)]
 pub fn work_jit(engine: &Engine) -> bool {
     let modules = engine.modules.borrow();
     modules.interpreted && (!modules.interpret_all || modules.script_jit) && !work_jit_disabled()
-        && unsafe { mlua::ffi::luau_codegen_supported() } != 0
+        && unsafe { crate::luau::ffi::luau_codegen_supported() } != 0
 }
 
 /// [`interpret_all`] for an engine whose VM has not started yet: Engine.Start loads the engine's own Luau interpreted too (a
@@ -719,7 +719,7 @@ pub fn interpret_all_from_start(engine: &Engine) {
     modules.interpret_all = true;
 }
 
-/// Marks this engine as using on-demand tiered JIT so chunk loads leave eager mlua JIT off.
+/// Marks this engine as using on-demand tiered JIT so chunk loads leave eager JIT off.
 pub fn use_tiered_jit(engine: &Engine) {
     engine.modules.borrow_mut().tiered_jit = true;
 }
@@ -732,27 +732,27 @@ pub fn finish_boot(engine: &Engine) {
 }
 
 /// Keeps `state`, the main `lua_State*` of `lua`'s VM, for [`raw_state`].
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[doc(hidden)]
-pub fn set_raw_state(engine: &Engine, lua: &Lua, state: *mut mlua::ffi::lua_State) {
+pub fn set_raw_state(engine: &Engine, lua: &Lua, state: *mut crate::luau::ffi::lua_State) {
     engine.modules.borrow_mut().raw_state = Some((state, lua.weak()));
 }
 
 /// The kept main `lua_State*` when it is `lua`'s VM's ([`set_raw_state`]); None before `globals::start` or for another
 /// VM, which then goes through `Lua::exec_raw`. (`Engine` is not `Send`, so this runs on the thread that owns both.)
-#[cfg(feature = "jit")]
-fn raw_state(lua: &Lua, engine: &Engine) -> Option<*mut mlua::ffi::lua_State> {
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+fn raw_state(lua: &Lua, engine: &Engine) -> Option<*mut crate::luau::ffi::lua_State> {
     let modules = engine.modules.borrow();
     let (state, owner) = modules.raw_state.as_ref()?;
     (*owner == lua.weak()).then_some(*state)
 }
 
 /// Sets whether newly loaded Luau protos arm for on-demand tiered native compilation.
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[doc(hidden)]
 pub fn set_tiered_load(lua: &Lua, engine: &Engine, enabled: bool) -> LuaResult<()> {
     unsafe extern "C" {
-        fn luau_codegen_set_tiered_load(state: *mut mlua::ffi::lua_State, enabled: std::ffi::c_int);
+        fn luau_codegen_set_tiered_load(state: *mut crate::luau::ffi::lua_State, enabled: std::ffi::c_int);
     }
     let flag = std::ffi::c_int::from(enabled);
     if let Some(state) = raw_state(lua, engine) {
@@ -762,16 +762,16 @@ pub fn set_tiered_load(lua: &Lua, engine: &Engine, enabled: bool) -> LuaResult<(
         return Ok(());
     }
     // SAFETY: `state` is the live Luau VM state; tiered_on_load is a plain boolean field on `global_State`.
-    unsafe { lua.exec_raw::<()>((), |state| luau_codegen_set_tiered_load(state, flag)) }
+    unsafe { lua.with_state(16, |state| luau_codegen_set_tiered_load(state, flag)) }
 }
 
 /// Sets whether protos that tier up compile to work-clocked native code (patches/luau/37-work-clocked-codegen.patch):
 /// a script's native code counts what the interpreter counts; the engine's own Luau compiles as before, uncounted.
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[doc(hidden)]
 pub fn set_work_clocked(lua: &Lua, engine: &Engine, enabled: bool) -> LuaResult<()> {
     unsafe extern "C" {
-        fn luau_codegen_set_work_clocked(state: *mut mlua::ffi::lua_State, enabled: std::ffi::c_int);
+        fn luau_codegen_set_work_clocked(state: *mut crate::luau::ffi::lua_State, enabled: std::ffi::c_int);
     }
     let flag = std::ffi::c_int::from(enabled);
     if let Some(state) = raw_state(lua, engine) {
@@ -781,16 +781,17 @@ pub fn set_work_clocked(lua: &Lua, engine: &Engine, enabled: bool) -> LuaResult<
         return Ok(());
     }
     // SAFETY: `state` is the live Luau VM state; tiered_work_clocked is a plain boolean field on `global_State`.
-    unsafe { lua.exec_raw::<()>((), |state| luau_codegen_set_work_clocked(state, flag)) }
+    unsafe { lua.with_state(16, |state| luau_codegen_set_work_clocked(state, flag)) }
 }
 
 /// Arms on-demand tiered compilation after `threshold` calls (patches/luau/24-tiered-jit.patch `luau_codegen_set_tiered`,
 /// which arms load-time tiering too: [`set_tiered_load`] disarms it).
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[doc(hidden)]
 pub fn set_tiered_threshold(lua: &Lua, engine: &Engine, threshold: u32) -> LuaResult<()> {
+    lua.init_jit()?;
     unsafe extern "C" {
-        fn luau_codegen_set_tiered(state: *mut mlua::ffi::lua_State, threshold: u32);
+        fn luau_codegen_set_tiered(state: *mut crate::luau::ffi::lua_State, threshold: u32);
     }
     if let Some(state) = raw_state(lua, engine) {
         // SAFETY: `state` is the main state of `lua`'s VM, alive while `lua` is (raw_state checked the VM); the call
@@ -799,12 +800,12 @@ pub fn set_tiered_threshold(lua: &Lua, engine: &Engine, threshold: u32) -> LuaRe
         return Ok(());
     }
     // SAFETY: `state` is the live Luau VM state; the call sets fields of `global_State`.
-    unsafe { lua.exec_raw::<()>((), |state| luau_codegen_set_tiered(state, threshold)) }
+    unsafe { lua.with_state(16, |state| luau_codegen_set_tiered(state, threshold)) }
 }
 
 /// Call threshold for tiered functions in `--native` and [`work_jit`] VMs. `R_ENGINE_WORK_JIT_THRESHOLD` defaults to 16.
 /// A value of 1 compiles on the first call.
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[doc(hidden)]
 pub fn work_jit_threshold() -> u32 {
     static THRESHOLD: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
@@ -814,7 +815,7 @@ pub fn work_jit_threshold() -> u32 {
 }
 
 /// `R_ENGINE_DISABLE_WORK_JIT=1`: script modules stay interpreted, as before the work-clocked code generator (the kill switch).
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[doc(hidden)]
 pub fn work_jit_disabled() -> bool {
     static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -826,25 +827,25 @@ pub fn work_jit_disabled() -> bool {
 /// Loads a late engine Luau chunk armed for on-demand tiered compilation rather than eager x86-64 codegen
 /// when the VM is running in default mode after boot (during boot, `--native`, or `interpret_all` the VM is
 /// already configured so this is a direct call).
-#[cfg(feature = "jit")]
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 pub(crate) fn with_tiered_load<T>(lua: &Lua, engine: &Engine, load: impl FnOnce() -> LuaResult<T>) -> LuaResult<T> {
     let toggle = {
         let m = engine.modules.borrow();
         m.boot_finished && !engine.options.native && !m.interpret_all
-    } && unsafe { mlua::ffi::luau_codegen_supported() } != 0;
+    } && unsafe { crate::luau::ffi::luau_codegen_supported() } != 0;
     if !toggle {
         return load();
     }
-    lua.enable_jit(false);
+    lua.set_eager_jit(false);
     set_tiered_load(lua, engine, true)?;
     let result = load();
     let restore = set_tiered_load(lua, engine, false);
-    lua.enable_jit(true);
+    lua.set_eager_jit(true);
     restore?;
     result
 }
 
-#[cfg(not(feature = "jit"))]
+#[cfg(not(all(feature = "jit", not(target_arch = "wasm32"))))]
 pub(crate) fn with_tiered_load<T>(_lua: &Lua, _engine: &Engine, load: impl FnOnce() -> LuaResult<T>) -> LuaResult<T> {
     load()
 }
@@ -1027,7 +1028,7 @@ pub fn ensure_engine_bytecode(source: &'static str, count_here: bool, disk: impl
         return Ok((found, true));
     }
     let disk = disk();
-    ensure_engine_bytecode_with(source, count_here, disk.as_deref(), |src| engine_compiler().compile(src).map_err(|e| e.to_string()))
+    ensure_engine_bytecode_with(source, count_here, disk.as_deref(), |src| engine_compiler().compile(src).map(crate::luau::Bytecode::into_bytes).map_err(|e| e.to_string()))
 }
 
 /// The chunk `source`, made ready once for the process: the copy this process keeps, else the module store's (`disk`: an
@@ -1137,8 +1138,7 @@ pub fn warm_engine_chunks(repo: &std::path::Path, chunks: &[&'static str]) {
 
 /// A chunk of the engine's own Luau (the prelude, services.luau, server.luau, vector3.luau: a compiled-in `source`) as a
 /// function named `name`, in `env` when given. Its bytecode is made ready once per process ([`engine_compiler`]) and every
-/// VM loads those bytes, which are what its own compile would have made (mlua compiles a text chunk with its compiler and
-/// loads the bytecode the same way), so a second engine in a process (a loopback run's peer, a service's next job) compiles
+/// VM loads those bytes with the same compiler options. A second engine in a process (a loopback run's peer, a service's next job) compiles
 /// none of it: the 137 KB of engine Luau took 8.7-9.0 ms to compile and 0.34-0.37 ms to load (docs/engine.md, Log
 /// 2026-11-19). A process that compiled them puts them into the module store, and the processes after it on that state
 /// folder read them there and compile none ([`ensure_engine_bytecode_with`]). Compiled bytes stay in the long-lived heap
@@ -1179,8 +1179,8 @@ pub fn load_tiny_engine_luau(
     let bytecode = match bytecode {
         Some(bytes) => bytes,
         None => {
-            let compiled = engine_compiler().compile(source).map_err(|error| LuaError::runtime(error.to_string()))?;
-            let bytes: std::sync::Arc<[u8]> = crate::runtime::alloc::long_lived(|| std::sync::Arc::from(compiled.as_slice()));
+            let compiled = engine_compiler().compile(source).map_err(|error| LuaError::message(error.to_string()))?;
+            let bytes: std::sync::Arc<[u8]> = crate::runtime::alloc::long_lived(|| std::sync::Arc::from(compiled.as_bytes()));
             let mut kept = TINY_ENGINE_BYTECODE.lock().unwrap_or_else(|e| e.into_inner());
             if let Some((_, existing)) = kept.iter().find(|(at, _)| *at == key) {
                 existing.clone()
@@ -1194,11 +1194,8 @@ pub fn load_tiny_engine_luau(
 }
 
 fn load_engine_bytecode(lua: &Lua, bytecode: &[u8], name: &str, env: Option<LuaTable>) -> LuaResult<LuaFunction> {
-    let chunk = lua.load(bytecode).set_mode(mlua::chunk::ChunkMode::Binary).set_name(name);
-    match env {
-        Some(env) => chunk.set_environment(env).into_function(),
-        None => chunk.into_function(),
-    }
+    // SAFETY: these are our own compiled stubs, keyed by source and compiler identity.
+    unsafe { lua.load_trusted(name, bytecode, env.as_ref()) }
 }
 
 #[doc(hidden)]
@@ -1209,13 +1206,13 @@ pub fn load_engine_luau_from(
     name: &str,
     env: Option<LuaTable>,
 ) -> LuaResult<LuaFunction> {
-    let (bytecode, from_store) = ensure_engine_bytecode(source, true, disk).map_err(LuaError::runtime)?;
+    let (bytecode, from_store) = ensure_engine_bytecode(source, true, disk).map_err(LuaError::message)?;
     match load_engine_bytecode(lua, &bytecode, name, env.clone()) {
         Ok(function) => Ok(function),
         // Bytes the module store held that do not load are not the engine's failure: recover with a fresh
         // compile (or reuse the fresh compile another concurrent loader just installed) instead of failing.
         Err(_) if from_store => {
-            let compiled = recompile_engine_bytecode(source).map_err(LuaError::runtime)?;
+            let compiled = recompile_engine_bytecode(source).map_err(LuaError::message)?;
             load_engine_bytecode(lua, &compiled, name, env)
         }
         Err(error) => Err(error),
@@ -1235,7 +1232,7 @@ pub fn recompile_engine_bytecode(source: &'static str) -> Result<StoredBytes, St
     }
     let compiled = engine_compiler().compile(source).map_err(|error| error.to_string())?;
     ENGINE_COMPILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let bytecode = StoredBytes::owned(crate::runtime::alloc::long_lived(|| std::sync::Arc::from(compiled.as_slice())));
+    let bytecode = StoredBytes::owned(crate::runtime::alloc::long_lived(|| std::sync::Arc::from(compiled.as_bytes())));
     if let Ok(mut kept) = ENGINE_BYTECODE.lock() {
         kept.retain(|(at, ..)| *at != key);
         crate::runtime::alloc::long_lived(|| kept.push((key, bytecode.clone(), false)));
@@ -1282,14 +1279,15 @@ pub fn clone_with_env(lua: &Lua, template: &LuaFunction, env: &LuaTable) -> LuaR
     // `lua_clonefunction` pushes a fresh LClosure sharing `Proto`, `lua_setfenv` binds `env`
     // without clearing `env->safeenv`, and slot 1 is replaced with the cloned closure as the sole result.
     unsafe {
-        lua.exec_raw::<LuaFunction>((template, env), |state| {
-            mlua::ffi::lua_rawcheckstack(state, 2);
-            mlua::ffi::lua_clonefunction(state, -2);
-            mlua::ffi::lua_pushvalue(state, -2);
-            mlua::ffi::lua_setfenv(state, -2);
-            mlua::ffi::lua_replace(state, -3);
-            mlua::ffi::lua_pop(state, 1);
-        })
+        lua.with_protected_state(4, |state| {
+            lua.push_value(&LuaValue::from(template))?;
+            lua.push_value(&LuaValue::from(env))?;
+            crate::luau::ffi::lua_rawcheckstack(state, 2);
+            crate::luau::ffi::lua_clonefunction(state, -2);
+            crate::luau::ffi::lua_pushvalue(state, -2);
+            crate::luau::ffi::lua_setfenv(state, -2);
+            lua.stack_value(-1)?.read()
+        })?
     }
 }
 
@@ -1301,9 +1299,9 @@ pub const LOCKED_METATABLE: &str = "The metatable is locked";
 /// studio_globals), locked, read only.
 pub fn environment_metatable(lua: &Lua, shared: &LuaTable) -> LuaResult<LuaTable> {
     let meta = lua.create_table_with_capacity(0, 3)?;
-    meta.raw_set("__index", shared)?;
-    meta.raw_set("__metatable", LOCKED_METATABLE)?;
-    meta.set_readonly(true);
+    meta.raw_put("__index", shared)?;
+    meta.raw_put("__metatable", LOCKED_METATABLE)?;
+    meta.set_readonly(true)?;
     Ok(meta)
 }
 
@@ -1313,7 +1311,7 @@ pub const PRIVATE_ENV_META: &str = "r-engine.private_env_meta";
 
 /// Whether `env` is one of the harness's own environments ([`environment_with`]'s `private`: the one metatable registered for them)
 pub(crate) fn is_harness_env(lua: &Lua, env: &LuaTable) -> bool {
-    env.metatable().is_some_and(|meta| lua.named_registry_value::<Option<LuaTable>>(PRIVATE_ENV_META).ok().flatten().is_some_and(|own| own == meta))
+    env.metatable().ok().flatten().is_some_and(|meta| lua.named().and_then(|table| table.raw_read::<Option<LuaTable>>(PRIVATE_ENV_META)).ok().flatten().is_some_and(|own| own == meta))
 }
 
 /// Pure straight-line data modules (no functions, loops, or `--!native`) execute every bytecode
@@ -1370,7 +1368,7 @@ unsafe extern "C-unwind" {
     /// which may be before the call returns (a chunk of one function, bytecode the VM loads whole, a failed load) and
     /// is at the latest when the VM closes. `data` must stay valid and unchanged until then.
     fn luau_loadlazy(
-        state: *mut mlua::ffi::lua_State,
+        state: *mut crate::luau::ffi::lua_State,
         chunkname: *const std::ffi::c_char,
         data: *const std::ffi::c_char,
         size: usize,
@@ -1436,7 +1434,7 @@ unsafe extern "C" fn release_lazy_backing(owner: *mut std::ffi::c_void) {
 /// no lazily built function. [`lazy_chunks`] keeps such VMs on whole loads.
 #[doc(hidden)]
 pub fn load_lazy(lua: &Lua, bytecode: &StoredBytes, chunk_name: &str, env: &LuaTable) -> LuaResult<LuaFunction> {
-    let name = std::ffi::CString::new(chunk_name).map_err(LuaError::external)?;
+    let name = std::ffi::CString::new(chunk_name).map_err(|error| LuaError::message(error.to_string()))?;
     LAZY_BACKINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     LAZY_BACKINGS_HERE.with(|count| count.set(count.get() + 1));
     let owner = Box::into_raw(Box::new(LazyBacking(bytecode.clone())));
@@ -1445,15 +1443,15 @@ pub fn load_lazy(lua: &Lua, bytecode: &StoredBytes, chunk_name: &str, env: &LuaT
     let mut taken = false;
     let taken_by_vm = &mut taken;
     let loaded = unsafe {
-        lua.exec_raw::<LuaFunction>(env, move |state| {
+        lua.with_protected_state(3, move |state| {
+            lua.push_value(&LuaValue::from(env))?;
             *taken_by_vm = true;
             // (the stack: the environment. The call leaves the function there, or a message, as luau_load does.)
             let status = luau_loadlazy(state, name.as_ptr(), data.cast(), size, -1, owner.cast(), Some(release_lazy_backing));
-            if status != 0 {
-                mlua::ffi::lua_error(state);
-            }
-            mlua::ffi::lua_remove(state, -2);
-        })
+            let result = lua.stack_value(-1)?;
+            if status != 0 { return Err(LuaError::Raised(result)); }
+            result.read()
+        }).and_then(std::convert::identity)
     };
     if !taken {
         // (the VM never got the handle: the call did not start)
@@ -1482,7 +1480,7 @@ pub fn set_lazy_chunks(engine: &Engine, lazy: bool) {
 /// Whether this engine's modules load their stored bytecode lazily ([`load_lazy`]).
 ///
 /// Only a VM whose chunks stay interpreted or compile to native code function by function (`--native`'s tiered JIT)
-/// can: compiling a whole chunk to native code at once (mlua's own way) would compile the stubs of its unbuilt functions.
+/// can: compiling a whole chunk to native code at once would compile the stubs of its unbuilt functions.
 /// And never under a profile, which would list none of the functions built later: the profiling suite's, the time and allocation profiles that came before it (luau_profile.rs), or a boundary profile.
 ///
 /// Among those, by default only a VM that does not count its scripts' Luau: `--native`. In the default mode the work
@@ -1510,8 +1508,7 @@ pub fn load_bytecode(lua: &Lua, engine: &Rc<Engine>, bytecode: &StoredBytes, chu
     if lazy_chunks(engine) {
         return crate::runtime::timing::time("modules: compile + load", || load_lazy(lua, bytecode, chunk_name, env));
     }
-    let chunk = lua.load(&**bytecode).set_mode(mlua::chunk::ChunkMode::Binary).set_name(chunk_name).set_environment(env.clone());
-    load(lua, engine, chunk)
+    load(lua, engine, || unsafe { lua.load_trusted(chunk_name, bytecode, Some(env)) })
 }
 
 /// Test hook: keeps `bytecode` as `script`'s compiled source, as a prefetch, the process's kept sources or the module store
@@ -1551,33 +1548,33 @@ pub fn forget_unloadable(engine: &Engine, script: InstanceId) {
 
 /// Loads a script's chunk as this engine's VM runs scripts: interpreted ([`interpret_modules`]) or compiled to native code.
 /// A module's chunk ([`compile_in`]) and loadstring's (loading.rs).
-pub fn load(lua: &Lua, engine: &Rc<Engine>, chunk: LuaChunk) -> LuaResult<LuaFunction> {
+pub fn load(lua: &Lua, engine: &Rc<Engine>, chunk: impl FnOnce() -> LuaResult<LuaFunction>) -> LuaResult<LuaFunction> {
     let (interpreted, interpret_all, tiered_jit) = {
         let modules = engine.modules.borrow();
         (modules.interpreted, modules.interpret_all, modules.tiered_jit)
     };
     if tiered_jit || !interpreted {
-        return crate::runtime::timing::time("modules: compile + load", || chunk.into_function());
+        return crate::runtime::timing::time("modules: compile + load", chunk);
     }
-    #[cfg(feature = "jit")]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     let arm_work_tiered = work_jit(engine);
-    #[cfg(feature = "jit")]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     {
-        lua.enable_jit(false);
+        lua.set_eager_jit(false);
         if arm_work_tiered {
             set_tiered_load(lua, engine, true)?;
         }
     }
-    let function = crate::runtime::timing::time("modules: compile + load", || chunk.into_function());
-    #[cfg(feature = "jit")]
+    let function = crate::runtime::timing::time("modules: compile + load", chunk);
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     {
         let restore = if arm_work_tiered { set_tiered_load(lua, engine, false) } else { Ok(()) };
         if !interpret_all {
-            lua.enable_jit(true);
+            lua.set_eager_jit(true);
         }
         restore?;
     }
-    #[cfg(not(feature = "jit"))]
+    #[cfg(not(all(feature = "jit", not(target_arch = "wasm32"))))]
     let _ = (lua, interpret_all);
     function
 }
@@ -1822,28 +1819,24 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
 /// defers native code still runs it as before.
 pub fn wrap_json_loadmodule(lua: &Lua, engine: &Rc<Engine>, name: &str, decode: LuaFunction, env: LuaTable) -> LuaResult<LuaFunction> {
     if !engine.options.native {
-        let chunk = lua.load(json_wrapper_bytecode()).set_mode(mlua::chunk::ChunkMode::Binary).set_name(format!("={name}")).set_environment(env);
-        return load(lua, engine, chunk)?.call(decode);
+        let factory = load(lua, engine, || unsafe { lua.load_trusted(&format!("={name}"), json_wrapper_bytecode(), Some(&env)) })?;
+        return Ok(factory.call(&[LuaValue::Function(decode)])?[0].as_function()?.clone());
     }
-    #[cfg(feature = "jit")]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     let keep_jit_off = {
         let m = engine.modules.borrow();
         m.interpret_all || m.tiered_jit
     };
-    #[cfg(feature = "jit")]
-    lua.enable_jit(false);
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    lua.set_eager_jit(false);
     let factory = crate::runtime::timing::time("modules: compile + load", || {
-        lua.load(json_wrapper_bytecode())
-            .set_mode(mlua::chunk::ChunkMode::Binary)
-            .set_name(format!("={name}"))
-            .set_environment(env)
-            .into_function()
+        unsafe { lua.load_trusted(&format!("={name}"), json_wrapper_bytecode(), Some(&env)) }
     });
-    #[cfg(feature = "jit")]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     if !keep_jit_off {
-        lua.enable_jit(true);
+        lua.set_eager_jit(true);
     }
-    factory?.call(decode)
+    Ok(factory?.call(&[LuaValue::Function(decode)])?[0].as_function()?.clone())
 }
 
 /// `R_ENGINE_LOADMODULE_KEEP=1`: a load's cleanup releases nothing, every instance keeps a template of its own, and the heap grows to
@@ -1859,7 +1852,7 @@ pub fn noop_cleanup(lua: &Lua, engine: &Engine) -> LuaResult<LuaFunction> {
     if let Some(cleanup) = engine.modules.borrow().noop_cleanup.clone() {
         return Ok(cleanup);
     }
-    let cleanup = lua.create_function(|_, _: LuaMultiValue| Ok(()))?;
+    let cleanup = lua.create_function(c"", |_, _| Ok(LuaMultiValue::new()))?;
     engine.modules.borrow_mut().noop_cleanup = Some(cleanup.clone());
     Ok(cleanup)
 }
@@ -1870,8 +1863,8 @@ pub fn json_wrapper_bytecode() -> &'static [u8] {
     WRAPPER.get_or_init(|| {
         crate::runtime::alloc::long_lived(|| {
             compiler()
-                .compile("local Decode = ...\nreturn function()\n\treturn Decode()\nend")
-                .expect("json wrapper bytecode")
+                .compile(b"local Decode = ...\nreturn function()\n\treturn Decode()\nend")
+                .expect("json wrapper bytecode").into_bytes()
         })
     })
 }
@@ -1929,9 +1922,9 @@ pub fn decode_json(lua: &Lua, engine: &Engine, path: &str) -> Result<LuaValue, S
 #[doc(hidden)]
 pub fn error_result(lua: &Lua, message: String, level: i64) -> LuaResult<LuaMultiValue> {
     Ok(LuaMultiValue::from_iter([
-        LuaValue::Integer(1),
+        LuaValue::Number(1.0),
         LuaValue::String(lua.create_string(message)?),
-        LuaValue::Integer(level as _),
+        LuaValue::Number(level as f64),
     ]))
 }
 
@@ -1954,7 +1947,7 @@ pub(crate) fn is_config_module(engine: &Engine, module: InstanceId) -> bool {
 
 #[doc(hidden)]
 pub fn thread_key(thread: &LuaThread) -> usize {
-    thread.to_pointer() as usize
+    thread.identity() as usize
 }
 
 /// The value a require's `Vm` (prelude.luau Require's, the scripts' require's: lua/builtins.rs) is for the harness's own code in
@@ -1972,14 +1965,14 @@ pub fn private_marker() -> *mut std::ffi::c_void {
 /// [`PRIVATE_REALM`] as the Luau value a require's `Vm` is
 #[doc(hidden)]
 pub fn private_realm_value() -> LuaValue {
-    LuaValue::LightUserData(mlua::LightUserData(private_marker()))
+    LuaValue::LightUserData(private_marker())
 }
 
 /// A require's `Vm` value as its VM and whether the requirer is the harness's own code
 #[doc(hidden)]
 pub fn realm_of(value: &LuaValue) -> (Vm, bool) {
     match value {
-        LuaValue::LightUserData(data) if data.0 == private_marker() => (Vm::Game, true),
+        LuaValue::LightUserData(data) if *data == private_marker() => (Vm::Game, true),
         other => (super::vms::from_lua(other), false),
     }
 }
@@ -2037,13 +2030,13 @@ pub fn require_run(lua: &Lua, engine: &Rc<Engine>, (chunk, module, vm): (LuaFunc
 /// [`require_run`] in a realm ([`require_begin_in`])
 #[doc(hidden)]
 pub fn require_run_in(lua: &Lua, engine: &Rc<Engine>, chunk: LuaFunction, module: LuaValue, (vm, private_requirer): (Vm, bool)) -> LuaResult<LuaMultiValue> {
-    let LuaValue::UserData(ud) = module else { return Err(LuaError::runtime("RequireRun: module expected")) };
-    let module = instance_of_ud(&ud).ok_or_else(|| LuaError::runtime("RequireRun: module expected"))?;
+    let LuaValue::UserData(ud) = module else { return Err(LuaError::message("RequireRun: module expected")) };
+    let module = instance_of_ud(&ud).ok_or_else(|| LuaError::message("RequireRun: module expected"))?;
     // (the record RequireBegin made, a moment ago in the same require: nothing ran between)
     let key = private_realm(engine, vm, private_requirer, module);
-    let globals = chunk.environment();
+    let globals = chunk.environment().ok();
     let owner = super::vms::chunk_owner(super::vms::running_owner(lua));
-    let thread = lua.create_thread(chunk)?;
+    let thread = lua.create_thread(&chunk)?;
     // (the chunk's thread reads the module's environment as its globals and belongs to no script's run: a 0.747 client's module
     // chunk reads getfenv(0) as its own, and what it starts goes on when the requiring script stops: scripts.rs; it runs at its
     // requirer's identity and in its VM: lua/vms.rs chunk_owner)
@@ -2064,17 +2057,17 @@ pub fn require_run_in(lua: &Lua, engine: &Rc<Engine>, chunk: LuaFunction, module
     }
     if let crate::runtime::scheduler::Ran::Yielded = ran {
         engine.state.borrow_mut().sched.await_end(&thread, crate::runtime::scheduler::ThreadEnd::Module { key });
-        let current = lua.current_thread();
+        let current = lua.current_thread()?;
         if !super::yieldable(&current) {
             return error_result(lua, super::NOT_YIELDABLE.into(), 0);
         }
         if let Some(record) = engine.modules.borrow_mut().records.get_mut(&key) {
             record.waiting.push(current);
         }
-        return Ok(LuaMultiValue::from_iter([LuaValue::Integer(2)]));
+        return Ok(LuaMultiValue::from_iter([LuaValue::Number(2.0)]));
     }
     match chunk_outcome(lua, engine, key, ran) {
-        Ok(value) => Ok(LuaMultiValue::from_iter([LuaValue::Integer(0), value])),
+        Ok(value) => Ok(LuaMultiValue::from_iter([LuaValue::Number(0.0), value])),
         Err(failure) => error_result(lua, failure.into(), 0),
     }
 }
@@ -2082,6 +2075,6 @@ pub fn require_run_in(lua: &Lua, engine: &Rc<Engine>, chunk: LuaFunction, module
 /// Modules.Require from the engine (no calling script): runs on the current thread.
 pub fn require(lua: &Lua, engine: &Engine, module: InstanceId) -> LuaResult<LuaValue> {
     let prelude = engine.prelude();
-    let require: LuaFunction = prelude.exports.get("Require")?;
-    require.call((instance_value(lua, engine, module)?, LuaValue::Nil, LuaValue::Nil))
+    let require: LuaFunction = prelude.exports.read("Require")?;
+    Ok(require.call(&[instance_value(lua, engine, module)?, LuaValue::Nil, LuaValue::Nil])?.first_value())
 }

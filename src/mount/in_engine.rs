@@ -1,7 +1,7 @@
 //! What the crate `engine` has of `mount`, which itself is in `motion`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use std::time::Instant;
 

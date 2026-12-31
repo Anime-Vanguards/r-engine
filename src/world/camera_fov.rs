@@ -32,7 +32,7 @@
 use std::f32::consts::PI;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::scene::{
     ClassId, Engine, InstanceId, NameId, State,
@@ -76,8 +76,7 @@ fn max_axis(radians: f32, (width, height): (f32, f32)) -> f32 {
 fn written(lua: &Lua, value: &LuaValue) -> LuaResult<f32> {
     Ok(match value {
         LuaValue::Number(number) => *number as f32,
-        LuaValue::Integer(number) => *number as f32,
-        LuaValue::String(_) => lua.coerce_number(value.clone())?.unwrap_or(0.0) as f32,
+        LuaValue::String(_) => lua.coerce_number(value)?.unwrap_or(0.0) as f32,
         _ => 0.0,
     })
 }

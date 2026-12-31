@@ -21,7 +21,7 @@
 
 use std::{cell::RefCell, rc::Rc, sync::atomic::Ordering};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashSet;
 
 use super::{Engine, InstanceId, NameId, lua::instance_value};
@@ -65,7 +65,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, properties: Vec<String>, depth: u
         }
     }
     let engine = Rc::downgrade(engine);
-    lua.create_function(move |lua, ()| {
+    lua.create_scalar(c"", move |lua, _| {
         let Some(engine) = engine.upgrade() else { return Ok(lua.create_table()?) };
         let taken = std::mem::take(&mut *writes.borrow_mut());
         let out = lua.create_table_with_capacity(taken.len(), 0)?;
@@ -78,30 +78,30 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, properties: Vec<String>, depth: u
                 continue;
             };
             let entry = lua.create_table()?;
-            entry.set("Kind", if write.parent { "parent" } else if write.attribute.is_some() { "attribute" } else { "property" })?;
-            entry.set("Instance", instance)?;
+            entry.put("Kind", if write.parent { "parent" } else if write.attribute.is_some() { "attribute" } else { "property" })?;
+            entry.put("Instance", instance)?;
             if write.parent {
-                entry.set("Add", write.add)?;
-                entry.set("Remove", write.remove)?;
+                entry.put("Add", write.add)?;
+                entry.put("Remove", write.remove)?;
                 if let Some(old) = write.old.and_then(|old| instance_value(lua, &engine, old).ok()) {
-                    entry.set("Old", old)?;
+                    entry.put("Old", old)?;
                 }
                 if let Some(new) = write.new.and_then(|new| instance_value(lua, &engine, new).ok()) {
-                    entry.set("New", new)?;
+                    entry.put("New", new)?;
                 }
             } else if let Some(attribute) = &write.attribute {
-                entry.set("Property", attribute.as_str())?;
+                entry.put("Property", attribute.as_str())?;
             } else {
-                entry.set("Property", engine.reflection.name(write.property))?;
+                entry.put("Property", engine.reflection.name(write.property))?;
             }
-            entry.set("Stack", lua.create_sequence_from(write.stack)?)?;
-            out.push(entry)?;
+            entry.put("Stack", lua.sequence(write.stack)?)?;
+            out.raw_push(entry)?;
         }
         // (`Dropped` through a metatable, not a key: the drained table is iterated as an array of writes)
         let (meta, index) = (lua.create_table()?, lua.create_table()?);
-        index.set("Dropped", dropped)?;
-        meta.set("__index", index)?;
-        out.set_metatable(Some(meta))?;
+        index.put("Dropped", dropped)?;
+        meta.put("__index", index)?;
+        out.set_metatable(Some(&meta))?;
         Ok(out)
     })
 }

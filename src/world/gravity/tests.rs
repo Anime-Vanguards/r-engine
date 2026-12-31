@@ -7,7 +7,7 @@ use super::*;
 fn freed_loose_parts_compact_stably_in_amortized_linear_work() {
     let options = crate::Options { mode: "play".into(), physics: false, local_player: false, ..crate::Options::default() };
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
 
     let ws = engine.world().workspace;

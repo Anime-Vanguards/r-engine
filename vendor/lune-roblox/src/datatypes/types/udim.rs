@@ -1,10 +1,10 @@
 use core::fmt;
 use std::ops;
 
-use mlua::prelude::*;
+use crate::bindings::*;
 use rbx_dom_weak::types::UDim as DomUDim;
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
@@ -31,60 +31,71 @@ impl UDim {
 impl LuaExportsTable for UDim {
     const EXPORT_NAME: &'static str = "UDim";
 
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
-        let udim_new = |lua: &Lua, (scale, offset): (Option<f32>, Option<f64>)| {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
+        let udim_new: Call = |lua, args| {
+            let scale: Option<f32> = args.read(lua, 1)?;
+            let offset: Option<f64> = args.read(lua, 2)?;
+
             super::charge_host_nanos(lua, super::datatype_price::UDIM_NEW);
-            Ok(UDim {
-                scale: scale.unwrap_or_default(),
-                offset: offset.map_or(0, |v| v as i32),
-            })
+            (UDim { scale: scale.unwrap_or_default(), offset: offset.map_or(0, |v| v as i32) }).results(lua)
         };
 
-        TableBuilder::new(lua)?
-            .with_function("new", udim_new)?
-            .build_readonly()
+        TableBuilder::new(lua)?.with_function("new", udim_new)?.build_readonly()
     }
 }
 
-impl LuaUserData for UDim {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("UDim"));
-        fields.add_meta_field("__index", crate::datatypes::script_error::UnknownMembers::without_methods("UDim"));
-        fields.add_field_method_get("Scale", |_, this| Ok(this.scale));
-        fields.add_field_method_get("Offset", |_, this| Ok(this.offset));
-    }
-
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
-        methods.add_meta_method(LuaMetaMethod::Eq, |lua, this, value: LuaValue| {
-            super::charge_host_nanos(lua, super::datatype_price::EQ);
-            userdata_impl_eq(lua, this, value)
-        });
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
-        methods.add_meta_method(LuaMetaMethod::Unm, |lua, this, ()| {
-            super::charge_host_nanos(lua, super::datatype_price::ARITHMETIC);
-            userdata_impl_unm(lua, this, ())
-        });
+impl Members for UDim {
+    const MEMBERS: &'static [Member] = &[
+        Member::get(&["Scale"], |lua, args| {
+            let this = &args.receiver::<UDim>()?;
+            (this.scale).results(lua)
+        }),
+        Member::get(&["Offset"], |lua, args| {
+            let this = &args.receiver::<UDim>()?;
+            (this.offset).results(lua)
+        }),
+        Member::meta(&["__eq"], |lua, args| {
+            let value: LuaValue = args.read(lua, 2)?;
+            let this = &args.receiver::<UDim>()?;
+            finish(lua, {
+                super::charge_host_nanos(lua, super::datatype_price::EQ);
+                userdata_impl_eq(lua, this, value)
+            })
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<UDim>()?, ())?.results(lua)
+        }),
+        Member::meta(&["__unm"], |lua, args| {
+            let this = &args.receiver::<UDim>()?;
+            finish(lua, {
+                super::charge_host_nanos(lua, super::datatype_price::ARITHMETIC);
+                userdata_impl_unm(lua, this, ())
+            })
+        }),
         // (two UDims, whichever side: a client raises "invalid argument #2 (UDim expected, got number)" from the calling
         // line, Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        methods.add_meta_function(LuaMetaMethod::Add, |lua, (lhs, rhs): (LuaValue, LuaValue)| {
-            let (a, b) = same_operands::<UDim>(&lhs, &rhs, "UDim")?;
+        Member::meta(&["__add"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+
+            let (a, b) = same_operands::<UDim>(lua, &lhs, &rhs, "UDim")?;
             super::charge_host_nanos(lua, super::datatype_price::ARITHMETIC);
-            Ok(a + b)
-        });
-        methods.add_meta_function(LuaMetaMethod::Sub, |lua, (lhs, rhs): (LuaValue, LuaValue)| {
-            let (a, b) = same_operands::<UDim>(&lhs, &rhs, "UDim")?;
+            (a + b).results(lua)
+        }),
+        Member::meta(&["__sub"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+
+            let (a, b) = same_operands::<UDim>(lua, &lhs, &rhs, "UDim")?;
             super::charge_host_nanos(lua, super::datatype_price::ARITHMETIC);
-            Ok(a - b)
-        });
-    }
+            (a - b).results(lua)
+        }),
+    ];
 }
 
 impl Default for UDim {
     fn default() -> Self {
-        Self {
-            scale: 0f32,
-            offset: 0,
-        }
+        Self { scale: 0f32, offset: 0 }
     }
 }
 
@@ -98,47 +109,32 @@ impl fmt::Display for UDim {
 impl ops::Neg for UDim {
     type Output = Self;
     fn neg(self) -> Self::Output {
-        UDim {
-            scale: -self.scale,
-            offset: -self.offset,
-        }
+        UDim { scale: -self.scale, offset: -self.offset }
     }
 }
 
 impl ops::Add for UDim {
     type Output = Self;
     fn add(self, rhs: Self) -> Self::Output {
-        UDim {
-            scale: self.scale + rhs.scale,
-            offset: self.offset + rhs.offset,
-        }
+        UDim { scale: self.scale + rhs.scale, offset: self.offset + rhs.offset }
     }
 }
 
 impl ops::Sub for UDim {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self::Output {
-        UDim {
-            scale: self.scale - rhs.scale,
-            offset: self.offset - rhs.offset,
-        }
+        UDim { scale: self.scale - rhs.scale, offset: self.offset - rhs.offset }
     }
 }
 
 impl From<DomUDim> for UDim {
     fn from(v: DomUDim) -> Self {
-        UDim {
-            scale: v.scale,
-            offset: v.offset,
-        }
+        UDim { scale: v.scale, offset: v.offset }
     }
 }
 
 impl From<UDim> for DomUDim {
     fn from(v: UDim) -> Self {
-        DomUDim {
-            scale: v.scale,
-            offset: v.offset,
-        }
+        DomUDim { scale: v.scale, offset: v.offset }
     }
 }

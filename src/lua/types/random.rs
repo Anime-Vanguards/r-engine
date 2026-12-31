@@ -3,7 +3,7 @@
 use super::{luau_u32, new_random, random_number, seed_random};
 use crate::{in_engine::Engine, lua::{Args, raise_at_caller, typeof_value, values}};
 use crate::dispatch::lua::in_services::wrapped;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// Random.new: a seed's object, or without one the next of the run's unseeded sequence. Studio seeds from entropy; offline runs
@@ -32,7 +32,7 @@ pub fn random_constructor(lua: &Lua, engine: &Rc<Engine>, studio: bool) -> LuaRe
                 None => return raise_at_caller(format!("invalid argument #1 to 'new' (number expected, got {})", typeof_value(&seeded, other))),
             },
         };
-        let userdata = lua.create_any_userdata(new_random(&seeded, seed_random(seed)))?;
+        let userdata = lua.create_userdata(crate::tags::RANDOM, new_random(&seeded, seed_random(seed)))?;
         Ok(values([LuaValue::UserData(userdata)]))
     })
 }

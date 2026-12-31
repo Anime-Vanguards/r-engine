@@ -2,14 +2,13 @@
 
 use super::in_kinds::{Key, Wire};
 use crate::runtime::{Engine, InstanceId, value::Value};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 
 /// A received table each handler rebuilds (copier.rs), its instances already the receiver's
 pub struct Delivered(pub Rc<Wire>);
 
-impl LuaUserData for Delivered {}
 
 /// Whether `entries` contains any `Instance` or `Handle` that must be mapped per receiver
 fn has_instances(entries: &[(Key, Wire)]) -> bool {
@@ -71,7 +70,7 @@ pub fn delivered_ref(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(Insta
         Wire::Table(_) | Wire::Numbers(_) | Wire::Buffer(_) | Wire::Handle(_) => {
             let mut kept = wire.clone();
             map_instances(&mut kept, map);
-            Value::Lua(Box::new(LuaValue::UserData(lua.create_userdata(Delivered(Rc::new(kept)))?)))
+            Value::Lua(Box::new(LuaValue::UserData(lua.create_userdata(crate::tags::DELIVERED, Delivered(Rc::new(kept)))?)))
         }
         Wire::Random(_) | Wire::TweenInfo { .. } | Wire::DateTime(_) | Wire::User(_) | Wire::ColorKeypoint(_) | Wire::NumberKeypoint(_) | Wire::Proxy { .. } => {
             Value::Lua(Box::new(object(lua, engine, wire)?))
@@ -101,8 +100,8 @@ pub fn rebuilt(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(InstanceId)
 fn object(lua: &Lua, engine: &Engine, wire: &Wire) -> LuaResult<LuaValue> {
     use crate::runtime::lua::types::{LDateTime, LTweenInfo};
     Ok(match wire {
-        Wire::Random(state) => LuaValue::UserData(lua.create_any_userdata(crate::runtime::lua::types::new_random(engine, *state))?),
-        Wire::TweenInfo { time, style, direction, repeats, reverses, delay } => LuaValue::UserData(lua.create_any_userdata(LTweenInfo {
+        Wire::Random(state) => LuaValue::UserData(lua.create_userdata(crate::tags::RANDOM, crate::runtime::lua::types::new_random(engine, *state))?),
+        Wire::TweenInfo { time, style, direction, repeats, reverses, delay } => LuaValue::UserData(lua.create_userdata(crate::tags::TWEEN_INFO, LTweenInfo {
             time: LuaValue::Number(*time),
             easing_style: *style,
             easing_direction: *direction,
@@ -111,17 +110,17 @@ fn object(lua: &Lua, engine: &Engine, wire: &Wire) -> LuaResult<LuaValue> {
             reverses: *reverses,
             delay_time: LuaValue::Number(*delay),
         })?),
-        Wire::DateTime(millis) => LuaValue::UserData(lua.create_any_userdata(LDateTime(*millis))?),
+        Wire::DateTime(millis) => LuaValue::UserData(lua.create_userdata(crate::tags::DATE_TIME, LDateTime(*millis))?),
         Wire::User(user) => crate::runtime::lua::users::value(lua, *user)?,
-        Wire::ColorKeypoint(keypoint) => LuaValue::UserData(lune_roblox::datatypes::create::color_sequence_keypoint(lua, *keypoint)?),
-        Wire::NumberKeypoint(keypoint) => LuaValue::UserData(lune_roblox::datatypes::create::number_sequence_keypoint(lua, *keypoint)?),
+        Wire::ColorKeypoint(keypoint) => LuaValue::UserData(lune_roblox::Datatype::store(*keypoint, lua)?),
+        Wire::NumberKeypoint(keypoint) => LuaValue::UserData(lune_roblox::Datatype::store(*keypoint, lua)?),
         Wire::Proxy { kind, fields } => {
             let list = lua.create_table_with_capacity(fields.len(), 0)?;
             for (index, field) in fields.iter().enumerate() {
-                list.raw_set(index + 1, rebuilt(lua, engine, field, &|_| None)?)?;
+                list.raw_put(index + 1, rebuilt(lua, engine, field, &|_| None)?)?;
             }
-            let make: LuaFunction = engine.prelude().exports.get("ProxyFromFields")?;
-            crate::runtime::lua::shared_table::engine_work(engine, || make.call::<LuaValue>((&**kind, list)))?
+            let make: LuaFunction = engine.prelude().exports.read("ProxyFromFields")?;
+            crate::runtime::lua::shared_table::engine_work(engine, || make.call_one(&[lua.create_string(&**kind)?.into(), list.into()]))?
         }
         _ => LuaValue::Nil,
     })

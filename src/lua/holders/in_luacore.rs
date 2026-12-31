@@ -1,6 +1,6 @@
 //! What the crate `luacore` has of `lua::holders`, which itself is in `engine`
 
-use mlua::ffi;
+use crate::luau::ffi;
 use std::ffi::CStr;
 use std::ffi::c_int;
 
@@ -58,8 +58,7 @@ pub fn collectable(kind: c_int) -> bool {
     matches!(kind, ffi::LUA_TTABLE | ffi::LUA_TFUNCTION | ffi::LUA_TTHREAD | ffi::LUA_TUSERDATA)
 }
 
-/// The array index (from 1) of entry `at` of the walk's tables. mlua's Integer is 32 bits on wasm32, so the conversion
-/// is checked rather than cast: an index past the VM's C int fails with mlua-sys's own message on every target.
+/// The one-based array index of this entry. The VM accepts a C int on every target.
 #[doc(hidden)]
 pub fn array_index(at: usize) -> ffi::lua_Integer {
     at.checked_add(1).and_then(|index| ffi::lua_Integer::try_from(index).ok()).expect("cannot convert index from lua_Integer")

@@ -209,7 +209,7 @@ fn engine_requires_luau_and_json_from_pack_with_zero_source_reads() {
     let reads_before = files::source_bytes_read();
     let text_before = files::text_reads();
 
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     let engine = crate::Engine::new(crate::Options {
         project: Some(project.clone()),
         ..crate::Options::default()
@@ -219,17 +219,12 @@ fn engine_requires_luau_and_json_from_pack_with_zero_source_reads() {
     project::mount_layout_root(&engine, &project.join("source").to_string_lossy());
 
     let env = engine.lua.borrow().shared.clone().expect("shared script env");
-    let result: String = lua
-        .load(
-            r#"
+    let result: String = lua.load_in("=Test", r#"
                 local RS = game:GetService("ReplicatedStorage")
                 local Helper = require(RS.Helper)
                 local Data = require(RS.Data)
                 return Data.label .. ":" .. tostring(Helper.double(Data.count))
-                "#,
-        )
-        .set_environment(env)
-        .eval()
+                "#, &env).and_then(|f| f.call_one(&[])).and_then(|v| v.read())
         .expect("require from boot pack succeeds");
 
     assert_eq!(result, "packed:42");

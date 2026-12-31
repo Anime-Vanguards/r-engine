@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, atomic::Ordering},
 };
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{ScriptTimeout, TIMEOUT_MESSAGE};
 use crate::{
@@ -117,7 +117,7 @@ fn start_exact(limit: f64) -> (Lua, Rc<Engine>, ScriptTimeout) {
 
 fn start_with(limit: f64, stop_after: u32, backstop: f64, wall_cap: f64) -> (Lua, Rc<Engine>, ScriptTimeout) {
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     if backstop.is_infinite() {
         // (scripts interpreted, as `r-engine run` and `r-engine record` run them: the VM counts their instructions and the work clock
@@ -137,7 +137,7 @@ fn call(lua: &Lua, engine: &Rc<Engine>, source: &str) -> String {
         crate::instance::create_named(&mut state, &engine.reflection, class, "Test")
     };
     let env = engine_lua::modules::environment(lua, engine, script).expect("environment");
-    let function = lua.load(source).set_name("=Test").set_environment(env).into_function().expect("compile");
+    let function = lua.load_in("=Test", source, &env).expect("compile");
     match engine_lua::globals::call(lua, engine, function, LuaMultiValue::new()).expect("call").outcome().expect("outcome") {
         CallOutcome::Finished(_) => "finished".into(),
         CallOutcome::Pending => "pending".into(),
@@ -151,7 +151,7 @@ fn timed_out(outcome: &str) -> bool {
 
 /// The `shared` table every script of the engine sees
 fn shared(engine: &Rc<Engine>) -> LuaTable {
-    engine.lua.borrow().shared.clone().expect("shared globals").get("shared").expect("shared")
+    engine.lua.borrow().shared.clone().expect("shared globals").read("shared").expect("shared")
 }
 
 /// How a call of `source` ended ([`call`]) and the work it charged (seconds of the work clock at desktop prices)
@@ -164,13 +164,13 @@ fn charged(lua: &Lua, engine: &Rc<Engine>, source: &str) -> (String, f64) {
 /// The timeout's check runs at every safepoint from now on, as from a profile's interrupt (luau_profile's
 /// `sampling_interrupt`, which holds the slot from the start), without the profile's own work
 fn check_every_safepoint(lua: &Lua) {
-    unsafe extern "C-unwind" fn every(state: *mut mlua::ffi::lua_State, gc: std::ffi::c_int) {
+    unsafe extern "C-unwind" fn every(state: *mut crate::luau::ffi::lua_State, gc: std::ffi::c_int) {
         if gc < 0 {
             unsafe { super::check(state) }
         }
     }
     unsafe {
-        let _ = lua.exec_raw::<()>((), |state| (*mlua::ffi::lua_callbacks(state)).interrupt = Some(every));
+        let _ = lua.with_state(16, |state| (*crate::luau::ffi::lua_callbacks(state)).interrupt = Some(every));
     }
 }
 
@@ -180,14 +180,14 @@ fn check_every_safepoint(lua: &Lua) {
 /// after a short script has ended: what it does by the clock is [`a_resumption_is_armed_a_tick_after_a_round_first_saw_it`].
 fn script_says_when_the_watchdog_comes(lua: &Lua, engine: &Rc<Engine>, timeout: &ScriptTimeout) {
     let watch = unwatched(timeout);
-    let comes = lua.create_function(move |_, _: LuaMultiValue| {
+    let comes = lua.create_action(c"", move |_, _| {
         super::arm(&watch, watch.epoch.load(Ordering::Acquire));
         Ok(())
     });
     let (watchdog, meta) = (lua.create_table().expect("table"), lua.create_table().expect("table"));
-    meta.set("__newindex", comes.expect("function")).expect("__newindex");
-    watchdog.set_metatable(Some(meta)).expect("metatable");
-    shared(engine).set("Watchdog", watchdog).expect("shared.Watchdog");
+    meta.put("__newindex", comes.expect("function")).expect("__newindex");
+    watchdog.set_metatable(Some(&meta)).expect("metatable");
+    shared(engine).put("Watchdog", watchdog).expect("shared.Watchdog");
 }
 
 /// The timeout's watch, which the watchdog thread no longer looks at
@@ -273,7 +273,7 @@ fn a_long_call_is_followed_by_the_timeout_at_the_next_safepoint() {
             assert_eq!(call(&lua, &engine, MAKE), "finished");
             assert_eq!(call(&lua, &engine, "shared.Data = shared.Make(1e6)"), "finished");
             let outcome = call(&lua, &engine, source);
-            let stage: i64 = shared(&engine).get("Stage").unwrap();
+            let stage: i64 = shared(&engine).read("Stage").unwrap();
             assert!(timed_out(&outcome) && stage == 2, "frames {frames}, profile {profile}: {outcome}, stage {stage}");
             assert_eq!(timeout.timeouts(), 1);
             assert!(!engine.state.borrow().output.entries.iter().any(|entry| entry.message == "after"));
@@ -295,14 +295,11 @@ fn a_timeout_due_in_the_engines_own_luau_comes_in_the_script_that_called_it() {
         };
         let (lua, engine, timeout) = start_exact(0.5 * looped);
         script_says_when_the_watchdog_comes(&lua, &engine, &timeout);
-        let wrapper: LuaFunction = lua
-            .load("local shared = ... shared.Watchdog.Came = true local X = 1 for I = 1, 1e5 do X = (X * 7 + 3) % 1000003 end shared.Stage = 1")
-            .set_name(chunk)
-            .into_function()
+        let wrapper: LuaFunction = lua.load(chunk, "local shared = ... shared.Watchdog.Came = true local X = 1 for I = 1, 1e5 do X = (X * 7 + 3) % 1000003 end shared.Stage = 1")
             .unwrap();
-        shared(&engine).set("Wrapper", wrapper).unwrap();
+        shared(&engine).put("Wrapper", wrapper).unwrap();
         let outcome = call(&lua, &engine, "shared.Wrapper(shared) for I = 1, 1000 do end shared.Stage = 2");
-        let stage: Option<i64> = shared(&engine).get("Stage").unwrap();
+        let stage: Option<i64> = shared(&engine).read("Stage").unwrap();
         assert!(timed_out(&outcome) && stage == Some(1), "{chunk}: {outcome}, stage {stage:?}");
         assert_eq!(timeout.timeouts(), 1, "{chunk}");
         timeout.detach();
@@ -334,7 +331,7 @@ fn script_work_and_a_call_each_under_the_limit_time_out_together() {
         assert_eq!(call(&lua, &engine, "shared.Data = shared.Make(1e6)"), "finished");
         let source = format!("local X = 1 for I = 1, {turns} do X = (X * 7 + 3) % 1000003 end shared.Stage = 1 table.sort(shared.Data) shared.Watchdog.Came = true shared.Stage = 2 print('after') shared.Stage = 3");
         let outcome = call(&lua, &engine, &source);
-        let stage: i64 = shared(&engine).get("Stage").unwrap();
+        let stage: i64 = shared(&engine).read("Stage").unwrap();
         assert!(timed_out(&outcome) && stage == 2, "profile {profile}: {outcome}, stage {stage}");
         assert_eq!(timeout.timeouts(), 1);
         timeout.detach();
@@ -355,7 +352,7 @@ fn a_timeout_falls_on_the_same_safepoint_in_every_run_and_with_a_profiles_interr
         let source = format!("shared.Count = 0 local X = 1 while true do shared.Count += 1 if shared.Count == {comes} then shared.Watchdog.Came = true end X = (X * 7 + 3) % 1000003 end");
         let outcome = call(&lua, &engine, &source);
         assert!(timed_out(&outcome), "{outcome}");
-        counts.push(shared(&engine).get::<i64>("Count").unwrap());
+        counts.push(shared(&engine).read::<i64>("Count").unwrap());
         timeout.detach();
     }
     assert!(counts[0] > 200_000 && counts.iter().all(|&count| count == counts[0]), "turns before the timeout, plain then with a profile's interrupt: {counts:?}");
@@ -382,7 +379,7 @@ fn os_clock_across_a_call_reads_its_charge_wherever_it_sits_in_a_resumption() {
     let took = |source: &str| -> f64 {
         assert_eq!(call(&lua, &engine, "shared.Data = shared.Make(1e6)"), "finished");
         assert_eq!(call(&lua, &engine, source), "finished");
-        shared(&engine).get("Took").unwrap()
+        shared(&engine).read("Took").unwrap()
     };
     assert_eq!(took(measured), 0.0, "before the first frame");
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
@@ -399,7 +396,7 @@ fn os_clock_across_a_call_reads_its_charge_wherever_it_sits_in_a_resumption() {
 fn interrupt_installed(lua: &Lua) -> bool {
     let mut installed = false;
     unsafe {
-        let _ = lua.exec_raw::<()>((), |state| installed = (*mlua::ffi::lua_callbacks(state)).interrupt.is_some());
+        let _ = lua.with_state(16, |state| installed = (*crate::luau::ffi::lua_callbacks(state)).interrupt.is_some());
     }
     installed
 }
@@ -423,8 +420,8 @@ fn a_json_encode_whose_own_price_passes_the_timeout_raises_the_timeouts_error() 
             "#,
     );
     assert!(timed_out(&outcome), "{outcome}");
-    let long: LuaTable = shared(&engine).get("Long").unwrap();
-    assert_eq!((long.get::<bool>(1).unwrap(), long.get::<String>(2).unwrap()), (false, TIMEOUT_MESSAGE.to_string()));
+    let long: LuaTable = shared(&engine).read("Long").unwrap();
+    assert_eq!((long.read::<bool>(1).unwrap(), long.read::<String>(2).unwrap()), (false, TIMEOUT_MESSAGE.to_string()));
     let outcome = call(&lua, &engine, r#"print("short", pcall(function() return #game:GetService("HttpService"):JSONEncode(table.create(100000, 0)) end))"#);
     assert_eq!(outcome, "finished");
     let lines: Vec<String> = engine.state.borrow().output.entries.iter().map(|entry| entry.message.clone()).collect();
@@ -466,7 +463,7 @@ fn no_handler_starts_at_once_past_the_timeout() {
     "#;
     let outcome = call(&lua, &engine, source);
     assert!(timed_out(&outcome), "{outcome}");
-    let ran: u32 = shared(&engine).get("Ran").unwrap();
+    let ran: u32 = shared(&engine).read("Ran").unwrap();
     assert!((10..60000).contains(&ran), "{ran} handlers ran");
     let outcome = call(&lua, &engine, r#"
         local part, ran = Instance.new("Part"), 0
@@ -483,7 +480,7 @@ fn no_handler_starts_at_once_past_the_timeout() {
 #[test]
 fn no_rig_is_sized_past_the_timeout() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let timeout = ScriptTimeout::install_with(&lua, &engine, 0.05, 0, f64::INFINITY, f64::INFINITY).expect("a timeout");
@@ -560,23 +557,24 @@ fn scripts_that_yield_are_not_timed_out_and_the_interrupt_goes_with_the_long_res
 /// machine that waits for a CPU while other processes run) and `shared.WaitArmed()` (blocks until the watchdog
 /// thread has armed `due` for this resumption, however late it comes; an error when it never does).
 fn sleeper(lua: &Lua, engine: &Rc<Engine>, timeout: &super::ScriptTimeout) {
-    let sleep = lua.create_function(|_, seconds: f64| {
+    let sleep = lua.create_action(c"", |_, input| {
+        let seconds = LuaValue::argument::<f64>(input, 0)?;
         std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
         Ok(())
     });
-    shared(engine).set("Sleep", sleep.expect("function")).expect("shared.Sleep");
+    shared(engine).put("Sleep", sleep.expect("function")).expect("shared.Sleep");
     let watch = timeout.0.clone();
-    let wait_armed = lua.create_function(move |_, ()| {
+    let wait_armed = lua.create_action(c"", move |_, _| {
         let started = std::time::Instant::now();
         while watch.due.load(Ordering::Acquire) == 0 {
             if started.elapsed() > std::time::Duration::from_secs(60) {
-                return Err(LuaError::runtime("the watchdog thread never armed the timeout"));
+                return Err(LuaError::message("the watchdog thread never armed the timeout"));
             }
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
         Ok(())
     });
-    shared(engine).set("WaitArmed", wait_armed.expect("function")).expect("shared.WaitArmed");
+    shared(engine).put("WaitArmed", wait_armed.expect("function")).expect("shared.WaitArmed");
 }
 
 /// Waits until the watchdog arms this resumption and looks at it in the first loop, then 0.3 s of waiting and a
@@ -634,7 +632,7 @@ fn a_later_vm_on_the_thread_is_timed_from_its_own_resumption() {
         sleeper(&lua, &engine, &timeout);
         let mut callbacks = 0usize;
         unsafe {
-            let _ = lua.exec_raw::<()>((), |state| callbacks = mlua::ffi::lua_callbacks(state) as usize);
+            let _ = lua.with_state(16, |state| callbacks = crate::luau::ffi::lua_callbacks(state) as usize);
         }
         // the thread's timing as it stands two minutes after the earlier VM's resumption, which had this one's epoch
         super::TIMING.with(|cell| {
@@ -718,7 +716,7 @@ fn disarming_one_vm_leaves_another_vms_eager_flag_intact() {
 fn the_checks_looks_keep_the_charge_cells_they_read() {
     use std::cell::Cell;
     let engine = Engine::new(Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     // cells only the scheduler and the watch hold (the VM's API and the profile's work source hold the first ones)
     let fresh_cells = |engine: &Engine| {
@@ -736,7 +734,7 @@ fn the_checks_looks_keep_the_charge_cells_they_read() {
     let look = || {
         let mut due = None;
         unsafe {
-            let _ = lua.exec_raw::<()>((), |state| due = super::look_due(state));
+            let _ = lua.with_state(16, |state| due = super::look_due(state));
         }
         due
     };

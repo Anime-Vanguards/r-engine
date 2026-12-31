@@ -6,6 +6,8 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
+pub use r_engine_vm::luau;
+
 pub use r_engine_vm::alloc;
 pub mod animation {
     #[doc(hidden)]

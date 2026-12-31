@@ -1,7 +1,7 @@
 //! The `services` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use super::super::scheduler::{IdleHook, f32r, in_base::LONGEST_GAME_STEP};
@@ -196,7 +196,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 LuaValue::Nil => return raise("Argument 1 missing or nil"),
                 value => String::from_utf8_lossy(&convert::string_param(lua, engine, value, 1, true)?).into_owned(),
             };
-            bind_steps.borrow_mut().bind(name, level, callback, Some(lua.current_thread()));
+            bind_steps.borrow_mut().bind(name, level, callback, Some(lua.current_thread()?));
             Ok(none())
         }));
         // BindToSimulation / BindToAnimation(callback, frequency = Hz60, priority = 2000): a connection; the arguments cast from the
@@ -260,7 +260,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 {
                     let mut guard = bindings.borrow_mut();
                     let all = &mut *guard;
-                    let binding = Rc::new(StepBinding { connection, callback, every, priority, binder: Some(lua.current_thread()) });
+                    let binding = Rc::new(StepBinding { connection, callback, every, priority, binder: Some(lua.current_thread()?) });
                     let (list, snap) = if animation {
                         (&mut all.animation, &mut all.animation_snapshot)
                     } else {
@@ -272,7 +272,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     crate::startup::sort::by_key(list, |step| (state.signals.is_parallel(step.connection), step.priority));
                     *snap = Rc::from(list.as_slice());
                 }
-                let userdata = lua.create_any_userdata(crate::startup::lua::types::LConnection(connection))?;
+                let userdata = lua.create_userdata(crate::tags::CONNECTION, crate::startup::lua::types::LConnection(connection))?;
                 Ok(values([LuaValue::UserData(userdata)]))
             }));
         }
@@ -669,7 +669,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
             // decodes to a new empty table, an Instance is "Instance", which does not parse; measured, json_limits.luau and
             // string_parameter_methods.luau)
             behaviors.add_method(http, n, strings(FIRST, method(|lua, engine, _, args| {
-                let text = args.string(1).map(|text| text.as_bytes().to_vec()).unwrap_or_default();
+                let text = args.string(1).map(|text| text.bytes().expect("live string").to_vec()).unwrap_or_default();
                 match json::decode_counted(lua, &text) {
                     Ok(decoded) => {
                         // (priced by the text it parsed and the values it made: cost.rs json)
@@ -704,7 +704,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
         }
         if let Some(n) = name(reflection, "UrlEncode") {
             behaviors.add_method(http, n, strings(FIRST, method(|lua, _, _, args| {
-                let text = args.string(1).map(|s| s.as_bytes().to_vec()).unwrap_or_default();
+                let text = args.string(1).map(|s| s.bytes().expect("live string").to_vec()).unwrap_or_default();
                 let mut encoded = String::new();
                 for byte in text {
                     // (every byte but a letter or a digit, "-", "_", "." and "~" too: "0.1-0" is "0%2E1%2D0"; measured, a 0.747 client

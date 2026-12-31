@@ -10,7 +10,7 @@ use crate::{Engine, Options, RunContext, lua, world::tests::run};
 fn skateboard_falls_along_its_own_down_axis() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server,
         ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     super::super::set_test_clock(&engine, Some(0), None);
     run(&vm, &engine, r#"
@@ -42,7 +42,7 @@ fn steer_turns_a_board_through_its_controller() {
     // the controller overshoots to +33.09.
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server,
         ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     super::super::set_test_clock(&engine, Some(0), None);
     run(&vm, &engine, r#"

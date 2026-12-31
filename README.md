@@ -7,7 +7,7 @@
 
 `r-engine` runs Roblox Luau code outside Roblox Studio and the Roblox client. It emulates Roblox instances (using Studio reflection properties, defaults, and events), Roblox datatypes, deferred signals, a virtual-time `RunService` scheduler, standard services (`TweenService`, `Players`, `CollectionService`, `HttpService`, ...), `require` over Rojo project layouts, 3D world queries (CFrames, raycasts, shape casts, particle emits, sounds), and a 3D recorder whose output [r-object](https://github.com/Anime-Vanguards/r-object) renders to video.
 
-All Luau executes inside an embedded, patched Luau VM (`mlua`) compiled directly into the Rust crate.
+All Luau executes inside an embedded, patched Luau VM (`r-engine-luau`) compiled directly into the Rust crate.
 
 Formerly roblox-engine-emulator (ree): [what was renamed](docs/renamed.md).
 

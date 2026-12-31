@@ -2462,64 +2462,7 @@ pub const FIDELITY_BAND: (f64, f64) = (0.63, 1.35);
 pub const FIDELITY: &str = "fidelity: the work clock reads 0.63-1.35x a client's time on all 182 held-out rows of the parity bench (10th to 90th percentile; Luau 0.51-1.42x including cache-tiered large buffers, engine calls 0.67-1.29x, the collector 0.70-0.96x, dispatch 0.88-1.92x), and a game's held-out per-frame code and attack casts 0.53-1.06x with their cold charges (measured before the size fit); a profile weighs these by its own work (profile.json fidelity). Not modelled: code and data a client finds cold after frames unused (a held-out cast's own Luau reads 0.3-1.0x a client), where data lies in memory (made together in one loop it reads dear), what a layout leaves warm, and the cold of each node a large walk visits (priced once a call). Size a cut in a client";
 
 /// What the Luau VM did since it started (vendor/luau0-src, patches/luau/02-work-counters.patch: lua_workcounters)
-#[repr(C)]
-pub struct VmCounters {
-    /// Instructions the interpreter dispatched for scripts, by opcode (Luau's Bytecode.h order)
-    pub ops: [u64; 256],
-    /// Bytes of the collectable objects a script's own instructions allocated
-    pub allocated: u64,
-    /// C functions a script called
-    pub ccalls: u64,
-    /// C functions called as metamethods of a script's instructions
-    pub tmcalls: u64,
-    /// Instructions of the engine's own Luau ([`engine_luau`]), not charged
-    pub hostops: [u64; 256],
-    /// Engine Luau functions a script called (a datatype's constructor, method or operator)
-    pub hostcalls: u64,
-    /// Collectable objects a script's own instructions allocated (tables, closures, strings, upvalues)
-    pub objects: u64,
-    /// Bytes of table storage they allocated (array and hash parts, a grown array's new size)
-    pub stored: u64,
-    /// Keys a script's own instructions made tables rehash as they grew
-    pub rehashed: u64,
-    /// Nanoseconds native datatype operations charged scripts (vector3.rs `charge_host_nanos`; signed)
-    pub hostnanos: i64,
-    /// Levels of muting the engine's Luau holds while it prices a whole call (stubs.rs `Mute`)
-    pub muted: u64,
-    /// `.Magnitude` reads the VM answered on a vector for a script's own instruction
-    pub vectormagnitudes: u64,
-    /// `.Unit` reads the same way
-    pub vectorunits: u64,
-    /// Method calls a script's own instruction made on a vector (NAMECALL)
-    pub vectormethods: u64,
-    /// GETIMPORTs of a script's instructions that looked their global up: an environment getfenv / setfenv made unsafe, or an import
-    /// that was nil when the script loaded (a safe environment's imports are resolved at load, as in Roblox)
-    pub slowimports: u64,
-    /// Instructions of the functions a code generator would compile (a `--!native` module's but its cold ones, `@native` ones),
-    /// by opcode: counted here and not in `ops`, whether or not this VM compiles them
-    pub nativeops: [u64; 256],
-    /// Numbers a script's work turned into strings (concatenation, tostring)
-    pub numtostr: u64,
-    /// Comparisons `table.sort` made for a script, and its calls of a script's comparison function
-    pub sortcompares: u64,
-    pub sortcalls: u64,
-    /// Elements `table.create` filled, slots `table.clone` copied, items `table.concat` joined, parts `string.split` made
-    pub createitems: u64,
-    pub cloneitems: u64,
-    pub concatitems: u64,
-    pub splitparts: u64,
-    /// `string.format` calls (an interpolated string is one) and the specifiers they formatted
-    pub formats: u64,
-    pub formatspecs: u64,
-    /// Strings a script's work made that the VM did not hold already
-    pub newstrings: u64,
-    /// Tables, Luau closures and functions a script's work touched first in a frame (lua_coldframe), made before the frame began,
-    /// and the instructions of those functions (their code's size): [`LUAU_COLD_TABLE`] and below
-    pub coldtables: u64,
-    pub coldclosures: u64,
-    pub coldprotos: u64,
-    pub coldcode: u64,
-}
+pub use crate::luau::ffi::{lua_WorkCounters as VmCounters, lua_workcounters};
 
 /// What [`luau`] reads of a VM's counters as they were at some moment, kept to price that moment later (the script
 /// timeout's start of a resumption: watchdog.rs `begin`).
@@ -2595,29 +2538,19 @@ impl KeptCounters {
     }
 }
 
-unsafe extern "C-unwind" {
-    pub fn lua_workcounters(state: *mut mlua::ffi::lua_State) -> *const VmCounters;
-    fn lua_setworkexempt(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int);
-    fn lua_workmute(state: *mut mlua::ffi::lua_State, on: std::ffi::c_int);
-    fn lua_setworkcounting(state: *mut mlua::ffi::lua_State, on: std::ffi::c_int);
-    fn lua_setworknative(state: *mut mlua::ffi::lua_State, on: std::ffi::c_int);
-    fn lua_setsafesandbox(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int);
-    fn lua_setsafeglobalbase(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int);
-    fn lua_setgcclock(state: *mut mlua::ffi::lua_State, clock: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> f64>, ud: *mut std::ffi::c_void);
-    fn lua_coldtracking(state: *mut mlua::ffi::lua_State, on: std::ffi::c_int);
-    fn lua_coldframe(state: *mut mlua::ffi::lua_State);
-    fn lua_coldstep(state: *mut mlua::ffi::lua_State);
-}
+use crate::luau::ffi::{lua_coldframe, lua_coldstep, lua_coldtracking, lua_setgcclock,
+    lua_sethostcfunctions, lua_setsafeglobalbase, lua_setsafesandbox, lua_setworkcounting,
+    lua_setworkexempt, lua_setworknative, lua_workmute};
 
 /// Turns the VM's cold touches on or off (patches/luau/13-cold-touches.patch `lua_coldtracking`): on, the first touch in a frame of a table, Luau closure
 /// or function made before the frame is counted (VmCounters `coldtables` and below) and priced ([`luau`]). A host that charges scripts'
 /// Luau (it interprets them) turns it on; nothing a script reads changes either way.
-pub fn cold_tracking(lua: &mlua::Lua, on: bool) {
+pub fn cold_tracking(lua: &crate::luau::Lua, on: bool) {
     unsafe { lua_coldtracking(lua.state(), on as std::ffi::c_int) }
 }
 
 /// A frame begins for the VM's cold touches: every object is cold again ([`cold_tracking`]).
-pub fn cold_frame(lua: &mlua::Lua) {
+pub fn cold_frame(lua: &crate::luau::Lua) {
     unsafe {
         settle_new_data(lua_workcounters(lua.state()));
         lua_coldframe(lua.state())
@@ -2629,7 +2562,7 @@ pub fn cold_frame(lua: &mlua::Lua) {
 /// before the engine prepares the picture, the simulation's events and Heartbeat's after it. What the first part used is out of the
 /// caches again for the second: client 0.751, a game's Heartbeat system read `Workspace.CurrentCamera` in 2.9 us and the camera's CFrame
 /// in 1.5 to 1.9, right after a render step that had read both.
-pub fn cold_step(lua: &mlua::Lua) {
+pub fn cold_step(lua: &crate::luau::Lua) {
     unsafe {
         settle_new_data(lua_workcounters(lua.state()));
         lua_coldstep(lua.state())
@@ -2648,7 +2581,7 @@ struct GcClock {
     counters: *const VmCounters,
 }
 
-unsafe extern "C" fn gc_clock(ud: *mut std::ffi::c_void) -> f64 {
+unsafe extern "C-unwind" fn gc_clock(ud: *mut std::ffi::c_void) -> f64 {
     // (called from inside an allocation: reads the VM's own counters, nothing that could be borrowed or raise)
     let clock = unsafe { &*(ud as *const GcClock) };
     collector_work(unsafe { &*clock.counters })
@@ -2698,10 +2631,6 @@ pub fn collector_work(c: &VmCounters) -> f64 {
         - c.vectormethods as f64 * 9.0)
 }
 
-unsafe extern "C-unwind" {
-    fn lua_sethostcfunctions(functions: *const mlua::ffi::lua_CFunction, count: std::ffi::c_int, trampoline: mlua::ffi::lua_CFunction);
-}
-
 /// The addresses [`mark_host_functions`] has marked: what the VM knows the engine's own C functions by
 static HOST_FUNCTIONS: std::sync::Mutex<std::collections::BTreeSet<usize>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
 
@@ -2712,45 +2641,31 @@ pub fn host_functions() -> std::collections::BTreeSet<usize> {
     HOST_FUNCTIONS.lock().unwrap_or_else(|poison| poison.into_inner()).clone()
 }
 
-/// Marks the engine's own C functions (`functions`, and the C function mlua's Rust callbacks run through) for the VM's library counts:
-/// the objects one makes for a script are part of the operation the engine prices whole (patches/luau/15-input-size-work.patch
-/// lua_sethostcfunctions), so only the VM's library functions' objects are priced as allocations.
-/// The VM knows them by address, so each has to be a function with one: not generic, not `#[inline]` (tests/mode looks).
-pub fn mark_host_functions(lua: &mlua::Lua, functions: &[mlua::ffi::lua_CFunction]) -> mlua::Result<()> {
-    // Every function mlua makes from a Rust closure is a C closure of one trampoline. Ask for it through a closure made here, and
-    // register it with the functions in one call, before a script can have a closure classified.
-    let probe = lua.create_function(|_, ()| Ok(()))?;
-    unsafe {
-        lua.exec_raw::<()>(&probe, |state| {
-            if let Some(trampoline) = mlua::ffi::lua_tocfunction(state, -1) {
-                HOST_FUNCTIONS.lock().unwrap_or_else(|poison| poison.into_inner()).extend(functions.iter().chain([&trampoline]).map(|&function| function as *const () as usize));
-                lua_sethostcfunctions(functions.as_ptr(), functions.len() as std::ffi::c_int, trampoline);
-            }
-        })?;
-    }
-    Ok(())
+/// Register the addresses that serve engine operations for the VM's library counts.
+pub fn mark_host_functions(functions: &[crate::luau::ffi::lua_CFunction]) {
+    let trampoline = crate::luau::Lua::callback_trampoline();
+    HOST_FUNCTIONS.lock().unwrap_or_else(|poison| poison.into_inner()).extend(functions.iter().chain([&trampoline]).map(|&function| function as *const () as usize));
+    unsafe { lua_sethostcfunctions(functions.as_ptr(), functions.len() as std::ffi::c_int, Some(trampoline)) };
 }
 
-/// The VM's collector paces itself by the scripts' work (`GcClock`); the clock is owned by the Lua state (its app data), so it lives
-/// as long as the collector that reads it.
-pub fn install_gc_clock(lua: &mlua::Lua, counters: *const VmCounters) -> mlua::Result<()> {
+pub fn install_gc_clock(lua: &crate::luau::Lua, counters: *const VmCounters) -> crate::luau::Result<()> {
     struct Owned(#[allow(dead_code)] Box<GcClock>);
     let clock = Box::new(GcClock { counters });
     let ud = &*clock as *const GcClock as usize;
-    lua.set_app_data(Owned(clock));
-    unsafe { lua.exec_raw::<()>((), |state| lua_setgcclock(state, Some(gc_clock), ud as *mut std::ffi::c_void)) }
+    lua.set_app_data(Owned(clock))?;
+    unsafe { lua.with_state(0, |state| lua_setgcclock(state, Some(gc_clock), ud as *mut std::ffi::c_void)) }
 }
 
 /// Mutes (or unmutes) the native datatype charges of the VM while the engine's Luau prices a call as a whole (`R.Mute`).
-pub fn mute_host_nanos(lua: &mlua::Lua, on: bool) {
+pub fn mute_host_nanos(lua: &crate::luau::Lua, on: bool) {
     unsafe { lua_workmute(lua.state(), on as std::ffi::c_int) }
 }
 
 /// Turns the VM's work counters on or off (patches/luau/21-work-counting-toggle.patch).
 /// Off, scripts run without per-instruction or per-allocation counting and the collector paces itself by the wall clock.
-pub fn set_work_counting(lua: &mlua::Lua, on: bool) {
+pub fn set_work_counting(lua: &crate::luau::Lua, on: bool) {
     unsafe {
-        let _ = lua.exec_raw::<()>((), |state| {
+        let _ = lua.with_state(0, |state| {
             lua_setworkcounting(state, on as std::ffi::c_int);
             if !on {
                 lua_setgcclock(state, None, std::ptr::null_mut());
@@ -2761,34 +2676,44 @@ pub fn set_work_counting(lua: &mlua::Lua, on: bool) {
 
 /// Whether chunks loaded from here on count what a code generator would compile as native code, so it is priced with
 /// [`NATIVE_OPS`] (patches/luau/43-work-native-switch.patch): off for a VM of a device that runs no native code.
-pub fn set_work_native(lua: &mlua::Lua, on: bool) {
+pub fn set_work_native(lua: &crate::luau::Lua, on: bool) {
     unsafe {
-        let _ = lua.exec_raw::<()>((), |state| lua_setworknative(state, on as std::ffi::c_int));
+        let _ = lua.with_state(0, |state| lua_setworknative(state, on as std::ffi::c_int));
     }
 }
 
 /// Marks a Luau chunk (compiled with mutable sandbox globals) so `setfenv` can preserve `safeenv`
 /// when the target sandbox environment only overrides those globals over the immutable shared base.
-pub fn set_safe_sandbox(lua: &mlua::Lua, function: &mlua::Function) -> mlua::Result<()> {
-    unsafe { lua.exec_raw::<()>(function, |state| lua_setsafesandbox(state, -1)) }
+pub fn set_safe_sandbox(lua: &crate::luau::Lua, function: &crate::luau::Function) -> crate::luau::Result<()> {
+    unsafe { lua.with_state(1, |state| {
+        lua.push_value(&crate::luau::Value::Function(function.clone()))?;
+        lua_setsafesandbox(state, -1);
+        Ok(())
+    })? }
 }
 
 /// Registers the immutable shared global base table for safe-sandbox `setfenv` preservation.
-pub fn set_safe_global_base(lua: &mlua::Lua, table: &mlua::Table) -> mlua::Result<()> {
+pub fn set_safe_global_base(lua: &crate::luau::Lua, table: &crate::luau::Table) -> crate::luau::Result<()> {
     unsafe {
-        lua.exec_raw::<()>(table, |state| {
-            mlua::ffi::lua_setreadonly(state, -1, 1);
-            mlua::ffi::lua_setsafeenv(state, -1, 1);
+        lua.with_state(1, |state| {
+            lua.push_value(&crate::luau::Value::Table(table.clone()))?;
+            crate::luau::ffi::lua_setreadonly(state, -1, 1);
+            crate::luau::ffi::lua_setsafeenv(state, -1, 1);
             lua_setsafeglobalbase(state, -1);
-        })
+            Ok(())
+        })?
     }
 }
 
 /// Marks the engine's own Luau (the prelude, services, vector3.luau, record wrappers): Studio runs
 /// that work in C++, so its instructions and what it allocates are not charged as a script's; a
 /// script's call into it is ([`LUAU_HOSTCALL`]).
-pub fn engine_luau(lua: &mlua::Lua, function: mlua::Function) -> mlua::Result<mlua::Function> {
-    unsafe { lua.exec_raw::<()>(&function, |state| lua_setworkexempt(state, -1))? };
+pub fn engine_luau(lua: &crate::luau::Lua, function: crate::luau::Function) -> crate::luau::Result<crate::luau::Function> {
+    unsafe { lua.with_protected_state(1, |state| {
+        lua.push_value(&crate::luau::Value::Function(function.clone()))?;
+        lua_setworkexempt(state, -1);
+        Ok::<_, crate::luau::Error>(())
+    })?? };
     Ok(function)
 }
 

@@ -26,9 +26,8 @@ r-engine = { path = "../.." }
 r-engine-test-mode = { path = "../../tests/mode" }
 r-engine-test-help = { path = "../r-engine-test-help" }
 # (the VM's own checks, as every test build of r-engine has them)
-mlua-sys = { workspace = true, features = ["luau-asserts"] }
+r-engine-luau = { workspace = true, features = ["luau-asserts"] }
 glam = { workspace = true }
-mlua = { workspace = true }
 r-object-archive = { workspace = true }
 rayon = { workspace = true }
 rbx_binary = { workspace = true }

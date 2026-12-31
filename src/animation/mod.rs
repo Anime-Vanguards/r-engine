@@ -114,7 +114,7 @@ use std::{
 };
 
 use glam::{Affine3A, Mat3A, Quat, Vec3A};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 
 use crate::{

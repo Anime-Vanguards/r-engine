@@ -24,7 +24,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{CORE_SWITCHES, FIRST, cast_strings};
 use crate::dispatch::{
@@ -78,7 +78,7 @@ fn is(engine: &Engine, value: &LuaValue, class: &str) -> bool {
 /// The enum of an EnumItem
 fn enum_name(engine: &Engine, value: &LuaValue) -> Option<String> {
     match value {
-        LuaValue::UserData(item) => item.borrow::<LEnumItem>().ok().map(|item| engine.reflection.enum_item_type_name(item.0).to_string()),
+        LuaValue::UserData(item) => item.view::<LEnumItem>().ok().map(|item| engine.reflection.enum_item_type_name(item.0).to_string()),
         _ => None,
     }
 }
@@ -104,8 +104,8 @@ pub fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool) -> Re
     match name.as_str() {
         "SendNotification" => {
             if let LuaValue::Table(table) = &value
-                && !table.raw_get::<LuaValue>("Title")?.is_nil()
-                && !table.raw_get::<LuaValue>("Text")?.is_nil()
+                && !table.raw_lookup("Title")?.is_nil()
+                && !table.raw_lookup("Text")?.is_nil()
             {
                 charge(engine, cost::NOTIFICATION_SENT);
             }
@@ -146,7 +146,7 @@ pub fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool) -> Re
         "PromptBlockPlayer" | "PromptUnblockPlayer" => prompt(lua, engine, &name, &value, "A user can not block themselves!")?,
         "AddAvatarContextMenuOption" => match &value {
             LuaValue::Table(option) => {
-                let (label, event): (LuaValue, LuaValue) = (option.raw_get(1)?, option.raw_get(2)?);
+                let (label, event): (LuaValue, LuaValue) = (option.raw_lookup(1)?, option.raw_lookup(2)?);
                 if !label.is_string() {
                     refuse(engine, "AddAvatarContextMenuOption first argument must be a table or Enum.AvatarContextMenuOption");
                 } else if !is(engine, &event, "BindableEvent") {
@@ -167,9 +167,8 @@ pub fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool) -> Re
         },
         "AvatarContextMenuTheme" => match &value {
             LuaValue::Table(theme) => {
-                for entry in theme.clone().pairs::<LuaValue, LuaValue>() {
-                    let (key, value) = entry?;
-                    let key = key.to_string()?;
+                for (key, value) in theme.pairs()? {
+                    let key = crate::runtime::lua::types::string_of(lua, &key)?;
                     let Some((_, expected)) = THEME.iter().find(|(name, _)| *name == key) else {
                         refuse(engine, &format!("AvatarContextMenuTheme got invalid key: {key}"));
                         break;
@@ -185,7 +184,7 @@ pub fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool) -> Re
         },
         "CoreGuiChatConnections" => {
             if let LuaValue::Table(connections) = &value {
-                let table = |key: &str| -> LuaResult<bool> { Ok(connections.raw_get::<LuaValue>(key)?.is_table()) };
+                let table = |key: &str| -> LuaResult<bool> { Ok(connections.raw_lookup(key)?.is_table()) };
                 if !table("ChatWindow")? {
                     refuse(engine, "Table 'ChatWindow' must be provided!");
                 } else if table("SetCore")? != table("GetCore")? {

@@ -12,7 +12,7 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
 pub use r_engine_test_help::world::tests::*;
 use std::{cell::RefCell, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::WorldEvent;
 use crate::{
@@ -25,9 +25,11 @@ use crate::{
 #[inline(never)]
 fn register_wrap(lua: &Lua, engine: &Rc<Engine>) {
     let eng = engine.clone();
-    let wrap = lua
-        .create_function(move |lua, (inner, depth, kind): (LuaValue, usize, Option<String>)| {
-            let mut outer = engine_lua::instance_id(&inner).expect("an instance");
+    let wrap = lua.create_scalar(c"", move |lua, input| {
+        let inner = input.first().cloned().unwrap_or_default();
+        let depth = crate::luau::Value::argument::<usize>(input, 1)?;
+        let kind = crate::luau::Value::argument::<Option<String>>(input, 2)?;
+        let mut outer = engine_lua::instance_id(&inner).expect("an instance");
             let class_name = kind.as_deref().unwrap_or("Folder");
             let class_id = eng.reflection.class_id(class_name).unwrap();
             {
@@ -39,10 +41,10 @@ fn register_wrap(lua: &Lua, engine: &Rc<Engine>) {
                 }
             }
             engine_lua::instance_value(lua, &eng, outer)
-        })
+    })
         .expect("wrap");
-    let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared globals").get("shared").expect("shared");
-    shared.set("Wrap", wrap).expect("shared.Wrap");
+    let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared globals").read("shared").expect("shared");
+    shared.put("Wrap", wrap).expect("shared.Wrap");
 }
 
 #[inline(never)]
@@ -1212,7 +1214,7 @@ fn camera_projections() {
 #[test]
 fn camera_screen_points_are_measured_from_below_the_top_inset() {
     let engine = Engine::new(Options { profile: crate::client_profile::ClientProfile::parse(r#"{"device":{"topbarInset":58}}"#).unwrap(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     run(
         &lua,
@@ -1336,7 +1338,7 @@ fn camera_casts_name_values_as_a_client_does() {
 #[inline(never)]
 fn start_studio_window() -> (Lua, Rc<Engine>) {
     let engine = Engine::new(Options { profile: crate::client_profile::ClientProfile::parse(r#"{"device":{"camera":[908.8,895.2],"topbarInset":58}}"#).unwrap(), ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }
@@ -1380,14 +1382,15 @@ fn a_resized_screen_resizes_the_viewport_and_the_top_bar() {
         ..Options::default()
     })
     .expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let resized = engine.clone();
-    let resize = lua
-        .create_function(move |_, (width, height): (f64, f64)| {
-            super::camera::resize_screen(&resized, width, height);
+    let resize = lua.create_action(c"", move |_, input| {
+        let width = crate::luau::Value::argument::<f64>(input, 0)?;
+        let height = crate::luau::Value::argument::<f64>(input, 1)?;
+        super::camera::resize_screen(&resized, width, height);
             Ok(())
-        })
+    })
         .expect("resize");
     let function = compile(
         &lua,
@@ -1427,7 +1430,7 @@ fn the_current_camera_takes_a_write_and_the_simulation_step_settles_it() {
         ..Options::default()
     })
     .expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     run(
         &lua,
@@ -1512,7 +1515,7 @@ fn the_current_camera_takes_a_write_and_the_simulation_step_settles_it() {
 fn a_clients_new_cameras_look_lower_once_a_script_wrote_nil() {
     for (run_context, lowered) in [(crate::RunContext::Client, true), (crate::RunContext::Server, false)] {
         let engine = Engine::new(Options { mode: "play".into(), run_context, ..Options::default() }).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         run(
             &lua,
@@ -1587,8 +1590,8 @@ fn a_cameras_change_is_charged_for_each_frame_that_looks_through_it() {
 /// and its writes that changed nothing.
 fn profiled(source: &str, steps: u32) -> (impl Fn(&str, &str) -> (f64, u64), [f64; 2]) {
     let (lua, engine) = start_play();
-    let tallied = lua.create_function(|_, ()| Ok(crate::cost::tallied())).expect("tallied");
-    engine.lua.borrow().shared.clone().expect("shared globals").raw_set("__tallied", tallied).expect("__tallied");
+    let tallied = lua.create_scalar(c"", |_, _| Ok(crate::cost::tallied())).expect("tallied");
+    engine.lua.borrow().shared.clone().expect("shared globals").raw_put("__tallied", tallied).expect("__tallied");
     let temp = crate::test_temp::Temp::new("camera-profile");
     let path = temp.join("data.json");
     crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 5, phase: None });
@@ -3328,9 +3331,9 @@ fn many_joints(parts: usize) -> (Lua, Rc<Engine>, Vec<crate::InstanceId>) {
     };
     engine_lua::instance::set_parent(&engine, box_id, Some(workspace)).expect("box in workspace");
     {
-        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").get("shared").expect("shared");
-        shared.set("Box", engine_lua::instance_value(&lua, &engine, box_id).unwrap()).unwrap();
-        shared.set("Moving", engine_lua::instance_value(&lua, &engine, moving_id).unwrap()).unwrap();
+        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").read("shared").expect("shared");
+        shared.put("Box", engine_lua::instance_value(&lua, &engine, box_id).unwrap()).unwrap();
+        shared.put("Moving", engine_lua::instance_value(&lua, &engine, moving_id).unwrap()).unwrap();
     }
     (lua, engine, joints)
 }
@@ -3473,19 +3476,19 @@ fn nested_world_models_leave(wrapped: bool, holds: &str) -> (f64, f64) {
     };
     engine_lua::instance::set_parent(&engine, top, Some(workspace)).expect("top in workspace");
     {
-        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").get("shared").expect("shared");
+        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").read("shared").expect("shared");
         let chain_tbl = lua.create_table_with_capacity(chain.len(), 0).unwrap();
         for (i, &id) in chain.iter().enumerate() {
-            chain_tbl.raw_set(i + 1, engine_lua::instance_value(&lua, &engine, id).unwrap()).unwrap();
+            chain_tbl.raw_put(i + 1, engine_lua::instance_value(&lua, &engine, id).unwrap()).unwrap();
         }
         let holders_tbl = lua.create_table_with_capacity(holders.len(), 0).unwrap();
         for (i, &id) in holders.iter().enumerate() {
-            holders_tbl.raw_set(i + 1, engine_lua::instance_value(&lua, &engine, id).unwrap()).unwrap();
+            holders_tbl.raw_put(i + 1, engine_lua::instance_value(&lua, &engine, id).unwrap()).unwrap();
         }
-        shared.set("Chain", chain_tbl).unwrap();
-        shared.set("Holders", holders_tbl).unwrap();
-        shared.set("P", engine_lua::instance_value(&lua, &engine, p_id).unwrap()).unwrap();
-        shared.set("Q", engine_lua::instance_value(&lua, &engine, q_id).unwrap()).unwrap();
+        shared.put("Chain", chain_tbl).unwrap();
+        shared.put("Holders", holders_tbl).unwrap();
+        shared.put("P", engine_lua::instance_value(&lua, &engine, p_id).unwrap()).unwrap();
+        shared.put("Q", engine_lua::instance_value(&lua, &engine, q_id).unwrap()).unwrap();
     }
     let work = || engine.state.borrow().sched.work_total();
     let start = crate::profiler::cpu::ThreadTime::now();
@@ -3768,18 +3771,18 @@ fn glue_between_worlds(parts: usize) -> (Lua, Rc<Engine>) {
         sets.push((name, holder, moving, joints));
     }
     {
-        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").get("shared").expect("shared");
-        shared.set("World", engine_lua::instance_value(&lua, &engine, world_id).unwrap()).unwrap();
+        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").read("shared").expect("shared");
+        shared.put("World", engine_lua::instance_value(&lua, &engine, world_id).unwrap()).unwrap();
         let sets_tbl = lua.create_table_with_capacity(0, 5).unwrap();
         for (name, holder, moving, joints) in sets {
             let entry = lua.create_table_with_capacity(0, 3).unwrap();
-            entry.raw_set("Holder", engine_lua::instance_value(&lua, &engine, holder).unwrap()).unwrap();
-            entry.raw_set("Moving", engine_lua::instance_value(&lua, &engine, moving).unwrap()).unwrap();
-            entry.raw_set("Joints", engine_lua::instance_value(&lua, &engine, joints).unwrap()).unwrap();
-            sets_tbl.raw_set(name, entry).unwrap();
+            entry.raw_put("Holder", engine_lua::instance_value(&lua, &engine, holder).unwrap()).unwrap();
+            entry.raw_put("Moving", engine_lua::instance_value(&lua, &engine, moving).unwrap()).unwrap();
+            entry.raw_put("Joints", engine_lua::instance_value(&lua, &engine, joints).unwrap()).unwrap();
+            sets_tbl.raw_put(name, entry).unwrap();
         }
-        shared.set("Sets", sets_tbl).unwrap();
-        shared.set("Work", lua.create_table().unwrap()).unwrap();
+        shared.put("Sets", sets_tbl).unwrap();
+        shared.put("Work", lua.create_table().unwrap()).unwrap();
     }
     run(
         &lua,
@@ -4813,11 +4816,11 @@ fn a_part_entering_a_world_skips_its_joints_outside_every_world() {
         (lone, named)
     };
     {
-        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").get("shared").expect("shared");
+        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").read("shared").expect("shared");
         let parts = lua.create_table().unwrap();
-        parts.set("Lone", engine_lua::instance_value(&lua, &engine, lone_id).unwrap()).unwrap();
-        parts.set("Named", engine_lua::instance_value(&lua, &engine, named_id).unwrap()).unwrap();
-        shared.set("Parts", parts).unwrap();
+        parts.put("Lone", engine_lua::instance_value(&lua, &engine, lone_id).unwrap()).unwrap();
+        parts.put("Named", engine_lua::instance_value(&lua, &engine, named_id).unwrap()).unwrap();
+        shared.put("Parts", parts).unwrap();
     }
     run(
         &lua,
@@ -4918,11 +4921,11 @@ fn a_part_outside_every_world_moves_without_working_its_joints_out() {
     };
     engine_lua::instance::set_parent(&engine, box_id, Some(workspace)).expect("box in workspace");
     {
-        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").get("shared").expect("shared");
+        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").read("shared").expect("shared");
         let parts = lua.create_table().unwrap();
-        parts.set("Lone", engine_lua::instance_value(&lua, &engine, lone_id).unwrap()).unwrap();
-        parts.set("Named", engine_lua::instance_value(&lua, &engine, named_id).unwrap()).unwrap();
-        shared.set("Parts", parts).unwrap();
+        parts.put("Lone", engine_lua::instance_value(&lua, &engine, lone_id).unwrap()).unwrap();
+        parts.put("Named", engine_lua::instance_value(&lua, &engine, named_id).unwrap()).unwrap();
+        shared.put("Parts", parts).unwrap();
     }
     run(
         &lua,
@@ -5583,12 +5586,12 @@ fn link_changes_in_a_large_assembly_walk_none_of_it() {
     let changes = compile(&lua, &engine, "local Name, Rounds = ...; shared.Changes(Name, Rounds)");
     let steps = |name: &str, rounds: usize| {
         let before = super::joints::steps();
-        call(&lua, &engine, &changes, (name, rounds));
+        call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value(name, &lua).unwrap(), crate::luau::Scalar::value(rounds, &lua).unwrap()]));
         super::joints::steps() - before
     };
     for (big, small) in [("Big", "Small"), ("BigFree", "SmallFree")] {
-        call(&lua, &engine, &changes, (big, 20usize));
-        call(&lua, &engine, &changes, (small, 20usize));
+        call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value(big, &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+        call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value(small, &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
         // (one walk of the big hub's assembly takes 5,001 steps; walking it at every change took 1 to 2.5 ms a change, and kept
         // components dropped at every change 14,849 ms)
         let (large, lone) = (steps(big, 500), steps(small, 500));
@@ -6382,15 +6385,15 @@ fn parallel_joints_cost_a_link_change_the_same_however_many() {
         engine_lua::instance::set_parent(&engine, folder_id, Some(workspace)).expect("folder in workspace");
         let welds_tbl = lua.create_table_with_capacity(welds.len(), 0).unwrap();
         for (i, &w) in welds.iter().enumerate() {
-            welds_tbl.raw_set(i + 1, engine_lua::instance_value(&lua, &engine, w).unwrap()).unwrap();
+            welds_tbl.raw_put(i + 1, engine_lua::instance_value(&lua, &engine, w).unwrap()).unwrap();
         }
-        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").get("shared").expect("shared");
-        shared.set("Welds", welds_tbl).unwrap();
+        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").read("shared").expect("shared");
+        shared.put("Welds", welds_tbl).unwrap();
     };
     let mut time = |free: bool| {
         make_scene(free);
         let start = crate::profiler::cpu::ThreadTime::now();
-        call(&lua, &engine, &off, ());
+        call_multi(&lua, &engine, &off, crate::luau::MultiValue::from([]));
         start.elapsed().as_secs_f64()
     };
     let (mut free, mut rigid) = (0.0, 0.0);
@@ -6699,13 +6702,13 @@ fn link_changes_of_every_kind_in_a_large_assembly_walk_none_of_it() {
     let rounds = compile(&lua, &engine, "local Which, From, To = ...; shared.Rounds(Which, From, To)");
     let steps = |which: &str, from: usize, to: usize| {
         let before = super::joints::steps();
-        call(&lua, &engine, &rounds, (which, from, to));
+        call_multi(&lua, &engine, &rounds, crate::luau::MultiValue::from([crate::luau::Scalar::value(which, &lua).unwrap(), crate::luau::Scalar::value(from, &lua).unwrap(), crate::luau::Scalar::value(to, &lua).unwrap()]));
         super::joints::steps() - before
     };
-    call(&lua, &engine, &prep_small, (1usize, 20usize));
-    call(&lua, &engine, &rounds, ("Big", 1usize, 20usize));
-    call(&lua, &engine, &rounds, ("Small", 1usize, 20usize));
-    call(&lua, &engine, &prep_small, (21usize, 320usize));
+    call_multi(&lua, &engine, &prep_small, crate::luau::MultiValue::from([crate::luau::Scalar::value(1usize, &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+    call_multi(&lua, &engine, &rounds, crate::luau::MultiValue::from([crate::luau::Scalar::value("Big", &lua).unwrap(), crate::luau::Scalar::value(1usize, &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+    call_multi(&lua, &engine, &rounds, crate::luau::MultiValue::from([crate::luau::Scalar::value("Small", &lua).unwrap(), crate::luau::Scalar::value(1usize, &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+    call_multi(&lua, &engine, &prep_small, crate::luau::MultiValue::from([crate::luau::Scalar::value(21usize, &lua).unwrap(), crate::luau::Scalar::value(320usize, &lua).unwrap()]));
     let (large, small) = (steps("Big", 21, 320), steps("Small", 21, 320));
     // (one walk of the big hub takes up its 5,001 parts)
     assert!(large < small + 5001, "300 rounds of link changes took {large} steps through the joints' walks on a hub with 5,000 parts, {small} on hubs with 4");
@@ -6785,13 +6788,13 @@ fn entering_a_large_assembly_walks_none_of_it() {
     let rounds = compile(&lua, &engine, "local Which, From, To = ...; shared.Rounds(Which, From, To)");
     let steps = |which: &str, from: usize, to: usize| {
         let before = super::joints::steps();
-        call(&lua, &engine, &rounds, (which, from, to));
+        call_multi(&lua, &engine, &rounds, crate::luau::MultiValue::from([crate::luau::Scalar::value(which, &lua).unwrap(), crate::luau::Scalar::value(from, &lua).unwrap(), crate::luau::Scalar::value(to, &lua).unwrap()]));
         super::joints::steps() - before
     };
-    call(&lua, &engine, &prep_small, (1usize, 20usize));
-    call(&lua, &engine, &rounds, ("Big", 1usize, 20usize));
-    call(&lua, &engine, &rounds, ("Small", 1usize, 20usize));
-    call(&lua, &engine, &prep_small, (21usize, 320usize));
+    call_multi(&lua, &engine, &prep_small, crate::luau::MultiValue::from([crate::luau::Scalar::value(1usize, &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+    call_multi(&lua, &engine, &rounds, crate::luau::MultiValue::from([crate::luau::Scalar::value("Big", &lua).unwrap(), crate::luau::Scalar::value(1usize, &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+    call_multi(&lua, &engine, &rounds, crate::luau::MultiValue::from([crate::luau::Scalar::value("Small", &lua).unwrap(), crate::luau::Scalar::value(1usize, &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+    call_multi(&lua, &engine, &prep_small, crate::luau::MultiValue::from([crate::luau::Scalar::value(21usize, &lua).unwrap(), crate::luau::Scalar::value(320usize, &lua).unwrap()]));
     let (large, small) = (steps("Big", 21, 320), steps("Small", 21, 320));
     // (one walk of the big hub takes up its 5,001 parts)
     assert!(large < small + 5001, "300 rounds of joints and parts taken in took {large} steps through the joints' walks on a hub with 5,000 parts, {small} on hubs with 4");
@@ -6879,11 +6882,11 @@ fn one_writes_link_changes_cost_the_links_however_many_one_part_has() {
         };
         engine_lua::instance::set_parent(&engine, model, Some(workspace)).expect("model in workspace");
         {
-            let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").get("shared").expect("shared");
-            shared.set("Model", engine_lua::instance_value(&lua, &engine, model).unwrap()).unwrap();
-            shared.set("Welds", engine_lua::instance_value(&lua, &engine, welds).unwrap()).unwrap();
-            shared.set("Box", engine_lua::instance_value(&lua, &engine, box_model).unwrap()).unwrap();
-            shared.set("Read", engine_lua::instance_value(&lua, &engine, read).unwrap()).unwrap();
+            let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").read("shared").expect("shared");
+            shared.put("Model", engine_lua::instance_value(&lua, &engine, model).unwrap()).unwrap();
+            shared.put("Welds", engine_lua::instance_value(&lua, &engine, welds).unwrap()).unwrap();
+            shared.put("Box", engine_lua::instance_value(&lua, &engine, box_model).unwrap()).unwrap();
+            shared.put("Read", engine_lua::instance_value(&lua, &engine, read).unwrap()).unwrap();
         }
         run(
             &lua,
@@ -6911,13 +6914,13 @@ fn one_writes_link_changes_cost_the_links_however_many_one_part_has() {
     for _ in 0..3 {
         let scenes = [scene(false), scene(true)];
         for (lua, engine, round) in &scenes {
-            call(lua, engine, round, ());
+            call_multi(lua, engine, round, crate::luau::MultiValue::from([]));
         }
         host = [0.0; 2];
         for _ in 0..3 {
             for (index, (lua, engine, round)) in scenes.iter().enumerate() {
                 let start = crate::profiler::cpu::ThreadTime::now();
-                call(lua, engine, round, ());
+                call_multi(lua, engine, round, crate::luau::MultiValue::from([]));
                 host[index] += start.elapsed().as_secs_f64();
             }
         }
@@ -6989,11 +6992,11 @@ fn link_changes_among_several_anchored_parts_walk_none_of_their_assembly() {
     let changes = compile(&lua, &engine, "local Name, Rounds = ...; shared.Changes(Name, Rounds)");
     let steps = |name: &str, rounds: usize| {
         let before = super::joints::steps();
-        call(&lua, &engine, &changes, (name, rounds));
+        call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value(name, &lua).unwrap(), crate::luau::Scalar::value(rounds, &lua).unwrap()]));
         super::joints::steps() - before
     };
-    call(&lua, &engine, &changes, ("Big", 20usize));
-    call(&lua, &engine, &changes, ("Small", 20usize));
+    call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value("Big", &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+    call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value("Small", &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
     // (one walk of the big component takes 5,002 steps)
     let (large, small) = (steps("Big", 500), steps("Small", 500));
     assert!(large < small + 5002, "500 rounds of link changes took {large} steps through the joints' walks and settling with 5,002 parts and two anchored, {small} with 5");
@@ -7067,12 +7070,12 @@ fn a_mass_read_after_a_leaf_rejoins_its_walks_middle_walks_nothing() {
     let prepare = compile(&lua, &engine, "local Name, Round = ...; shared.Prepare(Name, Round)");
     let read_mass = compile(&lua, &engine, "local _ = shared.Hub.AssemblyMass");
     let steps = |name: &str, round: usize| {
-        call(&lua, &engine, &prepare, (name, round));
+        call_multi(&lua, &engine, &prepare, crate::luau::MultiValue::from([crate::luau::Scalar::value(name, &lua).unwrap(), crate::luau::Scalar::value(round, &lua).unwrap()]));
         let before = super::joints::steps();
-        call(&lua, &engine, &read_mass, ());
+        call_multi(&lua, &engine, &read_mass, crate::luau::MultiValue::from([]));
         super::joints::steps() - before
     };
-    call(&lua, &engine, &reset_try, ());
+    call_multi(&lua, &engine, &reset_try, crate::luau::MultiValue::from([]));
     let (mut large, mut small) = (0, 0);
     for round in 1..=320 {
         let (big, little) = (steps("Big", round), steps("Small", round));
@@ -7134,11 +7137,11 @@ fn mass_reads_after_link_changes_add_up_nothing_again() {
     let changes = compile(&lua, &engine, "local Name, Rounds = ...; shared.Changes(Name, Rounds)");
     let steps = |name: &str, rounds: usize| {
         let before = super::joints::steps();
-        call(&lua, &engine, &changes, (name, rounds));
+        call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value(name, &lua).unwrap(), crate::luau::Scalar::value(rounds, &lua).unwrap()]));
         super::joints::steps() - before
     };
-    call(&lua, &engine, &changes, ("Big", 20usize));
-    call(&lua, &engine, &changes, ("Small", 20usize));
+    call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value("Big", &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
+    call_multi(&lua, &engine, &changes, crate::luau::MultiValue::from([crate::luau::Scalar::value("Small", &lua).unwrap(), crate::luau::Scalar::value(20usize, &lua).unwrap()]));
     // (one walk of the big hub takes up its 5,001 parts; masses worked out from every part took 5,001 steps a read)
     let (large, small) = (steps("Big", 500), steps("Small", 500));
     assert!(large < small + 5001, "500 rounds of link changes and mass reads took {large} steps through the joints' walks and parts' masses with 5,001 parts, {small} with 3");
@@ -7192,12 +7195,12 @@ fn centre_reads_after_a_move_work_nothing_out() {
     let mut times: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
     for _ in 0..100 {
         for (index, reader) in [&read_big, &read_lone].into_iter().enumerate() {
-            call(&lua, &engine, &move_big, ());
+            call_multi(&lua, &engine, &move_big, crate::luau::MultiValue::from([]));
             let start = crate::profiler::cpu::ThreadTime::now();
-            call(&lua, &engine, reader, ());
+            call_multi(&lua, &engine, reader, crate::luau::MultiValue::from([]));
             times[index].push(start.elapsed().as_secs_f64());
         }
-        call(&lua, &engine, &read_big, ());
+        call_multi(&lua, &engine, &read_big, crate::luau::MultiValue::from([]));
     }
     let [big, lone] = times.map(|mut list| {
         crate::sort::by(&mut list, f64::total_cmp);
@@ -8648,7 +8651,7 @@ fn check_physics_modes(options: Options, source: &str, seconds: f64) {
 fn rigid_physics_free_flight_matches_every_published_float() {
     let flight = |physics| {
         let engine = Engine::new(Options { physics, mode: "play".into(), ..Options::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).unwrap();
         run(&lua, &engine, r#"
             local root = Instance.new("Part")
@@ -8721,7 +8724,7 @@ fn rigid_physics_row_sources_share_stable_physical_steps_and_obey_serialized_fix
     }
     for fixed in [false, true] {
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         let mut project = crate::mount::ProjectSpec::default();
         if fixed {
             let place = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fixed.rbxlx");
@@ -8813,7 +8816,7 @@ fn rigid_physics_drive_samples_precede_script_impulses_for_one_position_interval
     for (fixed, plate_mass) in [(false, None), (false, Some(8)), (false, Some(32)), (true, None)] {
         let group = if fixed || plate_mass.is_some() { 1 } else { 2 };
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).unwrap();
         if fixed {
             let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fixed.rbxlx");
@@ -9024,7 +9027,7 @@ fn rigid_physics_world_starts_follow_a_distant_assembly_and_preserve_endpoint_ca
     }
 
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
         workspace.Gravity = 0
@@ -9083,7 +9086,7 @@ fn rigid_physics_a_new_torque_source_receives_three_fine_steps_and_one_coarse_st
         }
     }
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Client, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     super::physics::set_test_clock(&engine, Some(1), None);
     run(&lua, &engine, r#"
@@ -9145,7 +9148,7 @@ fn rigid_physics_constrained_body_sleeps_and_delivers_wake_before_the_next_row()
         }
     }
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
         local p = Instance.new("Part")
@@ -9174,7 +9177,7 @@ fn rigid_physics_constrained_body_sleeps_and_delivers_wake_before_the_next_row()
 #[test]
 fn rigid_physics_retires_an_invalid_mass_on_the_first_completed_step() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Client, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     super::physics::set_test_clock(&engine, Some(0), None);
     run(&lua, &engine, r#"
@@ -9226,7 +9229,7 @@ fn rigid_physics_retires_an_invalid_body_when_a_source_emits_no_rows() {
         }
     }
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Client, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     let workspace = engine.world().workspace;
     let stepping = engine.reflection.name_id("PhysicsSteppingMethod").unwrap();
@@ -9272,7 +9275,7 @@ fn rigid_physics_retires_an_invalid_coarse_body_within_the_callback() {
     }
 
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Client, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     super::physics::set_test_clock(&engine, Some(0), None);
     run(&lua, &engine, r#"
@@ -9314,7 +9317,7 @@ fn rigid_physics_undefined_steering_publishes_only_after_advancing_the_body() {
         }
     }
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     super::physics::set_test_clock(&engine, Some(0), None);
     run(&lua, &engine, r#"
@@ -9419,7 +9422,7 @@ fn rigid_physics_conveyor_velocity_moves_the_load_and_removing_the_floor_wakes_i
 #[test]
 fn rigid_physics_overlap_corrects_pose_at_the_measured_rate_with_zero_velocity() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
         workspace.Gravity = 0
@@ -9447,7 +9450,7 @@ fn rigid_physics_overlap_corrects_pose_at_the_measured_rate_with_zero_velocity()
 #[test]
 fn rigid_physics_sliding_impact_uses_the_pre_force_contact_direction() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
         workspace.Gravity = 260
@@ -9555,7 +9558,7 @@ fn rigid_physics_nonfinite_velocity_cannot_spread_to_touching_bodies() {
 fn rigid_physics_unrelated_edits_preserve_contacts_and_sleep_bit_for_bit() {
     let trace = |churn: bool| {
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).unwrap();
         let script = r#"
             local function sphere(x, y, e)
@@ -9946,7 +9949,7 @@ fn an_explosion_loaded_past_its_radius_limit_reaches_100_studs() {
 
     for radius in [250.0_f32, 1e12, f32::INFINITY] {
         let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }).unwrap();
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).unwrap();
         let model = WeakDom::new(InstanceBuilder::new("DataModel")
             .with_child(InstanceBuilder::new("Explosion").with_property("BlastRadius", radius)));
@@ -10113,7 +10116,7 @@ fn rigid_physics_separates_worlds_and_respects_disabled_groups() {
 #[test]
 fn rigid_physics_a_new_collidable_ball_starts_within_the_measured_adaptive_phase() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     super::physics::set_test_clock(&engine, Some(3), None);
     run(&lua, &engine, r#"
@@ -10190,7 +10193,7 @@ fn rigid_physics_co_moving_connected_bodies_keep_their_airborne_interval() {
         }
     }
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
         for i, name in {"Bed", "Drum"} do
@@ -10251,7 +10254,7 @@ fn rigid_physics_isotropic_free_spin_matches_the_leading_client_trace() {
 #[test]
 fn rigid_physics_free_assemblies_carry_fractional_frames_on_the_world_clock() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
         workspace.Gravity = 24
@@ -11731,16 +11734,16 @@ fn the_hosts_mouse_record_moves_and_fires_the_player_mouse() {
         M.KeyDown:Connect(function(Key) M:SetAttribute("Key", Key) end)
         "##,
     );
-    let record: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").raw_get("__rInterfaceMouse").expect("the host's record");
-    let signal = |name: &str| match record.raw_get::<LuaValue>(name).expect(name) {
-        LuaValue::UserData(ud) => ud.borrow::<crate::lua::types::LSignal>().expect("a signal").0,
+    let record: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").raw_read("__rInterfaceMouse").expect("the host's record");
+    let signal = |name: &str| match record.raw_lookup(name).expect(name) {
+        LuaValue::UserData(ud) => ud.view::<crate::lua::types::LSignal>().expect("a signal").0,
         other => panic!("{name}: {other:?}"),
     };
     crate::instance::fire(&mut engine.state.borrow_mut(), signal("Button1Down"), Vec::new());
     crate::instance::fire(&mut engine.state.borrow_mut(), signal("KeyDown"), vec![crate::Value::String(crate::Str::from("a"))]);
-    record.raw_set("X", 120.0).unwrap();
-    record.raw_set("Y", 80.0).unwrap();
-    record.raw_set("ViewSizeX", 1920.0).unwrap();
+    record.raw_put("X", 120.0).unwrap();
+    record.raw_put("Y", 80.0).unwrap();
+    record.raw_put("ViewSizeX", 1920.0).unwrap();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -12960,8 +12963,8 @@ fn broadphase_answers_match_a_test_of_every_part() {
             super::query::index_matches_a_walk(&engine).unwrap_or_else(|error| panic!("seed {seed}, after phase {phase}: {error}"));
         }
         super::broadphase::SCAN.with(|on| on.set(false));
-        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("globals").raw_get("shared").expect("shared");
-        let out: String = shared.raw_get("Out").expect("the lines");
+        let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("globals").raw_read("shared").expect("shared");
+        let out: String = shared.raw_read("Out").expect("the lines");
         (out, super::query::index_len(&engine))
     };
     let mut hits = 0;
@@ -13540,11 +13543,11 @@ fn query_order_walks_the_tree_only_up_to_where_the_parts_paths_meet() {
     // temporary integer strings between the two passes and charge re-interning (`LUAU_NEW_STRING`) to one scene.
     let run_scene = |name: &str| {
         lua.gc_collect().expect("gc");
-        lua.gc_stop();
+        lua.gc_running(false).unwrap();
         let start = crate::profiler::cpu::ThreadTime::now();
         call(&lua, &engine, &use_scene, name);
         let elapsed = start.elapsed().as_secs_f64();
-        lua.gc_restart();
+        lua.gc_running(true).unwrap();
         elapsed
     };
     let (mut flat, mut deep) = (0.0, 0.0);
@@ -15045,8 +15048,8 @@ fn parts_whose_bounds_are_not_finite_leave_the_index_in_a_step() {
         };
         engine_lua::instance::set_parent(&engine, folder, Some(workspace)).expect("folder in workspace");
         {
-            let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").get("shared").expect("shared");
-            shared.set("Folder", engine_lua::instance_value(&lua, &engine, folder).unwrap()).unwrap();
+            let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared").read("shared").expect("shared");
+            shared.put("Folder", engine_lua::instance_value(&lua, &engine, folder).unwrap()).unwrap();
         }
         run(
             &lua,
@@ -15082,10 +15085,10 @@ fn parts_whose_bounds_are_not_finite_leave_the_index_in_a_step() {
                     }
                     2 => engine_lua::instance::set_parent(engine, *folder, None).expect("out"),
                     3 => engine_lua::instance::set_parent(engine, *folder, Some(workspace)).expect("back"),
-                    _ => call(lua, engine, destroy, ()),
+                    _ => call_multi(lua, engine, destroy, crate::luau::MultiValue::from([])),
                 }
                 let start = crate::profiler::cpu::ThreadTime::now();
-                call(lua, engine, query, ());
+                call_multi(lua, engine, query, crate::luau::MultiValue::from([]));
                 host[index] += start.elapsed().as_secs_f64();
                 let count = super::query::index_len(engine);
                 let held = if step == 2 || step == 4 { 0 } else { 60_000 };
@@ -15170,7 +15173,7 @@ fn a_burst_of_changes_leaves_the_spatial_index_no_work_after_it() {
     for (i, &folder) in folders.iter().enumerate() {
         engine_lua::instance::set_parent(&engine, folder, Some(holders[(i + 1) % 500])).expect("burst move");
     }
-    call(&lua, &engine, &query_empty, ());
+    call_multi(&lua, &engine, &query_empty, crate::luau::MultiValue::from([]));
     call(&lua, &engine, &rounds, 10usize);
     assert_eq!(walks(), walked, "the burst came from the log");
     // Retry up to 3 times so a transient preemption on a loaded host does not flake; a retained
@@ -15200,7 +15203,7 @@ fn a_burst_of_changes_leaves_the_spatial_index_no_work_after_it() {
         store
     };
     engine_lua::instance::set_parent(&engine, store, Some(workspace)).expect("store in workspace");
-    call(&lua, &engine, &query_empty, ());
+    call_multi(&lua, &engine, &query_empty, crate::luau::MultiValue::from([]));
     call(&lua, &engine, &rounds, 4usize);
     let capacity = super::broadphase::wait_capacity(&engine.state.borrow(), engine.world().workspace);
     assert!(capacity < 4096, "after 50,000 parts waited and were taken in, the waiting parts' table holds {capacity}");
@@ -15655,7 +15658,7 @@ fn check_module_load(studio: bool, run_context: crate::RunContext) {
     use crate::cost::*;
     let server = run_context == crate::RunContext::Server;
     let engine = Engine::new(Options { mode: "play".into(), studio, run_context, local_player: !server, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     let small = "return 1";
@@ -15824,8 +15827,8 @@ fn the_grids_units_follow_the_assemblies_through_random_rounds() {
                 run(&lua, &engine, "workspace:GetPartBoundsInBox(CFrame.new(), Vector3.new(100, 100, 4))");
             }
             super::query::index_matches_a_walk(&engine).unwrap_or_else(|error| {
-                let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared globals").get("shared").expect("shared");
-                let last: String = shared.get::<LuaValue>("Last").ok().and_then(|value| value.to_string().ok()).unwrap_or_default();
+                let shared: LuaTable = engine.lua.borrow().shared.as_ref().expect("shared globals").read("shared").expect("shared");
+                let last: String = shared.lookup("Last").ok().and_then(|value| value.to_str().ok()).unwrap_or_default();
                 panic!("seed {seed}, step {step} ({last}): {error}")
             });
         }
@@ -16188,7 +16191,7 @@ fn only_mass_contributors_can_supply_a_partial_mesh_record() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Vector3};
 
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Default::default() }).unwrap();
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).unwrap();
     let size = Vector3::new(2.0, 2.0, 2.0);
     let model = WeakDom::new(InstanceBuilder::new("DataModel")
@@ -16209,10 +16212,9 @@ fn only_mass_contributors_can_supply_a_partial_mesh_record() {
             if split then weld:Destroy() end
             return mesh.AssemblyRootPart == mesh, mesh.AssemblyMass
         end
-    "#).call::<LuaFunction>((engine_lua::instance_value(&lua, &engine, root).unwrap(),
-        engine_lua::instance_value(&lua, &engine, mesh).unwrap())).unwrap();
+    "#).call_one(&[engine_lua::instance_value(&lua, &engine, root).unwrap(), engine_lua::instance_value(&lua, &engine, mesh).unwrap()]).and_then(|v| v.read::<LuaFunction>()).unwrap();
     for (massless, split, contributes) in [(true, false, false), (false, false, true), (true, true, true)] {
-        let (is_root, mass) = setup.call::<(bool, f32)>((massless, split)).unwrap();
+        let (is_root, mass) = setup.call(&[(massless).into(), (split).into()]).and_then(|v| Ok((v[0].read::<bool>()?, v[1].read::<f32>()?))).unwrap();
         assert_eq!(is_root, split);
         if contributes { assert!(mass.is_nan()); } else { assert_eq!(mass, 8.0); }
         let mut state = engine.state.borrow_mut();
@@ -16342,13 +16344,13 @@ fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: b
     };
     let t = lua.create_table().unwrap();
     for (k, id) in [("a", a), ("target", target), ("old", old_edge), ("inc", inc), ("x", x), ("wcl", wcl), ("cyc", cyc)] {
-        t.set(k, engine_lua::instance_value(&lua, &engine, id).unwrap()).unwrap();
+        t.put(k, engine_lua::instance_value(&lua, &engine, id).unwrap()).unwrap();
     }
     if let Some(d) = d {
-        t.set("d", engine_lua::instance_value(&lua, &engine, d).unwrap()).unwrap();
+        t.put("d", engine_lua::instance_value(&lua, &engine, d).unwrap()).unwrap();
     }
-    t.set("batch", batch).unwrap();
-    t.set("x0", if two_comp { 50.0_f32 } else { 0.0_f32 }).unwrap();
+    t.put("batch", batch).unwrap();
+    t.put("x0", if two_comp { 50.0_f32 } else { 0.0_f32 }).unwrap();
     let enter = compile(&lua, &engine, r#"
         local t = ...
         t.a.CFrame = CFrame.new(0, 10, 0)
@@ -16381,7 +16383,7 @@ fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: b
     "#);
     call(&lua, &engine, &after, t.clone());
     check("the old joint off");
-    let get = |kx: &str, ky: &str| -> (f32, f32) { (t.get(kx).unwrap(), t.get(ky).unwrap()) };
+    let get = |kx: &str, ky: &str| -> (f32, f32) { (t.read(kx).unwrap(), t.read(ky).unwrap()) };
     ([get("ex", "ey"), get("m1x", "m1y"), get("xx", "xy"), get("m2x", "m2y")], derived)
 }
 

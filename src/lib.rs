@@ -3,7 +3,7 @@
 //! scheduler with RunService's frame phases, services, `require` over a Rojo project, the 3D world
 //! scripts see (CFrame views, spatial queries, emits and sound plays) and a recorder that writes
 //! what a script does to the Workspace as a scene and a playback r-object draws. One [`Engine`] per
-//! mounted project, with the game's Luau running in an embedded, patched Luau VM (mlua).
+//! mounted project, with the game's Luau running in an embedded, patched Luau VM.
 //!
 //! State that never runs Luau code lives in [`State`] behind one `RefCell`; operations that run
 //! scripts (resuming threads, immediate signal handlers, requires) borrow it only between script
@@ -22,7 +22,7 @@
 #![cfg_attr(doctest, doc = include_str!("../docs/examples/reflection.md"))]
 #![cfg_attr(doctest, doc = include_str!("../docs/examples/query.md"))]
 
-pub use r_engine_base::alloc;
+pub use r_engine_vm::alloc;
 pub mod animation {
     pub use r_engine_anim::animation::*;
     #[doc(hidden)]
@@ -119,7 +119,7 @@ pub mod emulator {
     #[doc(hidden)] pub use crate::session::emulator::in_sync;
     #[doc(hidden)] pub use crate::session::emulator::in_sync::EmulatorInSync;
 }
-pub use r_engine_base::env_track;
+pub use r_engine_vm::env_track;
 pub mod fetches {
     #[doc(hidden)] pub use r_engine_engine::fetches::in_kinds;
     pub use r_engine_engine::fetches::{Arrival, Download, Fetch, Fetchers, Fetches, Have, Known, Live, Mode, Wanted, asked, begin, have, live, prepare, prepared};
@@ -127,7 +127,7 @@ pub mod fetches {
     pub use crate::behaviors::fetches::in_services::give;
     pub use crate::behaviors::fetches::in_services::take;
 }
-pub use r_engine_io::files;
+pub use r_engine_project::files;
 pub mod gui {
     pub use r_engine_gui::gui::*;
     #[doc(hidden)] pub use crate::behaviors::gui::in_services;
@@ -194,7 +194,7 @@ pub mod gui {
     pub use crate::behaviors::gui::in_services::install;
 }
 pub use r_engine_assets::images;
-pub use r_engine_io::hostcall;
+pub use r_engine_project::hostcall;
 pub mod instance {
     pub use r_engine_engine::instance::*;
     #[doc(hidden)] pub use r_engine_engine::gui_state::instance::in_gui;
@@ -341,8 +341,7 @@ pub mod lua {
     }
     pub mod refs {
         #[doc(hidden)] pub use r_engine_engine::lua::refs::in_engine;
-        pub use r_engine_engine::lua::refs::in_engine::admit;
-        pub use r_engine_engine::lua::refs::in_engine::at_capacity;
+        pub use r_engine_engine::lua::refs::in_engine::{admit, at_capacity};
         pub use r_engine_luacore::lua::refs::*;
     }
     pub mod secret {
@@ -392,7 +391,7 @@ pub mod lua {
         pub use r_engine_engine::dispatch::lua::vms::in_services::studio_globals;
     }
     pub use crate::startup::lua::globals::in_motion::start;
-    pub use r_engine_engine::dispatch::lua::cfunction::over_rust as named;
+    pub use r_engine_engine::dispatch::lua::cfunction::named;
     pub use r_engine_engine::dispatch::lua::in_services::library_function;
     pub use r_engine_engine::dispatch::lua::in_services::wrapped;
 }
@@ -467,7 +466,7 @@ pub mod meshes_collision {
     pub use r_engine_engine::spatial::meshes_collision::in_physics::geometry;
     pub use r_engine_engine::spatial::meshes_collision::in_physics::ray_geometry;
 }
-pub use r_engine_io::lune_json;
+pub use r_engine_project::lune_json;
 pub use r_engine_vm::microprofile;
 pub mod mount {
     pub use crate::startup::mount::*;
@@ -735,7 +734,7 @@ pub mod styles {
         pub use r_engine_gui::styles::transition::in_gui;
     }
 }
-#[doc(hidden)] pub use r_engine_base::sort;
+#[doc(hidden)] pub use r_engine_vm::sort;
 pub mod text_measure {
     pub use r_engine_kinds::text_measure::*;
     #[doc(hidden)]
@@ -753,8 +752,8 @@ pub mod text_measure {
     pub use r_engine_gui::text_measure::in_gui::prepare_cloud_numeric;
     #[doc(hidden)] pub use r_engine_gui::text_measure::rich;
 }
-#[doc(hidden)] pub use r_engine_base::testing;
-pub use r_engine_base::timing;
+#[doc(hidden)] pub use r_engine_vm::testing;
+pub use r_engine_vm::timing;
 pub mod trace {
     pub use r_engine_engine::trace::*;
 }
@@ -1103,7 +1102,8 @@ pub use dom::Dom;
 pub use dom::InstanceId;
 pub use emulator::Emulator;
 pub use lune_roblox;
-pub use mlua;
+pub use r_engine_vm::luau;
+pub use r_engine_engine::tags;
 pub use reflection::ClassId;
 pub use reflection::K;
 pub use reflection::KClass;
@@ -1161,7 +1161,7 @@ use in_base::{is_standalone_binary, service_source, try_state_dir};
 /// tools/dump-reflection.luau writes it), what a game script's ReflectionService adds to it for a Security filter
 /// (`data/reflection-security.json`, tools/reflection-security.mjs writes it) and the Enum.Font faces (`data/font-enums.json`,
 /// tools/font-enums.mjs writes it from a Studio recording of Font.fromEnum).
-pub use r_engine_base::data;
+pub use r_engine_vm::data;
 
 #[doc(hidden)]
 #[path = "lib_behaviors.rs"]

@@ -45,7 +45,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use mlua::ffi::{lua_Callbacks, lua_State};
+use crate::luau::ffi::{lua_Callbacks, lua_State};
 
 
 /// The error a script gets when its resumption runs past the timeout without yielding (a playing client's and a server's text,
@@ -661,8 +661,9 @@ impl Rounds {
 }
 
 #[inline(never)]
-unsafe extern "C-unwind" fn timeout_interrupt(state: *mut lua_State, gc: c_int) {
-    // never raise from a GC interrupt (as mlua and r-interface's cancellation interrupt)
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn timeout_interrupt(state: *mut lua_State, gc: c_int) {
+    // never raise from a GC interrupt (as the host and r-interface's cancellation interrupt)
     if gc >= 0 {
         return;
     }
@@ -690,7 +691,7 @@ pub unsafe fn check(state: *mut lua_State) {
             None => return,
         }
     };
-    let callbacks = unsafe { mlua::ffi::lua_callbacks(state) } as usize;
+    let callbacks = unsafe { crate::luau::ffi::lua_callbacks(state) } as usize;
     let found = WATCHES.with(|watches| {
         let watches = watches.borrow();
         let local = watches.iter().find(|local| local.callbacks == callbacks)?;
@@ -849,7 +850,7 @@ fn size_units(c: &crate::cost::VmCounters) -> u64 {
 
 /// The engine calls' charge cells of the VM with `state`'s callbacks, when it has a timeout on this thread
 fn engine_cells(state: *mut lua_State) -> Option<ChargeCells> {
-    let callbacks = unsafe { mlua::ffi::lua_callbacks(state) } as usize;
+    let callbacks = unsafe { crate::luau::ffi::lua_callbacks(state) } as usize;
     WATCHES.with(|watches| {
         let watches = watches.try_borrow().ok()?;
         let local = watches.iter().find(|local| local.callbacks == callbacks)?;
@@ -861,9 +862,9 @@ fn engine_cells(state: *mut lua_State) -> Option<ChargeCells> {
 fn script_stack(state: *mut lua_State) -> String {
     let mut frames = Vec::new();
     unsafe {
-        let mut debug: mlua::ffi::lua_Debug = std::mem::zeroed();
+        let mut debug: crate::luau::ffi::lua_Debug = std::mem::zeroed();
         let mut level = 0;
-        while frames.len() < 6 && level < 64 && mlua::ffi::lua_getinfo(state, level, c"sln".as_ptr(), &mut debug) != 0 {
+        while frames.len() < 6 && level < 64 && crate::luau::ffi::lua_getinfo(state, level, c"sln".as_ptr(), &mut debug) != 0 {
             level += 1;
             if debug.currentline < 0 {
                 continue;
@@ -967,8 +968,8 @@ pub fn thread_cpu_seconds() -> Option<f64> {
 /// so it waits for the script's next safepoint
 fn in_engine_luau(state: *mut lua_State) -> bool {
     unsafe {
-        let mut debug: mlua::ffi::lua_Debug = std::mem::zeroed();
-        if mlua::ffi::lua_getinfo(state, 0, c"s".as_ptr(), &mut debug) == 0 || debug.source.is_null() {
+        let mut debug: crate::luau::ffi::lua_Debug = std::mem::zeroed();
+        if crate::luau::ffi::lua_getinfo(state, 0, c"s".as_ptr(), &mut debug) == 0 || debug.source.is_null() {
             return false;
         }
         engine_source(debug.source)
@@ -988,23 +989,23 @@ unsafe fn engine_source(source: *const std::ffi::c_char) -> bool {
 unsafe fn raise(state: *mut lua_State, by_point: bool) -> ! {
     let message = if by_point { POINT_TIMEOUT_MESSAGE } else { TIMEOUT_MESSAGE };
     unsafe {
-        mlua::ffi::lua_rawcheckstack(state, 2);
+        crate::luau::ffi::lua_rawcheckstack(state, 2);
         if caller_is_script(state) {
-            mlua::ffi::luaL_where(state, 1);
+            crate::luau::ffi::luaL_where(state, 1);
         } else {
-            mlua::ffi::lua_pushlstring(state, c"".as_ptr(), 0);
+            crate::luau::ffi::lua_pushlstring(state, c"".as_ptr(), 0);
         }
-        mlua::ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
-        mlua::ffi::lua_concat(state, 2);
-        mlua::ffi::lua_error(state)
+        crate::luau::ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
+        crate::luau::ffi::lua_concat(state, 2);
+        crate::luau::ffi::lua_error(state)
     }
 }
 
 /// Whether the caller of the running function (level 1) is a script's Luau with a line: not a C function, not the engine's own Luau
 fn caller_is_script(state: *mut lua_State) -> bool {
     unsafe {
-        let mut debug: mlua::ffi::lua_Debug = std::mem::zeroed();
-        if mlua::ffi::lua_getinfo(state, 1, c"sl".as_ptr(), &mut debug) == 0 || debug.currentline <= 0 || debug.source.is_null() {
+        let mut debug: crate::luau::ffi::lua_Debug = std::mem::zeroed();
+        if crate::luau::ffi::lua_getinfo(state, 1, c"sl".as_ptr(), &mut debug) == 0 || debug.currentline <= 0 || debug.source.is_null() {
             return false;
         }
         !engine_source(debug.source)

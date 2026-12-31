@@ -2,8 +2,8 @@
 #
 # What it does: defines NDEBUG in a release build of the C++ (cc does not), so LUAU_ASSERT, CODEGEN_ASSERT, api_check and
 # check_exp compile to nothing and the interpreter loop keeps its operands in registers instead of the shared stack slots
-# lvmexecute.cpp gives them while assertions are on. Build::keep_asserts keeps them in a release build: mlua-sys's feature
-# luau-asserts (patches/mlua-sys.patch), which only the engine's dev-dependencies turn on, so its tests still stop at a
+# lvmexecute.cpp gives them while assertions are on. Build::keep_asserts keeps them in a release build: the binding's feature
+# luau-asserts, which only the engine's dev-dependencies turn on, so its tests still stop at a
 # misuse of the stack API (src/vm_assert.rs). A debug build keeps them as before. No result depends on them.
 #
 # Why upstream lacks it: luau0-src defines LUAU_ENABLE_ASSERT in a debug build and nothing in a release one, where Luau's own

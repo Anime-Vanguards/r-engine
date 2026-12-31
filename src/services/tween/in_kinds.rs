@@ -5,7 +5,7 @@ use crate::lua::raw::in_base::WritePlan;
 use crate::reflection::ClassId;
 use crate::reflection::EngineType;
 use crate::reflection::ScriptType;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;

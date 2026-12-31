@@ -43,7 +43,7 @@
 //! `__tostring` returns a number, a string, nil, a boolean or a table, raises a string, a table, nil or a number, yields,
 //! fails in its own code, or clears the table or takes its own entry out of it.
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 use std::ffi::{c_int, c_void};
 use std::rc::Rc;
 
@@ -56,7 +56,7 @@ pub use r_engine_kinds::lua::bindable::in_kinds;
 pub mod in_script;
 pub use in_kinds::{Key, Sent};
 pub(crate) use in_script::key_name;
-use in_script::{buffer_bytes, push_bridged_checked};
+use in_script::buffer_bytes;
 pub use in_script::{
     BUFFER_SENT, BYTE_SENT, COPY_BYTES, COPY_VALUES, Copied, FIRE_ARGUMENT, FIRE_ARGUMENTS, JSON_VALUES,
     PRESIZE_LIMIT, Refused, STACK_FULL, STACK_LIMIT, STRING_SENT, Tally, copy_price, fire_price, nested_height,
@@ -100,7 +100,7 @@ fn capture_value(
         // BindableEvent and Actor message alike, tools/parity/probes/actor_message_args.luau)
         LuaValue::UserData(_) if super::typeof_value(engine, value) == "userdata" => return Ok(None),
         LuaValue::Table(table) => capture_table(lua, engine, table, height, ancestors, tally, has_function)?,
-        LuaValue::Buffer(buffer) => Sent::Buffer(buffer.to_vec().into()),
+        LuaValue::Buffer(buffer) => Sent::Buffer(buffer.to_bytes().map_err(|error| error.to_string())?.into()),
         other => {
             if matches!(other, LuaValue::Function(_)) {
                 *has_function = true;
@@ -122,7 +122,7 @@ fn capture_table(
     tally: &mut Tally,
     has_function: &mut bool,
 ) -> Result<Sent, Refused> {
-    let pointer = table.to_pointer();
+    let pointer = table.identity();
     if ancestors.contains(&pointer) {
         return Err(Refused::Message("tables cannot be cyclic".into()));
     }
@@ -198,27 +198,29 @@ fn capture_entries(
     tally: &mut Tally,
     has_function: &mut bool,
 ) -> Result<Sent, Refused> {
-    let length = table.raw_len();
+    let length = table.raw_len().unwrap_or(0);
     if length > 0 {
         let mut copy = ArrayCopy::of(length);
         // Walk array slots directly on the C stack so nil/thread/primitive/buffer elements avoid
-        // per-element mlua registry refs; pause onto `raw_get` + `capture_item` only for tables,
+        // per-element registry refs; pause onto `raw_get` + `capture_item` only for tables,
         // strings, functions, and userdata.
         let mut cursor = 1usize;
         while cursor <= length {
             let mut pause_at: Option<usize> = None;
             let mut refused: Option<Refused> = None;
             unsafe {
-                lua.exec_raw::<()>(table, |state| {
+                lua.with_state(3, |state| {
+                    lua.push_value(&LuaValue::from(table))?;
+                    let table = ffi::lua_gettop(state);
                     while cursor <= length {
-                        let kind = ffi::lua_rawgeti_(state, 1, cursor as c_int);
+                        let kind = ffi::lua_rawgeti(state, table, cursor as c_int);
                         match kind {
                             ffi::LUA_TNIL | ffi::LUA_TTHREAD => {
                                 ffi::lua_pop(state, 1);
                                 // (every slot, a hole too: walking it is the copy's work)
                                 if let Err(msg) = tally.add(0) {
                                     refused = Some(Refused::Message(msg));
-                                    return;
+                                    return Ok::<_, LuaError>(());
                                 }
                             }
                             ffi::LUA_TBOOLEAN => {
@@ -226,7 +228,7 @@ fn capture_entries(
                                 ffi::lua_pop(state, 1);
                                 if let Err(msg) = tally.add(0) {
                                     refused = Some(Refused::Message(msg));
-                                    return;
+                                    return Ok::<_, LuaError>(());
                                 }
                                 copy.item(cursor, Sent::Value(LuaValue::Boolean(b)));
                             }
@@ -235,17 +237,17 @@ fn capture_entries(
                                 ffi::lua_pop(state, 1);
                                 if let Err(msg) = tally.add(0) {
                                     refused = Some(Refused::Message(msg));
-                                    return;
+                                    return Ok::<_, LuaError>(());
                                 }
                                 copy.number(cursor, n);
                             }
                             ffi::LUA_TVECTOR => {
                                 let v = ffi::lua_tovector(state, -1);
-                                let vec = mlua::Vector::new(*v, *v.add(1), *v.add(2));
+                                let vec = [*v, *v.add(1), *v.add(2)];
                                 ffi::lua_pop(state, 1);
                                 if let Err(msg) = tally.add(0) {
                                     refused = Some(Refused::Message(msg));
-                                    return;
+                                    return Ok::<_, LuaError>(());
                                 }
                                 copy.item(cursor, Sent::Value(LuaValue::Vector(vec)));
                             }
@@ -255,7 +257,7 @@ fn capture_entries(
                                 if let Err(msg) = tally.add(len) {
                                     ffi::lua_pop(state, 1);
                                     refused = Some(Refused::Message(msg));
-                                    return;
+                                    return Ok::<_, LuaError>(());
                                 }
                                 let bytes = if len == 0 { &[] } else { std::slice::from_raw_parts(ptr, len) };
                                 let copied: Rc<[u8]> = Rc::from(bytes);
@@ -265,19 +267,20 @@ fn capture_entries(
                             _ => {
                                 ffi::lua_pop(state, 1);
                                 pause_at = Some(cursor);
-                                return;
+                                return Ok::<_, LuaError>(());
                             }
                         }
                         cursor += 1;
                     }
-                })
+                    Ok(())
+                }).and_then(std::convert::identity)
             }
             .map_err(|error| error.to_string())?;
             if let Some(err) = refused {
                 return Err(err);
             }
             if let Some(index) = pause_at {
-                let item: LuaValue = table.raw_get(index).map_err(|error| error.to_string())?;
+                let item: LuaValue = table.raw_lookup(index).map_err(|error| error.to_string())?;
                 tally.add(0)?;
                 if let Some(item) = capture_item(lua, engine, &item, height, true, ancestors, tally, has_function)? {
                     copy.item(index, item);
@@ -288,8 +291,7 @@ fn capture_entries(
         return Ok(copy.sent());
     }
     let mut entries = Vec::new();
-    for pair in table.pairs::<LuaValue, LuaValue>() {
-        let (key, item) = pair.map_err(|error| error.to_string())?;
+    for (key, item) in table.pairs().map_err(|error| error.to_string())? {
         let key = key_name(lua, engine, table, &key)?;
         tally.add(key.len() + buffer_bytes(&item))?;
         if let Some(copy) = capture_item(lua, engine, &item, height, false, ancestors, tally, has_function)? {
@@ -312,7 +314,7 @@ fn rebuild_with(lua: &Lua, sent: &Sent, crossed: bool) -> LuaResult<LuaValue> {
         Sent::Value(LuaValue::UserData(held)) if held.is::<super::shared_table::LSharedTable>() => {
             LuaValue::UserData(super::shared_table::fresh_handle(lua, held)?)
         }
-        Sent::Value(LuaValue::UserData(held)) if held.is::<super::types::LInstanceHandle>() => super::types::copy_instance_handle(lua, held)?,
+        Sent::Value(LuaValue::UserData(held)) if held.is::<super::types::RootedInstanceHandle>() => super::types::copy_instance_handle(lua, held)?,
         Sent::Value(value) => match super::users::of(value) {
             Some(user) => super::users::value(lua, user)?,
             None => super::secret::copy(lua, value)?.unwrap_or_else(|| value.clone()),
@@ -324,17 +326,17 @@ fn rebuild_with(lua: &Lua, sent: &Sent, crossed: bool) -> LuaResult<LuaValue> {
             for (key, item) in entries {
                 let item = rebuild_with(lua, item, crossed)?;
                 match key {
-                    Key::Index(index) => table.raw_set(*index, item)?,
-                    Key::Name(name) => table.raw_set(lua.create_string(name)?, item)?,
+                    Key::Index(index) => table.raw_put(*index, item)?,
+                    Key::Name(name) => table.raw_put(lua.create_string(name)?, item)?,
                 }
             }
             LuaValue::Table(table)
         }
-        Sent::Numbers(numbers) => LuaValue::Table(lua.create_sequence_from(numbers.iter().copied())?),
+        Sent::Numbers(numbers) => LuaValue::Table(lua.sequence(numbers.iter().copied())?),
     })
 }
 
-/// Pushes a rebuilt [`Sent`] directly onto `state`'s Luau stack without allocating per-entry mlua registry handles.
+/// Pushes a rebuilt [`Sent`] directly onto `state`'s Luau stack without allocating per-entry registry handles.
 ///
 /// # Safety
 /// `state` must be a live thread of `engine`'s VM and `engine`'s raw API must be installed.
@@ -344,35 +346,26 @@ pub unsafe fn push_sent_on_stack(state: *mut ffi::lua_State, lua: &Lua, engine: 
     let top_before = unsafe { ffi::lua_gettop(state) };
     unsafe {
         if ffi::lua_checkstack(state, 5) == 0 {
-            return Err(LuaError::StackError);
+            return Err(LuaError::Stack);
         }
         match sent {
             Sent::Value(LuaValue::Function(_)) if crossed => super::vms::push_foreign(state),
-            Sent::Value(LuaValue::Nil) => ffi::lua_pushnil(state),
-            Sent::Value(LuaValue::Boolean(b)) => ffi::lua_pushboolean(state, c_int::from(*b)),
-            Sent::Value(LuaValue::Integer(n)) => ffi::lua_pushinteger(state, *n),
-            Sent::Value(LuaValue::Number(n)) => ffi::lua_pushnumber(state, *n),
-            Sent::Value(LuaValue::Vector(v)) => ffi::lua_pushvector(state, v.x(), v.y(), v.z()),
-            Sent::Value(LuaValue::String(s)) => {
-                let bytes = s.as_bytes();
-                ffi::lua_pushlstring_(state, bytes.as_ptr().cast(), bytes.len());
-            }
             Sent::Value(LuaValue::UserData(held)) if held.is::<super::shared_table::LSharedTable>() => {
                 let value = LuaValue::UserData(super::shared_table::fresh_handle(lua, held)?);
-                push_bridged_checked(state, engine, &value)?;
+                lua.push_to(state, &value)?;
             }
-            Sent::Value(LuaValue::UserData(held)) if held.is::<super::types::LInstanceHandle>() => {
+            Sent::Value(LuaValue::UserData(held)) if held.is::<super::types::RootedInstanceHandle>() => {
                 let value = super::types::copy_instance_handle(lua, held)?;
-                push_bridged_checked(state, engine, &value)?;
+                lua.push_to(state, &value)?;
             }
             Sent::Value(value) => {
                 if let Some(user) = super::users::of(value) {
                     let built = super::users::value(lua, user)?;
-                    push_bridged_checked(state, engine, &built)?;
+                    lua.push_to(state, &built)?;
                 } else if let Some(built) = super::secret::copy(lua, value)? {
-                    push_bridged_checked(state, engine, &built)?;
+                    lua.push_to(state, &built)?;
                 } else {
-                    push_bridged_checked(state, engine, value)?;
+                    lua.push_to(state, value)?;
                 }
             }
             Sent::Buffer(bytes) => {
@@ -389,10 +382,10 @@ pub unsafe fn push_sent_on_stack(state: *mut ffi::lua_State, lua: &Lua, engine: 
                     match key {
                         Key::Index(index) => {
                             push_sent_on_stack(state, lua, engine, item, crossed)?;
-                            ffi::lua_rawseti_(state, table_idx, *index as c_int);
+                            ffi::lua_rawseti(state, table_idx, *index as c_int);
                         }
                         Key::Name(name) => {
-                            ffi::lua_pushlstring_(state, name.as_ptr().cast(), name.len());
+                            ffi::lua_pushlstring(state, name.as_ptr().cast(), name.len());
                             push_sent_on_stack(state, lua, engine, item, crossed)?;
                             ffi::lua_rawset(state, table_idx);
                         }
@@ -403,7 +396,7 @@ pub unsafe fn push_sent_on_stack(state: *mut ffi::lua_State, lua: &Lua, engine: 
                 ffi::lua_createtable(state, numbers.len() as c_int, 0);
                 for (at, &number) in numbers.iter().enumerate() {
                     ffi::lua_pushnumber(state, number);
-                    ffi::lua_rawseti_(state, -2, at as c_int + 1);
+                    ffi::lua_rawseti(state, -2, at as c_int + 1);
                 }
             }
         }
@@ -414,7 +407,7 @@ pub unsafe fn push_sent_on_stack(state: *mut ffi::lua_State, lua: &Lua, engine: 
 }
 
 /// Engine-aware [`rebuild`]: when crossing VMs (lua/vms.rs: each function in it a new one that raises when called), builds nested
-/// tables directly on the Luau C stack via the raw bridge so foreign functions need no mlua registry handles; same-VM rebuilds
+/// tables directly on the Luau C stack via the raw bridge so foreign functions need no registry handles; same-VM rebuilds
 /// stay on `rebuild_with`.
 #[doc(hidden)]
 pub fn rebuild_in(lua: &Lua, engine: &Engine, sent: &Sent, crossed: bool) -> LuaResult<LuaValue> {
@@ -426,14 +419,9 @@ pub fn rebuild_in(lua: &Lua, engine: &Engine, sent: &Sent, crossed: bool) -> Lua
             unsafe { ffi::lua_settop(state, top) };
             return Err(err);
         }
-        match unsafe { super::raw::pop_bridged(state, engine) } {
-            Some(Ok(value)) => return Ok(value),
-            Some(Err(err)) => {
-                unsafe { ffi::lua_settop(state, top) };
-                return Err(err);
-            }
-            None => unsafe { ffi::lua_settop(state, top) },
-        }
+        let result = lua.stack_value(-1);
+        unsafe { ffi::lua_settop(state, top) };
+        return result;
     }
     rebuild_with(lua, sent, crossed)
 }
@@ -454,16 +442,16 @@ pub fn sent_value_checked(
     match value {
         LuaValue::Table(_) | LuaValue::Buffer(_) => {
             let sent = capture_checked(lua, engine, value, height, tally, has_function)?;
-            let userdata = lua.create_userdata(Copied(Rc::new(sent))).map_err(|error| error.to_string())?;
+            let userdata = lua.create_userdata(crate::tags::COPIED, Copied(Rc::new(sent))).map_err(|error| error.to_string())?;
             Ok(Value::Lua(Box::new(LuaValue::UserData(userdata))))
         }
         LuaValue::UserData(held) if held.is::<super::shared_table::LSharedTable>() => {
             super::shared_table::mark_value(value);
-            let userdata = lua.create_userdata(Copied(Rc::new(Sent::Value(value.clone())))).map_err(|error| error.to_string())?;
+            let userdata = lua.create_userdata(crate::tags::COPIED, Copied(Rc::new(Sent::Value(value.clone())))).map_err(|error| error.to_string())?;
             Ok(Value::Lua(Box::new(LuaValue::UserData(userdata))))
         }
-        LuaValue::UserData(held) if held.is::<super::types::LInstanceHandle>() || held.is::<super::users::LUser>() || held.is::<super::secret::LSecret>() => {
-            let userdata = lua.create_userdata(Copied(Rc::new(Sent::Value(value.clone())))).map_err(|error| error.to_string())?;
+        LuaValue::UserData(held) if held.is::<super::types::RootedInstanceHandle>() || held.is::<super::users::LUser>() || held.is::<super::secret::LSecret>() => {
+            let userdata = lua.create_userdata(crate::tags::COPIED, Copied(Rc::new(Sent::Value(value.clone())))).map_err(|error| error.to_string())?;
             Ok(Value::Lua(Box::new(LuaValue::UserData(userdata))))
         }
         LuaValue::Thread(_) => Ok(Value::Nil),
@@ -493,7 +481,6 @@ pub fn copied_for(lua: &Lua, engine: &Engine, values: LuaMultiValue, height: usi
     if values.iter().all(|value| match value {
         LuaValue::Nil
         | LuaValue::Boolean(_)
-        | LuaValue::Integer(_)
         | LuaValue::Number(_)
         | LuaValue::Vector(_)
         | LuaValue::String(_) => true,
@@ -504,7 +491,7 @@ pub fn copied_for(lua: &Lua, engine: &Engine, values: LuaMultiValue, height: usi
             let mut price = 0.0;
             for value in values.iter() {
                 if let LuaValue::String(text) = value {
-                    price += STRING_SENT + text.as_bytes().len() as f64 * BYTE_SENT;
+                    price += STRING_SENT + text.bytes().expect("live string").len() as f64 * BYTE_SENT;
                 }
             }
             if price > 0.0 {
@@ -526,7 +513,7 @@ pub fn copied_for(lua: &Lua, engine: &Engine, values: LuaMultiValue, height: usi
         if priced {
             price += copy_price(&sent, true, &mut tables);
         }
-        out.push_back(rebuild_in(lua, engine, &sent, crossed)?);
+        out.push(rebuild_in(lua, engine, &sent, crossed)?);
     }
     if tables > 0 {
         price += super::actors::MESSAGE_FIRST_TABLE;

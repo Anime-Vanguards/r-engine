@@ -1,7 +1,7 @@
 //! What the crate `engine` has of `loopback`, which itself is in `sync`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashSet;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -126,7 +126,7 @@ impl Engine {
                 });
                 return None;
             };
-            return Some(((*here.lua).clone(), here.engine.clone()));
+            return Some((here.lua.weak().try_upgrade()?, here.engine.clone()));
         }
         let endpoint = self.loopback.borrow();
         let endpoint = endpoint.as_ref().filter(|endpoint| endpoint.side == Side::Client)?;
@@ -150,7 +150,7 @@ impl Engine {
     /// of their VMs and engines
     pub fn other_clients(&self) -> Vec<(Lua, Rc<Engine>)> {
         let peer = self.peer.borrow();
-        peer.as_ref().map_or_else(Vec::new, |link| link.others.iter().map(|other| ((*other.lua).clone(), other.engine.clone())).collect())
+        peer.as_ref().map_or_else(Vec::new, |link| link.others.iter().filter_map(|other| Some((other.lua.weak().try_upgrade()?, other.engine.clone()))).collect())
     }
 }
 

@@ -40,7 +40,7 @@ fn install_reads(engine: &Engine, movers: &Movers) {
                 let movers = movers.clone();
                 behaviors.add_getter(owner, name, getter(move |_, engine, id| {
                     let active = movers.borrow().layout.active(&mut engine.state.borrow_mut(), id, kind);
-                    Ok(mlua::Value::Boolean(active))
+                    Ok(crate::luau::Value::Boolean(active))
                 }));
             }
             // Studio 0.747 joint-membership, both body identifiers, ordinary game-script identity.
@@ -99,7 +99,7 @@ fn install_orientation(engine: &Rc<Engine>) {
     behaviors.add_setter(class, primary, Rc::new(move |_, engine, id, value| {
         let mut state = engine.state.borrow_mut();
         let hooks = engine.hooks.borrow();
-        let only = !matches!(value, mlua::Value::Nil | mlua::Value::Boolean(false));
+        let only = !matches!(value, crate::luau::Value::Nil | crate::luau::Value::Boolean(false));
         instance::raw_set(&mut state, &engine.reflection, &hooks, id, primary, Value::Bool(only));
         instance::raw_set(&mut state, &engine.reflection, &hooks, id, align, Value::EnumItem(if only { parallel } else { all }));
         Ok(())

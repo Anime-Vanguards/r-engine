@@ -6,6 +6,8 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
+pub use r_engine_engine::{luau, tags};
+
 pub mod cost {
     pub(crate) use r_engine_engine::dispatch::cost::in_services;
     pub(crate) use in_services::*;
@@ -35,7 +37,7 @@ pub mod lua {
         pub mod in_services;
         pub(crate) use in_services::read_only_members;
         use r_engine_engine::{in_engine::Engine, reflection::EnumItemId, value::{ContentValue, FontValue, Str}};
-        use r_engine_engine::lua::{Args, Flow, lock_metatable, raise, raise_at_caller, typeof_value};
+        use r_engine_engine::lua::{Args, Flow, raise, raise_at_caller, typeof_value};
         use r_engine_engine::dispatch::lua::{cfunction::Kind::Library, types::random::random_constructor};
         use r_engine_engine::runtime::lua::types::in_kinds::TWO32;
         pub(crate) use r_engine_engine::runtime::lua::types::*;
@@ -48,12 +50,11 @@ pub mod lua {
         pub(crate) use r_engine_engine::lua::Args;
         pub(crate) use r_engine_engine::lua::typeof_value;
         pub(crate) use r_engine_engine::lua::in_luacore::Flow;
-        pub(crate) use r_engine_engine::lua::in_luacore::lock_metatable;
         pub(crate) use r_engine_engine::lua::in_luacore::raise;
         pub(crate) use r_engine_engine::lua::in_luacore::raise_at_caller;
     }
     pub(crate) use crate::lua::in_services::{wrapped, library_function};
-    use cfunction::over_rust as named;
+    use cfunction::named;
     use r_engine_engine::lua::in_luacore::create_boxed_unit;
     pub(crate) use r_engine_engine::lua::in_luacore::create_boxed_fn;
     pub(crate) use r_engine_engine::lua::in_luacore::create_boxed_val;

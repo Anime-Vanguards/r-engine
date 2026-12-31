@@ -92,31 +92,31 @@ pub mod hostcall {
 pub mod lua {
     pub use r_engine::lua::*;
     pub mod arguments {
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::LuaMultiValue;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaMultiValue;
+        pub use crate::luau::prelude::LuaValue;
         pub use ::std::rc::Rc;
         pub use r_engine::lua::arguments::*;
         pub use r_engine::lua::typeof_value;
         pub(crate) mod tests;
     }
     pub mod bindable {
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::LuaFunction;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaFunction;
+        pub use crate::luau::prelude::LuaValue;
         pub use r_engine::lua::bindable::*;
         pub use r_engine::value::Value;
         pub(crate) mod tests;
     }
     pub mod capabilities {
-        pub use ::mlua::Lua;
+        pub use crate::luau::Lua;
         pub use r_engine::Engine;
         pub use r_engine::lua::capabilities::*;
         pub use r_engine::services::reflection_data;
         pub(crate) mod tests;
     }
     pub mod globals {
-        pub use ::mlua::prelude::Lua;
+        pub use crate::luau::prelude::Lua;
         pub use r_engine::lua::globals::*;
         pub use r_engine::lua::modules;
         pub(crate) mod tests;
@@ -127,11 +127,11 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod modules {
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::LuaFunction;
-        pub use ::mlua::prelude::LuaResult;
-        pub use ::mlua::prelude::LuaTable;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaFunction;
+        pub use crate::luau::prelude::LuaResult;
+        pub use crate::luau::prelude::LuaTable;
+        pub use crate::luau::prelude::LuaValue;
         pub use ::std::rc::Rc;
         pub use r_engine::Engine;
         pub use r_engine::lua::instance_value;
@@ -139,9 +139,9 @@ pub mod lua {
         pub use r_engine::lua::modules::store::{StoredBytes, sha256};
         pub(crate) mod tests;
         pub mod store {
-            pub use ::mlua::prelude::Lua;
-            pub use ::mlua::prelude::LuaTable;
-            pub use ::mlua::prelude::LuaValue;
+            pub use crate::luau::prelude::Lua;
+            pub use crate::luau::prelude::LuaTable;
+            pub use crate::luau::prelude::LuaValue;
             pub use ::std::path::Path;
             pub use ::std::path::PathBuf;
             pub use ::std::sync::Arc;
@@ -161,10 +161,10 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod shared_table {
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::LuaAnyUserData;
-        pub use ::mlua::prelude::LuaTable;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaAnyUserData;
+        pub use crate::luau::prelude::LuaTable;
+        pub use crate::luau::prelude::LuaValue;
         pub use ::std::cell::Cell;
         pub use ::std::cell::RefCell;
         pub use ::std::rc::Rc;
@@ -174,13 +174,13 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod sides {
-        pub use ::mlua::prelude::Lua;
+        pub use crate::luau::prelude::Lua;
         pub use r_engine::Engine;
         pub use r_engine::lua::sides::*;
         pub(crate) mod tests;
     }
     pub mod stand_ins {
-        pub use ::mlua::prelude::Lua;
+        pub use crate::luau::prelude::Lua;
         pub use ::std::rc::Rc;
         pub use r_engine::Engine;
         pub use r_engine::lua::stand_ins::*;
@@ -199,13 +199,13 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod builtins {
-        pub use ::mlua::ffi;
-        pub use ::mlua::prelude::LuaError;
-        pub use ::mlua::prelude::LuaFunction;
-        pub use ::mlua::prelude::LuaMultiValue;
-        pub use ::mlua::prelude::LuaResult;
-        pub use ::mlua::prelude::LuaString;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::ffi;
+        pub use crate::luau::prelude::LuaError;
+        pub use crate::luau::prelude::LuaFunction;
+        pub use crate::luau::prelude::LuaMultiValue;
+        pub use crate::luau::prelude::LuaResult;
+        pub use crate::luau::prelude::LuaString;
+        pub use crate::luau::prelude::LuaValue;
         pub use ::std::ffi::c_int;
         pub use r_engine::lua::builtins::*;
         mod tests;
@@ -214,21 +214,20 @@ pub mod lua {
         pub use r_engine::lua::raw::*;
         pub use ::std::panic::AssertUnwindSafe;
         pub use ::std::panic::catch_unwind;
-        pub use ::mlua::ffi;
+        pub use crate::luau::ffi;
         pub use r_engine::Engine;
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::FromLuaMulti;
-        pub use ::mlua::prelude::LuaAnyUserData;
-        pub use ::mlua::prelude::LuaFunction;
-        pub use ::mlua::prelude::LuaTable;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaAnyUserData;
+        pub use crate::luau::prelude::LuaFunction;
+        pub use crate::luau::prelude::LuaTable;
+        pub use crate::luau::prelude::LuaValue;
         mod instance_cache_tests;
     }
 }
 pub mod lune_run {
-    pub use ::mlua::prelude::Lua;
-    pub use ::mlua::prelude::LuaResult;
-    pub use ::mlua::prelude::LuaTable;
+    pub use crate::luau::prelude::Lua;
+    pub use crate::luau::prelude::LuaResult;
+    pub use crate::luau::prelude::LuaTable;
     pub use ::serde_json::Value as Json;
     pub use ::std::cell::Cell;
     pub use ::std::fs;
@@ -265,9 +264,9 @@ pub mod services {
         pub(crate) mod tests;
     }
     pub mod encoding {
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::LuaMultiValue;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaMultiValue;
+        pub use crate::luau::prelude::LuaValue;
         pub use r_engine::lua::Args;
         pub use r_engine::services::encoding::*;
         mod tests;
@@ -277,17 +276,17 @@ pub mod services {
         }
     }
     pub mod json {
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaValue;
         pub use r_engine::Engine;
         pub use r_engine::services::json::*;
         pub(crate) mod tests;
     }
     pub mod query {
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::LuaFunction;
-        pub use ::mlua::prelude::LuaString;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaFunction;
+        pub use crate::luau::prelude::LuaString;
+        pub use crate::luau::prelude::LuaValue;
         pub use ::std::rc::Rc;
         pub use r_engine::Engine;
         pub use r_engine::InstanceId;
@@ -309,9 +308,9 @@ pub mod services {
         pub(crate) mod tests;
     }
     pub mod tween {
-        pub use ::mlua::prelude::Lua;
-        pub use ::mlua::prelude::LuaMultiValue;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::Lua;
+        pub use crate::luau::prelude::LuaMultiValue;
+        pub use crate::luau::prelude::LuaValue;
         pub use ::std::rc::Rc;
         pub use r_engine::Engine;
         pub use r_engine::instance as core;
@@ -721,10 +720,10 @@ pub mod loopback {
         pub(crate) mod tests;
     }
     pub mod copier {
-        pub use ::mlua::prelude::LuaFunction;
-        pub use ::mlua::prelude::LuaMultiValue;
-        pub use ::mlua::prelude::LuaTable;
-        pub use ::mlua::prelude::LuaValue;
+        pub use crate::luau::prelude::LuaFunction;
+        pub use crate::luau::prelude::LuaMultiValue;
+        pub use crate::luau::prelude::LuaTable;
+        pub use crate::luau::prelude::LuaValue;
         pub use r_engine::loopback::copier::*;
         pub use r_engine::loopback::wire::Key;
         pub use r_engine::loopback::wire::Wire;
@@ -733,9 +732,9 @@ pub mod loopback {
 }
 pub mod meshes {
     pub use ::glam::Vec3;
-    pub use ::mlua::prelude::Lua;
-    pub use ::mlua::prelude::LuaMultiValue;
-    pub use ::mlua::prelude::LuaValue;
+    pub use crate::luau::prelude::Lua;
+    pub use crate::luau::prelude::LuaMultiValue;
+    pub use crate::luau::prelude::LuaValue;
     pub use ::std::sync::Arc;
     pub use r_engine::Engine;
     pub use r_engine::lua::Args;
@@ -757,7 +756,7 @@ pub mod meshes_collision {
     }
 }
 pub mod mount {
-    pub use ::mlua::prelude::Lua;
+    pub use crate::luau::prelude::Lua;
     pub use ::std::path::PathBuf;
     pub use ::std::rc::Rc;
     pub use ::std::time::Instant;

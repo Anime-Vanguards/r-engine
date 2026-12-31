@@ -22,7 +22,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Args, Flow, raise, values};
 use crate::dispatch::{Engine, InstanceId, services::reflection_data::{self, Caps, Permits}};

@@ -1,7 +1,6 @@
 //! Copy limits, prices and callback threads for `lua::bindable`.
 
 use super::*;
-use mlua::ffi;
 use std::rc::Rc;
 use super::super::Flow;
 use super::super::raise;
@@ -43,7 +42,6 @@ impl Refused {
 /// The engine value of a sent table or buffer: each conversion to Luau (convert::to_lua) rebuilds a new copy.
 pub struct Copied(pub Rc<Sent>);
 
-impl LuaUserData for Copied {}
 
 /// The highest slot of the Lua stack a copied table may sit at ([`nested_height`]); one higher is [`STACK_FULL`].
 pub const STACK_LIMIT: usize = 300;
@@ -142,7 +140,7 @@ pub fn nested_height(height: usize, array: bool) -> Result<usize, String> {
 #[inline]
 #[doc(hidden)]
 pub fn buffer_bytes(value: &LuaValue) -> usize {
-    if let LuaValue::Buffer(buffer) = value { buffer.len() } else { 0 }
+    if let LuaValue::Buffer(buffer) = value { buffer.len().unwrap_or(0) } else { 0 }
 }
 
 /// A dictionary key of `table` as the receiver sees it (always a string: the module's notes). HttpService:JSONEncode and a
@@ -155,8 +153,7 @@ pub fn buffer_bytes(value: &LuaValue) -> usize {
 pub fn key_name(lua: &Lua, engine: &Engine, table: &LuaTable, key: &LuaValue) -> Result<Vec<u8>, Refused> {
     let typeof_name;
     let (text, scripted) = match key {
-        LuaValue::String(text) => return Ok(text.as_bytes().to_vec()),
-        LuaValue::Integer(number) => return Ok(number.to_string().into_bytes()),
+        LuaValue::String(text) => return Ok(text.bytes().expect("live string").to_vec()),
         LuaValue::Number(number) => return Ok(integer_of(*number).to_string().into_bytes()),
         LuaValue::Boolean(_) | LuaValue::Thread(_) => return Err(Refused::Message("Invalid table key type used".into())),
         LuaValue::Table(_) => ("Table", true),
@@ -199,13 +196,13 @@ fn key_type(kind: &str) -> &str {
 /// raised (charged what that raise costs a client beyond the call's own: cost.rs [`crate::runtime::cost::COPY_KEY_RAISED`])
 fn protected<const N: usize>(engine: &Engine, lua: &Lua, name: &str, args: [LuaValue; N]) -> Result<LuaValue, Refused> {
     let failed = |error: LuaError| Refused::Message(error.to_string());
-    let globals = lua.globals();
-    let pcall: LuaFunction = globals.get("pcall").map_err(failed)?;
-    let function: LuaFunction = globals.get(name).map_err(failed)?;
+    let globals = lua.globals().map_err(failed)?;
+    let pcall: LuaFunction = globals.read("pcall").map_err(failed)?;
+    let function: LuaFunction = globals.read(name).map_err(failed)?;
     let mut call = LuaMultiValue::with_capacity(N + 1);
-    call.push_back(LuaValue::Function(function));
+    call.push(LuaValue::Function(function));
     call.extend(args);
-    let mut results = pcall.call::<LuaMultiValue>(call).map_err(failed)?.into_iter();
+    let mut results = pcall.call(&call).map_err(failed)?.into_iter();
     let ok = matches!(results.next(), Some(LuaValue::Boolean(true)));
     let first = results.next().unwrap_or(LuaValue::Nil);
     if ok {
@@ -223,21 +220,6 @@ fn integer_of(number: f64) -> i64 {
         number as i64
     } else {
         i64::MIN
-    }
-}
-
-/// Pushes an mlua value onto `state` through the raw bridge, returning `Err(LuaError::StackError)`
-/// instead of silently leaving the stack one slot short if the bridge push fails.
-///
-/// # Safety
-/// `state` must be a live thread of `engine`'s VM.
-#[inline]
-#[doc(hidden)]
-pub unsafe fn push_bridged_checked<V: mlua::IntoLua>(state: *mut ffi::lua_State, engine: &Engine, value: V) -> LuaResult<()> {
-    if unsafe { super::super::raw::push_bridged(state, engine, value) } {
-        Ok(())
-    } else {
-        Err(LuaError::StackError)
     }
 }
 
@@ -268,7 +250,7 @@ pub fn fire_price(arguments: &[Value]) -> f64 {
         price += match value {
             Value::String(text) => STRING_SENT + text.as_bytes().len() as f64 * BYTE_SENT,
             Value::Lua(held) => match &**held {
-                LuaValue::UserData(userdata) => userdata.borrow::<Copied>().map(|copied| copy_price(&copied.0, true, &mut tables)).unwrap_or(0.0),
+                LuaValue::UserData(userdata) => userdata.view::<Copied>().map(|copied| copy_price(&copied.0, true, &mut tables)).unwrap_or(0.0),
                 _ => 0.0,
             },
             _ => 0.0,
@@ -285,7 +267,7 @@ pub fn fire_price(arguments: &[Value]) -> f64 {
 pub fn copy_price(sent: &Sent, top: bool, tables: &mut u32) -> f64 {
     use super::super::actors::{MESSAGE_ENTRY, MESSAGE_ITEM, MESSAGE_TABLE};
     match sent {
-        Sent::Value(LuaValue::String(text)) => (if top { STRING_SENT } else { 0.0 }) + text.as_bytes().len() as f64 * BYTE_SENT,
+        Sent::Value(LuaValue::String(text)) => (if top { STRING_SENT } else { 0.0 }) + text.bytes().expect("live string").len() as f64 * BYTE_SENT,
         Sent::Value(_) => 0.0,
         Sent::Buffer(bytes) => BUFFER_SENT + bytes.len() as f64 * BYTE_SENT,
         Sent::Table(entries) => {
@@ -336,12 +318,12 @@ pub fn ensure_callback_threads(lua: &Lua) -> LuaResult<()> {
 #[inline(never)]
 fn init_callback_threads(lua: &Lua) -> LuaResult<()> {
     let weak = lua.create_table()?;
-    weak.raw_set("__mode", "k")?;
+    weak.raw_put("__mode", "k")?;
     let setters = lua.create_table()?;
-    setters.set_metatable(Some(weak.clone()))?;
+    setters.set_metatable(Some(&weak))?;
     let kept = lua.create_table()?;
-    kept.set_metatable(Some(weak))?;
-    lua.set_app_data(CallbackThreads { setters, kept, writes: std::cell::Cell::new(0), written: Default::default() });
+    kept.set_metatable(Some(&weak))?;
+    lua.set_app_data(CallbackThreads { setters, kept, writes: std::cell::Cell::new(0), written: Default::default() })?;
     Ok(())
 }
 
@@ -355,13 +337,13 @@ pub fn callback_written(lua: &Lua, engine: &Engine, id: crate::runtime::Instance
         threads.writes.set(writes);
         threads.written.borrow_mut().insert(id, writes);
         if let LuaValue::Function(old) = old {
-            threads.kept.raw_get::<Option<LuaTable>>(old)?
+            threads.kept.raw_read::<Option<LuaTable>>(old)?
         } else {
             None
         }
     };
     if let Some(held) = held {
-        held.raw_set(super::super::instance_value(lua, engine, id)?, LuaValue::Nil)?;
+        held.raw_put(super::super::instance_value(lua, engine, id)?, LuaValue::Nil)?;
     }
     Ok(())
 }
@@ -383,7 +365,7 @@ pub fn callback_set(lua: &Lua, value: &LuaValue) -> LuaResult<()> {
     if let LuaValue::Function(callback) = value {
         ensure_callback_threads(lua)?;
         let threads = lua.app_data_ref::<CallbackThreads>().expect("callback threads");
-        threads.setters.raw_set(callback, lua.current_thread())?;
+        threads.setters.raw_put(callback, lua.current_thread()?)?;
     }
     Ok(())
 }
@@ -391,17 +373,17 @@ pub fn callback_set(lua: &Lua, value: &LuaValue) -> LuaResult<()> {
 #[doc(hidden)]
 pub fn keep_returned_thread(lua: &Lua, target: &LuaValue, callback: &LuaFunction, held: Option<LuaTable>, began: u64, thread: &LuaThread) -> LuaResult<()> {
     // SAFETY: `thread` returned cleanly; clear its stack so it reads "dead" and can be reused on the next run.
-    unsafe { mlua::ffi::lua_settop(thread.state(), 0) };
+    unsafe { crate::luau::ffi::lua_settop(thread.state(), 0) };
     if !written_since(lua, target, began) {
         let held = match held {
             Some(held) => held,
             None => {
                 let held = lua.create_table()?;
-                lua.app_data_ref::<CallbackThreads>().expect("callback threads").kept.raw_set(callback, &held)?;
+                lua.app_data_ref::<CallbackThreads>().expect("callback threads").kept.raw_put(callback, &held)?;
                 held
             }
         };
-        held.raw_set(target, thread)?;
+        held.raw_put(target, thread)?;
     }
     Ok(())
 }

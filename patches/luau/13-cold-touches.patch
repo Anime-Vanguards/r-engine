@@ -204,7 +204,7 @@ index 835cb3b..6230c7d 100644
 +    coldpush(g, obj2gco(cl));
 +    // a C function the host's own code calls (a method its __namecall dispatches to, the binding's calls while it serves a
 +    // script's read, a getter its helper chunks call) runs inside an engine path the host prices where the script called it
-+    if (!host && (!caller || (caller->source && strncmp(getstr(caller->source), "=__mlua", 7) == 0)))
++    if (!host && !caller)
 +        return;
 +    // (a method call dispatched by its object's __namecall: the host prices a member's first use itself)
 +    if (!host && self && ttisuserdata(self))
@@ -342,7 +342,7 @@ index 5f511cf..e693c7b 100644
 +LUAI_FUNC void luaC_coldtouch(lua_State* L, GCObject* o);
 +// a script's call of a C function (host 0) or of the host's own Luau (host 1): its first in a frame is counted (LUA_WORK_COLDCFUNCS);
 +// `self` is the call's first argument, when it has one (a userdata's __namecall that dispatches a method call is not a library call)
-+// `caller` is the calling function's (NULL: unknown): a call from the binding's own helper chunks (mlua's, "=__mlua...") is the binding's
++// An unknown caller denotes host work.
 +LUAI_FUNC void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, const Proto* caller);
 +// a new table, closure or function: touched in the frame that made it
 +LUAI_FUNC void luaC_coldmade(lua_State* L, GCObject* o);

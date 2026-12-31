@@ -6,7 +6,7 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{Engine, Options, lua as engine_lua, scheduler, test_script};
 
@@ -15,7 +15,7 @@ use crate::{Engine, Options, lua as engine_lua, scheduler, test_script};
 fn run(source: &str) -> (Vec<String>, Vec<String>) {
     let (lua, engine) = test_script::start(Options { mode: "play".into(), ..Options::default() });
     let env = test_script::environment(&lua, &engine);
-    env.set("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
+    env.put("Context", crate::record::run::players_context(&lua, &engine)).expect("Context");
     test_script::run_script_in(&lua, &engine, source, env, 0.5);
     let state = engine.state.borrow();
     let lines = state.output.entries.iter().filter(|e| e.kind != "missing").map(|e| format!("{}: {}", e.kind, e.message)).collect();
@@ -145,7 +145,7 @@ fn topbar_last_pixel_after_enabling_all_or_chat() {
     let mut options = Options { mode: "play".into(), ..Options::default() };
     options.profile.device.topbar_inset = Some(58.0);
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     let step = || scheduler::step(&lua, &engine, Some(1.0 / 240.0)).expect("step");
     let x = || engine.state.borrow().topbar.start;

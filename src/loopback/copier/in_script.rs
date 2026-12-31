@@ -1,27 +1,28 @@
 //! The `loopback::copier` operations compiled in `r-engine-engine`.
 
 use crate::runtime::{Engine, InstanceId, loopback::wire::in_kinds::{Key, Wire}};
-use mlua::ffi;
-use mlua::prelude::*;
+use crate::luau::ffi;
+use crate::luau::prelude::*;
 use std::ffi::c_int;
 
-/// A wire table rebuilt in the receiver's VM, instances mapped by `map`: the objects made by mlua first, then the table
+/// A wire table rebuilt in the receiver's VM, instances mapped by `map`: the objects made by the binding first, then the table
 /// with raw sets
 pub fn rebuild_table(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(InstanceId) -> Option<InstanceId>) -> LuaResult<LuaValue> {
     let mut objects: Vec<LuaValue> = Vec::new();
     collect_objects(lua, engine, wire, map, &mut objects)?;
-    let side = if objects.is_empty() { LuaValue::Nil } else { LuaValue::Table(lua.create_sequence_from(objects)?) };
+    let side = if objects.is_empty() { LuaValue::Nil } else { LuaValue::Table(lua.sequence(objects)?) };
     unsafe {
-        lua.exec_raw(side, |state| {
+        lua.with_protected_state(4, |state| {
+            lua.push_value(&side)?;
+            let side = ffi::lua_gettop(state);
             let mut next = 1;
-            push_wire(state, wire, &mut next);
-            ffi::lua_replace(state, 1);
-            ffi::lua_settop(state, 1);
-        })
+            push_wire(state, side, wire, &mut next);
+            lua.stack_value(-1)
+        })?
     }
 }
 
-/// The values of a wire tree mlua makes (in [`push_wire`]'s order)
+/// The values of a wire tree the binding makes (in [`push_wire`]'s order)
 fn collect_objects(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(InstanceId) -> Option<InstanceId>, out: &mut Vec<LuaValue>) -> LuaResult<()> {
     match wire {
         Wire::Table(entries) => {
@@ -43,7 +44,7 @@ fn collect_objects(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(Instanc
 
 /// Pushes a wire value; `next` is the next object's slot in the side table at stack slot 1. An instance the receiver lacks
 /// was made `false`: it pushes nil
-unsafe fn push_wire(state: *mut ffi::lua_State, wire: &Wire, next: &mut i64) {
+unsafe fn push_wire(state: *mut ffi::lua_State, side: c_int, wire: &Wire, next: &mut i64) {
     unsafe {
         match wire {
             Wire::Nil => ffi::lua_pushnil(state),
@@ -64,13 +65,13 @@ unsafe fn push_wire(state: *mut ffi::lua_State, wire: &Wire, next: &mut i64) {
                 ffi::lua_createtable(state, indexed as c_int, (entries.len() - indexed) as c_int);
                 let table = ffi::lua_gettop(state);
                 for (key, item) in entries.iter() {
-                    push_wire(state, item, next);
+                    push_wire(state, side, item, next);
                     if ffi::lua_type(state, -1) == ffi::LUA_TNIL {
                         ffi::lua_pop(state, 1);
                         continue;
                     }
                     match key {
-                        Key::Index(index) => ffi::lua_rawseti_(state, table, *index as c_int),
+                        Key::Index(index) => ffi::lua_rawseti(state, table, *index as c_int),
                         Key::Name(name) => {
                             ffi::lua_pushlstring(state, name.as_bytes().as_ptr() as *const _, name.len());
                             ffi::lua_insert(state, -2);
@@ -85,7 +86,7 @@ unsafe fn push_wire(state: *mut ffi::lua_State, wire: &Wire, next: &mut i64) {
                 let table = ffi::lua_gettop(state);
                 for (at, &number) in numbers.iter().enumerate() {
                     ffi::lua_pushnumber(state, number);
-                    ffi::lua_rawseti_(state, table, at as c_int + 1);
+                    ffi::lua_rawseti(state, table, at as c_int + 1);
                 }
             }
             Wire::Instance(_)
@@ -98,7 +99,7 @@ unsafe fn push_wire(state: *mut ffi::lua_State, wire: &Wire, next: &mut i64) {
             | Wire::ColorKeypoint(_)
             | Wire::NumberKeypoint(_)
             | Wire::Proxy { .. } => {
-                ffi::lua_rawgeti(state, 1, *next as _);
+                ffi::lua_rawgeti(state, side, *next as _);
                 *next += 1;
                 if matches!(wire, Wire::Instance(_)) && ffi::lua_type(state, -1) == ffi::LUA_TBOOLEAN {
                     ffi::lua_pop(state, 1);

@@ -33,13 +33,13 @@
 use std::rc::Rc;
 
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, method, values};
 use crate::behaviors::{
     Engine, InstanceId, cost,
     instance as core,
-    lua::{Args, Flow, Ret, bindable, convert::{integer_i64, leading_number}, instance_value, none, raise},
+    lua::{Args, Flow, Ret, bindable, convert::{leading_number}, instance_value, none, raise},
     scheduler::{IdleHook, Phase},
     value::Value,
     world::{
@@ -189,7 +189,7 @@ fn request(lua: &Lua, engine: &Engine, args: &Args, path: Option<InstanceId>) ->
         charge(engine, cost::PATH_TOO_LONG);
         return raise(TOO_LONG);
     }
-    let thread = lua.current_thread();
+    let thread = lua.current_thread()?;
     crate::behaviors::lua::refuse_unyieldable(&thread, crate::behaviors::lua::NOT_YIELDABLE)?;
     charge(engine, cost::PATH_REQUEST);
     engine.state.borrow_mut().sched.pathfinding.push(Request { thread, due: None, path, start: start.into(), finish: finish.into() });
@@ -213,7 +213,7 @@ fn vector_argument(engine: &Engine, args: &Args, at: usize) -> Result<[f32; 3], 
         return Ok([vector.x, vector.y, vector.z]);
     }
     if let LuaValue::String(text) = value {
-        let bytes = text.as_bytes();
+        let bytes = text.bytes().expect("live string");
         let mut parts = bytes.split(|byte| matches!(byte, b',' | b';')).map(|part| leading_number(part).unwrap_or(0.0) as f32);
         if let (Some(x), Some(y), Some(z)) = (parts.next(), parts.next(), parts.next()) {
             return Ok([x, y, z]);
@@ -226,9 +226,8 @@ fn vector_argument(engine: &Engine, args: &Args, at: usize) -> Result<[f32; 3], 
 fn float_of(value: &LuaValue) -> f32 {
     match value {
         LuaValue::Number(number) => *number as f32,
-        LuaValue::Integer(number) => *number as f32,
         LuaValue::Boolean(on) => f32::from(u8::from(*on)),
-        LuaValue::String(text) => leading_number(&text.as_bytes()).unwrap_or(0.0) as f32,
+        LuaValue::String(text) => leading_number(&text.bytes().expect("live string")).unwrap_or(0.0) as f32,
         _ => 0.0,
     }
 }
@@ -236,7 +235,7 @@ fn float_of(value: &LuaValue) -> f32 {
 /// The bool a value [`cast_bool`] takes is
 fn bool_of(value: &LuaValue) -> bool {
     match value {
-        LuaValue::String(text) => text.as_bytes().eq_ignore_ascii_case(b"true"),
+        LuaValue::String(text) => text.bytes().expect("live string").eq_ignore_ascii_case(b"true"),
         other => float_of(other) != 0.0,
     }
 }
@@ -244,8 +243,8 @@ fn bool_of(value: &LuaValue) -> bool {
 /// Whether a value is cast to a float, as agent parameters and ComputeRawPathAsync's distance are: "Unable to cast <value> to float"
 fn cast_float(engine: &Engine, value: &LuaValue) -> Result<(), Flow> {
     match value {
-        LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::Boolean(_) => Ok(()),
-        LuaValue::String(text) if leading_number(&text.as_bytes()).is_some() => Ok(()),
+        LuaValue::Number(_) | LuaValue::Boolean(_) => Ok(()),
+        LuaValue::String(text) if leading_number(&text.bytes().expect("live string")).is_some() => Ok(()),
         other => raise(format!("Unable to cast {} to float", cast_name(engine, other))),
     }
 }
@@ -257,7 +256,6 @@ fn cast_int(engine: &Engine, value: &LuaValue) -> Result<i64, Flow> {
     match value {
         LuaValue::Nil => raise("Argument 1 missing or nil"),
         LuaValue::Number(number) => Ok(*number as i64),
-        LuaValue::Integer(number) => Ok(integer_i64(*number)),
         LuaValue::Boolean(on) => Ok(i64::from(*on)),
         LuaValue::String(text) if text.to_str().is_ok_and(|text| whole(&text).is_some()) => Ok(text.to_str().ok().and_then(|text| whole(&text)).map_or(0, i64::from)),
         other => raise(format!("Unable to cast {} to int", cast_name(engine, other))),
@@ -267,8 +265,8 @@ fn cast_int(engine: &Engine, value: &LuaValue) -> Result<i64, Flow> {
 /// Whether a value is cast to a bool: "Unable to cast <value> to bool"
 fn cast_bool(engine: &Engine, value: &LuaValue) -> Result<(), Flow> {
     match value {
-        LuaValue::Boolean(_) | LuaValue::Number(_) | LuaValue::Integer(_) => Ok(()),
-        LuaValue::String(text) if [&b"true"[..], b"false"].iter().any(|word| text.as_bytes().eq_ignore_ascii_case(word)) => Ok(()),
+        LuaValue::Boolean(_) | LuaValue::Number(_) => Ok(()),
+        LuaValue::String(text) if [&b"true"[..], b"false"].iter().any(|word| text.bytes().expect("live string").eq_ignore_ascii_case(word)) => Ok(()),
         other => raise(format!("Unable to cast {} to bool", cast_name(engine, other))),
     }
 }
@@ -276,7 +274,7 @@ fn cast_bool(engine: &Engine, value: &LuaValue) -> Result<(), Flow> {
 /// A dictionary: a table without an array part ("Unable to cast <value> to Dictionary"; an empty table is one)
 fn cast_dictionary<'a>(engine: &Engine, value: &'a LuaValue) -> Result<&'a LuaTable, Flow> {
     match value {
-        LuaValue::Table(table) if table.raw_len() == 0 => Ok(table),
+        LuaValue::Table(table) if table.raw_len()? == 0 => Ok(table),
         other => raise(format!("Unable to cast {} to Dictionary", cast_name(engine, other))),
     }
 }
@@ -293,7 +291,7 @@ fn agent_of(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Agent, Flow>
         Err(refused) => return refused.raise(),
     }
     let entry = |name: &str| -> Result<Option<LuaValue>, Flow> {
-        let value: LuaValue = parameters.raw_get(name)?;
+        let value: LuaValue = parameters.raw_lookup(name)?;
         Ok(Some(value).filter(|value| !value.is_nil()))
     };
     // (a refusal costs more than another call's: cost.rs)
@@ -306,7 +304,7 @@ fn agent_of(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Agent, Flow>
         }
     }
     if let Some(value) = entry("PathSettings")? {
-        let partial: LuaValue = cast_dictionary(engine, &value)?.raw_get("SupportPartialPath")?;
+        let partial: LuaValue = cast_dictionary(engine, &value)?.raw_lookup("SupportPartialPath")?;
         charge(engine, cost::PATH_SETTINGS);
         if !partial.is_nil() {
             bool(&partial)?;
@@ -322,10 +320,10 @@ fn agent_of(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Agent, Flow>
         let costs = cast_dictionary(engine, &value)?;
         charge(engine, cost::PATH_COSTS);
         let mut wrong: Option<Vec<u8>> = None;
-        for pair in costs.pairs::<LuaValue, LuaValue>() {
-            let (key, price) = pair?;
+        for (key, price) in costs.pairs()? {
+
             charge(engine, cost::PATH_COST);
-            if matches!(price, LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::Boolean(_)) {
+            if matches!(price, LuaValue::Number(_) | LuaValue::Boolean(_)) {
                 if let LuaValue::String(name) = &key {
                     agent.costs.insert(name.to_string_lossy(), float_of(&price));
                 }
@@ -357,7 +355,7 @@ fn path_waypoints(lua: &Lua, engine: &Rc<Engine>, path: InstanceId) -> LuaResult
     if waypoints.is_empty() {
         return Ok(list);
     }
-    let make: LuaFunction = engine.prelude().exports.get("ProxyFromFields")?;
+    let make: LuaFunction = engine.prelude().exports.read("ProxyFromFields")?;
     for waypoint in waypoints {
         let action = match waypoint.action {
             navigation::Action::Walk => "Walk",
@@ -370,7 +368,7 @@ fn path_waypoints(lua: &Lua, engine: &Rc<Engine>, path: InstanceId) -> LuaResult
             fields.raw_push(crate::behaviors::lua::enum_item_value(lua, engine, item)?)?;
         }
         fields.raw_push(waypoint.label)?;
-        list.raw_push(make.call::<LuaValue>(("PathWaypoint", fields))?)?;
+        list.raw_push(make.call_one(&[lua.create_string("PathWaypoint")?.into(), fields.into()])?)?;
     }
     Ok(list)
 }
@@ -380,7 +378,7 @@ fn route_of(engine: &Engine, path: InstanceId) -> Vec<Waypoint> {
 }
 
 fn vector_value(at: Vec3) -> LuaValue {
-    LuaValue::Vector(mlua::Vector::new(at.x, at.y, at.z))
+    LuaValue::Vector([at.x, at.y, at.z])
 }
 
 /// The stack height a Dictionary argument's outermost table sits at ([`bindable::capture`])
@@ -414,7 +412,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("Path", "GetWaypoints", method(|lua, engine, path, _| Ok(values([LuaValue::Table(path_waypoints(lua, engine, path)?)]))));
     add("Path", "GetPointCoordinates", method(|lua, engine, path, _| {
         let points = route_of(engine, path).into_iter().map(|waypoint| vector_value(waypoint.position));
-        Ok(values([LuaValue::Table(lua.create_sequence_from(points)?)]))
+        Ok(values([LuaValue::Table(lua.sequence(points)?)]))
     }));
     add("Path", "CheckOcclusionAsync", method(|_, engine, path, args| {
         let start = cast_int(engine, args.get(1))?;

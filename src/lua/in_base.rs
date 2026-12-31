@@ -8,8 +8,8 @@
 /// # Safety
 /// `state` must be a live thread of the running VM.
 #[doc(hidden)]
-pub unsafe fn script_frame<T>(state: *mut mlua::ffi::lua_State, read: impl FnOnce(&str, &str, std::ffi::c_int) -> T) -> Option<T> {
-    use mlua::ffi;
+pub unsafe fn script_frame<T>(state: *mut crate::luau::ffi::lua_State, read: impl FnOnce(&str, &str, std::ffi::c_int) -> T) -> Option<T> {
+    use crate::luau::ffi;
     unsafe {
         let mut debug: ffi::lua_Debug = std::mem::zeroed();
         let mut level = 0;

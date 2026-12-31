@@ -10,9 +10,9 @@ use super::*;
 use crate::{Options, RunContext, lua, world::tests::run};
 
 /// A started server with physics and no player
-fn server_engine() -> (Rc<Engine>, mlua::Lua) {
+fn server_engine() -> (Rc<Engine>, crate::luau::Lua) {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     (engine, vm)
 }
@@ -55,7 +55,7 @@ fn spatial_grid_limits_apply_to_contacts_and_touches() {
 #[test]
 fn rigid_physics_free_spin_preserves_a_stationary_centre_of_mass() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Client, ..Options::default() }).unwrap();
-    let vm = mlua::Lua::new();
+    let vm = crate::luau::Lua::new().expect("VM");
     lua::start(&vm, &engine).unwrap();
     set_test_clock(&engine, Some(2), None);
     run(&vm, &engine, r#"
@@ -822,7 +822,7 @@ fn terrain_in_another_parts_assembly_gets_no_body() {
 #[test]
 fn rigid_physics_a_rotation_it_does_not_turn_settles() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
             local post = game:GetService("RunService").PostSimulation

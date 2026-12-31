@@ -18,7 +18,7 @@ fn the_switch_of_the_tests_is_on() {
 pub use r_engine::*;
 pub use r_engine_test_help::{test_harness, test_script, test_temp};
 pub mod world {
-    pub use ::mlua::prelude::Lua;
+    pub use crate::luau::prelude::Lua;
     pub use ::rbx_dom_weak::types::Variant;
     pub use r_engine::InstanceId;
     pub use r_engine::State;
@@ -397,7 +397,7 @@ fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
         pub(crate) mod tests;
     }
     pub mod gravity {
-        pub use ::mlua::prelude::Lua;
+        pub use crate::luau::prelude::Lua;
         pub use ::std::rc::Rc;
         pub use r_engine::Engine;
         pub use r_engine::dom::InstanceId;

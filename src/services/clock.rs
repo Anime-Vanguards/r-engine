@@ -24,7 +24,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, GetterFn, SetterFn, cast_write};
 use crate::dispatch::{

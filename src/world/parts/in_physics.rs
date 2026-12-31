@@ -1,7 +1,7 @@
 //! What the crate `physics` has of `world::parts`, which itself is in `world`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// An Instance argument: nil is None; a value that is no instance raises "Unable to cast value to Object".
 #[doc(hidden)]

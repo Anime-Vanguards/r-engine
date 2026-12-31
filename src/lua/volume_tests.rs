@@ -8,7 +8,7 @@
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{Emulator, Engine, Options, RunContext, lua::globals::CallOutcome, mount::ProjectSpec};
 
@@ -68,14 +68,14 @@ fn volume_writes_store_the_same_number_on_every_path() {
             CallOutcome::Failed(message, _) => panic!("{side}: {message}"),
             CallOutcome::Pending => panic!("{side}: the script yielded"),
         };
-        let write: LuaFunction = lua.unpack(values[0].clone()).expect("the write function");
+        let write: LuaFunction = values[0].read().expect("the write function");
         let volume = engine.reflection.name_id("Volume").expect("Volume");
         let key = LuaValue::String(lua.create_string("Volume").unwrap());
         for (class, target) in [("SoundGroup", values[1].clone()), ("Sound", values[2].clone())] {
             let id = super::instance_id(&target).expect("an instance");
             let stored = || engine.state.borrow().dom.number(id, volume);
             let reset = || {
-                write.call::<()>((target.clone(), BEFORE)).expect("reset");
+                write.call_void(&[target.clone(), (BEFORE).into()]).expect("reset");
                 assert!(same(stored(), BEFORE), "{side} {class}: the reset to {BEFORE} stored {:?}", stored());
             };
             for (written, want) in CASES {
@@ -85,7 +85,7 @@ fn volume_writes_store_the_same_number_on_every_path() {
                 }
                 for (path, value) in paths {
                     reset();
-                    write.call::<()>((target.clone(), value)).expect("write");
+                    write.call_void(&[target.clone(), value]).expect("write");
                     let got = stored();
                     assert!(same(got, want), "{side} {class} {path}: {written:?} stored {got:?}, not {want:?}");
                 }

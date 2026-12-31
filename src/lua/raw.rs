@@ -3,12 +3,12 @@
 //!
 //! An Instance is a 24-byte userdata with tag [`INSTANCE_TAG`] (payload: slot index, generation,
 //! creation serial and a pointer to this engine's [`Api`]); the tag's metatable (`lua_setuserdatametatable`) holds
-//! C functions for `__index`, `__newindex`, `__namecall` and `__tostring`. They bypass mlua's
+//! C functions for `__index`, `__newindex`, `__namecall` and `__tostring`. They bypass the binding's
 //! callback machinery: keys resolve through Luau string atoms (`useratom` maps a string to its
 //! interned `NameId` once per string), members through a per-(class, name) dispatch cache, and
 //! the common cases (plain property reads and writes of primitive / enum / instance values,
 //! datatype values (a new userdata each read), Name / Parent / ClassName, children by name, events, the frequent
-//! Instance methods) run without a Luau or mlua call. Everything else falls back to mlua
+//! Instance methods) run without a call back into Luau. Everything else falls back to typed Rust
 //! functions (`instance::get` / `instance::assign`, a behaviour method's protocol function)
 //! called from C. Script errors are raised from the C function itself with `luaL_where(L, 1)`
 //! (the script line), after every Rust value is dropped, exactly where the old Luau wrappers
@@ -24,7 +24,7 @@
 
 use std::{cell::{Cell, RefCell}, ffi::{c_char, c_int, c_void}, panic::{AssertUnwindSafe, catch_unwind}, rc::Rc};
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{ClassId, Engine, InstanceId, K, NameId, State, dom::flags, instance as core, value::Value};
@@ -39,16 +39,16 @@ pub mod in_luacore {
 #[doc(hidden)]
 pub use r_engine_kinds::lua::raw::in_kinds;
 pub use in_base::INSTANCE_TAG;
-pub(crate) use in_luacore::BridgeSlot;
 use in_luacore::{
-    EMPTY_MEMBER, ENTRY_CALLS, ENTRY_HANDLER, ENTRY_VALUE, Gc, KEPT_RECHECK_FRAMES, LEN_OFFSET, Member, Moved, Out,
-    REGISTRY, Refs, TAG_OFFSET, UTAG_PROXY, ValueCache, guard, lua_settypeofnames, member_ic_key, member_ic_slot,
+    EMPTY_MEMBER, ENTRY_CALLS, ENTRY_HANDLER, ENTRY_VALUE, Gc, KEPT_RECHECK_FRAMES, Member, Moved, Out,
+    REGISTRY, Refs, UTAG_PROXY, ValueCache, guard, lua_settypeofnames, member_ic_key, member_ic_slot,
     push_bytes, replaced_continue, replaced_value, write_refused_price,
 };
 #[doc(hidden)]
 pub use in_luacore::{Base, Call};
 use in_kinds::{SYNC_MOVED, SYNC_WALK};
 
+#[derive(Clone, Copy)]
 #[repr(C)]
 #[doc(hidden)]
 pub struct Payload {
@@ -66,22 +66,12 @@ pub struct Payload {
 #[doc(hidden)]
 pub const PAYLOAD_SIZE: usize = std::mem::size_of::<Payload>();
 
-/// The instance behind a userdata (no Lua call: reads the Udata header in front of the payload).
+/// Tag 73 is reserved for the engine's unpadded Instance payload.
 #[inline]
 pub fn instance_of_ud(ud: &LuaAnyUserData) -> Option<InstanceId> {
-    let data = ud.to_pointer() as *const u8;
-    if data.is_null() {
-        return None;
-    }
-    unsafe {
-        if *data.sub(TAG_OFFSET) as c_int != INSTANCE_TAG
-            || std::ptr::read_unaligned(data.sub(LEN_OFFSET) as *const i32) as usize != PAYLOAD_SIZE
-        {
-            return None;
-        }
-        let payload = &*(data as *const Payload);
-        Some(InstanceId { index: payload.index, generation: payload.generation })
-    }
+    // SAFETY: create_instance is the sole producer of this tag and layout.
+    let payload = unsafe { ud.raw_copy::<Payload>(INSTANCE_TAG) }.ok()?;
+    Some(InstanceId { index: payload.index, generation: payload.generation })
 }
 
 /// The instance a script value is, if any.
@@ -111,12 +101,9 @@ fn slot_page_and_offset(index: u32) -> (usize, c_int) {
 /// Per-engine state of the raw Instance API (one per Lua state; payloads point at it).
 pub struct Api {
     #[doc(hidden)]
-    pub engine: *const Engine,
+    pub engine: Rc<Engine>,
     #[doc(hidden)]
-    pub lua: mlua::WeakLua,
-    /// The VM's main thread, for [`Api`]'s drop (used only while `lua` upgrades)
-    #[doc(hidden)]
-    pub main: *mut ffi::lua_State,
+    pub lua: crate::luau::WeakLua,
     /// Whether `useratom` maps strings to this reflection's NameIds
     #[doc(hidden)]
     pub atoms: bool,
@@ -140,9 +127,6 @@ pub struct Api {
     pub signals: LuaTable,
     #[doc(hidden)]
     pub functions: LuaTable,
-    /// Shared registry-rooted bridge table (slot 1) owned alongside `globals::ReuseBridge`
-    #[doc(hidden)]
-    pub bridge: Rc<BridgeSlot>,
     #[doc(hidden)]
     pub create: RefCell<Option<LuaFunction>>,
     /// Direct-mapped inline cache in front of `members` (avoids RefCell borrow + hash lookup on hits).
@@ -181,36 +165,11 @@ pub struct Api {
     pub _object_metatable: RefCell<Option<LuaRegistryKey>>,
 }
 
-/// Every Instance userdata reaches its Api through a raw pointer ([`Payload`]`::api`), and the VM runs [`instance_dtor`] on each
-/// one it frees, so the destructor goes with the Api. An Emulator closes its VM before the engine's teardown drops the Api, but
-/// a VM that outlives it (lua/bindable.rs's tests drop `raw` with their VM open) would otherwise free its Instances into the
-/// freed Api: each wrote a borrow flag and a count there, over memory the heap had since handed to another thread (a test
-/// binary's heap corruption and access violations, 2026-12-03). The destructor is the VM's, so a VM has one Api ([`install`]
-/// runs once per VM). An Api dropped while its VM closes cannot tell (the VM no longer upgrades); none is, because the VM's app
-/// data holds its engine until after `lua_close`.
-impl Drop for Api {
-    fn drop(&mut self) {
-        if self.lua.try_upgrade().is_some() {
-            // SAFETY: the VM upgrades, so it has not begun to close and `main` is its main thread. A tag's destructor is a field
-            // of the VM's global state, and `lua_unref` only updates the registry freelist without touching the stack, allocating,
-            // or locking mlua (safe even if `Api` drops inside a collection step).
-            unsafe {
-                ffi::lua_setuserdatadtor(self.main, INSTANCE_TAG, None);
-                for (page_ref, _) in self.instance_pages.get_mut() {
-                    if *page_ref > 0 {
-                        ffi::lua_unref(self.main, *page_ref);
-                    }
-                }
-            }
-        }
-    }
-}
-
 impl Api {
     #[inline]
     #[doc(hidden)]
     pub fn engine(&self) -> &Engine {
-        unsafe { &*self.engine }
+        &self.engine
     }
 
     #[inline]
@@ -223,7 +182,7 @@ impl Api {
     unsafe fn push_instance_page(&self, state: *mut ffi::lua_State, page_idx: usize) {
         let page_ref = self.instance_page_ref(page_idx);
         if page_ref > 0 {
-            unsafe { ffi::lua_rawgeti_(state, REGISTRY, page_ref); }
+            unsafe { ffi::lua_rawgeti(state, REGISTRY, page_ref); }
         } else {
             unsafe { self.create_instance_page(state, page_idx); }
         }
@@ -237,7 +196,7 @@ impl Api {
             // (page allocation and registry growth are the engine's bookkeeping, not the script's: profiler::memory ENGINE_CACHE)
             let page_ref = crate::profiler::memory::bookkeeping(|| {
                 ffi::lua_createtable(state, SLOT_PAGE_SIZE, 0);
-                ffi::lua_rawgeti_(state, REGISTRY, self.refs.weak_values);
+                ffi::lua_rawgeti(state, REGISTRY, self.refs.weak_values);
                 ffi::lua_setmetatable(state, -2);
                 ffi::lua_ref(state, -1)
             });
@@ -252,7 +211,7 @@ impl Api {
 
     fn lookup_instance(&self, lua: &Lua, page_idx: usize, slot: c_int, id: InstanceId) -> LuaResult<Option<LuaAnyUserData>> {
         let read_slot = |table: &LuaTable| -> LuaResult<Option<LuaAnyUserData>> {
-            match table.raw_get::<LuaValue>(slot)? {
+            match table.raw_lookup(LuaValue::Number(slot as f64))? {
                 LuaValue::UserData(ud) if instance_of_ud(&ud) == Some(id) => Ok(Some(ud)),
                 _ => Ok(None),
             }
@@ -266,21 +225,14 @@ impl Api {
             }
         };
         // The first lookup from Rust must not charge the script a C call for fetching a page.
-        // SAFETY: the registry reference and bridge belong to this VM. Reserve space for
-        // the page and the bridge, and restore the stack even if the bridge fails.
-        let table = unsafe {
-            let state = lua.state();
-            if ffi::lua_checkstack(state, 2) == 0 {
-                return Err(LuaError::StackError);
-            }
-            let top = ffi::lua_gettop(state);
-            ffi::lua_rawgeti_(state, REGISTRY, page_ref);
-            let value = self.bridge.pop(state);
-            ffi::lua_settop(state, top);
-            let LuaValue::Table(page) = value? else {
-                return Err(LuaError::runtime("instance cache page is not a table"));
-            };
-            page
+        // SAFETY: the VM owns the API and its page roots until close.
+        let LuaValue::Table(table) = (unsafe {
+            lua.with_state(1, |state| {
+                ffi::lua_rawgeti(state, REGISTRY, page_ref);
+                lua.stack_value(-1)
+            })??
+        }) else {
+            return Err(LuaError::message("instance cache page is not a table"));
         };
         let hit = read_slot(&table)?;
         self.instance_pages.borrow_mut()[page_idx].1 = Some(table);
@@ -395,33 +347,7 @@ pub unsafe fn name_of(api: &Api, s: *const c_char, atom: c_int) -> Option<NameId
 /// The engine's raw API.
 #[inline]
 pub fn api(engine: &Engine) -> Option<Rc<Api>> {
-    engine.lua.borrow().raw.clone()
-}
-
-/// Pushes an mlua value onto `state` through the engine's raw bridge table (zero pcall).
-///
-/// # Safety
-/// `state` must be a live thread of `engine`'s VM. Stack capacity for 3 slots is checked in-code.
-#[must_use]
-#[doc(hidden)]
-pub unsafe fn push_bridged<V: mlua::IntoLua>(state: *mut ffi::lua_State, engine: &Engine, value: V) -> bool {
-    let refs = engine.lua.borrow();
-    let Some(api) = refs.raw.as_deref() else { return false };
-    // SAFETY: caller's contract
-    unsafe { api.bridge.push(state, value) }
-}
-
-/// Pops the top value from `state` as an mlua value through the engine's raw bridge table (zero pcall).
-///
-/// # Safety
-/// `state` must be a live thread of `engine`'s VM with at least 1 value on the stack. Stack capacity
-/// for 1 free slot is checked in-code.
-#[doc(hidden)]
-pub unsafe fn pop_bridged(state: *mut ffi::lua_State, engine: &Engine) -> Option<LuaResult<LuaValue>> {
-    let refs = engine.lua.borrow();
-    let api = refs.raw.as_deref()?;
-    // SAFETY: caller's contract
-    Some(unsafe { api.bridge.pop(state) })
+    engine.lua.borrow().raw.as_ref()?.upgrade()
 }
 
 /// Whether the instance has a live Luau userdata (and whether that userdata is anchored) (diagnostics:
@@ -468,7 +394,6 @@ pub fn registry_names(engine: &Engine) -> Vec<(c_int, &'static str)> {
         (refs.slow_index, "r-engine slow index"),
         (refs.slow_newindex, "r-engine slow newindex"),
         (refs.resolve_call, "r-engine resolve call"),
-        (refs.bridge, "r-engine bridge"),
         (refs.replacements, "r-engine replaced methods"),
     ];
     names.extend(
@@ -482,11 +407,11 @@ pub fn registry_names(engine: &Engine) -> Vec<(c_int, &'static str)> {
 /// tools/parity/probes/argument_checks_emulated.luau). [`push_instance_miss`] gives it to each as its userdata is made.
 pub fn set_object_metatable(lua: &Lua, engine: &Engine, metatable: &LuaTable) -> LuaResult<()> {
     let own = lua.create_table()?;
-    metatable.for_each::<LuaValue, LuaValue>(|key, value| own.raw_set(key, value))?;
-    own.raw_set("__type", "Object")?;
-    let key = lua.create_registry_value(own)?;
+    for (key, value) in metatable.pairs()? { own.raw_set(&key, &value)?; }
+    own.raw_put("__type", "Object")?;
+    let key = lua.registry_ref(&own.into())?;
     let api = api(engine).expect("raw Instance API not installed");
-    api.object_metatable.set(key.id());
+    api.object_metatable.set(key.slot());
     *api._object_metatable.borrow_mut() = Some(key);
     Ok(())
 }
@@ -506,8 +431,7 @@ pub(super) fn object_type_name(engine: &Engine, id: InstanceId) -> &'static str 
 /// The engine's main VM, while it runs (for engine code that calls the engine's Luau from where no Lua is at hand)
 #[doc(hidden)]
 pub fn engine_lua(engine: &Engine) -> Option<Lua> {
-    let api = engine.lua.borrow().raw.clone()?;
-    api.lua.try_upgrade()
+    api(engine)?.lua.try_upgrade()
 }
 
 pub fn instance_value(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<LuaValue> {
@@ -520,17 +444,17 @@ pub fn instance_value(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<L
     crate::profiler::caches::miss(crate::profiler::caches::Cache::Wrappers);
     // (a freed instance never gets a userdata: every use of one would be an engine error)
     if engine.state.try_borrow().is_ok_and(|state| state.dom.get(id).is_none()) {
-        return Err(LuaError::runtime("engine error: the instance was freed"));
+        return Err(LuaError::message("engine error: the instance was freed"));
     }
     crate::profiler::caches::instance_touched(id.index, id.generation);
     let create = api.create.borrow().clone().expect("instance factory");
-    create.call::<LuaValue>((id.index, id.generation))
+    create.call_one(&[id.index.into(), id.generation.into()])
 }
 
 /// The userdata of an enum item (nil: none yet); `None` without the raw API.
 pub fn enum_item_userdata(engine: &Engine, item: u32) -> LuaResult<Option<LuaValue>> {
     match api(engine) {
-        Some(api) => Ok(Some(api.enums.raw_get(item as i64 + 1)?)),
+        Some(api) => Ok(Some(api.enums.raw_lookup(item as i64 + 1)?)),
         None => Ok(None),
     }
 }
@@ -538,8 +462,8 @@ pub fn enum_item_userdata(engine: &Engine, item: u32) -> LuaResult<Option<LuaVal
 /// Mirrors an enum item's userdata into the tables C reads.
 pub fn remember_enum_item(engine: &Engine, item: u32, value: &LuaAnyUserData) -> LuaResult<()> {
     if let Some(api) = api(engine) {
-        api.enums.raw_set(item as i64 + 1, value.clone())?;
-        api.enum_ids.raw_set(value.clone(), item)?;
+        api.enums.raw_put(item as i64 + 1, value.clone())?;
+        api.enum_ids.raw_put(value.clone(), item)?;
     }
     Ok(())
 }
@@ -547,7 +471,7 @@ pub fn remember_enum_item(engine: &Engine, item: u32, value: &LuaAnyUserData) ->
 /// The userdata of a signal (nil: none yet, or collected since no script held it); `None` without the raw API.
 pub fn signal_userdata(engine: &Engine, signal: u32) -> LuaResult<Option<LuaValue>> {
     match api(engine) {
-        Some(api) => Ok(Some(api.signals.raw_get(signal as i64 + 1)?)),
+        Some(api) => Ok(Some(api.signals.raw_lookup(signal as i64 + 1)?)),
         None => Ok(None),
     }
 }
@@ -555,7 +479,7 @@ pub fn signal_userdata(engine: &Engine, signal: u32) -> LuaResult<Option<LuaValu
 /// Mirrors a signal's userdata into the table C reads.
 pub fn remember_signal(engine: &Engine, signal: u32, value: &LuaAnyUserData) -> LuaResult<()> {
     if let Some(api) = api(engine) {
-        api.signals.raw_set(signal as i64 + 1, value.clone())?;
+        api.signals.raw_put(signal as i64 + 1, value.clone())?;
     }
     Ok(())
 }
@@ -565,29 +489,28 @@ pub fn remember_signal(engine: &Engine, signal: u32, value: &LuaAnyUserData) -> 
 /// A method already replaced keeps its entry and value, so a value read under the earlier replacement calls this one. Returns the
 /// list each call's arguments are recorded in.
 pub fn replace(lua: &Lua, engine: &Engine, target: &LuaValue, id: InstanceId, name: NameId, original: LuaFunction, handler: Option<LuaFunction>) -> LuaResult<LuaTable> {
-    let api = api(engine).ok_or_else(|| LuaError::runtime("raw Instance API not installed"))?;
+    let api = api(engine).ok_or_else(|| LuaError::message("raw Instance API not installed"))?;
     let slot = api.replaced.borrow().get(&(id, name)).copied();
     let entry = match slot {
-        Some(slot) => api.replacements.raw_get::<LuaTable>(slot)?,
+        Some(slot) => api.replacements.raw_read::<LuaTable>(slot)?,
         None => {
             let entry = lua.create_table()?;
             let label = super::cfunction::interned(engine.reflection.name(name));
             // SAFETY: the three upvalues are pushed as the arguments and replaced by the closure over them
             let value: LuaFunction = unsafe {
-                lua.exec_raw((target.clone(), original, entry.clone()), |state| {
-                    ffi::lua_pushcclosurek(state, replaced_value, label, 3, Some(replaced_continue));
-                })?
+                lua.create_c_function(std::ffi::CStr::from_ptr(label), replaced_value,
+                    &[target.clone(), original.into(), (&entry).into()], Some(replaced_continue))?
             };
-            entry.raw_set(ENTRY_VALUE, value)?;
+            entry.raw_put(ENTRY_VALUE, value)?;
             let slot = api.next_function_slot();
-            api.replacements.raw_set(slot, entry.clone())?;
+            api.replacements.raw_put(slot, entry.clone())?;
             api.replaced.borrow_mut().insert((id, name), slot);
             entry
         }
     };
     let calls = lua.create_table()?;
-    entry.raw_set(ENTRY_HANDLER, handler)?;
-    entry.raw_set(ENTRY_CALLS, calls.clone())?;
+    entry.raw_put(ENTRY_HANDLER, handler)?;
+    entry.raw_put(ENTRY_CALLS, calls.clone())?;
     api.replacing.set(true);
     Ok(calls)
 }
@@ -597,13 +520,13 @@ pub fn replace(lua: &Lua, engine: &Engine, target: &LuaValue, id: InstanceId, na
 pub fn restore(engine: &Engine, id: InstanceId, name: NameId, calls: &LuaTable) -> LuaResult<()> {
     let Some(api) = api(engine) else { return Ok(()) };
     let Some(slot) = api.replaced.borrow().get(&(id, name)).copied() else { return Ok(()) };
-    let entry: LuaTable = api.replacements.raw_get(slot)?;
-    if entry.raw_get::<Option<LuaTable>>(ENTRY_CALLS)?.as_ref() != Some(calls) {
+    let entry: LuaTable = api.replacements.raw_read(slot)?;
+    if entry.raw_read::<Option<LuaTable>>(ENTRY_CALLS)?.as_ref() != Some(calls) {
         return Ok(());
     }
-    entry.raw_set(ENTRY_HANDLER, LuaValue::Nil)?;
-    entry.raw_set(ENTRY_CALLS, LuaValue::Nil)?;
-    api.replacements.raw_set(slot, LuaValue::Nil)?;
+    entry.raw_put(ENTRY_HANDLER, LuaValue::Nil)?;
+    entry.raw_put(ENTRY_CALLS, LuaValue::Nil)?;
+    api.replacements.raw_put(slot, LuaValue::Nil)?;
     api.replaced.borrow_mut().remove(&(id, name));
     api.replacing.set(!api.replaced.borrow().is_empty());
     Ok(())
@@ -626,7 +549,7 @@ pub unsafe fn raise(state: *mut ffi::lua_State, message: String, level: u8) -> !
         if level > 0 {
             ffi::luaL_where(state, 1);
         }
-        ffi::lua_pushlstring_(state, message.as_ptr() as *const c_char, message.len());
+        ffi::lua_pushlstring(state, message.as_ptr() as *const c_char, message.len());
         drop(message);
         if level > 0 {
             ffi::lua_concat(state, 2);
@@ -715,7 +638,7 @@ unsafe fn create_anchor_page(state: *mut ffi::lua_State, directory: c_int, page:
         crate::profiler::memory::bookkeeping(|| {
             ffi::lua_createtable(state, SLOT_PAGE_SIZE, 0);
             ffi::lua_pushvalue(state, -1);
-            ffi::lua_rawseti_(state, directory, page);
+            ffi::lua_rawseti(state, directory, page);
         });
     }
 }
@@ -737,7 +660,7 @@ pub unsafe fn push_instance(state: *mut ffi::lua_State, api: &Api, dom_state: Op
 #[inline]
 unsafe fn push_instance_in_page(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId, page: c_int, slot: c_int) {
     unsafe {
-        if ffi::lua_rawgeti_(state, page, slot) == ffi::LUA_TUSERDATA {
+        if ffi::lua_rawgeti(state, page, slot) == ffi::LUA_TUSERDATA {
             let payload = ffi::lua_touserdatatagged(state, -1, INSTANCE_TAG) as *const Payload;
             if !payload.is_null() && (*payload).generation == id.generation {
                 crate::profiler::caches::hit(crate::profiler::caches::Cache::Wrappers);
@@ -761,13 +684,13 @@ unsafe fn push_instance_miss(state: *mut ffi::lua_State, api: &Api, dom_state: O
         };
         payload.write(Payload { index: id.index, generation: id.generation, serial: made.map_or(0, |(serial, _)| serial), api });
         if made.is_some_and(|(_, class)| !api.engine().reflection.is_k(class, crate::reflection::KClass::Instance)) {
-            ffi::lua_rawgeti_(state, REGISTRY, api.object_metatable.get());
+            ffi::lua_rawgeti(state, REGISTRY, api.object_metatable.get());
             ffi::lua_setmetatable(state, -2);
         }
         ffi::lua_pushvalue(state, -1);
         debug_assert!((1..=SLOT_PAGE_SIZE).contains(&slot));
         // (every page is pre-sized to SLOT_PAGE_SIZE so this writes in-bounds without rehashing or allocating)
-        ffi::lua_rawseti_(state, page, slot);
+        ffi::lua_rawseti(state, page, slot);
         api.note_created(id.index);
     }
 }
@@ -830,7 +753,7 @@ pub unsafe fn index_slow(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let Some((api, _)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
         ffi::lua_settop(state, 2);
-        ffi::lua_rawgeti_(state, REGISTRY, api.refs.slow_index);
+        ffi::lua_rawgeti(state, REGISTRY, api.refs.slow_index);
         ffi::lua_pushvalue(state, 1);
         ffi::lua_pushvalue(state, 2);
         ffi::lua_call(state, 2, 3);
@@ -844,33 +767,18 @@ pub unsafe fn index_slow(state: *mut ffi::lua_State) -> c_int {
     }
 }
 
-/// Coerce of the value at `index` (passed to Rust through the bridge table); `None` when it
+/// Coerce the value at the given stack index. `None` when it
 /// fails (the fallback raises the error).
 #[doc(hidden)]
-pub unsafe fn bridged_coerce(
+pub unsafe fn coerce_slot(
     state: *mut ffi::lua_State,
     api: &Api,
     engine: &Engine,
     info: &crate::reflection::PropertyInfo,
     index: c_int,
 ) -> Option<Value> {
-    unsafe {
-        if ffi::lua_checkstack(state, 2) == 0 {
-            return None;
-        }
-        let kind = ffi::lua_rawgeti_(state, REGISTRY, api.bridge.registry_ref());
-        if kind != ffi::LUA_TTABLE {
-            ffi::lua_pop(state, 1);
-            return None;
-        }
-        ffi::lua_pushvalue(state, index);
-        ffi::lua_rawseti_(state, -2, 1);
-        ffi::lua_pop(state, 1);
-    }
-    let value: Option<LuaValue> = api.bridge.table.raw_get(1).ok();
-    let _ = api.bridge.table.raw_set(1, LuaValue::Nil);
     let lua = api.lua.try_upgrade()?;
-    let value = value?;
+    let value = unsafe { lua.value_at(state, index) }.ok()?;
     super::convert::coerce(&lua, engine, info, &value).ok()
 }
 
@@ -879,7 +787,7 @@ pub unsafe fn newindex_slow(state: *mut ffi::lua_State) {
     unsafe {
         let Some((api, _)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
         ffi::lua_settop(state, 3);
-        ffi::lua_rawgeti_(state, REGISTRY, api.refs.slow_newindex);
+        ffi::lua_rawgeti(state, REGISTRY, api.refs.slow_newindex);
         ffi::lua_pushvalue(state, 1);
         ffi::lua_pushvalue(state, 2);
         ffi::lua_pushvalue(state, 3);
@@ -934,7 +842,7 @@ pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_stat
                 active_page_idx = page_idx;
             }
             push_instance_in_page(state, api, Some(dom_state), child, active_page, slot);
-            ffi::lua_rawseti_(state, list, index as c_int + 1);
+            ffi::lua_rawseti(state, list, index as c_int + 1);
         }
         ffi::lua_pop(state, 1);
         Out::Ret(1)
@@ -960,7 +868,7 @@ pub unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
         ffi::lua_settop(state, 1);
         let kind = ffi::lua_type(state, 1);
         let instance = kind == ffi::LUA_TUSERDATA && ffi::lua_userdatatag(state, 1) == INSTANCE_TAG;
-        if instance && ffi::luaL_getmetafield(state, 1, c"__type".as_ptr()) == ffi::LUA_TSTRING {
+        if instance && ffi::luaL_getmetafield(state, 1, c"__type".as_ptr()) != 0 && ffi::lua_type(state, -1) == ffi::LUA_TSTRING {
             return 1;
         }
         if kind == ffi::LUA_TUSERDATA || kind == ffi::LUA_TTABLE {
@@ -970,7 +878,7 @@ pub unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
             }
             ffi::lua_pop(state, 1);
             if kind == ffi::LUA_TUSERDATA && ffi::lua_userdatatag(state, 1) != UTAG_PROXY {
-                if ffi::luaL_getmetafield(state, 1, c"__type".as_ptr()) == ffi::LUA_TSTRING {
+                if ffi::luaL_getmetafield(state, 1, c"__type".as_ptr()) != 0 && ffi::lua_type(state, -1) == ffi::LUA_TSTRING {
                     return 1;
                 }
                 ffi::lua_settop(state, 1);
@@ -980,7 +888,7 @@ pub unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
             push_bytes(state, b"Vector3");
             return 1;
         }
-        ffi::lua_pushstring_(state, ffi::lua_typename(state, kind.max(ffi::LUA_TNIL)));
+        ffi::lua_pushstring(state, ffi::lua_typename(state, kind.max(ffi::LUA_TNIL)));
         1
     }
 }
@@ -990,10 +898,13 @@ pub unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
 /// engine's other userdata carry their `__type`)
 pub fn typeof_function(lua: &Lua, registry: LuaTable) -> LuaResult<LuaFunction> {
     unsafe {
-        lua.exec_raw(registry, |state| {
+        let registry = LuaValue::Table(registry);
+        lua.with_protected_state(1, |state| {
+            lua.push_value(&registry)?;
             lua_settypeofnames(state, -1, c"Vector3".as_ptr());
-            ffi::lua_pushcclosurek(state, typeof_c, c"typeof".as_ptr(), 1, None);
-        })
+            Ok::<_, LuaError>(())
+        })??;
+        lua.create_c_function(c"typeof", typeof_c, &[registry], None)
     }
 }
 
@@ -1082,7 +993,7 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
                         let (page_idx, slot) = slot_page_and_offset(node.index);
                         let anchor_page = page_idx as c_int + 1;
                         ffi::lua_rawcheckstack(state, 5);
-                        ffi::lua_rawgeti_(state, REGISTRY, api.refs.anchors);
+                        ffi::lua_rawgeti(state, REGISTRY, api.refs.anchors);
                         let anchors_dir = ffi::lua_gettop(state);
                         if in_game {
                             let inst_ref = api.instance_page_ref(page_idx);
@@ -1090,23 +1001,23 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
                                 ffi::lua_pop(state, 1);
                                 continue;
                             }
-                            ffi::lua_rawgeti_(state, REGISTRY, inst_ref);
-                            if ffi::lua_rawgeti_(state, -1, slot) != ffi::LUA_TUSERDATA {
+                            ffi::lua_rawgeti(state, REGISTRY, inst_ref);
+                            if ffi::lua_rawgeti(state, -1, slot) != ffi::LUA_TUSERDATA {
                                 ffi::lua_pop(state, 3);
                                 continue;
                             }
                             ffi::lua_remove(state, -2);
-                            if ffi::lua_rawgeti_(state, anchors_dir, anchor_page) != ffi::LUA_TTABLE {
+                            if ffi::lua_rawgeti(state, anchors_dir, anchor_page) != ffi::LUA_TTABLE {
                                 ffi::lua_pop(state, 1);
                                 create_anchor_page(state, anchors_dir, anchor_page);
                             }
                             ffi::lua_insert(state, -2);
-                            ffi::lua_rawseti_(state, -2, slot);
+                            ffi::lua_rawseti(state, -2, slot);
                             ffi::lua_pop(state, 2);
                         } else {
-                            if ffi::lua_rawgeti_(state, anchors_dir, anchor_page) == ffi::LUA_TTABLE {
+                            if ffi::lua_rawgeti(state, anchors_dir, anchor_page) == ffi::LUA_TTABLE {
                                 ffi::lua_pushnil(state);
-                                ffi::lua_rawseti_(state, -2, slot);
+                                ffi::lua_rawseti(state, -2, slot);
                             }
                             ffi::lua_pop(state, 2);
                         }
@@ -1118,10 +1029,10 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
                     }
                     drop(gc);
                     if !freed_slots.is_empty() {
-                        ffi::lua_rawgeti_(state, REGISTRY, api.refs.values);
+                        ffi::lua_rawgeti(state, REGISTRY, api.refs.values);
                         for slot in freed_slots {
                             ffi::lua_pushnil(state);
-                            ffi::lua_rawseti_(state, -2, slot);
+                            ffi::lua_rawseti(state, -2, slot);
                         }
                         ffi::lua_pop(state, 1);
                     }
@@ -1208,7 +1119,7 @@ fn prune_children_lists(api: &Api, engine: &Engine) -> LuaResult<()> {
         stale
     };
     for slot in stale {
-        api.values_table.raw_set(slot, LuaValue::Nil)?;
+        api.values_table.raw_put(slot, LuaValue::Nil)?;
     }
     Ok(())
 }
@@ -1219,13 +1130,13 @@ fn prune_children_lists(api: &Api, engine: &Engine) -> LuaResult<()> {
 pub fn collect(lua: &Lua, engine: &Engine) -> LuaResult<usize> {
     let Some(api) = api(engine) else { return Ok(0) };
     if !api.moved.borrow().is_empty() {
-        unsafe { lua.exec_raw::<()>((), |state| sync(state, &api))? };
+        unsafe { lua.with_protected_state(16, |state| sync(state, &api))? };
     }
     // The DataModel itself is a root in find_garbage. Drop the temporary strong references
     // even if nothing else died. The weak cache still returns any wrapper a script holds.
     if !api.gc.borrow().anchored.is_empty() {
-        for pair in api.anchors.pairs::<LuaValue, LuaValue>() {
-            if let LuaValue::Table(page) = pair?.1 {
+        for pair in api.anchors.pairs()? {
+            if let LuaValue::Table(page) = pair.1 {
                 page.clear()?;
             }
         }
@@ -1438,21 +1349,21 @@ fn forget(api: &Api, engine: &Engine, garbage: &[InstanceId], signals: &[u32]) -
         slots
     };
     for slot in slots {
-        api.values_table.raw_set(slot, LuaValue::Nil)?;
+        api.values_table.raw_put(slot, LuaValue::Nil)?;
     }
     let mut refs = engine.lua.borrow_mut();
     for &signal in signals {
         if let Some(entry) = refs.signals.get_mut(signal as usize) {
             *entry = None;
         }
-        api.signals.raw_set(signal as i64 + 1, LuaValue::Nil)?;
+        api.signals.raw_put(signal as i64 + 1, LuaValue::Nil)?;
     }
     // (what services.luau kept of them: stubs.rs R.Kept)
     if let Some(kept) = refs.kept.clone() {
         for &id in garbage {
             refs.shows_image.remove(&id);
             if refs.keeps.remove(&id) {
-                kept.raw_set(id.index as i64 + 1, LuaValue::Nil)?;
+                kept.raw_put(id.index as i64 + 1, LuaValue::Nil)?;
                 api.gc.borrow_mut().pixels.remove(&id.index);
             }
         }

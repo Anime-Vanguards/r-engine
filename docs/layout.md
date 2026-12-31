@@ -56,7 +56,7 @@ build/                 What the crates' build scripts share: the digest keying c
 data/                  Compiled-in Studio reflection dump (reflection.json; tools/dump-reflection.luau,
                        tools/reflection-diff.mjs), font enums, text metrics, and the canonical normalization table
                        utf8.nfcnormalize / nfdnormalize read (unicode-normalization.rs; tools/unicode-normalization.mjs)
-vendor/, patches/      Vendored patched Luau VM, mlua-sys, ustr, and Lune datatypes (rebuilt by tools/vendor.mjs)
+vendor/, patches/      Vendored patched Luau VM, ustr, and Lune datatypes (rebuilt by tools/vendor.mjs)
 tests/animation/       Focused workspace tests for the curve, rotation and sampling files under src/animation/
 tests/base/            Work clock, client profile and value tests against Base, Project and VM
 tests/solver/          Focused collision, pivot and clock tests against Solver and Support
@@ -77,12 +77,14 @@ docs/engine.md         Public engine contract: architecture, rules, and formats
 
 ## Crates
 
-The public crate `r-engine` wires together 25 library crates. Each has a manifest in `crates/` and a root file
-`src/crate_<name>.rs` that names the modules it compiles. Their source stays in the folders above.
+The public crate `r-engine` wires together 26 library crates. Each has a manifest in `crates/`.
+The direct Luau binding owns its Rust and C++ sources under `crates/r-engine-luau/src/`. Each other library has a
+root file `src/crate_<name>.rs` that names the modules it compiles from the folders above.
 `r-engine-deps` is an empty crate for building the full set of outside libraries with the same features as the public crate.
 The individual library crates can build without it.
 
 ```text
+r-engine-luau      Luau ABI, compiler, VM ownership, values, callbacks and cancellation
 r-engine-support   IDs, process paths, allocation controls, job environment tracking, test mode and sorting
 r-engine-base      compiled-in data, reflection metadata and dump reader, decoded values, phase timers
 r-engine-io        files, stamps, host calls and the Lune JSON codec
@@ -114,7 +116,7 @@ Cargo can build these parts independently once their shared inputs are ready.
 
 - Base, IO, Solver, Profiler and the test switch share only Support. None needs Luau. Project uses Base and IO, so
   `cargo check --locked -p r-engine-run-api` checks project loading and run arguments without building Luau either.
-- VM depends on Base and builds alongside Project. Both use the same reflection database. Base decodes model data
+- VM depends on Base and the Luau binding. It builds alongside Project. Both use the same reflection database. Base decodes model data
   in `value/in_base.rs`, and VM materializes the runtime `Value` in `value.rs`. Its `Reflection` adds defaults to
   the metadata lookups. The modules named `in_base` in earlier releases retain those paths for callers.
 - Luacore and Kinds both feed Engine. Project and Solver provide types for Kinds. Kinds combines project data

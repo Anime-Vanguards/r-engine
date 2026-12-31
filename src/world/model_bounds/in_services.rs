@@ -1,7 +1,7 @@
 //! The `world::model_bounds` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// Puts the native bodies in the place of services.luau's, each with the Luau one for what it leaves. The methods stay what they were,
@@ -14,13 +14,14 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }
     type Native = fn(&Lua, &Engine, InstanceId) -> LuaResult<Option<Vec<LuaValue>>>;
     let behaviors = engine.behaviors.borrow();
-    let add = |class: &str, name: &str, native: Native| {
+    let add = |class: &str, name: &str, native: Native| -> LuaResult<()> {
         let (Some(class), Some(name)) = (engine.reflection.class_id(class), engine.reflection.name_id(name)) else { return Ok(()) };
         let Some(priced) = behaviors.lua_method(class, name) else { return Ok(()) };
         let Some((at, luau)) = held_body(lua, &priced)? else { return Ok(()) };
         let e = engine.clone();
-        let body = lua.create_function(move |lua, args: LuaMultiValue| {
-            let native = match args.front().and_then(crate::behaviors::lua::instance_id) {
+        let body = lua.create_function(c"", move |lua, input| {
+            let args = input.iter().cloned().collect::<LuaMultiValue>();
+            let native = match args.first().and_then(crate::behaviors::lua::instance_id) {
                 Some(id) => native(lua, &e, id)?,
                 None => None,
             };
@@ -29,17 +30,19 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                     if crate::behaviors::testing::on() {
                         ANSWERED.with(|answered| answered.set(answered.get() + 1));
                     }
-                    Ok(LuaMultiValue::from_vec(answer))
+                    Ok(LuaMultiValue::from(answer))
                 }
-                None => luau.call::<LuaMultiValue>(args),
+                None => luau.call(&args),
             }
         })?;
         // SAFETY: the function and the body are pushed as the arguments; `at` is one of the function's upvalues (held_body)
         unsafe {
-            lua.exec_raw::<()>((priced, body), |state| {
-                mlua::ffi::lua_setupvalue(state, 1, at);
-                mlua::ffi::lua_settop(state, 0);
-            })
+            lua.with_state(2, |state| {
+                lua.push_value(&priced.into())?;
+                lua.push_value(&body.into())?;
+                crate::luau::ffi::lua_setupvalue(state, -2, at);
+                Ok(())
+            })?
         }
     };
     add("PVInstance", "GetPivot", |lua, engine, id| {

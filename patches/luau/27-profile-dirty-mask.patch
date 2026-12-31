@@ -170,15 +170,13 @@ index e930317..fc0b328 100644
  #include <string.h>
  #include <string>
  #include <unordered_map>
-@@ -101,6 +104,8 @@ struct ProfFunction
+@@ -101,4 +104,6 @@ struct ProfFunction
      std::vector<std::vector<double>> phasework;
      std::vector<std::vector<double>> phasecold;
      int lastphaseline = -1;
 +    // the phase id held at `lastphaseline`, so hot stepping avoids touching `phaselines` on every step
 +    int cachedphase = -1;
-     // a helper chunk of the host's binding (mlua's "=__mlua..."): its instructions are a script's but its work is booked to the
-     // script instruction that called it, as an engine call's is
-     bool binding = false;
+ };
 @@ -282,6 +287,104 @@ const int kRehashedSlot = int(offsetof(lua_WorkCounters, rehashed) / sizeof(uint
  const int kNewStringsSlot = int(offsetof(lua_WorkCounters, newstrings) / sizeof(uint64_t));
  const int kNumToStrSlot = int(offsetof(lua_WorkCounters, numtostr) / sizeof(uint64_t));

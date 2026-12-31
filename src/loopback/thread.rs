@@ -14,7 +14,7 @@ use std::{
     sync::mpsc,
 };
 
-use mlua::Lua;
+use crate::luau::Lua;
 
 use crate::{Emulator, Engine};
 

@@ -1,7 +1,7 @@
 //! The `services::players` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A server frame's network step (scheduler.rs heartbeat_timers, after a loopback run's receive point): a kicked player whose

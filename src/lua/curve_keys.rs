@@ -21,9 +21,9 @@
 use std::rc::Rc;
 
 use glam::Affine3A;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
-use super::{Args, Ret, lock_metatable, none, raise, values, wrapped};
+use super::{Args, Ret, none, raise, values, wrapped};
 use crate::dispatch::{Engine, world::frame};
 
 #[doc(hidden)]
@@ -38,8 +38,8 @@ pub use in_anim::{
 
 fn library(lua: &Lua, engine: &Rc<Engine>, name: &'static str, new: impl Fn(&Lua, LuaMultiValue) -> Ret + 'static) -> LuaResult<()> {
     let library = lua.create_table()?;
-    library.set("new", wrapped(lua, "new", new)?)?;
-    library.set_readonly(true);
+    library.put("new", wrapped(lua, "new", new)?)?;
+    library.set_readonly(true)?;
     engine.lua.borrow_mut().libraries.insert(name, library);
     Ok(())
 }
@@ -49,9 +49,9 @@ fn register_float(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid FloatCurveKey") };
-        let key = *ud.borrow::<LFloatCurveKey>()?;
+        let key = *ud.view::<std::cell::RefCell<LFloatCurveKey>>()?.borrow();
         if let LuaValue::String(name) = args.get(1) {
-            match &*name.as_bytes() {
+            match &*name.bytes().expect("live string") {
                 b"Time" => return Ok(values([optional(key.time)])),
                 b"Value" => return Ok(values([optional(key.value)])),
                 b"Interpolation" => return Ok(values([mode_value(lua, &e, key.mode)?])),
@@ -66,10 +66,11 @@ fn register_float(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let newindex = wrapped(lua, "__newindex", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid FloatCurveKey") };
-        let mut key = ud.borrow_mut::<LFloatCurveKey>()?;
+        let storage = ud.view::<std::cell::RefCell<LFloatCurveKey>>()?;
+        let mut key = storage.try_borrow_mut().map_err(|_| LuaError::message("curve key in use"))?;
         let key = &mut *key;
         let name = match args.get(1) {
-            LuaValue::String(name) => name.as_bytes().to_vec(),
+            LuaValue::String(name) => name.bytes().expect("live string").to_vec(),
             _ => Vec::new(),
         };
         let value = args.get(2);
@@ -83,8 +84,9 @@ fn register_float(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
         raise(format!("{} is not a valid member of FloatCurveKey", member(args.get(1))))
     })?;
-    let tostring = super::lua_fn(lua, |_, this: LuaAnyUserData| {
-        let key = this.borrow::<LFloatCurveKey>()?;
+    let tostring = lua.create_scalar(c"", |_, input| {
+        let this = LuaValue::argument::<LuaAnyUserData>(input, 0)?;
+        let key = *this.view::<std::cell::RefCell<LFloatCurveKey>>()?.borrow();
         Ok(format!(
             "{{{}, {}, {}, {}, {}}}",
             mode_name(key.mode),
@@ -96,23 +98,26 @@ fn register_float(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     })?;
     let eq = super::create_boxed_val2(lua, Box::new(|_, a, b| {
         let (LuaValue::UserData(a), LuaValue::UserData(b)) = (a, b) else { return Ok(LuaValue::Boolean(false)) };
-        let (Ok(a), Ok(b)) = (a.borrow::<LFloatCurveKey>(), b.borrow::<LFloatCurveKey>()) else { return Ok(LuaValue::Boolean(false)) };
+        let (Ok(a), Ok(b)) = (a.view::<std::cell::RefCell<LFloatCurveKey>>(), b.view::<std::cell::RefCell<LFloatCurveKey>>()) else { return Ok(LuaValue::Boolean(false)) };
+        let (a, b) = (a.borrow(), b.borrow());
         Ok(LuaValue::Boolean(*a == *b && a.time.is_some() && a.value.is_some()))
     }))?;
-    lua.register_userdata_type::<LFloatCurveKey>(|registry| {
-        registry.add_meta_field("__type", "FloatCurveKey");
-        registry.add_meta_field("__index", index);
-        registry.add_meta_field("__newindex", newindex);
-        registry.add_meta_field("__tostring", tostring);
-        registry.add_meta_field("__eq", eq);
-    })?;
+    {
+        let mt = lua.create_table()?;
+        mt.raw_put("__metatable", "The metatable is locked")?;
+        mt.raw_put("__type", "FloatCurveKey")?;
+        mt.raw_put("__index", index)?;
+        mt.raw_put("__newindex", newindex)?;
+        mt.raw_put("__tostring", tostring)?;
+        mt.raw_put("__eq", eq)?;
+        lua.register_userdata::<std::cell::RefCell<LFloatCurveKey>>(crate::tags::FLOAT_CURVE_KEY, &mt)?;
+    }
     let e = engine.clone();
     library(lua, engine, "FloatCurveKey", move |lua, args| {
         let args = Args::new(args);
         let (time, value, mode) = new_arguments(lua, &e, "FloatCurveKey", &args)?;
         let key = LFloatCurveKey { time: Some(time), value: Some(number_of(lua, value).unwrap_or(0.0)), mode, left: None, right: None };
-        let userdata = lua.create_any_userdata(key)?;
-        lock_metatable(lua, &userdata)?;
+        let userdata = lua.create_userdata(crate::tags::FLOAT_CURVE_KEY, std::cell::RefCell::new(key))?;
         Ok(values([LuaValue::UserData(userdata)]))
     })
 }
@@ -122,9 +127,9 @@ fn register_rotation(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let index = wrapped(lua, "__index", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid RotationCurveKey") };
-        let key = *ud.borrow::<LRotationCurveKey>()?;
+        let key = *ud.view::<std::cell::RefCell<LRotationCurveKey>>()?.borrow();
         if let LuaValue::String(name) = args.get(1) {
-            match &*name.as_bytes() {
+            match &*name.bytes().expect("live string") {
                 b"Time" => return Ok(values([optional(key.time)])),
                 b"Value" => return Ok(values([rotation_value(lua, &e, key.rotation)?])),
                 b"Interpolation" => return Ok(values([mode_value(lua, &e, key.mode)?])),
@@ -139,10 +144,11 @@ fn register_rotation(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let newindex = wrapped(lua, "__newindex", move |lua, args| {
         let args = Args::new(args);
         let LuaValue::UserData(ud) = args.get(0) else { return raise("invalid RotationCurveKey") };
-        let mut key = ud.borrow_mut::<LRotationCurveKey>()?;
+        let storage = ud.view::<std::cell::RefCell<LRotationCurveKey>>()?;
+        let mut key = storage.try_borrow_mut().map_err(|_| LuaError::message("curve key in use"))?;
         let key = &mut *key;
         let name = match args.get(1) {
-            LuaValue::String(name) => name.as_bytes().to_vec(),
+            LuaValue::String(name) => name.bytes().expect("live string").to_vec(),
             _ => Vec::new(),
         };
         let value = args.get(2);
@@ -156,8 +162,9 @@ fn register_rotation(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
         raise(format!("{} is not a valid member of RotationCurveKey", member(args.get(1))))
     })?;
-    let tostring = super::lua_fn(lua, |_, this: LuaAnyUserData| {
-        let key = this.borrow::<LRotationCurveKey>()?;
+    let tostring = lua.create_scalar(c"", |_, input| {
+        let this = LuaValue::argument::<LuaAnyUserData>(input, 0)?;
+        let key = *this.view::<std::cell::RefCell<LRotationCurveKey>>()?.borrow();
         let rows = frame::from_affine(&Affine3A::from_quat(key.rotation)).orientation;
         let mut parts = vec![mode_name(key.mode).to_string(), optional_digits(key.time), "0".into(), "0".into(), "0".into()];
         for row in [rows.x, rows.y, rows.z] {
@@ -168,23 +175,26 @@ fn register_rotation(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     })?;
     let eq = super::create_boxed_val2(lua, Box::new(|_, a, b| {
         let (LuaValue::UserData(a), LuaValue::UserData(b)) = (a, b) else { return Ok(LuaValue::Boolean(false)) };
-        let (Ok(a), Ok(b)) = (a.borrow::<LRotationCurveKey>(), b.borrow::<LRotationCurveKey>()) else { return Ok(LuaValue::Boolean(false)) };
+        let (Ok(a), Ok(b)) = (a.view::<std::cell::RefCell<LRotationCurveKey>>(), b.view::<std::cell::RefCell<LRotationCurveKey>>()) else { return Ok(LuaValue::Boolean(false)) };
+        let (a, b) = (a.borrow(), b.borrow());
         Ok(LuaValue::Boolean(*a == *b && a.time.is_some()))
     }))?;
-    lua.register_userdata_type::<LRotationCurveKey>(|registry| {
-        registry.add_meta_field("__type", "RotationCurveKey");
-        registry.add_meta_field("__index", index);
-        registry.add_meta_field("__newindex", newindex);
-        registry.add_meta_field("__tostring", tostring);
-        registry.add_meta_field("__eq", eq);
-    })?;
+    {
+        let mt = lua.create_table()?;
+        mt.raw_put("__metatable", "The metatable is locked")?;
+        mt.raw_put("__type", "RotationCurveKey")?;
+        mt.raw_put("__index", index)?;
+        mt.raw_put("__newindex", newindex)?;
+        mt.raw_put("__tostring", tostring)?;
+        mt.raw_put("__eq", eq)?;
+        lua.register_userdata::<std::cell::RefCell<LRotationCurveKey>>(crate::tags::ROTATION_CURVE_KEY, &mt)?;
+    }
     let e = engine.clone();
     library(lua, engine, "RotationCurveKey", move |lua, args| {
         let args = Args::new(args);
         let (time, value, mode) = new_arguments(lua, &e, "RotationCurveKey", &args)?;
         let key = LRotationCurveKey { time: Some(time), rotation: rotation_of(value), mode, left: Some(0.0), right: Some(0.0) };
-        let userdata = lua.create_any_userdata(key)?;
-        lock_metatable(lua, &userdata)?;
+        let userdata = lua.create_userdata(crate::tags::ROTATION_CURVE_KEY, std::cell::RefCell::new(key))?;
         Ok(values([LuaValue::UserData(userdata)]))
     })
 }

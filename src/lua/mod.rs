@@ -3,7 +3,7 @@
 //!
 //! Engine functions answer a call protocol: a Rust function returns its values, or a marker that makes the C function a script
 //! called (lua/cfunction.rs, one named C function per engine function, as a client's are) raise a string error at the right
-//! level or yield the calling thread. Scripts therefore see Roblox's string errors (never mlua's userdata errors), and yields
+//! level or yield the calling thread. Scripts therefore see Roblox's string errors, and yields
 //! never cross a Rust frame.
 
 pub mod actors {
@@ -25,6 +25,7 @@ pub mod bindable {
 }
 #[doc(hidden)]
 pub mod capabilities;
+pub mod tags;
 pub mod cfunction {
     #[doc(hidden)]
     pub mod in_engine;
@@ -90,7 +91,7 @@ pub mod refs {
     pub use r_engine_luacore::lua::refs::*;
     #[doc(hidden)]
     pub mod in_engine;
-    pub use crate::lua::refs::in_engine::{admit, at_capacity};
+    pub use crate::lua::refs::in_engine::admit;
 }
 #[doc(hidden)]
 pub mod shared_table {
@@ -149,7 +150,7 @@ pub mod vms {
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 
 use super::{
@@ -163,9 +164,7 @@ pub use r_engine_vm::lua::in_base;
 #[doc(hidden)]
 pub use r_engine_luacore::lua::in_luacore;
 use in_luacore::ENV_INDEX_CHAIN;
-pub use in_luacore::{Flow, NOT_YIELDABLE, NOT_YIELDABLE_WAIT, Prelude, Ret, encode, lock_metatable, none, raise, raise_at_caller, refuse_unyieldable, script_chunk, script_position, script_position_on, script_traceback, script_traceback_on, signal_marker, signal_marker_ptr, strip_callback_tracebacks, values, yieldable};
-#[doc(hidden)]
-pub use in_luacore::lua_fn;
+pub use in_luacore::{Flow, NOT_YIELDABLE, NOT_YIELDABLE_WAIT, Prelude, Ret, encode, none, raise, raise_at_caller, refuse_unyieldable, script_chunk, script_position, script_position_on, script_traceback, script_traceback_on, signal_marker, signal_marker_ptr, values, yieldable};
 
 /// Luau-side caches: one userdata per enum item / signal (identity matters: they are table keys
 /// and compared with ==), and one function per method implementation. Instance userdata live in
@@ -173,7 +172,7 @@ pub use in_luacore::lua_fn;
 #[derive(Default)]
 pub struct LuaRefs {
     /// The raw Instance API (userdata, dispatch cache, lifetime)
-    pub raw: Option<Rc<raw::Api>>,
+    pub raw: Option<std::rc::Weak<raw::Api>>,
     pub enum_items: Vec<Option<LuaAnyUserData>>,
     pub enums: Vec<Option<LuaAnyUserData>>,
     pub enums_global: Option<LuaAnyUserData>,
@@ -218,7 +217,7 @@ pub struct LuaRefs {
     /// Library tables of engine datatypes (Font, Content, ...)
     pub libraries: FxHashMap<&'static str, LuaTable>,
     /// The slots the VM holds for scripts (refs.rs)
-    pub gauge: Option<refs::Gauge>,
+    pub admission: Option<refs::Admission>,
     /// The instances one of whose properties showed an EditableImage
     pub shows_image: rustc_hash::FxHashSet<crate::InstanceId>,
     /// What services.luau keeps of EditableImages (their pixels), of the instances that show them (which images) and of the plain
@@ -243,7 +242,7 @@ impl Engine {
 pub fn traceback(lua: &Lua, thread: &LuaThread) -> Option<String> {
     let engine = lua.app_data_ref::<Rc<Engine>>()?.clone();
     let prelude = engine.lua.borrow().prelude.clone()?;
-    let trace = prelude.traceback.call::<Option<String>>(thread.clone()).ok().flatten()?;
+    let trace = prelude.traceback.call_one(&[thread.into()]).and_then(|v| v.read::<Option<String>>()).ok().flatten()?;
     // SAFETY: `thread` is a live thread of `lua`'s VM, its frames still on it
     Some(unsafe { own_names(&engine, thread.state(), trace) })
 }
@@ -254,8 +253,8 @@ pub fn traceback(lua: &Lua, thread: &LuaThread) -> Option<String> {
 ///
 /// # Safety
 /// `state` must be a live thread of the running VM, its stack as it was when `trace` was taken.
-pub(crate) unsafe fn own_names(engine: &Engine, state: *mut mlua::ffi::lua_State, trace: String) -> String {
-    use mlua::ffi;
+pub(crate) unsafe fn own_names(engine: &Engine, state: *mut crate::luau::ffi::lua_State, trace: String) -> String {
+    use crate::luau::ffi;
     let modules = engine.modules.borrow();
     if modules.shared_chunks.is_empty() || unsafe { ffi::lua_checkstack(state, 8) } == 0 {
         return trace;
@@ -298,8 +297,14 @@ pub(crate) unsafe fn own_names(engine: &Engine, state: *mut mlua::ffi::lua_State
 ///
 /// # Safety
 /// `state` must be a live thread of the running VM.
-pub unsafe fn script_of_thread(state: *mut mlua::ffi::lua_State) -> Option<InstanceId> {
-    use mlua::ffi;
+pub unsafe fn script_of_thread(state: *mut crate::luau::ffi::lua_State) -> Option<InstanceId> {
+    unsafe { script_of_thread_on(state, state) }
+}
+
+/// Inspect a stopped thread using the protected caller for fallible field lookups.
+/// Both states must belong to the same VM and have three spare slots.
+pub(crate) unsafe fn script_of_thread_on(state: *mut crate::luau::ffi::lua_State, caller: *mut crate::luau::ffi::lua_State) -> Option<InstanceId> {
+    use crate::luau::ffi;
     unsafe {
         let mut debug: ffi::lua_Debug = std::mem::zeroed();
         let mut level = 0;
@@ -314,8 +319,12 @@ pub unsafe fn script_of_thread(state: *mut mlua::ffi::lua_State) -> Option<Insta
                 };
             if is_script {
                 ffi::lua_getfenv(state, -1);
-                let found = env_script(state);
-                ffi::lua_pop(state, 2); // env (or the last table of its chain), func
+                if caller != state {
+                    ffi::lua_xmove(state, caller, 1);
+                    ffi::lua_pop(state, 1); // func
+                }
+                let found = env_script(caller);
+                ffi::lua_pop(caller, if caller == state { 2 } else { 1 });
                 if found.is_some() {
                     return found;
                 }
@@ -335,8 +344,8 @@ pub unsafe fn script_of_thread(state: *mut mlua::ffi::lua_State) -> Option<Insta
 ///
 /// # Safety
 /// `state` must be a live thread of the running VM with the environment (any value) on top.
-unsafe fn env_script(state: *mut mlua::ffi::lua_State) -> Option<InstanceId> {
-    use mlua::ffi;
+unsafe fn env_script(state: *mut crate::luau::ffi::lua_State) -> Option<InstanceId> {
+    use crate::luau::ffi;
     unsafe {
         for _ in 0..=ENV_INDEX_CHAIN {
             if ffi::lua_type(state, -1) != ffi::LUA_TTABLE {
@@ -364,7 +373,7 @@ pub fn typeof_value(engine: &Engine, value: &LuaValue) -> String {
     match value {
         LuaValue::Nil => "nil".into(),
         LuaValue::Boolean(_) => "boolean".into(),
-        LuaValue::Integer(_) | LuaValue::Number(_) => "number".into(),
+        LuaValue::Number(_) => "number".into(),
         LuaValue::String(_) => "string".into(),
         LuaValue::Function(_) => "function".into(),
         LuaValue::Thread(_) => "thread".into(),
@@ -373,7 +382,7 @@ pub fn typeof_value(engine: &Engine, value: &LuaValue) -> String {
         _ => {
             let prelude = engine.lua.borrow().prelude.clone();
             match prelude {
-                Some(prelude) => prelude.typeof_fn.call::<String>(value.clone()).unwrap_or_else(|_| "userdata".into()),
+                Some(prelude) => prelude.typeof_fn.call_one(std::slice::from_ref(value)).and_then(|v| v.to_str()).unwrap_or_else(|_| "userdata".into()),
                 None => value.type_name().into(),
             }
         }
@@ -384,12 +393,12 @@ pub use raw::{instance_id, instance_value};
 
 pub fn enum_item_value(lua: &Lua, engine: &Engine, item: EnumItemId) -> LuaResult<LuaValue> {
     // With the raw Instance API, enum item userdata live in its Luau table (as `signal_value` keeps signals):
-    // avoids allocating a dense ~16k-slot Rust vector (~260 KB) per engine and pinning every accessed item in mlua's ref stack.
+    // avoids allocating a dense ~16k-slot Rust vector (~260 KB) per engine and pinning every accessed item in the registry.
     if let Some(existing) = raw::enum_item_userdata(engine, item)? {
         if !existing.is_nil() {
             return Ok(existing);
         }
-        let userdata = lua.create_any_userdata(types::LEnumItem(item))?;
+        let userdata = lua.create_userdata(crate::tags::ENUM_ITEM, types::LEnumItem(item))?;
         raw::remember_enum_item(engine, item, &userdata)?;
         return Ok(LuaValue::UserData(userdata));
     }
@@ -400,7 +409,7 @@ pub fn enum_item_value(lua: &Lua, engine: &Engine, item: EnumItemId) -> LuaResul
             return Ok(LuaValue::UserData(existing.clone()));
         }
     }
-    let userdata = lua.create_any_userdata(types::LEnumItem(item))?;
+    let userdata = lua.create_userdata(crate::tags::ENUM_ITEM, types::LEnumItem(item))?;
     {
         let mut refs = engine.lua.borrow_mut();
         if refs.enum_items.len() <= index {
@@ -420,7 +429,7 @@ pub fn enum_value(lua: &Lua, engine: &Engine, id: EnumId) -> LuaResult<LuaValue>
             return Ok(LuaValue::UserData(existing.clone()));
         }
     }
-    let userdata = lua.create_any_userdata(types::LEnum(id))?;
+    let userdata = lua.create_userdata(crate::tags::ENUM, types::LEnum(id))?;
     let mut refs = engine.lua.borrow_mut();
     if refs.enums.len() <= index {
         refs.enums.resize(index + 1, None);
@@ -437,7 +446,7 @@ pub fn signal_value(lua: &Lua, engine: &Engine, signal: SignalId) -> LuaResult<L
         if !existing.is_nil() {
             return Ok(existing);
         }
-        let userdata = lua.create_any_userdata(types::LSignal(signal, engine.state.borrow().signals.generation(signal)))?;
+        let userdata = lua.create_userdata(crate::tags::SIGNAL, types::LSignal(signal, engine.state.borrow().signals.generation(signal)))?;
         raw::remember_signal(engine, signal, &userdata)?;
         return Ok(LuaValue::UserData(userdata));
     }
@@ -448,7 +457,7 @@ pub fn signal_value(lua: &Lua, engine: &Engine, signal: SignalId) -> LuaResult<L
             return Ok(LuaValue::UserData(existing.clone()));
         }
     }
-    let userdata = lua.create_any_userdata(types::LSignal(signal, engine.state.borrow().signals.generation(signal)))?;
+    let userdata = lua.create_userdata(crate::tags::SIGNAL, types::LSignal(signal, engine.state.borrow().signals.generation(signal)))?;
     {
         let mut refs = engine.lua.borrow_mut();
         if refs.signals.len() <= index {
@@ -461,7 +470,7 @@ pub fn signal_value(lua: &Lua, engine: &Engine, signal: SignalId) -> LuaResult<L
 }
 
 /// Argument helpers (engine functions parse their own arguments: conversion failures must be
-/// Roblox errors, not mlua's).
+/// Roblox errors, not the binding's).
 pub struct Args(pub LuaMultiValue);
 
 impl Args {
@@ -486,7 +495,6 @@ impl Args {
     pub fn number(&self, index: usize) -> Option<f64> {
         match self.get(index) {
             LuaValue::Number(n) => Some(*n),
-            LuaValue::Integer(n) => Some(*n as f64),
             _ => None,
         }
     }

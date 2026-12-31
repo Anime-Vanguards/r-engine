@@ -30,7 +30,7 @@
 //! FIZ/AH controls are there and set, which also change NaN and min/max results; WebAssembly has none) nothing is set and scripts
 //! keep subnormals everywhere, as before ([`supported`]).
 
-use mlua::Lua;
+use crate::luau::Lua;
 use std::ffi::c_int;
 
 #[doc(hidden)]
@@ -42,7 +42,7 @@ pub use in_project::default_mode;
 pub use in_kinds::{COMPILE_FLUSH, supported};
 
 unsafe extern "C-unwind" {
-    fn lua_setfloatmode(state: *mut mlua::ffi::lua_State, mode: c_int) -> c_int;
+    fn lua_setfloatmode(state: *mut crate::luau::ffi::lua_State, mode: c_int) -> c_int;
 }
 
 const FLUSH: c_int = 1;
@@ -56,7 +56,7 @@ struct Keeping {
 
 fn with_keeping<R>(lua: &Lua, f: impl FnOnce(&Keeping) -> R) -> R {
     if lua.app_data_ref::<Keeping>().is_none() {
-        lua.set_app_data(Keeping::default());
+        lua.set_app_data(Keeping::default()).expect("fresh app data");
     }
     let keeping = lua.app_data_ref::<Keeping>().expect("the keeping count, set above");
     f(&keeping)

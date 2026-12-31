@@ -18,7 +18,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -589,9 +589,8 @@ fn index_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i32, 
     let number = match args.get(at) {
         LuaValue::Nil => return raise(format!("Argument {at} missing or nil")),
         LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
         LuaValue::Boolean(on) => *on as u8 as f64,
-        value @ LuaValue::String(_) => match lua.coerce_number(value.clone())? {
+        value @ LuaValue::String(_) => match lua.coerce_number(value)? {
             Some(number) => number,
             None => return raise("Unable to cast string to int"),
         },
@@ -606,9 +605,9 @@ fn point_of(engine: &Engine, value: &LuaValue) -> Option<ControlPoint> {
     if !matches!(value, LuaValue::UserData(_)) {
         return None;
     }
-    let stored: LuaTable = engine.prelude().exports.raw_get("Path2DPoints").ok()?;
-    let fields: LuaTable = stored.raw_get(value.clone()).ok()?;
-    let field = |name: &str| match convert::from_lua(&fields.raw_get::<LuaValue>(name).ok()?) {
+    let stored: LuaTable = engine.prelude().exports.raw_read("Path2DPoints").ok()?;
+    let fields: LuaTable = stored.raw_read(value.clone()).ok()?;
+    let field = |name: &str| match convert::from_lua(&fields.raw_lookup(name).ok()?) {
         Value::UDim2(value) => Some(value),
         _ => None,
     };
@@ -626,10 +625,10 @@ fn point_arg(engine: &Engine, args: &Args, at: usize) -> Result<ControlPoint, Fl
 }
 
 fn point_value(lua: &Lua, engine: &Engine, point: &ControlPoint) -> LuaResult<LuaValue> {
-    let class: LuaTable = engine.prelude().exports.raw_get("Path2DControlPoint")?;
-    let new: LuaFunction = class.raw_get("new")?;
+    let class: LuaTable = engine.prelude().exports.raw_read("Path2DControlPoint")?;
+    let new: LuaFunction = class.raw_read("new")?;
     let field = |value: dom::UDim2| convert::to_lua(lua, engine, &Value::UDim2(value));
-    new.call((field(point.position)?, field(point.left)?, field(point.right)?))
+    new.call_one(&[field(point.position)?, field(point.left)?, field(point.right)?])
 }
 
 fn points_of(engine: &Engine, path: InstanceId) -> Vec<ControlPoint> {
@@ -768,7 +767,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("GetControlPoints", method(|lua, engine, path, _| {
         let list = lua.create_table()?;
         for (index, point) in points_of(engine, path).iter().enumerate() {
-            list.raw_set(index + 1, point_value(lua, engine, point)?)?;
+            list.raw_put(index + 1, point_value(lua, engine, point)?)?;
         }
         Ok(values([LuaValue::Table(list)]))
     }));
@@ -790,9 +789,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             LuaValue::Table(list) if crate::lua::arguments::array(list) => list.clone(),
             other => return raise(format!("Unable to cast {} to Array", arguments::cast_name(engine, other))),
         };
-        let mut points = Vec::with_capacity(list.raw_len());
-        for index in 1..=list.raw_len() {
-            let Some(point) = point_of(engine, &list.raw_get::<LuaValue>(index)?) else { return raise("Variant cast failed") };
+        let mut points = Vec::with_capacity(list.raw_len().unwrap_or(0));
+        for index in 1..=list.raw_len().unwrap_or(0) {
+            let Some(point) = point_of(engine, &list.raw_lookup(index)?) else { return raise("Variant cast failed") };
             points.push(point);
         }
         let over = points.len() > MAX_CONTROL_POINTS;

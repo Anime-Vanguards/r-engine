@@ -20,7 +20,7 @@
 //                       cannot see what the linker read
 //   CARGO_INCREMENTAL   0, as the toolchain step sets it already. The release profile asks for incremental builds,
 //                       and sccache answers for none of those
-//   CC, CXX, INCLUDE    the cc crate compiles the C/C++ of the vendored VM (mlua-sys), mimalloc and zstd. It puts
+//   CC, CXX, INCLUDE    the cc crate compiles the C/C++ of the vendored VM (r-engine-luau), mimalloc and zstd. It puts
 //                       sccache in front of the compiler only when the environment names the compiler: one it finds by
 //                       itself runs unwrapped. Windows names Visual Studio's default cl.exe with vcvars64's INCLUDE;
 //                       Linux names cc and c++; macOS names clang and clang++.
@@ -69,7 +69,7 @@ export const SCCACHE_PINS = {
 export const BASE_KEY_INPUTS = [
 	"vendor", "Cargo.lock", "Cargo.toml", "profile-view/Cargo.toml", "tests/animation/Cargo.toml", "tests/base/Cargo.toml", "tests/host/Cargo.toml", "tests/mode/Cargo.toml", "tests/planted/Cargo.toml", "tests/solver/Cargo.toml",
 	"crates/r-engine-test-help/Cargo.toml", "crates/r-engine-tests-in-rest/Cargo.toml", "crates/r-engine-tests-in-script/Cargo.toml", "crates/r-engine-tests-in-world/Cargo.toml", "crates/r-engine-tests-pair/Cargo.toml", "crates/r-engine-tests-script/Cargo.toml", "crates/r-engine-tests-sim/Cargo.toml", "crates/r-engine-tests-world/Cargo.toml", ".cargo/config.toml",
-	"crates/r-engine-anim/Cargo.toml", "crates/r-engine-assets/Cargo.toml", "crates/r-engine-base/Cargo.toml", "crates/r-engine-deps/Cargo.toml", "crates/r-engine-engine/Cargo.toml", "crates/r-engine-gui/Cargo.toml", "crates/r-engine-guiserv/Cargo.toml", "crates/r-engine-io/Cargo.toml", "crates/r-engine-kinds/Cargo.toml", "crates/r-engine-luacore/Cargo.toml", "crates/r-engine-lualib/Cargo.toml", "crates/r-engine-motion/Cargo.toml", "crates/r-engine-physics/Cargo.toml", "crates/r-engine-profiler/Cargo.toml", "crates/r-engine-project/Cargo.toml", "crates/r-engine-record/Cargo.toml", "crates/r-engine-run-api/Cargo.toml", "crates/r-engine-script/Cargo.toml", "crates/r-engine-services/Cargo.toml", "crates/r-engine-solver/Cargo.toml", "crates/r-engine-sound/Cargo.toml", "crates/r-engine-support/Cargo.toml", "crates/r-engine-sync/Cargo.toml", "crates/r-engine-top/Cargo.toml", "crates/r-engine-vm/Cargo.toml", "crates/r-engine-world/Cargo.toml",
+	"crates/r-engine-anim/Cargo.toml", "crates/r-engine-assets/Cargo.toml", "crates/r-engine-base/Cargo.toml", "crates/r-engine-deps/Cargo.toml", "crates/r-engine-engine/Cargo.toml", "crates/r-engine-gui/Cargo.toml", "crates/r-engine-guiserv/Cargo.toml", "crates/r-engine-io/Cargo.toml", "crates/r-engine-kinds/Cargo.toml", "crates/r-engine-luacore/Cargo.toml", "crates/r-engine-lualib/Cargo.toml", "crates/r-engine-luau/Cargo.toml", "crates/r-engine-motion/Cargo.toml", "crates/r-engine-physics/Cargo.toml", "crates/r-engine-profiler/Cargo.toml", "crates/r-engine-project/Cargo.toml", "crates/r-engine-record/Cargo.toml", "crates/r-engine-run-api/Cargo.toml", "crates/r-engine-script/Cargo.toml", "crates/r-engine-services/Cargo.toml", "crates/r-engine-solver/Cargo.toml", "crates/r-engine-sound/Cargo.toml", "crates/r-engine-support/Cargo.toml", "crates/r-engine-sync/Cargo.toml", "crates/r-engine-top/Cargo.toml", "crates/r-engine-vm/Cargo.toml", "crates/r-engine-world/Cargo.toml",
 ];
 
 // The most the cache folder holds before sccache drops what was used longest ago. Every job waits for the folder's

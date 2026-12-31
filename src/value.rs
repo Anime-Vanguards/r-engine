@@ -45,7 +45,7 @@ pub enum Value {
     Dom(Rc<Variant>),
     /// Any other script value (tables, functions, threads, other userdata); boxed, so a Value is 24
     /// bytes and not 40 (every stored property and attribute is one)
-    Lua(Box<mlua::Value>),
+    Lua(Box<crate::luau::Value>),
 }
 
 #[cfg(target_pointer_width = "64")]

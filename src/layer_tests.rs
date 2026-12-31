@@ -7,7 +7,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     ClassId, Engine, Extension, Layer, NameId, Options, RunContext,
@@ -58,7 +58,7 @@ fn extensions_keep_their_references_and_teardown_order_as_the_engine_grows() {
 #[inline(never)]
 fn start(options: Options, layers: Vec<Rc<dyn Layer>>) -> (Lua, Rc<Engine>) {
     let engine = Engine::with_layers(options, layers).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     (lua, engine)
 }

@@ -1,7 +1,7 @@
 //! The `lua::shared_table` operations compiled in `r-engine-engine`.
 
 use crate::runtime::value::Value;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -345,13 +345,13 @@ impl Drop for PoolSlot {
 /// true; lua/bindable.rs).
 #[doc(hidden)]
 pub fn handle(lua: &Lua, shared: &Rc<Shared>) -> LuaResult<LuaAnyUserData> {
-    lua.create_any_userdata(LSharedTable(shared.clone()))
+    lua.create_userdata(crate::tags::SHARED_TABLE, LSharedTable(shared.clone()))
 }
 
 /// A new handle of the SharedTable `held` is one of: what SharedTableRegistry:GetSharedTable returns (services.luau, stubs.rs
 /// `SharedTableHandle`) and what a bindable delivers (lua/bindable.rs `rebuild`).
 pub fn fresh_handle(lua: &Lua, held: &LuaAnyUserData) -> LuaResult<LuaAnyUserData> {
-    let shared = held.borrow::<LSharedTable>()?.0.clone();
+    let shared = held.view::<LSharedTable>()?.0.clone();
     handle(lua, &shared)
 }
 
@@ -359,7 +359,7 @@ pub fn fresh_handle(lua: &Lua, held: &LuaAnyUserData) -> LuaResult<LuaAnyUserDat
 /// registry, services.luau; a bindable's copy, lua/bindable.rs; SetAttribute, lua/instance.rs; print and warn, prelude.luau).
 pub fn mark_value(value: &LuaValue) {
     if let LuaValue::UserData(ud) = value
-        && let Ok(held) = ud.borrow::<LSharedTable>()
+        && let Ok(held) = ud.view::<LSharedTable>()
     {
         held.0.mark();
     }

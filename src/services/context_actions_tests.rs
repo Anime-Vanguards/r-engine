@@ -12,7 +12,7 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::{cell::RefCell, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 
 use super::context_actions::{self, TouchButtons};
@@ -40,7 +40,7 @@ struct Run {
 impl Run {
     fn new(options: Options) -> Run {
         let engine = Engine::new(options).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::start(&lua, &engine).expect("start");
         // (a play run's game script, which a test's Luau is, may not write or read Source: __setSource and __readSource do)
         engine_lua::instance::install_test_source_access(&lua, &engine);
@@ -56,7 +56,7 @@ impl Run {
     fn script_with(&self, source: &str, seconds: f64, global: Option<(&str, LuaFunction)>) {
         let env = test_script::environment(&self.lua, &self.engine);
         if let Some((name, function)) = global {
-            env.raw_set(name, function).expect("global");
+            env.raw_put(name, function).expect("global");
         }
         let source = format!("local CAS = game:GetService('ContextActionService') local Sink, Pass = Enum.ContextActionResult.Sink, Enum.ContextActionResult.Pass local function H(Tag, Result) return function(_, State) print(Tag .. ':' .. State.Name) return Result end end {source}");
         test_script::run_script_in(&self.lua, &self.engine, &source, env, seconds);
@@ -406,7 +406,7 @@ fn a_selections_start_cancels_the_navigation_keys_top_bindings() {
     // inside a script's call (a write of SelectedObject), before it returns
     bound("CAS:BindAction('Left', H('Left'), false, Enum.KeyCode.Left)");
     let engine = run.engine.clone();
-    let start = run.lua.create_function(move |lua, ()| context_actions::selection_started(lua, &engine)).unwrap();
+    let start = run.lua.create_action(c"", move |lua, _| context_actions::selection_started(lua, &engine)).unwrap();
     run.script_with("print('before') Started() print('after')", 0.1, Some(("Started", start)));
     assert_eq!(run.take(), ["print: before", "print: Left:Cancel", "print: after"]);
 }

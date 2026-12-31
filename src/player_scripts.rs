@@ -334,7 +334,7 @@ pub use r_engine_engine::in_engine::animate;
 /// A loopback client run by a harness, which starts none of the place's scripts: its copies of the defaults it was sent (the
 /// children of `StarterPlayerScripts` of [`NAMES`]), started in its `PlayerScripts` as a client starts them, and put there first where
 /// the client has no copies yet (a host's own client: record/run.rs `begin_server`)
-pub fn start_on_client(lua: &mlua::Lua, engine: &Rc<Engine>) -> mlua::Result<()> {
+pub fn start_on_client(lua: &crate::luau::Lua, engine: &Rc<Engine>) -> crate::luau::Result<()> {
     let Some(player) = engine.world().local_player else { return Ok(()) };
     let game = engine.world().game;
     let Some(starter) = crate::behaviors::services::find_service(engine, game, "StarterPlayer") else { return Ok(()) };

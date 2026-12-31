@@ -13,7 +13,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Engine, Options, lua as engine_lua, test_script::run_script};
 
@@ -27,7 +27,7 @@ struct Ran {
 #[inline(never)]
 fn run(options: Options, source: &str) -> Ran {
     let engine = Engine::new(options).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::modules::interpret_modules(&engine);
     engine_lua::start(&lua, &engine).expect("start");
     script(&lua, &engine, source)
@@ -142,7 +142,7 @@ fn a_files_text_and_the_same_text_in_memory_are_one_text() {
             engine_lua::modules::reuse_compiled_modules();
         }
         let engine = Engine::new(play()).expect("engine");
-        let lua = Lua::new();
+        let lua = Lua::new().expect("VM");
         engine_lua::modules::interpret_modules(&engine);
         engine_lua::start(&lua, &engine).expect("start");
         super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Mounted={}", folder.to_string_lossy()), false).unwrap()).unwrap();
@@ -172,7 +172,7 @@ fn a_mounted_config_file_defines_require_aliases() {
         "##
     );
     let engine = Engine::new(play()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::modules::interpret_modules(&engine);
     engine_lua::start(&lua, &engine).expect("start");
     super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Mounted={}", folder.to_string_lossy()), false).unwrap()).unwrap();

@@ -17,7 +17,7 @@
 //!
 //! A host layer's behaviour for one takes its calls as they come, as the engine's own code would.
 
-use mlua::Lua;
+use crate::luau::Lua;
 
 use super::{Flow, raise};
 use crate::{ClassId, Engine, NameId, services::reflection_data};

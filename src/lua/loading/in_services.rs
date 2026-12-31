@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::dispatch::dom::flags;
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 
@@ -60,10 +60,10 @@ pub fn loadmodule(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
 /// The cleanup function of a load: it marks the load's environment as done with, and the first one marked since the last release
 /// queues that (Jest calls some hundred in a row).
 fn cleanup_of(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction) -> LuaResult<LuaFunction> {
-    let Some(env) = function.environment().filter(|_| !modules::keeps_loads()) else { return modules::noop_cleanup(lua, engine) };
+    let Some(env) = function.environment().ok().filter(|_| !modules::keeps_loads()) else { return modules::noop_cleanup(lua, engine) };
     let engine = Rc::downgrade(engine);
-    lua.create_function(move |_, _: LuaMultiValue| {
-        let Some(engine) = engine.upgrade() else { return Ok(()) };
+    lua.create_function(c"cleanup", move |_, _| {
+        let Some(engine) = engine.upgrade() else { return Ok(LuaMultiValue::new()) };
         let first = {
             let mut modules = engine.modules.borrow_mut();
             modules.released_loads.push(env.clone());
@@ -72,7 +72,7 @@ fn cleanup_of(lua: &Lua, engine: &Rc<Engine>, function: &LuaFunction) -> LuaResu
         if first {
             engine.state.borrow_mut().sched.defer_release();
         }
-        Ok(())
+        Ok(LuaMultiValue::new())
     })
 }
 
@@ -88,19 +88,19 @@ struct Owned {
 
 impl Owned {
     fn has(&mut self, function: &LuaFunction) -> bool {
-        let Some(env) = function.environment() else { return false };
-        let address = env.to_pointer() as usize;
+        let Ok(env) = function.environment() else { return false };
+        let address = env.identity() as usize;
         if let Some((_, answer)) = self.known.get(&address) {
             return *answer;
         }
         let mut at = env.clone();
         let mut answer = false;
         for _ in 0..LAYERS {
-            if self.loads.contains(&(at.to_pointer() as usize)) {
+            if self.loads.contains(&(at.identity() as usize)) {
                 answer = true;
                 break;
             }
-            match at.metatable().map(|meta| meta.raw_get::<LuaValue>("__index")) {
+            match at.metatable().ok().flatten().map(|meta| meta.raw_lookup("__index")) {
                 Some(Ok(LuaValue::Table(next))) => at = next,
                 _ => break,
             }
@@ -116,7 +116,8 @@ fn first_function(lua: &Lua, thread: &LuaThread) -> Option<LuaFunction> {
     // SAFETY: `thread` is a live thread of `lua`'s VM that is not running (the caller's check); its stack is left as it was, and
     // what is pushed on the calling thread's is the one result.
     let value = unsafe {
-        lua.exec_raw::<LuaValue>((), |state| {
+        lua.with_state(3, |state| {
+            let read = || {
             if state == co || ffi::lua_checkstack(co, 2) == 0 {
                 return ffi::lua_pushnil(state);
             }
@@ -142,7 +143,10 @@ fn first_function(lua: &Lua, thread: &LuaThread) -> Option<LuaFunction> {
                 }
             }
             ffi::lua_pushnil(state);
-        })
+            };
+            read();
+            lua.stack_value(-1)
+        }).and_then(std::convert::identity)
     };
     match value {
         Ok(LuaValue::Function(function)) => Some(function),
@@ -162,19 +166,18 @@ fn released(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<FxHashSet<usize>> {
         None => {
             let before = lua.create_table()?;
             let weak = lua.create_table()?;
-            weak.raw_set("__mode", "k")?;
-            before.set_metatable(Some(weak))?;
+            weak.raw_put("__mode", "k")?;
+            before.set_metatable(Some(&weak))?;
             engine.modules.borrow_mut().released_before = Some(before.clone());
             before
         }
     };
-    let mut all: FxHashSet<usize> = loads.iter().map(|env| env.to_pointer() as usize).collect();
-    before.for_each(|env: LuaTable, _: bool| {
-        all.insert(env.to_pointer() as usize);
-        Ok(())
-    })?;
+    let mut all: FxHashSet<usize> = loads.iter().map(|env| env.identity() as usize).collect();
+    for (env, _) in before.pairs()? {
+        all.insert(env.as_table()?.identity() as usize);
+    }
     for env in loads {
-        before.raw_set(env, true)?;
+        before.raw_put(env, true)?;
     }
     Ok(all)
 }
@@ -199,9 +202,9 @@ pub(crate) fn release_loads(lua: &Lua, engine: &Rc<Engine>) {
     // (read with the state free: reading a function's environment can collect garbage, whose finalizers use it)
     handlers.retain(|(_, handler)| owned.has(handler));
     threads.retain(|thread| {
-        thread.status() == LuaThreadStatus::Resumable && first_function(lua, thread).is_some_and(|function| owned.has(&function))
+        matches!(thread.status(), Ok(crate::luau::ffi::LUA_COSUS)) && first_function(lua, thread).is_some_and(|function| owned.has(&function))
     });
-    let gone: FxHashSet<usize> = threads.iter().map(|thread| thread.to_pointer() as usize).collect();
+    let gone: FxHashSet<usize> = threads.iter().map(|thread| thread.identity() as usize).collect();
     let mut state = engine.state.borrow_mut();
     for (id, _) in &handlers {
         state.signals.disconnect(*id);

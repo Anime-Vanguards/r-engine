@@ -1,7 +1,7 @@
 //! The `scheduler` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// A job's arguments as Luau values for the receiver whose VM `receiver` names (asked only when `sender_vm` marks a
@@ -22,12 +22,12 @@ pub fn job_args(
         && receiver() != from
     {
         for value in args {
-            values.push_back(super::super::lua::vms::value_crossed(lua, engine, value)?);
+            values.push(super::super::lua::vms::value_crossed(lua, engine, value)?);
         }
         return Ok(values);
     }
     for value in args {
-        values.push_back(super::super::lua::convert::to_lua(lua, engine, value)?);
+        values.push(super::super::lua::convert::to_lua(lua, engine, value)?);
     }
     Ok(values)
 }

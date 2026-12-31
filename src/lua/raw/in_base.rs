@@ -2,7 +2,7 @@
 
 use std::ffi::c_int;
 
-/// The userdata tag of Instances (mlua uses 1 and its internal destructor tag).
+/// The userdata tag of Instances.
 pub const INSTANCE_TAG: c_int = 73;
 
 #[derive(Clone, Copy, Debug)]

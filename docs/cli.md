@@ -492,7 +492,7 @@ Through `--service`, the client exits with the job's code, and `r-engine serve -
 When running via `--service`, the client enforces wall-clock and parent watches; if the client disconnects, queued jobs cancel and running jobs stop before the next frame (`exit 125`, no files written).
 
 **Script resource limits (raised as script errors without crashing `r-engine`):**
-- `task.spawn`/`defer`/`delay` error past **900,000** held registry values (`wait` errors past **950,000**, protecting `mlua`'s 1M reference stack; see [engine.md](engine.md)).
+- `task.spawn`/`defer`/`delay` error past **900,000** held registry values (`wait` errors past **950,000**, leaving 50,000 registry roots for errors and cleanup; see [engine.md](engine.md)).
 - `HttpService:JSONEncode` rejects cyclic tables and nesting past **300** levels.
 - Commands and service workers run on a **64 MiB** OS stack.
 

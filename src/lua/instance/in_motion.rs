@@ -1,7 +1,7 @@
 //! The `lua::instance` operations compiled in `r-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 use super::super::wrapped;
 
@@ -16,7 +16,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
     }
     let class = engine.state.borrow().dom.at(id).class;
     let name = match key {
-        LuaValue::String(s) => engine.reflection.name_id_bytes(&s.as_bytes()),
+        LuaValue::String(s) => engine.reflection.name_id_bytes(&s.bytes().expect("live string")),
         // (a write's key that is no string raises Luau's argument error at the calling line, a number's too, where a read takes the
         // number's text: measured, Studio 0.747, a client and a server, tools/parity/probes/instance_api_texts.luau)
         _ => return raise_at_caller(format!("invalid argument #2 (string expected, got {})", typeof_value(engine, key))),
@@ -68,7 +68,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
             }
             // (its thread takes the setting thread's memory category at every run, once categories are in use, and a script's thread's
             // owner tag and globals: lua/bindable.rs, scripts.rs)
-            if super::super::globals::memory_categories_set() || crate::startup::scripts::scripted(&lua.current_thread()) {
+            if super::super::globals::memory_categories_set() || crate::startup::scripts::scripted(&lua.current_thread()?) {
                 super::super::bindable::callback_set(lua, value)?;
             }
             return Ok(());
@@ -276,9 +276,9 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
 pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let iter = wrapped(lua, "__iter", |_, _| raise_at_caller("attempt to iterate over a Instance value"))?;
     let metatable = lua.create_table()?;
-    metatable.raw_set("__type", "Instance")?;
-    metatable.raw_set("__metatable", "The metatable is locked")?;
-    metatable.raw_set("__iter", iter)?;
+    metatable.raw_put("__type", "Instance")?;
+    metatable.raw_put("__metatable", "The metatable is locked")?;
+    metatable.raw_put("__iter", iter)?;
     raw::set_metatable(lua, metatable.clone())?;
     raw::set_object_metatable(lua, engine, &metatable)?;
     install_base(&mut engine.behaviors.borrow_mut(), &engine.reflection);

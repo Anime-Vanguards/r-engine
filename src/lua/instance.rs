@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{
     Args, Flow, Ret, convert, encode, instance_id, instance_value, none, raise, raise_at_caller, raw, signal_value,
@@ -192,7 +192,7 @@ pub fn alias_refused(engine: &Engine, id: InstanceId, key: &LuaValue, flow: Flow
     let Flow::Error(mut error) = flow else { return flow };
     let LuaValue::String(written) = key else { return Flow::Error(error) };
     let class = engine.state.borrow().dom.at(id).class;
-    let twin = engine.reflection.name_id_bytes(&written.as_bytes()).and_then(|name| engine.reflection.property_alias(class, name));
+    let twin = engine.reflection.name_id_bytes(&written.bytes().expect("live string")).and_then(|name| engine.reflection.property_alias(class, name));
     if let Some(twin) = twin {
         let (twin, written) = (engine.reflection.name(twin), written.to_string_lossy());
         let (cast, instance) = (format!("Unable to assign property {twin}. "), format!(".{twin}."));
@@ -323,21 +323,26 @@ fn part_ancestry_only(engine: &Engine, state: &State, id: InstanceId) -> crate::
 #[doc(hidden)]
 pub fn install_test_source_access(lua: &Lua, engine: &Rc<Engine>) {
     let globals = engine.lua.borrow().shared.clone().expect("shared globals");
-    let script = |value: &LuaValue| instance_id(value).ok_or_else(|| LuaError::runtime("a script expected"));
+    let script = |value: &LuaValue| instance_id(value).ok_or_else(|| LuaError::message("a script expected"));
     let e = engine.clone();
-    let write = crate::lua::lua_fn(lua, move |_, (target, text): (LuaValue, LuaString)| {
-        write_source(&e, script(&target)?, &text.as_bytes());
+    let write = lua.create_action(c"", move |_, input| {
+        let target = input.first().cloned().unwrap_or_default();
+        let text = LuaValue::argument::<LuaString>(input, 1)?;
+        write_source(&e, script(&target)?, &text.bytes().expect("live string"));
         Ok(())
     })
     .expect("__setSource");
     let e = engine.clone();
-    let read = crate::lua::lua_fn(lua, move |lua, target: LuaValue| match super::modules::read_source(&e, script(&target)?) {
+    let read = lua.create_scalar(c"", move |lua, input| {
+        let target = input.first().cloned().unwrap_or_default();
+        match super::modules::read_source(&e, script(&target)?) {
         Ok(text) => lua.create_string(text.as_deref().unwrap_or_default()),
-        Err(problem) => Err(LuaError::runtime(problem)),
+        Err(problem) => Err(LuaError::message(problem)),
+    }
     })
     .expect("__readSource");
-    globals.raw_set("__setSource", write).expect("__setSource");
-    globals.raw_set("__readSource", read).expect("__readSource");
+    globals.raw_put("__setSource", write).expect("__setSource");
+    globals.raw_put("__readSource", read).expect("__readSource");
 }
 
 /// What a script's write adds to its price for the cache the engine's write path runs in (crate::cost): the first touch of the
@@ -777,13 +782,13 @@ fn optional_instance(lua: &Lua, engine: &Engine, id: Option<InstanceId>) -> Ret 
 fn instance_list(lua: &Lua, engine: &Engine, ids: &[InstanceId]) -> Ret {
     let table = lua.create_table_with_capacity(ids.len(), 0)?;
     for &id in ids {
-        table.raw_push(instance_value(lua, engine, id)?)?;
+        table.raw_push(&instance_value(lua, engine, id)?)?;
     }
     Ok(values([LuaValue::Table(table)]))
 }
 
 fn string_arg(args: &Args, index: usize) -> Option<Str> {
-    args.string(index).map(|s| Str::new(&s.as_bytes()))
+    args.string(index).map(|s| Str::new(&s.bytes().expect("live string")))
 }
 
 /// Why SetAttribute refuses an attribute name, as Roblox words it, raised without a position (measured in a playing client and a
@@ -823,7 +828,7 @@ fn capability_property(engine: &Engine, class: ClassId, name: &[u8]) -> Option<&
 /// 'LevelOfDetail' ..."); measured, Studio 0.747, a client and a server: tools/parity/probes/instance_api_texts.luau.
 fn property_name_arg(engine: &Engine, id: InstanceId, args: &Args, method: &str) -> Result<NameId, Flow> {
     let class = engine.state.borrow().dom.at(id).class;
-    let text = args.string(1).map(|s| s.as_bytes().to_vec()).unwrap_or_default();
+    let text = args.string(1).map(|s| s.bytes().expect("live string").to_vec()).unwrap_or_default();
     let shown = String::from_utf8_lossy(&text);
     let class_name = &*engine.reflection.class(class).name;
     // (a property with a permit a game script lacks, reflection.rs CAPABILITY_PROPERTIES: a BinaryString is none of theirs;
@@ -927,11 +932,11 @@ fn wait_for_child(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args) -
         return raise("illegal argument #2 (timeOut must be greater than 0)");
     }
     let name_string = args.string(1);
-    let name_bytes = name_string.as_ref().map(|s| s.as_bytes());
+    let name_bytes = name_string.as_ref().map(|s| s.bytes().expect("live string"));
     if let Some(existing) = find_first_child(engine, id, name_bytes.as_deref(), false) {
         return optional_instance(lua, engine, Some(existing));
     }
-    let thread = lua.current_thread();
+    let thread = lua.current_thread()?;
     let yieldable = super::yieldable(&thread);
     if matches!(name, LuaValue::String(_))
         && let Some(bytes) = name_bytes.as_deref()
@@ -1007,7 +1012,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             let LuaValue::String(text) = &value else {
                 return raise(format!("Unable to assign property Source. string expected, got {}", typeof_value(engine, &value)));
             };
-            write_source(engine, id, &text.as_bytes());
+            write_source(engine, id, &text.bytes().expect("live string"));
             Ok(())
         }));
     }
@@ -1036,9 +1041,9 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     })));
     behaviors.add_setter(base, K::Name as NameId, Rc::new(|lua, engine, id, value| {
         let text = match &value {
-            LuaValue::String(s) => super::convert::property_text(&s.as_bytes()),
-            LuaValue::Number(_) | LuaValue::Integer(_) => {
-                Str::new(&lua.coerce_string(value.clone())?.map(|s| s.as_bytes().to_vec()).unwrap_or_default())
+            LuaValue::String(s) => super::convert::property_text(&s.bytes().expect("live string")),
+            LuaValue::Number(_) => {
+                Str::new(&lua.coerce_string(&value)?.map(|s| s.bytes().expect("live string").to_vec()).unwrap_or_default())
             }
             _ => {
                 return raise(format!(
@@ -1089,7 +1094,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let name = args.string(1);
         let mut looked = 0;
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
-        let found = find_first_child_counting(engine, id, name.as_ref().map(|s| s.as_bytes()).as_deref(), recursive, &mut looked, hidden.as_deref());
+        let found = find_first_child_counting(engine, id, name.as_ref().map(|s| s.bytes().expect("live string")).as_deref(), recursive, &mut looked, hidden.as_deref());
         charge_find(engine, looked, recursive);
         optional_instance(lua, engine, found)
     });
@@ -1105,7 +1110,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     behaviors.add_method(base, K::FindFirstChildWhichIsA as NameId, searching(|lua, engine, id, args, recursive| {
         let name = args.string(1);
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
-        let found = find_first_child_which_is_a(engine, id, name.as_ref().map(|s| s.as_bytes()).as_deref(), recursive, hidden.as_deref());
+        let found = find_first_child_which_is_a(engine, id, name.as_ref().map(|s| s.bytes().expect("live string")).as_deref(), recursive, hidden.as_deref());
         optional_instance(lua, engine, found)
     }));
     // (not enabled in Roblox: measured likewise, `FindFirstDescendant is not enabled`, once its name is read)
@@ -1115,7 +1120,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             let state = engine.state.borrow();
             let mut current = state.dom.at(id).parent;
             let wanted = args.string(1);
-            let wanted = wanted.as_ref().map(|s| s.as_bytes());
+            let wanted = wanted.as_ref().map(|s| s.bytes().expect("live string"));
             let mut steps = 0;
             while let Some(node) = current {
                 steps += 1;
@@ -1149,7 +1154,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     })));
     behaviors.add_method(base, K::FindFirstAncestorWhichIsA as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let wanted = args.string(1);
-        let wanted = wanted.as_ref().map(|s| s.as_bytes());
+        let wanted = wanted.as_ref().map(|s| s.bytes().expect("live string"));
         let (found, steps) = find_first_ancestor_which_is_a(engine, id, wanted.as_deref());
         charge_class_ancestors(engine, wanted.as_ref().map_or(0, |name| name.len()), steps, found.is_some(), false);
         optional_instance(lua, engine, found)
@@ -1157,7 +1162,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     let is_a = strings(FIRST, method(|_, engine, id, args| {
         let class = engine.state.borrow().dom.at(id).class;
         let wanted = args.string(1);
-        let wanted = wanted.as_ref().map(|s| s.as_bytes());
+        let wanted = wanted.as_ref().map(|s| s.bytes().expect("live string"));
         Ok(values([LuaValue::Boolean(class_is_a(engine, class, wanted.as_deref()))]))
     }));
     behaviors.add_method(base, K::IsA as NameId, is_a.clone());
@@ -1284,7 +1289,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         charge_work(engine, attributes.len() as f64 * crate::cost::ATTRIBUTE_LISTED);
         let table = lua.create_table()?;
         for (name, value) in attributes {
-            table.raw_set(lua.create_string(name.as_bytes())?, attribute_to_lua(lua, engine, &value)?)?;
+            table.raw_put(lua.create_string(name.as_bytes())?, attribute_to_lua(lua, engine, &value)?)?;
         }
         Ok(values([LuaValue::Table(table)]))
     }));
@@ -1304,7 +1309,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
                 // (Roblox names a table an Array and a function a Function: measured, {} and print; other values by
                 // typeof, buffer in lower case. Not measured: a table with string keys, here a Dictionary)
                 let kind = match value {
-                    LuaValue::Table(table) if table.raw_len() > 0 || table.clone().pairs::<LuaValue, LuaValue>().next().is_none() => "Array".to_string(),
+                    LuaValue::Table(table) if table.raw_len().unwrap_or(0) > 0 || table.is_empty().unwrap_or(false) => "Array".to_string(),
                     LuaValue::Table(_) => "Dictionary".to_string(),
                     LuaValue::Function(_) => "Function".to_string(),
                     _ => kind,
@@ -1400,7 +1405,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     behaviors.add_method(base, K::GetStyled as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let selector = match args.get(2) {
             LuaValue::Nil => None,
-            LuaValue::String(text) => Some(text.as_bytes().to_vec()),
+            LuaValue::String(text) => Some(text.bytes().expect("live string").to_vec()),
             other => Some(crate::lua::convert::string_param(lua, engine, other, 2, true)?),
         };
         if let Some(selector) = selector {
@@ -1453,7 +1458,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
 /// for a name that is no property
 fn signal_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, dotted: Option<NameId>) -> Result<NameId, Flow> {
     let class = engine.state.borrow().dom.at(id).class;
-    let text = args.string(1).map(|s| s.as_bytes().to_vec()).unwrap_or_default();
+    let text = args.string(1).map(|s| s.bytes().expect("live string").to_vec()).unwrap_or_default();
     let shown = String::from_utf8_lossy(&text);
     // (a property a game script lacks the capability for raises the read's error, one scripts cannot use at all (NotScriptable:
     // PVInstance.Origin, Model.WorldPivotData) "Origin is not a scriptable property.", and any other name, a deprecated lower-case

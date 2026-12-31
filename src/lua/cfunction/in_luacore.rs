@@ -1,6 +1,6 @@
 //! What the crate `luacore` has of `lua::cfunction`, which itself is in `services`
 
-use mlua::ffi;
+use crate::luau::ffi;
 use std::collections::HashMap;
 use std::ffi::CStr;
 use std::ffi::CString;
@@ -10,20 +10,10 @@ use std::sync::Mutex;
 use std::sync::OnceLock;
 
 /// How a script's call of an engine function is priced (the module's docs).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// A global or a library's function: a C function's call (LUAU_CCALL) and first call in a frame (LUAU_COLD_CFUNC)
-    Library,
-    /// An operation the engine serves (a datatype's, an object's member): the engine Luau's host call (LUAU_HOSTCALL) and first
-    /// call in a frame (LUAU_COLD_HOSTFUNC) it was
-    Served,
-}
+pub use crate::luau::CallbackKind as Kind;
 
-unsafe extern "C-unwind" {
-    #[doc(hidden)]
-    pub fn lua_setenginecfunction(f: ffi::lua_CFunction, served: c_int);
-    fn lua_pcallyieldable(state: *mut ffi::lua_State, nargs: c_int, nresults: c_int, errfunc: c_int) -> c_int;
-}
+pub use ffi::lua_setenginecfunction;
+use ffi::lua_pcallyieldable;
 
 /// A C closure keeps the pointer to its debug name, so names live for the process: one copy of each.
 #[doc(hidden)]
@@ -57,7 +47,7 @@ pub fn extra(n: c_int) -> c_int {
 }
 
 /// Whether an error the running C function raises now goes back to the engine's own Luau: its caller is a chunk of the engine's
-/// (`r-interface.*`, `r-engine.*`, mlua's own), or a C function such a chunk called.
+/// (`r-interface.*`, `r-engine.*`), or a C function such a chunk called.
 #[doc(hidden)]
 pub unsafe fn raised_into_engine(state: *mut ffi::lua_State) -> bool {
     fn engine_chunk(frame: &ffi::lua_Debug) -> bool {
@@ -66,7 +56,7 @@ pub unsafe fn raised_into_engine(state: *mut ffi::lua_State) -> bool {
         }
         let source = unsafe { CStr::from_ptr(frame.source) }.to_bytes();
         let name = source.strip_prefix(b"=").or_else(|| source.strip_prefix(b"@")).unwrap_or(source);
-        name.starts_with(b"r-interface.") || name.starts_with(b"r-engine.") || name.starts_with(b"__mlua")
+        name.starts_with(b"r-interface.") || name.starts_with(b"r-engine.")
     }
     unsafe {
         let mut frame: ffi::lua_Debug = std::mem::zeroed();

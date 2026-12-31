@@ -3,19 +3,18 @@
 use core::fmt;
 use std::ops;
 
+use crate::bindings::*;
 use glam::{Mat3, Mat4, Vec3, Vec4};
-use mlua::prelude::*;
 use rbx_dom_weak::types::{CFrame as DomCFrame, Matrix3 as DomMatrix3, Vector3 as DomVector3};
 
-use lune_utils::TableBuilder;
+use crate::exports::TableBuilder;
 
 use crate::exports::LuaExportsTable;
 
 use super::{super::*, Vector3, VectorArg, charge_host_nanos, float32 as f32m, native_vector};
 use crate::datatypes::script_error::{
-    argument_missing, cast_name, invalid_argument, invalid_method_arg, luau_arg_named, luau_number,
-    luau_self, missing_argument, reflected_arg, reflected_float_arg, script_error, type_name,
-    unable_to_cast, userdata_of, MethodMembers,
+    argument_missing, invalid_argument, invalid_method_arg, luau_arg_named, luau_number, luau_self, metafield,
+    missing_argument, reflected_arg, reflected_float_arg, script_error, type_name, unable_to_cast, userdata_of,
 };
 
 /**
@@ -119,7 +118,8 @@ fn fuzzy_eq_position(a: &CFrame, b: &CFrame, eps: f32) -> bool {
         }
         let scale = x.abs() + 1.0;
         let tolerance = if scale.is_infinite() { eps } else { eps * scale };
-        if !((x - y).abs() <= tolerance) {
+        if !matches!((x - y).abs().partial_cmp(&tolerance), Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal))
+        {
             return false;
         }
     }
@@ -144,41 +144,48 @@ fn fuzzy_eq_rotation(a: &CFrame, b: &CFrame, eps: f32) -> bool {
     sum.sqrt() / std::f32::consts::SQRT_2 <= eps
 }
 
-/// A method under each of its names, made for each name by `$factory(name)` (it checks its own arguments, as a client
-/// does, and charges its price once they pass)
-macro_rules! aliased_named {
-    ($methods:ident, [$($name:literal),+], $factory:expr) => {
-        $($methods.add_function($name, ($factory)($name));)+
+// Host enums have a separate Rust payload. Only call their public getters
+// through the protected binding, and treat failed reads as invalid arguments.
+fn host_enum_item(lua: &Lua, item: &LuaValue) -> Option<(String, String)> {
+    let index = metafield(lua, item, "__index")?;
+    let field = |key: &str| match &index {
+        LuaValue::Function(f) => {
+            f.call(&[item.clone(), LuaValue::String(lua.create_string(key).ok()?)]).ok()?.first().cloned()
+        }
+        LuaValue::Table(t) => t.field(key).ok(),
+        _ => None,
     };
+    let parent = field("EnumType")?;
+    let ty = match &parent {
+        LuaValue::String(s) => s.to_str().ok()?,
+        LuaValue::UserData(_) => {
+            metafield(lua, &parent, "__tostring")?.as_function().ok()?.call(&[parent]).ok()?.first()?.to_str().ok()?
+        }
+        _ => return None,
+    };
+    Some((ty, field("Name")?.to_str().ok()?))
 }
 
-/// An Enum.RotationOrder argument (the host's Enum items print as "Enum.RotationOrder.XYZ"; none is XYZ): the
-/// order's name. Angles go by the letters of the name, x y z. Anything else is a playing client's error, without a
-/// position (Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau): `Invalid type 'KeyCode' for enum
-/// 'RotationOrder'` for an item of another enum, `Invalid value for enum 'RotationOrder'` for any other value, nil
-/// passed as one too.
-fn rotation_order(order: Option<&LuaValue>) -> LuaResult<&'static str> {
-    let text = match order {
-        None => String::from("Enum.RotationOrder.XYZ"),
-        Some(item @ LuaValue::UserData(_)) if type_name(item) == "EnumItem" => {
-            let text = item.to_string()?;
-            if !text.starts_with("Enum.RotationOrder.") {
-                return Err(script_error(format!("Invalid type '{}' for enum 'RotationOrder'", cast_name(item)), false));
-            }
-            text
+/// Omitted order means XYZ. Explicit nil and non-items are invalid.
+fn rotation_order(lua: &Lua, order: Option<&LuaValue>) -> LuaResult<&'static str> {
+    let Some(item) = order else { return Ok("XYZ") };
+    let invalid = || script_error("Invalid value for enum 'RotationOrder'", false);
+    let LuaValue::UserData(ud) = item else { return Err(invalid()) };
+    let check = |ty: &str, name: &str| {
+        let ty = ty.strip_prefix("Enum.").unwrap_or(ty);
+        if ty != "RotationOrder" {
+            return Err(script_error(format!("Invalid type '{ty}' for enum 'RotationOrder'"), false));
         }
-        Some(_) => String::new(),
+        ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"].into_iter().find(|&v| v == name).ok_or_else(invalid)
     };
-    Ok(match text.strip_prefix("Enum.RotationOrder.") {
-        Some("XYZ") => "XYZ",
-        Some("XZY") => "XZY",
-        Some("YXZ") => "YXZ",
-        Some("YZX") => "YZX",
-        Some("ZXY") => "ZXY",
-        Some("ZYX") => "ZYX",
-        // (Studio's message for a string: "Invalid value for enum 'RotationOrder'")
-        _ => return Err(script_error("Invalid value for enum 'RotationOrder'", false)),
-    })
+    if ud.is::<super::EnumItem>() {
+        return ud.with::<super::EnumItem, _>(|v| check(v.parent.desc.name, &v.name))?;
+    }
+    if type_name(lua, item) != "EnumItem" {
+        return Err(invalid());
+    }
+    let (ty, name) = host_enum_item(lua, item).ok_or_else(invalid)?;
+    check(&ty, &name)
 }
 
 fn array(v: Vec3) -> f32m::Vec3 {
@@ -196,11 +203,7 @@ impl CFrame {
     }
 
     fn orientation(&self) -> Mat3 {
-        Mat3::from_cols(
-            self.0.x_axis.truncate(),
-            self.0.y_axis.truncate(),
-            self.0.z_axis.truncate(),
-        )
+        Mat3::from_cols(self.0.x_axis.truncate(), self.0.y_axis.truncate(), self.0.z_axis.truncate())
     }
 
     /// The rotation by rows
@@ -251,61 +254,78 @@ impl LuaExportsTable for CFrame {
     const EXPORT_NAME: &'static str = "CFrame";
 
     #[allow(clippy::too_many_lines)]
-    fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
+    fn create_exports_table(lua: &Lua) -> LuaResult<LuaTable> {
         // The constructors check their arguments as a playing client does (Studio 0.747, r-engine's
         // tools/parity/probes/datatype_errors.luau): Angles, fromEulerAnglesXYZ / YXZ, fromOrientation and fromAxisAngle
         // go through its reflection, which casts the last argument first ("Argument 3 missing or nil", "Unable to cast
         // string to float"; a boolean is 1 or 0); the others as its Luau checks do, naming the constructor, from the
         // calling line ("missing argument #2 to 'lookAt' (Vector3 expected)"), an optional argument passed as nil
         // included; new counts its arguments first
-        let angles = |lua: &Lua, args: &LuaMultiValue| -> LuaResult<(f32, f32, f32)> {
+        fn angles(lua: &Lua, args: &Args) -> LuaResult<(f32, f32, f32)> {
             let rz = reflected_float_arg(lua, args, 3)? as f32;
             let ry = reflected_float_arg(lua, args, 2)? as f32;
             let rx = reflected_float_arg(lua, args, 1)? as f32;
             Ok((rx, ry, rz))
-        };
+        }
 
-        let cframe_angles = move |lua: &Lua, args: LuaMultiValue| {
+        let cframe_angles: Call = |lua, args| {
             let (rx, ry, rz) = angles(lua, &args)?;
             charge_host_nanos(lua, price::ANGLES);
-            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler("XYZ", rx, ry, rz)))
+            (CFrame::from_parts([0.0; 3], f32m::from_euler("XYZ", rx, ry, rz))).results(lua)
         };
 
-        let cframe_from_axis_angle = |lua: &Lua, args: LuaMultiValue| {
-            let r = reflected_float_arg(lua, &args, 2)? as f32;
-            let v = match args.front() {
-                None | Some(LuaValue::Nil) => return Err(argument_missing(1)),
-                Some(value) => VectorArg::from_lua(value.clone(), lua).map_err(|_| unable_to_cast(value, "Vector3"))?,
-            };
-            charge_host_nanos(lua, price::FROM_AXIS_ANGLE);
-            Ok(CFrame::from_parts([0.0; 3], f32m::from_axis_angle(array(v.0), r)))
+        let cframe_from_axis_angle: Call = |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let r = reflected_float_arg(lua, &args, 2)? as f32;
+                    let v = match args.first() {
+                        None | Some(LuaValue::Nil) => return Err(argument_missing(1)),
+                        Some(value) => VectorArg::from_lua(value.clone(), lua)
+                            .map_err(|_| unable_to_cast(lua, value, "Vector3"))?,
+                    };
+                    charge_host_nanos(lua, price::FROM_AXIS_ANGLE);
+                    Ok(CFrame::from_parts([0.0; 3], f32m::from_axis_angle(array(v.0), r)))
+                })(),
+            )
         };
 
         // (the angles checked from the last, then the order: nil passed as one is no order)
-        let cframe_from_euler_angles = |lua: &Lua, args: LuaMultiValue| {
-            let mut angles = [0f32; 3];
-            for index in (1..=3).rev() {
-                angles[index - 1] = match args.get(index - 1) {
-                    None => return Err(missing_argument(index, Some("fromEulerAngles"), "number")),
-                    Some(value) => luau_number(lua, value).ok_or_else(|| invalid_argument(index, Some("fromEulerAngles"), "number", value))? as f32,
-                };
-            }
-            let name = rotation_order(args.get(3))?;
-            charge_host_nanos(lua, price::ANGLES);
-            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler(name, angles[0], angles[1], angles[2])))
+        let cframe_from_euler_angles: Call = |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let mut angles = [0f32; 3];
+                    for index in (1..=3).rev() {
+                        angles[index - 1] = match args.get(index - 1) {
+                            None => return Err(missing_argument(index, Some("fromEulerAngles"), "number")),
+                            Some(value) => luau_number(lua, value)
+                                .ok_or_else(|| invalid_argument(lua, index, Some("fromEulerAngles"), "number", value))?
+                                as f32,
+                        };
+                    }
+                    let name = rotation_order(lua, args.get(3))?;
+                    charge_host_nanos(lua, price::ANGLES);
+                    Ok(CFrame::from_parts([0.0; 3], f32m::from_euler(name, angles[0], angles[1], angles[2])))
+                })(),
+            )
         };
 
-        let cframe_from_euler_angles_yxz = move |lua: &Lua, args: LuaMultiValue| {
+        let cframe_from_euler_angles_yxz: Call = |lua, args| {
             let (rx, ry, rz) = angles(lua, &args)?;
             charge_host_nanos(lua, price::ANGLES);
-            Ok(CFrame::from_parts([0.0; 3], f32m::from_euler("YXZ", rx, ry, rz)))
+            (CFrame::from_parts([0.0; 3], f32m::from_euler("YXZ", rx, ry, rz))).results(lua)
         };
 
-        let cframe_from_matrix = |lua: &Lua, args: LuaMultiValue| {
+        let cframe_from_matrix: Call = |lua, args| {
             let pos = vector_arg(lua, &args, 1, "fromMatrix")?;
             let rx = vector_arg(lua, &args, 2, "fromMatrix")?;
             let ry = vector_arg(lua, &args, 3, "fromMatrix")?;
-            let rz = if matches!(args.get(3), None | Some(LuaValue::Nil)) { None } else { Some(vector_arg(lua, &args, 4, "fromMatrix")?) };
+            let rz = if matches!(args.get(3), None | Some(LuaValue::Nil)) {
+                None
+            } else {
+                Some(vector_arg(lua, &args, 4, "fromMatrix")?)
+            };
             charge_host_nanos(lua, price::NEW_MATRIX);
             // (a missing Z column is X cross Y, made a unit vector only when its square is above 1e-12: a shorter one,
             // a zero one and a not-a-number one stay as they are; Studio 0.747, r-engine's tools/parity/probes/datatype_edges.luau
@@ -317,90 +337,96 @@ impl LuaExportsTable for CFrame {
                 },
                 array,
             );
-            Ok(CFrame::from_parts(array(pos), f32m::from_columns(array(rx), array(ry), z)))
+            (CFrame::from_parts(array(pos), f32m::from_columns(array(rx), array(ry), z))).results(lua)
         };
 
         // (types::float32 `rotation_between`: the vectors as given, measured to the bit in a playing client)
-        let cframe_from_rotation_between_vectors = |lua: &Lua, args: LuaMultiValue| {
+        let cframe_from_rotation_between_vectors: Call = |lua, args| {
             let a = vector_arg(lua, &args, 1, "fromRotationBetweenVectors")?;
             let b = vector_arg(lua, &args, 2, "fromRotationBetweenVectors")?;
             charge_host_nanos(lua, price::ROTATION_BETWEEN);
-            Ok(CFrame::from_parts([0.0; 3], f32m::rotation_between(array(a), array(b))))
+            (CFrame::from_parts([0.0; 3], f32m::rotation_between(array(a), array(b)))).results(lua)
         };
 
-        let cframe_look_at = |lua: &Lua, args: LuaMultiValue| {
+        let cframe_look_at: Call = |lua, args| {
             let from = vector_arg(lua, &args, 1, "lookAt")?;
             let to = vector_arg(lua, &args, 2, "lookAt")?;
             let up = optional_vector_arg(lua, &args, 3, "lookAt")?;
             charge_host_nanos(lua, price::LOOK_AT);
-            Ok(look_at(from, to, up.unwrap_or(Vec3::Y)))
+            (look_at(from, to, up.unwrap_or(Vec3::Y))).results(lua)
         };
 
         // lookAlong takes the direction itself: far from the origin it is not lookAt(at, at + direction), whose sum
         // rounds (Studio 0.744, tools/parity/probes/cframe_order.luau)
-        let cframe_look_along = |lua: &Lua, args: LuaMultiValue| {
+        let cframe_look_along: Call = |lua, args| {
             let at = vector_arg(lua, &args, 1, "lookAlong")?;
             let direction = vector_arg(lua, &args, 2, "lookAlong")?;
             let up = optional_vector_arg(lua, &args, 3, "lookAlong")?;
             charge_host_nanos(lua, price::LOOK_AT);
-            Ok(CFrame::from_parts(array(at), f32m::look_along(array(direction), array(up.unwrap_or(Vec3::Y)))))
+            (CFrame::from_parts(array(at), f32m::look_along(array(direction), array(up.unwrap_or(Vec3::Y)))))
+                .results(lua)
         };
 
         // new: 0 arguments (the identity), 1 (a position), 2 (a position looking at a point), 3 (three numbers), 7 (a
         // position and a quaternion) or 12 (a position and a matrix); any other count is the client's count error. Its
         // numbers read as a client reads them: a number or a string Luau reads as one, anything else 0 (CFrame.new(1, 2,
         // "x") is at 1, 2, 0, and three Vector3s are the identity: there is no look form with an up; Studio 0.747, r-engine's tools/parity/probes/datatype_errors.luau)
-        let cframe_new = |lua: &Lua, args: LuaMultiValue| {
-            charge_host_nanos(lua, match (args.len(), args.front()) {
-                (1, _) => price::NEW_VECTOR,
-                (2, _) => price::NEW_LOOK,
-                (3, _) => price::NEW_XYZ,
-                (7, _) => price::NEW_QUAT,
-                (12, _) => price::NEW_MATRIX,
-                _ => 0,
-            });
-            let mut n = [0.0f32; 12];
-            let read_numbers = |args: &LuaMultiValue, buf: &mut [f32; 12]| {
-                for (slot, value) in buf.iter_mut().zip(args.iter()) {
-                    *slot = luau_number(lua, value).unwrap_or(0.0) as f32;
+        let cframe_new: Call = |lua, args| {
+            finish(lua, {
+                charge_host_nanos(
+                    lua,
+                    match (args.len(), args.first()) {
+                        (1, _) => price::NEW_VECTOR,
+                        (2, _) => price::NEW_LOOK,
+                        (3, _) => price::NEW_XYZ,
+                        (7, _) => price::NEW_QUAT,
+                        (12, _) => price::NEW_MATRIX,
+                        _ => 0,
+                    },
+                );
+                let mut n = [0.0f32; 12];
+                let read_numbers = |args: &Args, buf: &mut [f32; 12]| {
+                    for (slot, value) in buf.iter_mut().zip(args.iter()) {
+                        *slot = luau_number(lua, value).unwrap_or(0.0) as f32;
+                    }
+                };
+                match args.len() {
+                    0 => Ok(CFrame(Mat4::IDENTITY)),
+
+                    1 => Ok(CFrame(Mat4::from_translation(vector_arg(lua, &args, 1, "new")?))),
+
+                    // Roblox's CFrame.new(from, to): looking at `to`, as G3D's CoordinateFrame looks (types::float32)
+                    2 => {
+                        let (from, to) = (vector_arg(lua, &args, 1, "new")?, vector_arg(lua, &args, 2, "new")?);
+                        Ok(CFrame::from_parts(array(from), f32m::look_g3d(array(to - from))))
+                    }
+
+                    3 => {
+                        read_numbers(&args, &mut n);
+                        Ok(CFrame(Mat4::from_translation(Vec3::new(n[0], n[1], n[2]))))
+                    }
+
+                    // The quaternion made unit first, then the matrix (types::float32 `rot_from_quat`, as Lerp makes one; a playing
+                    // client, 0.747, 134 quaternions to the bit: tools/parity/probes/cframe_new_quat.luau). A zero quaternion gives
+                    // not-a-number.
+                    7 => {
+                        read_numbers(&args, &mut n);
+                        Ok(CFrame::from_parts([n[0], n[1], n[2]], f32m::rot_from_quat([n[3], n[4], n[5], n[6]])))
+                    }
+
+                    12 => {
+                        read_numbers(&args, &mut n);
+                        Ok(CFrame(Mat4::from_cols_array_2d(&[
+                            [n[3], n[6], n[9], 0.0],
+                            [n[4], n[7], n[10], 0.0],
+                            [n[5], n[8], n[11], 0.0],
+                            [n[0], n[1], n[2], 1.0],
+                        ])))
+                    }
+
+                    count => Err(script_error(format!("Invalid number of arguments: {count}"), false)),
                 }
-            };
-            match args.len() {
-            0 => Ok(CFrame(Mat4::IDENTITY)),
-
-            1 => Ok(CFrame(Mat4::from_translation(vector_arg(lua, &args, 1, "new")?))),
-
-            // Roblox's CFrame.new(from, to): looking at `to`, as G3D's CoordinateFrame looks (types::float32)
-            2 => {
-                let (from, to) = (vector_arg(lua, &args, 1, "new")?, vector_arg(lua, &args, 2, "new")?);
-                Ok(CFrame::from_parts(array(from), f32m::look_g3d(array(to - from))))
-            }
-
-            3 => {
-                read_numbers(&args, &mut n);
-                Ok(CFrame(Mat4::from_translation(Vec3::new(n[0], n[1], n[2]))))
-            }
-
-            // The quaternion made unit first, then the matrix (types::float32 `rot_from_quat`, as Lerp makes one; a playing
-            // client, 0.747, 134 quaternions to the bit: tools/parity/probes/cframe_new_quat.luau). A zero quaternion gives
-            // not-a-number.
-            7 => {
-                read_numbers(&args, &mut n);
-                Ok(CFrame::from_parts([n[0], n[1], n[2]], f32m::rot_from_quat([n[3], n[4], n[5], n[6]])))
-            }
-
-            12 => {
-                read_numbers(&args, &mut n);
-                Ok(CFrame(Mat4::from_cols_array_2d(&[
-                    [n[3], n[6], n[9], 0.0],
-                    [n[4], n[7], n[10], 0.0],
-                    [n[5], n[8], n[11], 0.0],
-                    [n[0], n[1], n[2], 1.0],
-                ])))
-            }
-
-            count => Err(script_error(format!("Invalid number of arguments: {count}"), false)),
-            }
+            })
         };
 
         TableBuilder::new(lua)?
@@ -420,366 +446,421 @@ impl LuaExportsTable for CFrame {
     }
 }
 
-impl LuaUserData for CFrame {
-    fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
-        fields.add_meta_field("__newindex", crate::datatypes::script_error::AssignMembers("CFrame"));
-        let members = MethodMembers::new("CFrame");
-        fields.add_meta_field("__index", members.index());
-        fields.add_meta_field("__namecall", members.namecall());
+impl Members for CFrame {
+    const MEMBERS: &'static [Member] = &[
         // Vectors come back as Luau's native vector, which is what a script's Vector3 is
-        fields.add_field_method_get("Position", |lua, this| {
-            charge_host_nanos(lua, price::MEMBER);
-            Ok(native_vector(this.position()))
-        });
-        // (Roblox still answers its deprecated lowercase members)
-        fields.add_field_method_get("p", |lua, this| {
-            charge_host_nanos(lua, price::MEMBER);
-            Ok(native_vector(this.position()))
-        });
-        fields.add_field_method_get("Rotation", |lua, this| {
+        primitive!(CFrame, &["Position", "p"], price::MEMBER, |v: &CFrame| Primitive::Vector(v.position())),
+        primitive!(CFrame, &["LookVector", "lookVector"], price::MEMBER, |v: &CFrame| Primitive::Vector(
+            -v.orientation().z_axis
+        )),
+        primitive!(CFrame, &["X", "x"], price::MEMBER, |v: &CFrame| Primitive::Number(v.position().x)),
+        primitive!(CFrame, &["Y", "y"], price::MEMBER, |v: &CFrame| Primitive::Number(v.position().y)),
+        primitive!(CFrame, &["Z", "z"], price::MEMBER, |v: &CFrame| Primitive::Number(v.position().z)),
+        primitive!(CFrame, &["XVector", "RightVector", "rightVector"], price::MEMBER, |v: &CFrame| Primitive::Vector(
+            v.orientation().x_axis
+        )),
+        primitive!(CFrame, &["YVector", "UpVector", "upVector"], price::MEMBER, |v: &CFrame| Primitive::Vector(
+            v.orientation().y_axis
+        )),
+        primitive!(CFrame, &["ZVector"], price::MEMBER, |v: &CFrame| Primitive::Vector(v.orientation().z_axis)),
+        Member::get(&["Rotation"], |lua, args| {
+            let this = args.receiver::<CFrame>()?;
             charge_host_nanos(lua, price::ROTATION);
-            Ok(CFrame(Mat4::from_cols(
-                this.0.x_axis,
-                this.0.y_axis,
-                this.0.z_axis,
-                Vec3::ZERO.extend(1.0),
-            )))
-        });
-        // (and the lowercase x / y / z, measured in a client: r-engine's tools/parity/probes/camelcase.luau)
-        for name in ["X", "x"] {
-            fields.add_field_method_get(name, |lua, this| {
-                charge_host_nanos(lua, price::MEMBER);
-                Ok(this.position().x)
-            });
-        }
-        for name in ["Y", "y"] {
-            fields.add_field_method_get(name, |lua, this| {
-                charge_host_nanos(lua, price::MEMBER);
-                Ok(this.position().y)
-            });
-        }
-        for name in ["Z", "z"] {
-            fields.add_field_method_get(name, |lua, this| {
-                charge_host_nanos(lua, price::MEMBER);
-                Ok(this.position().z)
-            });
-        }
-        for name in ["XVector", "RightVector", "rightVector"] {
-            fields.add_field_method_get(name, |lua, this| {
-                charge_host_nanos(lua, price::MEMBER);
-                Ok(native_vector(this.orientation().x_axis))
-            });
-        }
-        for name in ["YVector", "UpVector", "upVector"] {
-            fields.add_field_method_get(name, |lua, this| {
-                charge_host_nanos(lua, price::MEMBER);
-                Ok(native_vector(this.orientation().y_axis))
-            });
-        }
-        fields.add_field_method_get("ZVector", |lua, this| {
-            charge_host_nanos(lua, price::MEMBER);
-            Ok(native_vector(this.orientation().z_axis))
-        });
-        for name in ["LookVector", "lookVector"] {
-            fields.add_field_method_get(name, |lua, this| {
-                charge_host_nanos(lua, price::MEMBER);
-                Ok(native_vector(-this.orientation().z_axis))
-            });
-        }
-    }
-
-    #[allow(clippy::too_many_lines)]
-    fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
+            CFrame(Mat4::from_cols(this.0.x_axis, this.0.y_axis, this.0.z_axis, Vec3::ZERO.extend(1.0))).results(lua)
+        }),
         // (an eps whose size, as a float, is over 0.1 is Roblox's message, without a position; NaN passes it)
-        methods.add_function("FuzzyEq", |lua, args: LuaMultiValue| {
-            if args.len() < 2 {
-                return Err(script_error(format!("Invalid number of arguments: {}, CFrame.FuzzyEq expects 2 or 3.", args.len()), false));
-            }
-            let this = luau_self::<CFrame>(&args, "FuzzyEq", "CFrame")?;
-            let other = luau_arg_named::<CFrame>(&args, 2, "FuzzyEq", "CFrame")?;
-            let eps = match args.get(2) {
-                None => 1e-5f32,
-                Some(value) => luau_number(lua, value).ok_or_else(|| invalid_method_arg(3, "FuzzyEq", "number", value))? as f32,
-            };
-            if eps.abs() > 0.1 {
-                return Err(script_error("The eps value provided to FuzzyEq should be a small positive value <= 0.1", false));
-            }
-            if fuzzy_eq_position(&this, &other, eps) {
-                charge_host_nanos(lua, price::FUZZY_EQ);
-                Ok(fuzzy_eq_rotation(&this, &other, eps))
-            } else {
-                charge_host_nanos(lua, price::FUZZY_EQ_MOVED);
-                Ok(false)
-            }
-        });
+        Member::method(&["FuzzyEq"], |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    if args.len() < 2 {
+                        return Err(script_error(
+                            format!("Invalid number of arguments: {}, CFrame.FuzzyEq expects 2 or 3.", args.len()),
+                            false,
+                        ));
+                    }
+                    let this = luau_self::<CFrame>(&args, "FuzzyEq", "CFrame")?;
+                    let other = luau_arg_named::<CFrame>(&args, 2, "FuzzyEq", "CFrame")?;
+                    let eps = match args.get(2) {
+                        None => 1e-5f32,
+                        Some(value) => luau_number(lua, value)
+                            .ok_or_else(|| invalid_method_arg(&args, 3, "FuzzyEq", "number", value))?
+                            as f32,
+                    };
+                    if eps.abs() > 0.1 {
+                        return Err(script_error(
+                            "The eps value provided to FuzzyEq should be a small positive value <= 0.1",
+                            false,
+                        ));
+                    }
+                    if fuzzy_eq_position(&this, &other, eps) {
+                        charge_host_nanos(lua, price::FUZZY_EQ);
+                        Ok(fuzzy_eq_rotation(&this, &other, eps))
+                    } else {
+                        charge_host_nanos(lua, price::FUZZY_EQ_MOVED);
+                        Ok(false)
+                    }
+                })(),
+            )
+        }),
         // (types::float32 `angle_between`; its errors measured in a playing client, 0.747: r-engine's
         // tools/parity/probes/cframe_angle_between.luau. A count other than two is refused without a position)
-        methods.add_function("AngleBetween", |lua, args: LuaMultiValue| {
-            if args.len() != 2 {
-                return Err(script_error(format!("Invalid number of arguments. CFrame:AngleBetween expected 2, got {}.", args.len()), false));
-            }
-            let this = luau_self::<CFrame>(&args, "AngleBetween", "CFrame")?;
-            let other = luau_arg_named::<CFrame>(&args, 2, "AngleBetween", "CFrame")?;
-            charge_host_nanos(lua, price::ANGLE_BETWEEN);
-            Ok(f32m::angle_between(&this.rot(), &other.rot()))
-        });
+        Member::method(&["AngleBetween"], |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    if args.len() != 2 {
+                        return Err(script_error(
+                            format!("Invalid number of arguments. CFrame:AngleBetween expected 2, got {}.", args.len()),
+                            false,
+                        ));
+                    }
+                    let this = luau_self::<CFrame>(&args, "AngleBetween", "CFrame")?;
+                    let other = luau_arg_named::<CFrame>(&args, 2, "AngleBetween", "CFrame")?;
+                    charge_host_nanos(lua, price::ANGLE_BETWEEN);
+                    Ok(f32m::angle_between(&this.rot(), &other.rot()))
+                })(),
+            )
+        }),
         // Methods, and the deprecated lowercase names Roblox still answers, with a playing client's argument errors (Studio
         // 0.747, r-engine's tools/parity/probes/datatype_errors.luau): Inverse and Lerp go through its reflection ("Argument 1
         // missing or nil", "Unable to cast double to CoordinateFrame"), Lerp checking self, then the alpha, then the goal;
         // the others are checked as its Luau checks them, from the calling line (self named as a `.` call names it, a later
         // argument as a `:` call does), and the spaces take any number of frames or points after self
-        aliased_named!(methods, ["Inverse", "inverse"], |_| |lua: &Lua, args: LuaMultiValue| {
+        Member::method(&["Inverse", "inverse"], |lua, args| {
             let this = reflected_arg::<CFrame>(&args, 1, "CoordinateFrame")?;
             charge_host_nanos(lua, price::INVERSE);
-            Ok(this.inverse())
-        });
-        aliased_named!(methods, ["Lerp", "lerp"], |_| |lua: &Lua, args: LuaMultiValue| {
+            (this.inverse()).results(lua)
+        }),
+        Member::method(&["Lerp", "lerp"], |lua, args| {
             let this = reflected_arg::<CFrame>(&args, 1, "CoordinateFrame")?;
             let alpha = reflected_float_arg(lua, &args, 3)? as f32;
             let goal = reflected_arg::<CFrame>(&args, 2, "CoordinateFrame")?;
             charge_host_nanos(lua, price::LERP);
             let (a, b) = (this.pos(), goal.pos());
             let position = [0, 1, 2].map(|i| f32m::lerp(a[i], b[i], alpha));
-            Ok(CFrame::from_parts(position, f32m::lerp_rotation(&this.rot(), &goal.rot(), alpha)))
-        });
-        methods.add_function("Orthonormalize", |lua, args: LuaMultiValue| {
+            (CFrame::from_parts(position, f32m::lerp_rotation(&this.rot(), &goal.rot(), alpha))).results(lua)
+        }),
+        Member::method(&["Orthonormalize"], |lua, args| {
             let this = luau_self::<CFrame>(&args, "Orthonormalize", "CFrame")?;
             charge_host_nanos(lua, price::ORTHONORMALIZE);
-            Ok(CFrame::from_parts(this.pos(), f32m::orthonormalize(&this.rot())))
-        });
-        aliased_named!(methods, ["ToWorldSpace", "toWorldSpace"], |name| move |lua: &Lua, args: LuaMultiValue| {
-            let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
-            if args.len() <= 2 {
-                let cf = if args.len() < 2 { CFrame::IDENTITY } else { *luau_arg_named::<CFrame>(&args, 2, name, "CFrame")? };
-                charge_host_nanos(lua, price::TO_WORLD);
-                let mut out = LuaMultiValue::new();
-                out.push_back(LuaValue::UserData(lua.create_userdata(this * cf)?));
-                return Ok(out);
-            }
-            let frames = frames_of(&args, name)?;
-            charge_host_nanos(lua, price::TO_WORLD);
-            let mut out = LuaMultiValue::new();
-            for cf in frames {
-                out.push_back(LuaValue::UserData(lua.create_userdata(this * cf)?));
-            }
-            Ok(out)
-        });
-        aliased_named!(methods, ["ToObjectSpace", "toObjectSpace"], |name| move |lua: &Lua, args: LuaMultiValue| {
-            let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
-            if args.len() <= 2 {
-                let cf = if args.len() < 2 { CFrame::IDENTITY } else { *luau_arg_named::<CFrame>(&args, 2, name, "CFrame")? };
-                charge_host_nanos(lua, price::TO_OBJECT);
-                let mut out = LuaMultiValue::new();
-                out.push_back(LuaValue::UserData(lua.create_userdata(this.inverse() * cf)?));
-                return Ok(out);
-            }
-            let frames = frames_of(&args, name)?;
-            charge_host_nanos(lua, price::TO_OBJECT);
-            let inverse = this.inverse();
-            let mut out = LuaMultiValue::new();
-            for cf in frames {
-                out.push_back(LuaValue::UserData(lua.create_userdata(inverse * cf)?));
-            }
-            Ok(out)
-        });
-        aliased_named!(methods, ["PointToWorldSpace", "pointToWorldSpace"], |name| move |lua: &Lua, args: LuaMultiValue| {
-            let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
-            if args.len() <= 2 {
-                let v = single_point_of(lua, &args, name)?;
-                charge_host_nanos(lua, price::POINT_TO_WORLD);
-                let mut out = LuaMultiValue::new();
-                out.push_back(native_vector(this.point_to_world(v)));
-                return Ok(out);
-            }
-            let points = points_of(lua, &args, name)?;
-            charge_host_nanos(lua, price::POINT_TO_WORLD);
-            let mut out = LuaMultiValue::new();
-            for v3 in points {
-                out.push_back(native_vector(this.point_to_world(v3)));
-            }
-            Ok(out)
-        });
-        aliased_named!(methods, ["PointToObjectSpace", "pointToObjectSpace"], |name| move |lua: &Lua, args: LuaMultiValue| {
-            let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
-            if args.len() <= 2 {
-                let v = single_point_of(lua, &args, name)?;
-                charge_host_nanos(lua, price::POINT_TO_OBJECT);
-                let mut out = LuaMultiValue::new();
-                out.push_back(native_vector(this.point_to_object(v)));
-                return Ok(out);
-            }
-            let points = points_of(lua, &args, name)?;
-            charge_host_nanos(lua, price::POINT_TO_OBJECT);
-            let mut out = LuaMultiValue::new();
-            for v3 in points {
-                out.push_back(native_vector(this.point_to_object(v3)));
-            }
-            Ok(out)
-        });
-        aliased_named!(methods, ["VectorToWorldSpace", "vectorToWorldSpace"], |name| move |lua: &Lua, args: LuaMultiValue| {
-            let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
-            if args.len() <= 2 {
-                let v = single_point_of(lua, &args, name)?;
-                charge_host_nanos(lua, price::VECTOR_TO_WORLD);
-                let mut out = LuaMultiValue::new();
-                out.push_back(native_vector(this.vector_to_world(v)));
-                return Ok(out);
-            }
-            let points = points_of(lua, &args, name)?;
-            charge_host_nanos(lua, price::VECTOR_TO_WORLD);
-            let mut out = LuaMultiValue::new();
-            for v3 in points {
-                out.push_back(native_vector(this.vector_to_world(v3)));
-            }
-            Ok(out)
-        });
-        aliased_named!(methods, ["VectorToObjectSpace", "vectorToObjectSpace"], |name| move |lua: &Lua, args: LuaMultiValue| {
-            let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
-            if args.len() <= 2 {
-                let v = single_point_of(lua, &args, name)?;
-                charge_host_nanos(lua, price::VECTOR_TO_OBJECT);
-                let mut out = LuaMultiValue::new();
-                out.push_back(native_vector(this.vector_to_object(v)));
-                return Ok(out);
-            }
-            let points = points_of(lua, &args, name)?;
-            charge_host_nanos(lua, price::VECTOR_TO_OBJECT);
-            let mut out = LuaMultiValue::new();
-            for v3 in points {
-                out.push_back(native_vector(this.vector_to_object(v3)));
-            }
-            Ok(out)
-        });
-        #[rustfmt::skip]
-        aliased_named!(methods, ["GetComponents", "components"], |name| move |lua: &Lua, args: LuaMultiValue| {
+            (CFrame::from_parts(this.pos(), f32m::orthonormalize(&this.rot()))).results(lua)
+        }),
+        Member::method(&["ToWorldSpace", "toWorldSpace"], |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let name = args.name;
+                    let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
+                    if args.len() <= 2 {
+                        let cf = if args.len() < 2 {
+                            CFrame::IDENTITY
+                        } else {
+                            *luau_arg_named::<CFrame>(&args, 2, name, "CFrame")?
+                        };
+                        charge_host_nanos(lua, price::TO_WORLD);
+                        let mut out = MultiValue::new();
+                        out.push(LuaValue::UserData((this * cf).store(lua)?));
+                        return Ok(out);
+                    }
+                    let frames = frames_of(&args, name)?;
+                    charge_host_nanos(lua, price::TO_WORLD);
+                    let mut out = MultiValue::new();
+                    for cf in frames {
+                        out.push(LuaValue::UserData((this * cf).store(lua)?));
+                    }
+                    Ok(out)
+                })(),
+            )
+        }),
+        Member::method(&["ToObjectSpace", "toObjectSpace"], |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let name = args.name;
+                    let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
+                    if args.len() <= 2 {
+                        let cf = if args.len() < 2 {
+                            CFrame::IDENTITY
+                        } else {
+                            *luau_arg_named::<CFrame>(&args, 2, name, "CFrame")?
+                        };
+                        charge_host_nanos(lua, price::TO_OBJECT);
+                        let mut out = MultiValue::new();
+                        out.push(LuaValue::UserData((this.inverse() * cf).store(lua)?));
+                        return Ok(out);
+                    }
+                    let frames = frames_of(&args, name)?;
+                    charge_host_nanos(lua, price::TO_OBJECT);
+                    let inverse = this.inverse();
+                    let mut out = MultiValue::new();
+                    for cf in frames {
+                        out.push(LuaValue::UserData((inverse * cf).store(lua)?));
+                    }
+                    Ok(out)
+                })(),
+            )
+        }),
+        Member::method(&["PointToWorldSpace", "pointToWorldSpace"], |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let name = args.name;
+                    let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
+                    if args.len() <= 2 {
+                        let v = single_point_of(lua, &args, name)?;
+                        charge_host_nanos(lua, price::POINT_TO_WORLD);
+                        let mut out = MultiValue::new();
+                        out.push(native_vector(this.point_to_world(v)));
+                        return Ok(out);
+                    }
+                    let points = points_of(lua, &args, name)?;
+                    charge_host_nanos(lua, price::POINT_TO_WORLD);
+                    let mut out = MultiValue::new();
+                    for v3 in points {
+                        out.push(native_vector(this.point_to_world(v3)));
+                    }
+                    Ok(out)
+                })(),
+            )
+        }),
+        Member::method(&["PointToObjectSpace", "pointToObjectSpace"], |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let name = args.name;
+                    let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
+                    if args.len() <= 2 {
+                        let v = single_point_of(lua, &args, name)?;
+                        charge_host_nanos(lua, price::POINT_TO_OBJECT);
+                        let mut out = MultiValue::new();
+                        out.push(native_vector(this.point_to_object(v)));
+                        return Ok(out);
+                    }
+                    let points = points_of(lua, &args, name)?;
+                    charge_host_nanos(lua, price::POINT_TO_OBJECT);
+                    let mut out = MultiValue::new();
+                    for v3 in points {
+                        out.push(native_vector(this.point_to_object(v3)));
+                    }
+                    Ok(out)
+                })(),
+            )
+        }),
+        Member::method(&["VectorToWorldSpace", "vectorToWorldSpace"], |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let name = args.name;
+                    let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
+                    if args.len() <= 2 {
+                        let v = single_point_of(lua, &args, name)?;
+                        charge_host_nanos(lua, price::VECTOR_TO_WORLD);
+                        let mut out = MultiValue::new();
+                        out.push(native_vector(this.vector_to_world(v)));
+                        return Ok(out);
+                    }
+                    let points = points_of(lua, &args, name)?;
+                    charge_host_nanos(lua, price::VECTOR_TO_WORLD);
+                    let mut out = MultiValue::new();
+                    for v3 in points {
+                        out.push(native_vector(this.vector_to_world(v3)));
+                    }
+                    Ok(out)
+                })(),
+            )
+        }),
+        Member::method(&["VectorToObjectSpace", "vectorToObjectSpace"], |lua, args| {
+            finish(
+                lua,
+                (|| {
+                    let name = args.name;
+                    let this = *luau_self::<CFrame>(&args, name, "CFrame")?;
+                    if args.len() <= 2 {
+                        let v = single_point_of(lua, &args, name)?;
+                        charge_host_nanos(lua, price::VECTOR_TO_OBJECT);
+                        let mut out = MultiValue::new();
+                        out.push(native_vector(this.vector_to_object(v)));
+                        return Ok(out);
+                    }
+                    let points = points_of(lua, &args, name)?;
+                    charge_host_nanos(lua, price::VECTOR_TO_OBJECT);
+                    let mut out = MultiValue::new();
+                    for v3 in points {
+                        out.push(native_vector(this.vector_to_object(v3)));
+                    }
+                    Ok(out)
+                })(),
+            )
+        }),
+        Member::method(&["GetComponents", "components"], |lua, args| {
+            let name = args.name;
             let this = luau_self::<CFrame>(&args, name, "CFrame")?;
             charge_host_nanos(lua, price::COMPONENTS);
             let pos = this.position();
             let transposed = this.orientation().transpose();
-            Ok((
-                pos.x,               pos.y,                 pos.z,
-                transposed.x_axis.x, transposed.x_axis.y,   transposed.x_axis.z,
-                transposed.y_axis.x, transposed.y_axis.y,   transposed.y_axis.z,
-                transposed.z_axis.x, transposed.z_axis.y,   transposed.z_axis.z,
-            ))
-        });
-        aliased_named!(methods, ["ToEulerAnglesXYZ", "toEulerAnglesXYZ"], |name| move |lua: &Lua, args: LuaMultiValue| {
+            (
+                pos.x,
+                pos.y,
+                pos.z,
+                transposed.x_axis.x,
+                transposed.x_axis.y,
+                transposed.x_axis.z,
+                transposed.y_axis.x,
+                transposed.y_axis.y,
+                transposed.y_axis.z,
+                transposed.z_axis.x,
+                transposed.z_axis.y,
+                transposed.z_axis.z,
+            )
+                .results(lua)
+        }),
+        Member::method(&["ToEulerAnglesXYZ", "toEulerAnglesXYZ"], |lua, args| {
+            let name = args.name;
             let this = luau_self::<CFrame>(&args, name, "CFrame")?;
             charge_host_nanos(lua, price::EULER);
-            Ok(f32m::to_euler("XYZ", &this.rot()))
-        });
+            (f32m::to_euler("XYZ", &this.rot())).results(lua)
+        }),
         // (and their lowercase names, measured in a client: r-engine's tools/parity/probes/camelcase.luau)
-        aliased_named!(methods, ["ToEulerAnglesYXZ", "toEulerAnglesYXZ"], |name| move |lua: &Lua, args: LuaMultiValue| {
+        Member::method(&["ToEulerAnglesYXZ", "toEulerAnglesYXZ"], |lua, args| {
+            let name = args.name;
             let this = luau_self::<CFrame>(&args, name, "CFrame")?;
             charge_host_nanos(lua, price::EULER);
-            Ok(f32m::to_euler("YXZ", &this.rot()))
-        });
-        aliased_named!(methods, ["ToOrientation", "toOrientation"], |name| move |lua: &Lua, args: LuaMultiValue| {
+            (f32m::to_euler("YXZ", &this.rot())).results(lua)
+        }),
+        Member::method(&["ToOrientation", "toOrientation"], |lua, args| {
+            let name = args.name;
             let this = luau_self::<CFrame>(&args, name, "CFrame")?;
             charge_host_nanos(lua, price::EULER);
-            Ok(f32m::to_euler("YXZ", &this.rot()))
-        });
+            (f32m::to_euler("YXZ", &this.rot())).results(lua)
+        }),
         // ToEulerAngles(order = Enum.RotationOrder.XYZ): the three angles in x, y, z order for the rotation order named
-        aliased_named!(methods, ["ToEulerAngles", "toEulerAngles"], |name| move |lua: &Lua, args: LuaMultiValue| {
+        Member::method(&["ToEulerAngles", "toEulerAngles"], |lua, args| {
+            let name = args.name;
             let this = luau_self::<CFrame>(&args, name, "CFrame")?;
-            let order = rotation_order(args.get(1))?;
+            let order = rotation_order(lua, args.get(1))?;
             charge_host_nanos(lua, price::EULER);
-            Ok(f32m::to_euler(order, &this.rot()))
-        });
-        aliased_named!(methods, ["ToAxisAngle", "toAxisAngle"], |name| move |lua: &Lua, args: LuaMultiValue| {
+            (f32m::to_euler(order, &this.rot())).results(lua)
+        }),
+        Member::method(&["ToAxisAngle", "toAxisAngle"], |lua, args| {
+            let name = args.name;
             let this = luau_self::<CFrame>(&args, name, "CFrame")?;
             charge_host_nanos(lua, price::AXIS_ANGLE);
             let (axis, angle) = f32m::to_axis_angle(&this.rot());
-            Ok((native_vector(Vec3::from_array(axis)), angle))
-        });
+            (native_vector(Vec3::from_array(axis)), angle).results(lua)
+        }),
         // Metamethods
-        methods.add_meta_method(LuaMetaMethod::Eq, |lua, this, other: LuaValue| {
-            charge_host_nanos(lua, price::EQ);
-            userdata_impl_eq(lua, this, other)
-        });
-        methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
+        Member::meta(&["__eq"], |lua, args| {
+            let other: LuaValue = args.read(lua, 2)?;
+            let this = &args.receiver::<CFrame>()?;
+            finish(lua, {
+                charge_host_nanos(lua, price::EQ);
+                userdata_impl_eq(lua, this, other)
+            })
+        }),
+        Member::meta(&["__tostring"], |lua, args| {
+            userdata_impl_to_string(lua, &args.receiver::<CFrame>()?, ())?.results(lua)
+        }),
         // *, + and - check their operands as a client's Luau checks do, from the calling line: the first a CFrame
         // ("invalid argument #1 (CFrame expected, got number)", the CFrame on the right of a type with no * of its own),
         // the second a Vector3 (or a CFrame, for *)
-        methods.add_meta_function(LuaMetaMethod::Mul, |lua, (lhs, rhs): (LuaValue, LuaValue)| {
-            let this = *userdata_of::<CFrame>(Some(&lhs)).ok_or_else(|| invalid_argument(1, None, "CFrame", &lhs))?;
-            let this = &this;
-            match &rhs {
-                LuaValue::Vector(v) => {
-                    charge_host_nanos(lua, price::MUL_VECTOR);
-                    return Ok(native_vector(
-                        (*this * Vector3(Vec3::new(v.x(), v.y(), v.z()))).0,
-                    ));
-                }
-                LuaValue::UserData(ud) => {
-                    if let Ok(cf) = ud.borrow::<CFrame>() {
-                        charge_host_nanos(lua, price::MUL_CFRAME);
-                        return Ok(LuaValue::UserData(lua.create_userdata(*this * *cf)?));
-                    } else if let Ok(vec) = ud.borrow::<Vector3>() {
-                        charge_host_nanos(lua, price::MUL_VECTOR);
-                        return Ok(native_vector((*this * *vec).0));
+        Member::meta(&["__mul"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+            finish(
+                lua,
+                (|| {
+                    let this = *userdata_of::<CFrame>(Some(&lhs))
+                        .ok_or_else(|| invalid_argument(lua, 1, None, "CFrame", &lhs))?;
+                    let this = &this;
+                    match &rhs {
+                        LuaValue::Vector(v) => {
+                            charge_host_nanos(lua, price::MUL_VECTOR);
+                            return Ok(native_vector((*this * Vector3(Vec3::new(v[0], v[1], v[2]))).0));
+                        }
+                        LuaValue::UserData(ud) => {
+                            if let Ok(cf) = ud.snapshot::<CFrame>() {
+                                charge_host_nanos(lua, price::MUL_CFRAME);
+                                return Ok(LuaValue::UserData((*this * *cf).store(lua)?));
+                            } else if let Ok(vec) = ud.snapshot::<Vector3>() {
+                                charge_host_nanos(lua, price::MUL_VECTOR);
+                                return Ok(native_vector((*this * *vec).0));
+                            }
+                        }
+                        _ => {}
                     }
-                }
-                _ => {}
-            }
-            Err(invalid_argument(2, None, "Vector3", &rhs))
-        });
-        methods.add_meta_function(LuaMetaMethod::Add, |lua, (lhs, rhs): (LuaValue, LuaValue)| {
+                    Err(invalid_argument(lua, 2, None, "Vector3", &rhs))
+                })(),
+            )
+        }),
+        Member::meta(&["__add"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+
             let (this, vec) = translation(lua, &lhs, &rhs)?;
             charge_host_nanos(lua, price::ADD_VECTOR);
-            Ok(this + Vector3(vec))
-        });
-        methods.add_meta_function(LuaMetaMethod::Sub, |lua, (lhs, rhs): (LuaValue, LuaValue)| {
+            (this + Vector3(vec)).results(lua)
+        }),
+        Member::meta(&["__sub"], |lua, args| {
+            let lhs: LuaValue = args.read(lua, 1)?;
+            let rhs: LuaValue = args.read(lua, 2)?;
+
             let (this, vec) = translation(lua, &lhs, &rhs)?;
             charge_host_nanos(lua, price::ADD_VECTOR);
-            Ok(this - Vector3(vec))
-        });
-    }
+            (this - Vector3(vec)).results(lua)
+        }),
+    ];
 }
 
 /// Argument `index` (1-based) of constructor `name` as a Vector3, checked as a client's Luau checks it.
-fn vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Vec3> {
+fn vector_arg(lua: &Lua, args: &Args, index: usize, name: &str) -> LuaResult<Vec3> {
     match args.get(index - 1) {
         None => Err(missing_argument(index, Some(name), "Vector3")),
-        Some(value) => VectorArg::from_lua(value.clone(), lua).map(|v| v.0).map_err(|_| invalid_argument(index, Some(name), "Vector3", value)),
+        Some(value) => VectorArg::from_lua(value.clone(), lua)
+            .map(|v| v.0)
+            .map_err(|_| invalid_argument(lua, index, Some(name), "Vector3", value)),
     }
 }
 
 /// An optional Vector3 argument: none when not passed, else checked as [`vector_arg`] (nil passed is no Vector3).
-pub(super) fn optional_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Option<Vec3>> {
+pub(super) fn optional_vector_arg(lua: &Lua, args: &Args, index: usize, name: &str) -> LuaResult<Option<Vec3>> {
     if index > args.len() { Ok(None) } else { vector_arg(lua, args, index, name).map(Some) }
 }
 
 /// The CFrame and the Vector3 of a + or a -.
 fn translation(lua: &Lua, lhs: &LuaValue, rhs: &LuaValue) -> LuaResult<(CFrame, Vec3)> {
-    let this = *userdata_of::<CFrame>(Some(lhs)).ok_or_else(|| invalid_argument(1, None, "CFrame", lhs))?;
-    let vec = VectorArg::from_lua(rhs.clone(), lua).map_err(|_| invalid_argument(2, None, "Vector3", rhs))?;
+    let this = *userdata_of::<CFrame>(Some(lhs)).ok_or_else(|| invalid_argument(lua, 1, None, "CFrame", lhs))?;
+    let vec = VectorArg::from_lua(rhs.clone(), lua).map_err(|_| invalid_argument(lua, 2, None, "Vector3", rhs))?;
     Ok((this, vec.0))
 }
 
 /// Zero-allocation fast path for the single-point (or omitted-point) call to a space method (nothing after self is one zero
 /// vector, as a playing client answers: Studio 0.747, r-engine's datatype_errors.luau).
-fn single_point_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<Vec3> {
+fn single_point_of(lua: &Lua, args: &Args, name: &str) -> LuaResult<Vec3> {
     match args.get(1) {
         None => Ok(Vec3::ZERO),
-        Some(LuaValue::Vector(v)) => Ok(Vec3::new(v.x(), v.y(), v.z())),
+        Some(LuaValue::Vector(v)) => Ok(Vec3::new(v[0], v[1], v[2])),
         Some(value) => VectorArg::from_lua(value.clone(), lua)
             .map(|v| v.0)
-            .map_err(|_| invalid_method_arg(2, name, "Vector3", value)),
+            .map_err(|_| invalid_method_arg(args, 2, name, "Vector3", value)),
     }
 }
 
 /// The points after self of a space method (PointToWorldSpace and the others).
-fn points_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<Vec<Vec3>> {
+fn points_of(lua: &Lua, args: &Args, name: &str) -> LuaResult<Vec<Vec3>> {
     args.iter()
         .enumerate()
         .skip(1)
-        .map(|(index, value)| VectorArg::from_lua(value.clone(), lua).map(|v| v.0).map_err(|_| invalid_method_arg(index + 1, name, "Vector3", value)))
+        .map(|(index, value)| {
+            VectorArg::from_lua(value.clone(), lua)
+                .map(|v| v.0)
+                .map_err(|_| invalid_method_arg(args, index + 1, name, "Vector3", value))
+        })
         .collect()
 }
 
 /// The frames after self of ToWorldSpace or ToObjectSpace.
-fn frames_of(args: &LuaMultiValue, name: &str) -> LuaResult<Vec<CFrame>> {
+fn frames_of(args: &Args, name: &str) -> LuaResult<Vec<CFrame>> {
     (2..=args.len()).map(|index| luau_arg_named::<CFrame>(args, index, name, "CFrame").map(|cf| *cf)).collect()
 }
 
@@ -790,7 +871,8 @@ impl fmt::Display for CFrame {
         let pos = self.position();
         let transposed = self.orientation().transpose();
         let mut first = true;
-        for value in [pos, transposed.x_axis, transposed.y_axis, transposed.z_axis].iter().flat_map(|v| [v.x, v.y, v.z]) {
+        for value in [pos, transposed.x_axis, transposed.y_axis, transposed.z_axis].iter().flat_map(|v| [v.x, v.y, v.z])
+        {
             if !first {
                 f.write_str(", ")?;
             }
@@ -820,24 +902,14 @@ impl ops::Mul<Vector3> for CFrame {
 impl ops::Add<Vector3> for CFrame {
     type Output = Self;
     fn add(self, rhs: Vector3) -> Self::Output {
-        CFrame(Mat4::from_cols(
-            self.0.x_axis,
-            self.0.y_axis,
-            self.0.z_axis,
-            self.0.w_axis + rhs.0.extend(0.0),
-        ))
+        CFrame(Mat4::from_cols(self.0.x_axis, self.0.y_axis, self.0.z_axis, self.0.w_axis + rhs.0.extend(0.0)))
     }
 }
 
 impl ops::Sub<Vector3> for CFrame {
     type Output = Self;
     fn sub(self, rhs: Vector3) -> Self::Output {
-        CFrame(Mat4::from_cols(
-            self.0.x_axis,
-            self.0.y_axis,
-            self.0.z_axis,
-            self.0.w_axis - rhs.0.extend(0.0),
-        ))
+        CFrame(Mat4::from_cols(self.0.x_axis, self.0.y_axis, self.0.z_axis, self.0.w_axis - rhs.0.extend(0.0)))
     }
 }
 

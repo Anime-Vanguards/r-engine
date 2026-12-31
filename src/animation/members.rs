@@ -23,7 +23,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 
 use crate::{
@@ -43,7 +43,7 @@ pub fn children_of(lua: &Lua, engine: &Engine, id: InstanceId, class: ClassId) -
     };
     let table = lua.create_table_with_capacity(found.len(), 0)?;
     for child in found {
-        table.raw_push(instance_value(lua, engine, child)?)?;
+        table.raw_push(&instance_value(lua, engine, child)?)?;
     }
     Ok(values([LuaValue::Table(table)]))
 }
@@ -68,7 +68,7 @@ pub fn install_pins(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<Re
     let reflection = engine.reflection.clone();
     let (Some(class), Some(changed)) = (reflection.class_id("AnimationNodeDefinition"), reflection.name_id("InputPinsChanged")) else { return };
     let fire = move |engine: &Engine, id: InstanceId| core::fire_event(&mut engine.state.borrow_mut(), id, changed, Vec::new());
-    let text = |args: &Args| args.string(1).map(|text| text.as_bytes().to_vec()).unwrap_or_default();
+    let text = |args: &Args| args.string(1).map(|text| text.bytes().expect("live string").to_vec()).unwrap_or_default();
     if let Some(name) = reflection.name_id("AddInputPin") {
         let kept = kept.clone();
         behaviors.add_method(class, name, strings(FIRST, method(move |_, engine, id, args| {
@@ -107,13 +107,13 @@ pub fn install_pins(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<Re
         behaviors.add_method(class, name, method(move |_, engine, id, args| {
             let table = match args.get(1) {
                 LuaValue::Nil => return raise("Argument 1 missing or nil"),
-                LuaValue::Table(table) if table.raw_len() > 0 || table.is_empty() => table,
+                LuaValue::Table(table) if table.raw_len().unwrap_or(0) > 0 || table.is_empty().unwrap_or(false) => table,
                 other => return raise(format!("Unable to cast {} to Array", crate::services::tween::cast_name(engine, other))),
             };
-            let mut pins = Vec::with_capacity(table.raw_len());
-            for value in table.sequence_values::<LuaValue>() {
+            let mut pins = Vec::with_capacity(table.raw_len().unwrap_or(0));
+            for value in table.sequence::<LuaValue>() {
                 match value? {
-                    LuaValue::String(text) => pins.push(text.as_bytes().to_vec()),
+                    LuaValue::String(text) => pins.push(text.bytes().expect("live string").to_vec()),
                     // (measured: an item that is no string leaves the list as it was, with no event)
                     _ => return Ok(none()),
                 }
@@ -129,7 +129,7 @@ pub fn install_pins(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<Re
 /// UDim2, NumberRange, BrickColor and EnumItems; a table, an instance, a function, a buffer or a Vector3int16 leaves the
 /// parameter as it was)
 fn kept_kind(engine: &Engine, value: &LuaValue) -> bool {
-    matches!(value, LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::String(_) | LuaValue::Boolean(_) | LuaValue::Vector(_))
+    matches!(value, LuaValue::Number(_) | LuaValue::String(_) | LuaValue::Boolean(_) | LuaValue::Vector(_))
         || matches!(crate::lua::typeof_value(engine, value).as_str(), "Vector2" | "CFrame" | "Color3" | "UDim2" | "NumberRange" | "BrickColor" | "EnumItem")
 }
 
@@ -169,7 +169,7 @@ pub fn install_track_members(behaviors: &mut Behaviors, engine: &Rc<Engine>, kep
     if let Some(name) = reflection.name_id("GetParameter") {
         let kept = kept.clone();
         behaviors.add_method(track, name, strings(FIRST, method(move |_, _, id, args| {
-            let key = args.string(1).map(|text| text.as_bytes().to_vec()).unwrap_or_default();
+            let key = args.string(1).map(|text| text.bytes().expect("live string").to_vec()).unwrap_or_default();
             let found = kept.borrow().parameters.get(&id).and_then(|parameters| parameters.iter().find(|(name, _)| *name == key).map(|(_, value)| value.clone()));
             Ok(values([found.unwrap_or(LuaValue::Nil)]))
         })));
@@ -201,13 +201,13 @@ const R6_JOINT_NAMES: [&str; 6] = ["Root", "Neck", "LeftShoulder", "RightShoulde
 fn vector3_arg(engine: &Engine, args: &Args, index: usize) -> Result<glam::Vec3, Flow> {
     match args.get(index) {
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
-        LuaValue::Vector(vector) => Ok(glam::Vec3::new(vector.x(), vector.y(), vector.z())),
+        LuaValue::Vector(vector) => Ok(glam::Vec3::new(vector[0], vector[1], vector[2])),
         other => raise(format!("Unable to cast {} to Vector3", crate::services::tween::cast_name(engine, other))),
     }
 }
 
 fn vector3_value(vector: glam::Vec3) -> LuaValue {
-    LuaValue::Vector(mlua::Vector::new(vector.x, vector.y, vector.z))
+    LuaValue::Vector([vector.x, vector.y, vector.z])
 }
 
 #[doc(hidden)]
@@ -506,12 +506,12 @@ pub fn install_animator_members(behaviors: &mut Behaviors, engine: &Rc<Engine>) 
                 LuaValue::Table(table) => table,
                 _ => return raise("motors must be an array."),
             };
-            let length = table.raw_len();
-            if table.clone().pairs::<LuaValue, LuaValue>().count() != length {
+            let length = table.raw_len().unwrap_or(0);
+            if table.pairs()?.len() != length {
                 return raise("motors must be an array.");
             }
             for index in 1..=length {
-                let value: LuaValue = table.raw_get(index)?;
+                let value: LuaValue = table.raw_lookup(index)?;
                 match crate::lua::instance_id(&value) {
                     None => return raise(format!("Value at index {index} was not an instance.")),
                     Some(id) if engine.state.borrow().dom.at(id).class != motor => return raise(format!("Value at index {index} was not a Motor6D.")),
@@ -520,7 +520,7 @@ pub fn install_animator_members(behaviors: &mut Behaviors, engine: &Rc<Engine>) 
             }
             // (each motor in the order given, the table read again so nothing is collected: super::apply_joint_velocity)
             for index in 1..=length {
-                let value: LuaValue = table.raw_get(index)?;
+                let value: LuaValue = table.raw_lookup(index)?;
                 if let Some(motor) = crate::lua::instance_id(&value) {
                     super::apply_joint_velocity(lua, engine, id, motor)?;
                 }

@@ -8,7 +8,7 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::lua::stand_ins::StandInInScript as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::GroundInWorld as _;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{
     Engine, Options, RunContext, env_track,
@@ -340,11 +340,11 @@ end
 #[test]
 fn a_finished_advance_is_not_checked_again() {
     let engine = Engine::new(Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     crate::lua::start(&lua, &engine).expect("start");
     let advance = crate::lua::globals::advance(&lua, &engine, |_| true).unwrap();
     let globals = engine.lua.borrow().shared.clone().unwrap();
-    let harness = lua.load("local Advance = ... Advance(1) task.wait(100)").set_environment(globals).into_function().unwrap();
+    let harness = lua.load_in("=Test", "local Advance = ... Advance(1) task.wait(100)", &globals).unwrap();
     crate::lua::globals::call(&lua, &engine, harness, LuaMultiValue::from_iter([LuaValue::Function(advance)])).unwrap();
     scheduler::run_until(&lua, &engine, 0.5).unwrap();
     assert!(scheduler::frame_idle(&engine).is_some());

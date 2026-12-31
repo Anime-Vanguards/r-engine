@@ -541,14 +541,14 @@ impl Session {
     ///
     /// # Safety
     /// `state` is a live thread of the VM this session profiles.
-    pub unsafe fn resume(&mut self, state: *mut mlua::ffi::lua_State, phase: u32) {
+    pub unsafe fn resume(&mut self, state: *mut crate::luau::ffi::lua_State, phase: u32) {
         let thread = state as usize;
         if !self.counting() || self.open.get(&thread).is_none_or(Vec::is_empty) {
             return;
         }
         // (a thread's first run: what a thread at the same address left open, a coroutine dropped while it held a
         // sampled call, is over)
-        let fresh = unsafe { mlua::ffi::lua_stackdepth(state) } == 0;
+        let fresh = unsafe { crate::luau::ffi::lua_stackdepth(state) } == 0;
         if fresh {
             self.open.remove(&thread);
         }
@@ -560,14 +560,14 @@ impl Session {
     ///
     /// # Safety
     /// `state` is a live thread of the VM this session profiles.
-    pub unsafe fn suspend(&mut self, state: *mut mlua::ffi::lua_State, phase: u32) {
+    pub unsafe fn suspend(&mut self, state: *mut crate::luau::ffi::lua_State, phase: u32) {
         let thread = state as usize;
         if !self.counting() || self.open.get(&thread).is_none_or(Vec::is_empty) {
             return;
         }
-        let status = unsafe { mlua::ffi::lua_status(state) };
+        let status = unsafe { crate::luau::ffi::lua_status(state) };
         let ended_in_error = STATUS_ERRORS.contains(&status);
-        let returned = status == 0 && unsafe { mlua::ffi::lua_stackdepth(state) } == 0;
+        let returned = status == 0 && unsafe { crate::luau::ffi::lua_stackdepth(state) } == 0;
         let ended = ended_in_error || returned;
         if ended {
             self.open.remove(&thread);
@@ -577,7 +577,7 @@ impl Session {
 
     /// The VM's hook around a call it reads (vm::CALL_ENTER, vm::CALL_LEAVE): a reading, the stack it is booked to, and
     /// the sampling's lesson from its length
-    pub fn call(&mut self, state: *mut mlua::ffi::lua_State, event: i32, function: i32, every: i32, depth: i32, phase: u32) {
+    pub fn call(&mut self, state: *mut crate::luau::ffi::lua_State, event: i32, function: i32, every: i32, depth: i32, phase: u32) {
         if !self.counting() {
             return;
         }
@@ -622,7 +622,7 @@ impl Session {
 
     /// The stack a call read around is booked to: its callers at the lines they called from, then the function itself
     /// with no line (the stretches between readings in a call span its lines)
-    fn call_stack(&mut self, state: *mut mlua::ffi::lua_State, function: i32) -> u32 {
+    fn call_stack(&mut self, state: *mut crate::luau::ffi::lua_State, function: i32) -> u32 {
         if self.functions.len() < memory::MAX_DEPTH {
             self.functions.resize(memory::MAX_DEPTH, 0);
             self.lines.resize(memory::MAX_DEPTH, 0);
@@ -639,7 +639,7 @@ impl Session {
     /// A call of `function` took `ticks` and stood for `weight` calls: its function's mean (of its first calls, then
     /// over about [`MEAN_HORIZON`] calls; weighed, so the inner calls of a recursion read with their outer one do not
     /// pull it their way), and the VM's sampling of it when that moves
-    fn learn(&mut self, state: *mut mlua::ffi::lua_State, function: i32, ticks: f64, weight: f64) {
+    fn learn(&mut self, state: *mut crate::luau::ffi::lua_State, function: i32, ticks: f64, weight: f64) {
         let learned = self.pacing.functions.entry(function).or_insert(Learned { mean: 0.0, weight: 0.0, measured: 0, every: 1, remeasure: 0, first_short: false });
         learned.measured += 1;
         let weight = weight.min(MOST_WEIGHT);
@@ -664,7 +664,7 @@ impl Session {
     }
 
     /// Keeps call readings near [`READINGS_A_SECOND`], within the threshold's bounds
-    fn pace(&mut self, state: *mut mlua::ffi::lua_State) {
+    fn pace(&mut self, state: *mut crate::luau::ffi::lua_State) {
         // (a test that fixes the call length keeps the threshold where it starts)
         if crate::testing::on() && TEST_CALL_US.with(|fixed| fixed.get().is_some()) {
             return;

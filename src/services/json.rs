@@ -35,7 +35,7 @@
 
 use std::ffi::c_void;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{Engine, lua::bindable::{Refused, Tally}};
 
@@ -139,19 +139,18 @@ pub fn encode_counted(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Co
 
 fn write_value(lua: &Lua, engine: &Engine, value: &LuaValue, out: &mut String, path: &mut Vec<*const c_void>, written: &mut Written) -> Result<(), Refused> {
     written.value(match value {
-        LuaValue::String(text) => text.as_bytes().len(),
-        LuaValue::Buffer(buffer) => buffer.len(),
+        LuaValue::String(text) => text.bytes().expect("live string").len(),
+        LuaValue::Buffer(buffer) => buffer.len().map_err(|error| error.to_string())?,
         _ => 0,
     })?;
     match value {
         LuaValue::Nil => out.push_str("null"),
         LuaValue::Boolean(flag) => out.push_str(if *flag { "true" } else { "false" }),
-        LuaValue::Integer(number) => write_number(*number as f64, out),
         LuaValue::Number(number) => write_number(*number, out),
-        LuaValue::String(text) => write_string(&text.as_bytes(), out)?,
+        LuaValue::String(text) => write_string(&text.bytes().expect("live string"), out)?,
         LuaValue::Buffer(buffer) => {
             out.push_str(r#"{"m":null,"t":"buffer","base64":""#);
-            out.push_str(&base64::encode(buffer.to_vec()));
+            out.push_str(&base64::encode(buffer.to_bytes().map_err(|error| error.to_string())?));
             out.push_str(r#""}"#);
         }
         LuaValue::Table(table) => {
@@ -159,7 +158,7 @@ fn write_value(lua: &Lua, engine: &Engine, value: &LuaValue, out: &mut String, p
             if path.len() >= ENCODE_DEPTH {
                 return Err(Refused::Message("Max lua stack size reached".into()));
             }
-            let pointer = table.to_pointer();
+            let pointer = table.identity();
             if path.contains(&pointer) {
                 return Err(Refused::Message("tables cannot be cyclic".into()));
             }
@@ -174,14 +173,14 @@ fn write_value(lua: &Lua, engine: &Engine, value: &LuaValue, out: &mut String, p
 }
 
 fn write_table(lua: &Lua, engine: &Engine, table: &LuaTable, out: &mut String, path: &mut Vec<*const c_void>, written: &mut Written) -> Result<(), Refused> {
-    let length = table.raw_len();
+    let length = table.raw_len().unwrap_or(0);
     if length > 0 {
         out.push('[');
         for index in 1..=length {
             if index > 1 {
                 out.push(',');
             }
-            let item: LuaValue = table.raw_get(index).map_err(|error| error.to_string())?;
+            let item: LuaValue = table.raw_lookup(index).map_err(|error| error.to_string())?;
             write_value(lua, engine, &item, out, path, written)?;
         }
         out.push(']');
@@ -191,8 +190,7 @@ fn write_table(lua: &Lua, engine: &Engine, table: &LuaTable, out: &mut String, p
     // name too: the module's notes)
     let start = out.len();
     out.push('{');
-    for pair in table.pairs::<LuaValue, LuaValue>() {
-        let (key, item) = pair.map_err(|error| error.to_string())?;
+    for (key, item) in table.pairs().map_err(|error| error.to_string())? {
         let key = crate::lua::bindable::key_name(lua, engine, table, &key)?;
         written.tally.add_bytes(key.len())?;
         if out.len() > start + 1 {
@@ -505,7 +503,7 @@ fn to_lua(lua: &Lua, value: Json, values: &mut u64) -> Result<LuaValue, String> 
             let table = lua.create_table_with_capacity(items.len(), 0).map_err(lua_error)?;
             for (index, item) in items.into_iter().enumerate() {
                 if !matches!(item, Json::Null) {
-                    table.raw_set(index + 1, to_lua(lua, item, values)?).map_err(lua_error)?;
+                    table.raw_put(index + 1, to_lua(lua, item, values)?).map_err(lua_error)?;
                 }
             }
             LuaValue::Table(table)
@@ -518,7 +516,7 @@ fn to_lua(lua: &Lua, value: Json, values: &mut u64) -> Result<LuaValue, String> 
                 let table = lua.create_table_with_capacity(0, entries.len()).map_err(lua_error)?;
                 for (key, item) in entries {
                     if !matches!(item, Json::Null) {
-                        table.raw_set(lua.create_string(&key).map_err(lua_error)?, to_lua(lua, item, values)?).map_err(lua_error)?;
+                        table.raw_put(lua.create_string(&key).map_err(lua_error)?, to_lua(lua, item, values)?).map_err(lua_error)?;
                     }
                 }
                 LuaValue::Table(table)

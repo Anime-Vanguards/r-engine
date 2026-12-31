@@ -31,7 +31,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Args, Ret, modules, raise, values};
 use crate::runtime::{Engine, scheduler, value::Value};
@@ -54,8 +54,8 @@ fn load_string_enabled(engine: &Engine) -> bool {
 /// An argument Luau's `luaL_checklstring` takes: a string, or a number as its text.
 fn text(lua: &Lua, value: &LuaValue) -> Option<Vec<u8>> {
     match value {
-        LuaValue::String(text) => Some(text.as_bytes().to_vec()),
-        LuaValue::Integer(_) | LuaValue::Number(_) => lua.coerce_string(value.clone()).ok().flatten().map(|text| text.as_bytes().to_vec()),
+        LuaValue::String(text) => Some(text.bytes().expect("live string").to_vec()),
+        LuaValue::Number(_) => lua.coerce_string(value).ok().flatten().map(|text| text.bytes().expect("live string").to_vec()),
         _ => None,
     }
 }
@@ -105,16 +105,11 @@ pub fn loadstring(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
         }
         globals => match globals.or_else(|| super::builtins::calling_environment(lua)) {
             Some(env) => env,
-            None => lua.globals(),
+            None => lua.globals()?,
         },
     };
     // (text whatever its first byte is: a chunk of bytecode is not loaded, Luau's lexer refuses it as text)
-    let chunk = lua
-        .load(source.as_slice())
-        .set_mode(mlua::chunk::ChunkMode::Text)
-        .set_compiler(modules::compiler())
-        .set_name(String::from_utf8_lossy(&name))
-        .set_environment(env);
+    let chunk = || lua.load_source(&String::from_utf8_lossy(&name), source.as_slice(), &modules::compiler(), Some(&env));
     match modules::load(lua, engine, chunk) {
         Ok(function) => Ok(values([LuaValue::Function(function)])),
         Err(error) => Ok(values([LuaValue::Nil, LuaValue::String(lua.create_string(scheduler::error_message(&error))?)])),

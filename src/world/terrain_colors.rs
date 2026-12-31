@@ -13,7 +13,7 @@
 //!   server's write reaches its clients.
 use std::str::FromStr;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types::{Color3, MaterialColors, TerrainMaterials};
 use rustc_hash::FxHashMap;
 
@@ -70,7 +70,7 @@ pub fn color(args: &Args) -> Result<Color3, Flow> {
         return Ok(color);
     }
     let LuaValue::String(text) = value else { return raise("Argument 2 missing or nil") };
-    let [r, g, b] = crate::lua::arguments::in_engine::color_text(&text.as_bytes()).unwrap_or_default();
+    let [r, g, b] = crate::lua::arguments::in_engine::color_text(&text.bytes().expect("live string")).unwrap_or_default();
     Ok(Color3::new(r, g, b))
 }
 

@@ -65,7 +65,7 @@ pub struct Sides {
 
 /// The game's code and the harness's in the profile's scope (the phases its summary reports), in the current metric:
 /// the work clock from the functions' figures per phase, exactly as the summary reports it; other figures from the
-/// call tree (a C function, the engine's Luau and mlua's helpers on their caller's side); cache misses, which have no
+/// call tree (a C function, the engine's Luau and legacy binding helpers on their caller's side); cache misses, which have no
 /// stacks, by each function's own side over the run. The two stay together when the run's code is all the harness's
 pub fn sides(app: &App) -> Sides {
     let p = &app.profiles[app.shown];

@@ -1,4 +1,4 @@
-use mlua::prelude::*;
+use crate::bindings::*;
 
 use rbx_dom_weak::types::{Variant as DomValue, VariantType as DomType};
 
@@ -6,21 +6,17 @@ use crate::{datatypes::extension::DomValueExt, instance::Instance};
 
 use super::*;
 
-pub(crate) trait LuaToDomValue {
+pub trait LuaToDomValue {
     /**
         Converts a lua value into a weak dom value.
 
         If a `variant_type` is given the conversion will be more strict
         and also more accurate, it should be given whenever possible.
     */
-    fn lua_to_dom_value(
-        &self,
-        lua: &Lua,
-        variant_type: Option<DomType>,
-    ) -> DomConversionResult<DomValue>;
+    fn lua_to_dom_value(&self, lua: &Lua, variant_type: Option<DomType>) -> DomConversionResult<DomValue>;
 }
 
-pub(crate) trait DomValueToLua: Sized {
+pub trait DomValueToLua: Sized {
     /**
         Converts a weak dom value into a lua value.
     */
@@ -42,7 +38,7 @@ impl DomValueToLua for LuaValue {
         use rbx_dom_weak::types as dom;
 
         if let DomValue::Vector3(v) = variant {
-            return Ok(LuaValue::Vector(mlua::Vector::new(v.x, v.y, v.z)));
+            return Ok(LuaValue::Vector([v.x, v.y, v.z]));
         }
 
         match LuaAnyUserData::dom_value_to_lua(lua, variant) {
@@ -55,9 +51,7 @@ impl DomValueToLua for LuaValue {
                 DomValue::Float32(n) => Ok(LuaValue::Number(*n as f64)),
                 DomValue::String(s) => Ok(LuaValue::String(lua.create_string(s)?)),
                 DomValue::BinaryString(s) => Ok(LuaValue::String(lua.create_string(s)?)),
-                DomValue::ContentId(s) => Ok(LuaValue::String(
-                    lua.create_string(AsRef::<str>::as_ref(s))?,
-                )),
+                DomValue::ContentId(s) => Ok(LuaValue::String(lua.create_string(AsRef::<str>::as_ref(s))?)),
 
                 // NOTE: Dom references may point to instances that
                 // no longer exist, so we handle that here instead of
@@ -69,8 +63,7 @@ impl DomValueToLua for LuaValue {
 
                 // NOTE: Some values are either optional or default and we should handle
                 // that properly here since the userdata conversion above will always fail
-                DomValue::OptionalCFrame(None)
-                | DomValue::PhysicalProperties(dom::PhysicalProperties::Default) => {
+                DomValue::OptionalCFrame(None) | DomValue::PhysicalProperties(dom::PhysicalProperties::Default) => {
                     Ok(LuaValue::Nil)
                 }
 
@@ -81,71 +74,51 @@ impl DomValueToLua for LuaValue {
 }
 
 impl LuaToDomValue for LuaValue {
-    fn lua_to_dom_value(
-        &self,
-        lua: &Lua,
-        variant_type: Option<DomType>,
-    ) -> DomConversionResult<DomValue> {
+    fn lua_to_dom_value(&self, lua: &Lua, variant_type: Option<DomType>) -> DomConversionResult<DomValue> {
         use rbx_dom_weak::types as dom;
 
         if let Some(variant_type) = variant_type {
             match (self, variant_type) {
                 (LuaValue::Boolean(b), DomType::Bool) => Ok(DomValue::Bool(*b)),
 
-                (LuaValue::Integer(i), DomType::Int64) => Ok(DomValue::Int64(*i as i64)),
-                (LuaValue::Integer(i), DomType::Int32) => Ok(DomValue::Int32(*i as i32)),
-                (LuaValue::Integer(i), DomType::Float64) => Ok(DomValue::Float64(*i as f64)),
-                (LuaValue::Integer(i), DomType::Float32) => Ok(DomValue::Float32(*i as f32)),
-
                 (LuaValue::Number(n), DomType::Int64) => Ok(DomValue::Int64(*n as i64)),
-                (LuaValue::Number(n), DomType::Int32) => Ok(DomValue::Int32(*n as i32)),
+                (LuaValue::Number(n), DomType::Int32) => Ok(DomValue::Int32(narrow_integer(*n))),
                 (LuaValue::Number(n), DomType::Float64) => Ok(DomValue::Float64(*n)),
                 (LuaValue::Number(n), DomType::Float32) => Ok(DomValue::Float32(*n as f32)),
 
-                (LuaValue::String(s), DomType::String) => {
-                    Ok(DomValue::String(s.to_str()?.to_string()))
-                }
-                (LuaValue::String(s), DomType::BinaryString) => {
-                    Ok(DomValue::BinaryString(s.as_bytes().to_vec().into()))
-                }
-                (LuaValue::String(s), DomType::ContentId) => {
-                    Ok(DomValue::ContentId(s.to_str()?.to_string().into()))
-                }
+                (LuaValue::String(s), DomType::String) => Ok(DomValue::String(s.to_str()?.to_string())),
+                (LuaValue::String(s), DomType::BinaryString) => Ok(DomValue::BinaryString(s.to_bytes()?.into())),
+                (LuaValue::String(s), DomType::ContentId) => Ok(DomValue::ContentId(s.to_str()?.to_string().into())),
 
                 // NOTE: Some values are either optional or default and we
                 // should handle that here before trying to convert as userdata
                 (LuaValue::Nil, DomType::OptionalCFrame) => Ok(DomValue::OptionalCFrame(None)),
-                (LuaValue::Nil, DomType::PhysicalProperties) => Ok(DomValue::PhysicalProperties(
-                    dom::PhysicalProperties::Default,
-                )),
-
-                (LuaValue::Vector(v), DomType::Vector3) => {
-                    Ok(DomValue::Vector3(dom::Vector3::new(v.x(), v.y(), v.z())))
+                (LuaValue::Nil, DomType::PhysicalProperties) => {
+                    Ok(DomValue::PhysicalProperties(dom::PhysicalProperties::Default))
                 }
+
+                (LuaValue::Vector(v), DomType::Vector3) => Ok(DomValue::Vector3(dom::Vector3::new(v[0], v[1], v[2]))),
 
                 (LuaValue::UserData(u), d) => u.lua_to_dom_value(lua, Some(d)),
 
                 (v, d) => Err(DomConversionError::ToDomValue {
                     to: d.variant_name().unwrap_or("???"),
-                    from: v.type_name(),
+                    from: conversion_name(v),
                     detail: None,
                 }),
             }
         } else {
             match self {
                 LuaValue::Boolean(b) => Ok(DomValue::Bool(*b)),
-                LuaValue::Integer(i) => Ok(DomValue::Int32(*i as i32)),
-                LuaValue::Number(n) => Ok(DomValue::Float64(*n)),
-                LuaValue::String(s) => Ok(DomValue::String(s.to_str()?.to_string())),
-                LuaValue::Vector(v) => {
-                    Ok(DomValue::Vector3(dom::Vector3::new(v.x(), v.y(), v.z())))
-                }
-                LuaValue::UserData(u) => u.lua_to_dom_value(lua, None),
-                v => Err(DomConversionError::ToDomValue {
-                    to: "unknown",
-                    from: v.type_name(),
-                    detail: None,
+
+                LuaValue::Number(n) => Ok(match exact_integer(*n) {
+                    Some(i) => DomValue::Int32(i as i32),
+                    None => DomValue::Float64(*n),
                 }),
+                LuaValue::String(s) => Ok(DomValue::String(s.to_str()?.to_string())),
+                LuaValue::Vector(v) => Ok(DomValue::Vector3(dom::Vector3::new(v[0], v[1], v[2]))),
+                LuaValue::UserData(u) => u.lua_to_dom_value(lua, None),
+                v => Err(DomConversionError::ToDomValue { to: "unknown", from: conversion_name(v), detail: None }),
             }
         }
     }
@@ -163,7 +136,7 @@ impl LuaToDomValue for LuaValue {
 
 macro_rules! dom_to_userdata {
     ($lua:expr, $value:ident => $to_type:ty) => {
-        Ok($lua.create_userdata(Into::<$to_type>::into($value.clone()))?)
+        Ok(Into::<$to_type>::into($value.clone()).store($lua)?)
     };
 }
 
@@ -179,10 +152,10 @@ macro_rules! dom_to_userdata {
 */
 macro_rules! userdata_to_dom {
     ($userdata:ident as $from_type:ty => $to_type:ty) => {
-        match $userdata.borrow::<$from_type>() {
+        match $userdata.snapshot::<$from_type>() {
             Ok(value) => Ok(From::<$to_type>::from(value.clone().into())),
             Err(error) => match error {
-                LuaError::UserDataTypeMismatch => Err(DomConversionError::ToDomValue {
+                LuaError::Message(_) => Err(DomConversionError::ToDomValue {
                     to: stringify!($to_type),
                     from: "userdata",
                     detail: Some("Type mismatch".to_string()),
@@ -289,14 +262,22 @@ impl LuaToDomValue for LuaAnyUserData {
 	            // NOTE: The none and default variants of these types are handled in
 				// LuaToDomValue for the LuaValue type instead, allowing for nil/default
                 DomType::OptionalCFrame => {
-                    match self.borrow::<CFrame>() {
-                        Err(_) => unreachable!("Invalid use of conversion method, should be using LuaValue"),
+                    match self.snapshot::<CFrame>() {
+                        Err(_) => Err(DomConversionError::ToDomValue {
+                            to: variant_type.variant_name().unwrap_or("???"),
+                            from: "userdata",
+                            detail: Some("Type mismatch".into()),
+                        }),
                         Ok(value) => Ok(DomValue::OptionalCFrame(Some(dom::CFrame::from(*value)))),
                     }
                 }
                 DomType::PhysicalProperties => {
-                    match self.borrow::<PhysicalProperties>() {
-                        Err(_) => unreachable!("Invalid use of conversion method, should be using LuaValue"),
+                    match self.snapshot::<PhysicalProperties>() {
+                        Err(_) => Err(DomConversionError::ToDomValue {
+                            to: variant_type.variant_name().unwrap_or("???"),
+                            from: "userdata",
+                            detail: Some("Type mismatch".into()),
+                        }),
                         Ok(value) => {
                             let props = dom::CustomPhysicalProperties::from(*value);
                             let custom = dom::PhysicalProperties::Custom(props);

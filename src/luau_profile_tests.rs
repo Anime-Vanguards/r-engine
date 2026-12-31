@@ -1,5 +1,5 @@
 //! The allocation profile (`R_INTERFACE_LUAU_ALLOC_PROFILE`): bytes and counts by Luau stack, checked against
-//! what the VM itself reports allocating (`collectgarbage("count")` with the collector stopped).
+//! what the VM itself reports allocating (`lua_totalbytes` with the collector stopped).
 
 #[allow(unused_imports)]
 use r_engine::lua::globals::CallInSync as _;
@@ -9,14 +9,14 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::lua::shared_table::TrieInLualib as _;
 use std::collections::HashMap;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::luau_profile;
 
 /// Each function allocates a known amount; line numbers matter (`lines` allocates on 10 and 11).
-const PROBE: &str = "collectgarbage('stop')\n\
+const PROBE: &str = "local bytes = vmBytes\n\
 local keep = {}\n\
-local function measure(f) local before = collectgarbage('count') f() return (collectgarbage('count') - before) * 1024 end\n\
+local function measure(f) local before = bytes() f() return bytes() - before end\n\
 local function tables() for i = 1, 3000 do keep[1] = {i, i, i, i} end end\n\
 local function growth() local t = {} for i = 1, 20000 do t[i] = i end end\n\
 local function strings() for i = 1, 400 do keep[1] = string.rep('x', 500 + i) end end\n\
@@ -49,13 +49,19 @@ fn read(path: &std::path::Path) -> Vec<(String, u64)> {
 fn profile(step: u64) -> Profile {
     let temp = crate::test_temp::Temp::new("alloc-profile");
     let path = temp.join("data");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
+    lua.gc_running(false).unwrap();
+    let bytes = lua.create_scalar(c"vmBytes", |lua, _| {
+        // SAFETY: this callback owns the running VM. Negative category reads the entire heap.
+        Ok(unsafe { crate::luau::ffi::lua_totalbytes(lua.state(), -1) } as f64)
+    }).unwrap();
+    lua.globals().unwrap().put("vmBytes", bytes).unwrap();
     luau_profile::begin_allocations(path.clone(), step);
     let guard = luau_profile::ProfileGuard;
     luau_profile::hook_allocations(&lua);
-    lua.load(PROBE).set_name("=probe").exec().expect("probe");
+    lua.load("=probe", PROBE).and_then(|f| f.call_void(&[])).expect("probe");
     drop(guard);
-    let measured = lua.globals().get::<LuaTable>("measured").expect("measured").pairs::<String, f64>().map(|pair| pair.unwrap()).collect();
+    let measured = lua.globals().unwrap().read::<LuaTable>("measured").expect("measured").pairs().unwrap().into_iter().map(|(key, value)| (key.to_str().unwrap(), value.read().unwrap())).collect();
     let counts_path = std::path::PathBuf::from(format!("{}.counts", path.display()));
     let profile = Profile { measured, bytes: read(&path), counts: read(&counts_path) };
     let _ = std::fs::remove_file(&path);
@@ -140,21 +146,21 @@ fn the_engine_step_has_its_own_row_in_the_host_time_profile() {
     }
     let temp = crate::test_temp::Temp::new("time-profile");
     let path = temp.join("data");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     assert!(luau_profile::begin_time_at(path.clone(), false, false));
     let guard = luau_profile::ProfileGuard;
     luau_profile::install(&lua);
-    let work = lua.create_function(|_, ()| {
+    let work = lua.create_action(c"", |_, _| {
         wait_for_ticks();
         Ok(())
     }).unwrap();
-    lua.globals().set("sleep", work).unwrap();
+    lua.globals().unwrap().put("sleep", work).unwrap();
     let handler = "local function handler() local n = 0 for i = 1, 2000 do n += i end return n end\nhandler()\n";
     // the engine's step first, as the scheduler runs it between two handlers
     luau_profile::engine_step("probe", wait_for_ticks);
-    lua.load(handler).set_name("=after").exec().unwrap();
+    lua.load("=after", handler).and_then(|f| f.call_void(&[])).unwrap();
     // the same time spent by a native function a handler called: the handler carries it
-    lua.load(format!("sleep()\n{handler}")).set_name("=control").exec().unwrap();
+    lua.load("=control", &format!("sleep()\n{handler}")).and_then(|f| f.call_void(&[])).unwrap();
     drop(guard);
     let text = std::fs::read_to_string(&path).expect("profile");
     let _ = std::fs::remove_file(&path);
@@ -165,12 +171,12 @@ fn the_engine_step_has_its_own_row_in_the_host_time_profile() {
     assert!(control >= 20, "the control, native time in the handler's own call, carries {control} ticks\n{text}");
 }
 
-/// What a script reads of memory (collectgarbage("count"), gcinfo) frame by frame, while tables are made and collected, in an
+/// What a script reads of memory (lua_totalbytes, gcinfo) frame by frame, while tables are made and collected, in an
 /// engine whose VM is hooked for a profile of `kinds` (none: no profile)
 fn memory_readings(kinds: Option<crate::profiler::Kinds>) -> Vec<String> {
     use crate::lua as engine_lua;
     let engine = crate::Engine::new(crate::Options::default()).expect("engine");
-    let lua = Lua::new();
+    let lua = Lua::new().expect("VM");
     engine_lua::start(&lua, &engine).expect("start");
     engine_lua::modules::interpret_all(&lua, &engine);
     let temp = crate::test_temp::Temp::new("hook-readings");
@@ -184,7 +190,7 @@ fn memory_readings(kinds: Option<crate::profiler::Kinds>) -> Vec<String> {
             crate::instance::create_named(&mut state, &engine.reflection, class, "Readings")
         };
         let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
-        let function = lua.load(source).set_name("=readings").set_environment(env).into_function().expect("compile");
+        let function = lua.load_in("=readings", source, &env).expect("compile");
         let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
         if let engine_lua::globals::CallOutcome::Failed(message, _) = call.outcome().unwrap() {
             panic!("{message}");
@@ -208,9 +214,9 @@ fn memory_readings(kinds: Option<crate::profiler::Kinds>) -> Vec<String> {
 }
 
 /// Hooking the VM for a profile (its interrupt, its allocation callback) allocates nothing on the VM's heap, so what a script
-/// reads of memory is the same with a profile that takes the interrupt as without one: the hooks were written through an
-/// mlua `exec_raw`, whose protected call made a closure on the heap, and the collector's later cycles then began elsewhere
-/// (collectgarbage("count") read 1 KB more at some frames with --profile heap, timeline, time, boundary or hw).
+/// reads of memory is the same with a profile that takes the interrupt as without one: the hooks were written through a
+/// protected call, which made a closure on the heap, and the collector's later cycles then began elsewhere
+/// (lua_totalbytes read 1 KB more at some frames with --profile heap, timeline, time, boundary or hw).
 #[test]
 fn hooking_the_vm_for_a_profile_leaves_what_a_script_reads_of_memory_as_it_was() {
     let _lock = luau_profile::TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());

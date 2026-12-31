@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::startup::in_base::World;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// Engine.Start: reflection-backed types, behaviours, the DataModel with its services, the local
@@ -10,13 +10,19 @@ use std::rc::Rc;
 pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // (where a start goes, in a command's profile: timing.rs)
     let timer = crate::startup::timing::start("start: VM setup");
-    lua.set_app_data(engine.clone());
-    if crate::startup::testing::on() {
-        lua.set_app_data(EndsEngine(engine.clone()));
-    }
+    lua.set_caller_position(crate::lua::cfunction::caller_position);
+    lua.limit_references(refs::SLOTS as usize, "too many threads and values held for scripts (r-engine holds at most 1000000)");
+    lua.set_app_data(engine.clone())?;
+    let private = lua.create_table()?;
+    private.raw_put("__metatable", "The metatable is locked")?;
+    lua.register_userdata::<r_engine_engine::runtime::lua::bindable::Copied>(crate::tags::COPIED, &private)?;
+    lua.register_userdata::<r_engine_engine::runtime::loopback::wire::in_script::Delivered>(crate::tags::DELIVERED, &private)?;
+    lua.register_userdata::<r_engine_engine::fetches::Receipt>(crate::tags::RECEIPT, &private)?;
+    lua.register_userdata::<std::cell::RefCell<crate::startup::animation::PreloadBatch>>(crate::tags::PRELOAD_BATCH, &private)?;
     // Scripts flush subnormal results to zero, as Roblox's engine runs them (lua/float_mode.rs)
     super::super::float_mode::start(lua);
-    lua.set_compiler(modules::compiler());
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    lua.set_eager_jit(true);
     // Roblox compiles `--!native` code for server scripts, and for a client's only on Android: elsewhere the work clock
     // prices a native module's instructions as interpreted ones (client_profile.rs `native_client_code`)
     let options = &engine.options;
@@ -25,19 +31,19 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // tools/parity/probes/values.luau; the text is the lock text Roblox's other metatables give, not measured here).
     // Set directly via the C API to avoid compiling and JITing a one-shot Luau chunk on every VM start.
     unsafe {
-        lua.exec_raw::<()>((), |state| {
-            #[cfg(feature = "jit")]
+        lua.with_protected_state(16, |state| {
+            #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
             modules::set_raw_state(engine, lua, state);
-            mlua::ffi::lua_pushlstring(state, c"".as_ptr(), 0);
-            if mlua::ffi::lua_getmetatable(state, -1) != 0 {
+            crate::luau::ffi::lua_pushlstring(state, c"".as_ptr(), 0);
+            if crate::luau::ffi::lua_getmetatable(state, -1) != 0 {
                 let key = b"__metatable";
                 let msg = b"The metatable is locked";
-                mlua::ffi::lua_pushlstring(state, key.as_ptr().cast(), key.len());
-                mlua::ffi::lua_pushlstring(state, msg.as_ptr().cast(), msg.len());
-                mlua::ffi::lua_rawset(state, -3);
-                mlua::ffi::lua_pop(state, 1);
+                crate::luau::ffi::lua_pushlstring(state, key.as_ptr().cast(), key.len());
+                crate::luau::ffi::lua_pushlstring(state, msg.as_ptr().cast(), msg.len());
+                crate::luau::ffi::lua_rawset(state, -3);
+                crate::luau::ffi::lua_pop(state, 1);
             }
-            mlua::ffi::lua_pop(state, 1);
+            crate::luau::ffi::lua_pop(state, 1);
         })?;
     }
     // Engine boot chunks (vector3.luau, prelude.luau, services.luau, server.luau: ~187 KB) load
@@ -45,10 +51,10 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // Unless the VM interprets everything (interpret_all), arm on-demand tiered compilation before
     // loading them so hot runtime helpers (Vector3:FuzzyEq/Angle, datatype wrappers, prelude/stub
     // hot paths) compile natively in place after 16 calls by default.
-    #[cfg(feature = "jit")]
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     {
-        lua.enable_jit(false);
-        if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
+        lua.set_eager_jit(false);
+        if !modules::interprets_all(engine) && unsafe { crate::luau::ffi::luau_codegen_supported() } != 0 {
             let threshold = if options.native || modules::work_jit(engine) { modules::work_jit_threshold() } else { 16 };
             modules::set_tiered_threshold(lua, engine, threshold)?;
         } else if modules::work_jit(engine) {
@@ -65,8 +71,7 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // Connection handlers live in one Luau table, and their threads in another (signal.rs)
     engine.state.borrow_mut().signals.hold_in(lua.create_table()?, lua.create_table()?);
     // What the VM holds for scripts has a ceiling: past it a script errors, as for an exhausted resource (refs.rs)
-    engine.lua.borrow_mut().gauge = refs::Gauge::find(lua);
-    refs::quiet_panics();
+    engine.lua.borrow_mut().admission = Some(refs::Admission::new(lua));
     timer.stop();
     let timer = crate::startup::timing::start("start: prelude");
     load_prelude(lua, engine)?;
@@ -120,7 +125,7 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let hooks = engine.hooks.borrow();
         let mut state = engine.state.borrow_mut();
         let camera = core::create_named(&mut state, &reflection, class("Camera"), "Camera");
-        core::set_parent(&mut state, &reflection, &hooks, camera, Some(workspace)).map_err(|e| LuaError::runtime(e.message))?;
+        core::set_parent(&mut state, &reflection, &hooks, camera, Some(workspace)).map_err(|e| LuaError::message(e.message))?;
         core::raw_set_silent(&mut state, &reflection, workspace, K::CurrentCamera as NameId, Value::Instance(camera));
         camera
     };
@@ -149,10 +154,10 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         }
         for name in containers {
             let child = core::create_named(&mut state, &reflection, class(name), name);
-            core::set_parent(&mut state, &reflection, &hooks, child, Some(player)).map_err(|e| LuaError::runtime(e.message))?;
+            core::set_parent(&mut state, &reflection, &hooks, child, Some(player)).map_err(|e| LuaError::message(e.message))?;
         }
         state.starting.note(player, "Player");
-        core::set_parent(&mut state, &reflection, &hooks, player, Some(players)).map_err(|e| LuaError::runtime(e.message))?;
+        core::set_parent(&mut state, &reflection, &hooks, player, Some(players)).map_err(|e| LuaError::message(e.message))?;
         local_player = Some(player);
     }
     engine.set_world(World { game, workspace, camera, local_player });
@@ -171,7 +176,7 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     timer.stop();
     let timer = crate::startup::timing::start("start: script environment");
     let shared = build_shared(lua, engine)?;
-    shared.raw_set(crate::startup::world::mouse::RECORD, mouse)?;
+    shared.raw_put(crate::startup::world::mouse::RECORD, mouse)?;
     engine.lua.borrow_mut().shared = Some(shared.clone());
     timer.stop();
     let timer = crate::startup::timing::start("start: stubs");
@@ -179,9 +184,9 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     timer.stop();
     if engine.options.native {
         crate::startup::cost::set_safe_global_base(lua, &shared)?;
-        #[cfg(feature = "jit")]
-        if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
-            lua.enable_jit(false);
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        if !modules::interprets_all(engine) && unsafe { crate::luau::ffi::luau_codegen_supported() } != 0 {
+            lua.set_eager_jit(false);
             modules::use_tiered_jit(engine);
         }
         // Native edit batches can reload whole dependency trees between tests. Allow a heap of twice the live data there (a game's
@@ -193,17 +198,17 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             400
         };
         unsafe {
-            lua.exec_raw::<()>((), |state| {
-                mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, goal);
+            lua.with_state(16, |state| {
+                crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCSETGOAL, goal);
             })?;
         }
     } else {
         // Stop arming arbitrary chunks by default, and enable work-clocked tiered codegen so hot
         // script protos loaded via modules::load compile natively in place with exact work-clock,
         // cold-tracking, GC and FP parity while already-armed engine Luau protos stay unclocked.
-        #[cfg(feature = "jit")]
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
         {
-            if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
+            if !modules::interprets_all(engine) && unsafe { crate::luau::ffi::luau_codegen_supported() } != 0 {
                 modules::set_tiered_load(lua, engine, false)?;
                 if !modules::work_jit_disabled() {
                     modules::set_work_clocked(lua, engine, true)?;
@@ -211,7 +216,7 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             } else if modules::work_jit(engine) {
                 modules::set_work_clocked(lua, engine, true)?;
             }
-            lua.enable_jit(!modules::interprets_all(engine));
+            lua.set_eager_jit(!modules::interprets_all(engine));
         }
     }
     modules::finish_boot(engine);

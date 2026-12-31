@@ -13,7 +13,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 
 use super::{
@@ -400,7 +400,7 @@ fn the_points_are_bytes_a_file_and_a_clone_carry() {
         assert_eq!(path2d::transparency(&state, &engine.reflection, stored), 0.5);
     }
     let holder = engine_lua::instance_value(&lua, &engine, loaded[0]).unwrap();
-    engine.lua.borrow().shared.as_ref().unwrap().raw_set("__holder", holder).unwrap();
+    engine.lua.borrow().shared.as_ref().unwrap().raw_put("__holder", holder).unwrap();
     let output = run_in(
         &lua,
         &engine,

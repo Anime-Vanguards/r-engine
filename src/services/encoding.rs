@@ -12,7 +12,7 @@ pub use r_engine_project::services::encoding::digest;
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use super::{Behaviors, FIRST, cast_strings, method, values};
 use crate::{
@@ -36,7 +36,7 @@ pub fn buffer_argument(args: &Args, index: usize) -> Result<&LuaBuffer, Flow> {
 fn algorithm_argument(engine: &Engine, args: &Args, index: usize, member: &str) -> Result<(), Flow> {
     let zstd = engine.reflection.enum_item("CompressionAlgorithm", "Zstd");
     match args.get(index) {
-        LuaValue::UserData(ud) if ud.borrow::<LEnumItem>().is_ok_and(|item| Some(item.0) == zstd) => Ok(()),
+        LuaValue::UserData(ud) if ud.view::<LEnumItem>().is_ok_and(|item| Some(item.0) == zstd) => Ok(()),
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
         _ => raise(format!("{member}: Enum.CompressionAlgorithm expected")),
     }
@@ -102,10 +102,12 @@ pub fn buffer_decompressed_size(input: &LuaBuffer) -> Option<u64> {
     // ZSTD_FRAMEHEADERSIZE_MAX covers even a window descriptor, a four-byte dictionary id and an eight-byte size.
     // Pass short inputs at their real length: padding one could complete a truncated header.
     const HEADER: usize = 18;
-    if input.len() >= HEADER {
-        decompressed_size(&input.read_bytes::<HEADER>(0))
+    if input.len().ok()? >= HEADER {
+        let mut bytes = [0; HEADER];
+        input.read_bytes(0, &mut bytes).ok()?;
+        decompressed_size(&bytes)
     } else {
-        decompressed_size(&input.to_vec())
+        decompressed_size(&input.to_bytes().ok()?)
     }
 }
 
@@ -127,7 +129,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             if !(-7.0..=22.0).contains(&level) {
                 return raise("CompressBuffer: unsupported compression level for Zstd");
             }
-            let input = input.to_vec();
+            let input = input.to_bytes()?;
             let compressed = zstd::bulk::compress(&input, level as i32).or_else(|error| raise(format!("CompressBuffer: {error}")))?;
             charge(engine, crate::cost::compressed(input.len(), compressed.len(), level));
             Ok(values([LuaValue::Buffer(lua.create_buffer(compressed)?)]))
@@ -140,7 +142,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             // (measured: data that is no Zstd frame; a frame without its size, or one that does not hold what it says, is
             // refused the same way here)
             const FAILED: &str = "DecompressBuffer: decompression failed - Unspecified error code";
-            let input = input.to_vec();
+            let input = input.to_bytes()?;
             let Some(size) = decompressed_size(&input) else { return raise(FAILED) };
             let output = zstd::bulk::decompress(&input, size as usize).or_else(|_| raise(FAILED))?;
             if output.len() as u64 != size {
@@ -159,7 +161,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }
     if let Some(n) = name("Base64Encode") {
         behaviors.add_method(service, n, method(|lua, engine, _, args| {
-            let input = buffer_argument(args, 1)?.to_vec();
+            let input = buffer_argument(args, 1)?.to_bytes()?;
             charge(engine, crate::cost::base64(input.len()));
             Ok(values([LuaValue::Buffer(lua.create_buffer(base64::encode(input))?)]))
         }));
@@ -168,7 +170,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     if let Some(n) = name("ComputeBufferHash") {
         behaviors.add_method(service, n, method(|lua, engine, _, args| {
             let algorithm = hash_algorithm(lua, engine, args)?;
-            let input = buffer_argument(args, 1)?.to_vec();
+            let input = buffer_argument(args, 1)?.to_bytes()?;
             let digest = hashed(lua, engine, "ComputeBufferHash", &algorithm, &input)?;
             charge(engine, crate::cost::hash_algorithm_prices(&algorithm, input.len(), false));
             Ok(values([digest.map_or(Ok(LuaValue::Nil), |digest| lua.create_buffer(digest).map(LuaValue::Buffer))?]))
@@ -181,7 +183,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let algorithm = hash_algorithm(lua, engine, args)?;
             let cast = cast_strings(lua, engine, args, FIRST)?;
             let input = match cast.as_ref().unwrap_or(args).get(1) {
-                LuaValue::String(text) => text.as_bytes().to_vec(),
+                LuaValue::String(text) => text.bytes().expect("live string").to_vec(),
                 _ => return raise("Argument 1 missing or nil"),
             };
             let digest = hashed(lua, engine, "ComputeStringHash", &algorithm, &input)?;
@@ -194,10 +196,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let input = buffer_argument(args, 1)?;
             // (measured: unpadded input is refused)
             const INVALID: &str = "Base64Decode: input is not a base64 string";
-            if input.len() % 4 != 0 {
+            if input.len()? % 4 != 0 {
                 return raise(INVALID);
             }
-            let decoded = base64::decode(input.to_vec()).or_else(|_| raise(INVALID))?;
+            let decoded = base64::decode(input.to_bytes()?).or_else(|_| raise(INVALID))?;
             charge(engine, crate::cost::base64(decoded.len()));
             Ok(values([LuaValue::Buffer(lua.create_buffer(decoded)?)]))
         }));

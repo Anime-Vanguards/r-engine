@@ -72,7 +72,7 @@ pub fn install(engine: &Rc<Engine>) {
         // (the arguments are cast as a client casts them first: lua/arguments.rs CHECKED_EMULATED)
         let method: crate::services::MethodFn = Rc::new(|lua, engine, id, args| {
             let number = |index: usize| match args.get(index) {
-                mlua::Value::String(text) => super::num::tonumber(&text.as_bytes()).unwrap_or(f64::NAN),
+                crate::luau::Value::String(text) => super::num::tonumber(&text.bytes().expect("live string")).unwrap_or(f64::NAN),
                 _ => args.number(index).unwrap_or(f64::NAN),
             };
             let found = objects_at(engine, id, number(1), number(2));
@@ -80,7 +80,7 @@ pub fn install(engine: &Rc<Engine>) {
             for found in found {
                 table.raw_push(crate::lua::instance_value(lua, engine, found)?)?;
             }
-            Ok(crate::lua::values([mlua::Value::Table(table)]))
+            Ok(crate::lua::values([crate::luau::Value::Table(table)]))
         });
         let mut behaviors = engine.behaviors.borrow_mut();
         for class in [engine.reflection.class_id("BasePlayerGui"), Some(ids.LayerCollector)].into_iter().flatten() {

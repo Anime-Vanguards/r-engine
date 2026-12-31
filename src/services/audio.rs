@@ -65,7 +65,7 @@
 use std::rc::{Rc, Weak};
 
 use glam::{Affine3A, Vec3};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 
 use crate::audio::{
@@ -666,13 +666,11 @@ fn read_curve(lua: &Lua, value: &LuaValue, angle: bool, method: &str) -> Result<
     let LuaValue::Table(table) = value else { return Ok(Vec::new()) };
     let number = |value: LuaValue| match value {
         LuaValue::Number(n) => Some(n),
-        LuaValue::Integer(n) => Some(n as f64),
-        LuaValue::String(_) => lua.coerce_number(value).ok().flatten(),
+        LuaValue::String(_) => lua.coerce_number(&value).ok().flatten(),
         _ => None,
     };
     let mut points: Vec<(f64, f64)> = Vec::new();
-    for pair in table.clone().pairs::<LuaValue, LuaValue>() {
-        let Ok((key, value)) = pair else { continue };
+    for (key, value) in table.pairs().map_err(|error| error.to_string())? {
         let key = number(key).ok_or_else(|| format!("{method}: numeric key expected."))?;
         let value = number(value).ok_or_else(|| format!("{method}: numeric value expected."))?;
         points.push((key, value));
@@ -1418,7 +1416,7 @@ pub fn graph_voices(state: &State, engine: &Engine) -> Vec<GraphVoice> {
 
 fn instances(lua: &Lua, engine: &Engine, ids: &[InstanceId]) -> Result<LuaMultiValue, Flow> {
     let items: Vec<LuaValue> = ids.iter().map(|&id| crate::audio::lua::instance_value(lua, engine, id)).collect::<LuaResult<_>>()?;
-    Ok(values([LuaValue::Table(lua.create_sequence_from(items)?)]))
+    Ok(values([LuaValue::Table(lua.sequence(items)?)]))
 }
 
 /// The audio graph's behaviours (from world/sound.rs install)
@@ -1467,7 +1465,7 @@ pub fn install(engine: &Rc<Engine>) {
         for (member, list) in [(get_inputs, inputs), (get_outputs, outputs)] {
             if let Some(member) = member {
                 behaviors.add_method(class, member, method(move |lua, _, _, _| {
-                    Ok(values([LuaValue::Table(lua.create_sequence_from(list.iter().copied())?)]))
+                    Ok(values([LuaValue::Table(lua.sequence(list.iter().copied())?)]))
                 }));
             }
         }
@@ -1475,8 +1473,8 @@ pub fn install(engine: &Rc<Engine>) {
             behaviors.add_method(class, member, method(|lua, engine, id, args| {
                 let pin = match args.get(1) {
                     LuaValue::Nil => return raise("Argument 1 missing or nil"),
-                    LuaValue::String(text) => Some(Str::new(&text.as_bytes())),
-                    value @ (LuaValue::Number(_) | LuaValue::Integer(_)) => lua.coerce_string(value.clone())?.map(|text| Str::new(&text.as_bytes())),
+                    LuaValue::String(text) => Some(Str::new(&text.bytes().expect("live string"))),
+                    value @ LuaValue::Number(_) => lua.coerce_string(value)?.map(|text| Str::new(&text.bytes().expect("live string"))),
                     _ => None,
                 };
                 let found = {
@@ -1507,7 +1505,7 @@ pub fn install(engine: &Rc<Engine>) {
                     let held = audio(&engine.state.borrow()).and_then(|audio| curve(audio, id, angle));
                     let table = lua.create_table()?;
                     for &(key, value) in held.as_deref().unwrap_or(&[]) {
-                        table.raw_set(f64::from(key), f64::from(value))?;
+                        table.raw_put(f64::from(key), f64::from(value))?;
                     }
                     Ok(values([LuaValue::Table(table)]))
                 }));
@@ -1624,7 +1622,7 @@ pub fn install(engine: &Rc<Engine>) {
                 }
                 _ => Vec::new(),
             };
-            Ok(values([LuaValue::Table(lua.create_sequence_from(samples)?)]))
+            Ok(values([LuaValue::Table(lua.sequence(samples)?)]))
         }));
     }
     if let Some(member) = name("Cancel") {

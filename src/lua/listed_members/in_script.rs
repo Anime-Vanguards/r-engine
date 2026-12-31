@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::runtime::value::Str;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

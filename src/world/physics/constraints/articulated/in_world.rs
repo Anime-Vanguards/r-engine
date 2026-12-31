@@ -46,7 +46,7 @@ pub fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
                     // studio_animation_joint.luau)
                     None => kind == Kind::Animation && crate::scene::world::parts::active(&mut state, &engine.reflection, id),
                 };
-                Ok(mlua::Value::Boolean(active))
+                Ok(crate::luau::Value::Boolean(active))
             }));
         }
     }

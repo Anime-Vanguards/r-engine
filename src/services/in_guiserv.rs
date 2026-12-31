@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::input::{InstanceId, State};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 

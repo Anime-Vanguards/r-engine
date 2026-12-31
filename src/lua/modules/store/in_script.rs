@@ -1,8 +1,8 @@
 //! The `lua::modules::store` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::ffi;
-use mlua::prelude::*;
+use crate::luau::ffi;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 use std::ffi::c_char;
 use std::ffi::c_int;
@@ -69,7 +69,7 @@ unsafe fn read_varint_unchecked(bytes: &[u8], pos: &mut usize) -> usize {
 }
 
 /// Decodes a validated `BinaryJson` slice directly onto the Luau C stack in a single `exec_raw`
-/// call, producing fresh mutable Luau tables with zero intermediate `mlua` registry refs.
+/// call, producing fresh mutable Luau tables with zero intermediate registry refs.
 #[doc(hidden)]
 pub fn bjson_to_lua(lua: &Lua, bytes: &[u8]) -> Result<LuaValue, String> {
     if bytes.len() < 4 || &bytes[..4] != BJSON_MAGIC {
@@ -77,10 +77,11 @@ pub fn bjson_to_lua(lua: &Lua, bytes: &[u8]) -> Result<LuaValue, String> {
     }
     // SAFETY: `bytes` was verified by `validate_bjson` before entering the store or cache.
     unsafe {
-        lua.exec_raw::<LuaValue>((), |state| {
+        lua.with_protected_state(4, |state| {
             let mut pos = 4usize;
             push_bjson_node(state, bytes, &mut pos);
-        })
+            lua.stack_value(-1)
+        }).and_then(std::convert::identity)
     }
     .map_err(|error| error.to_string())
 }
@@ -104,7 +105,7 @@ unsafe fn push_bjson_node(state: *mut ffi::lua_State, bytes: &[u8], pos: &mut us
                 let len = read_varint_unchecked(bytes, pos);
                 let ptr = bytes.as_ptr().add(*pos) as *const c_char;
                 *pos += len;
-                ffi::lua_pushlstring_(state, ptr, len);
+                ffi::lua_pushlstring(state, ptr, len);
             }
             TAG_ARRAY => {
                 ffi::lua_rawcheckstack(state, 4);
@@ -115,7 +116,7 @@ unsafe fn push_bjson_node(state: *mut ffi::lua_State, bytes: &[u8], pos: &mut us
                         *pos += 1;
                     } else {
                         push_bjson_node(state, bytes, pos);
-                        ffi::lua_rawseti_(state, -2, (index + 1) as c_int);
+                        ffi::lua_rawseti(state, -2, (index + 1) as c_int);
                     }
                 }
             }
@@ -131,7 +132,7 @@ unsafe fn push_bjson_node(state: *mut ffi::lua_State, bytes: &[u8], pos: &mut us
                         *pos += 1;
                         continue;
                     }
-                    ffi::lua_pushlstring_(state, kptr, klen);
+                    ffi::lua_pushlstring(state, kptr, klen);
                     push_bjson_node(state, bytes, pos);
                     ffi::lua_rawset(state, -3);
                 }

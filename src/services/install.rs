@@ -5,7 +5,7 @@ use in_kinds::CORE_SWITCHES;
 use in_script::joined_players;
 use crate::lua::convert;
 use std::rc::Rc;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 use rustc_hash::FxHashSet;
 use r_engine_engine::{
@@ -97,7 +97,7 @@ fn sensor_input(lua: &Lua, engine: &Rc<Engine>, input_type: &str) -> LuaResult<L
 
 fn vector2(lua: &Lua, x: f64, y: f64) -> LuaResult<LuaValue> {
     let vector = lune_roblox::datatypes::types::Vector2::from(dom::Vector2::new(x as f32, y as f32));
-    Ok(LuaValue::UserData(lune_roblox::datatypes::create::vector2(lua, vector)?))
+    Ok(LuaValue::UserData(lune_roblox::Datatype::store(vector, lua)?))
 }
 
 /// GetService's and FindService's name as a client reads it (convert::string_param): a string as it is, any other value but nil
@@ -251,7 +251,7 @@ pub fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, op
     if let (Some(instance), Some(capabilities)) = (class(reflection, "Instance"), name(reflection, "Capabilities")) {
         behaviors.add_getter(instance, capabilities, getter(move |lua, engine, id| {
             match r_engine_engine::members::lua::instance::in_anim::read_property(lua, engine, id, capabilities)? {
-                LuaValue::Nil => Ok(engine.prelude().exports.raw_get::<LuaFunction>("CapabilitiesOfMask")?.call(0)?),
+                LuaValue::Nil => Ok(engine.prelude().exports.raw_read::<LuaFunction>("CapabilitiesOfMask")?.call_one(&[LuaValue::Number(0.0)])?),
                 written => Ok(written),
             }
         }));
@@ -342,7 +342,7 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         behaviors.add_method(players, K::GetPlayers as NameId, method(|lua, engine, this, _| {
             let table = lua.create_table()?;
             for player in joined_players(engine, this) {
-                table.raw_push(instance_value(lua, engine, player)?)?;
+                table.raw_push(&instance_value(lua, engine, player)?)?;
             }
             Ok(values([LuaValue::Table(table)]))
         }));
@@ -498,7 +498,7 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
     if let Some(collection) = class(reflection, "CollectionService") {
         if let Some(n) = name(reflection, "GetTagged") {
             behaviors.add_method(collection, n, strings(FIRST, method(|lua, engine, _, args| {
-                let tag = args.string(1).map(|s| Str::new(&s.as_bytes())).unwrap_or_default();
+                let tag = args.string(1).map(|s| Str::new(&s.bytes().expect("live string"))).unwrap_or_default();
                 // (the waiting bundles that hold the tag import first: the list is the game's, every bundle in place)
                 #[cfg(feature = "bundles")]
                 r_engine_engine::dispatch::project::model_assets::import_tagged(engine, Some(&*String::from_utf8_lossy(tag.as_bytes())));
@@ -510,7 +510,7 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
                 boundary::add_cost(listed);
                 let table = lua.create_table()?;
                 for id in tagged {
-                    table.raw_push(instance_value(lua, engine, id)?)?;
+                    table.raw_push(&instance_value(lua, engine, id)?)?;
                 }
                 Ok(values([LuaValue::Table(table)]))
             })));
@@ -544,7 +544,7 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
         for (member, added) in [("GetInstanceAddedSignal", true), ("GetInstanceRemovedSignal", false)] {
             if let Some(n) = name(reflection, member) {
                 behaviors.add_method(collection, n, strings(FIRST, method(move |lua, engine, _, args| {
-                    let tag = args.string(1).map(|s| Str::new(&s.as_bytes())).unwrap_or_default();
+                    let tag = args.string(1).map(|s| Str::new(&s.bytes().expect("live string"))).unwrap_or_default();
                     // (measured likewise)
                     if tag.as_bytes().is_empty() {
                         return raise(format!("Empty tag string provided to {member}"));
@@ -587,7 +587,7 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
                         });
                         return match own {
                             Some(Method::Rust(f)) => f(lua, engine, this, args),
-                            Some(Method::Lua(f)) => Ok(f.call::<LuaMultiValue>(args.0.clone())?),
+                            Some(Method::Lua(f)) => Ok(f.call(&args.0)?),
                             None => Ok(nothing()),
                         };
                     }
@@ -605,7 +605,7 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
                         let first = Args(args.0.iter().take(2).cloned().collect());
                         return match own {
                             Some(Method::Rust(f)) => f(lua, engine, this, &first),
-                            Some(Method::Lua(f)) => Ok(f.call::<LuaMultiValue>(first.0)?),
+                            Some(Method::Lua(f)) => Ok(f.call(&first.0)?),
                             None => Ok(nothing()),
                         };
                     };
@@ -617,7 +617,7 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
                     let forwarded = Args(args.0.iter().skip(1).cloned().collect());
                     match f {
                         Method::Rust(f) => f(lua, engine, target, &forwarded),
-                        Method::Lua(f) => Ok(f.call::<LuaMultiValue>(forwarded.0)?),
+                        Method::Lua(f) => Ok(f.call(&forwarded.0)?),
                     }
                 }));
             }
@@ -898,12 +898,12 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         if let Some(n) = name(reflection, "GetStringForKeyCode") {
             behaviors.add_method(input, n, method(|lua, engine, _, args| {
                 let item = match args.get(1) {
-                    LuaValue::UserData(ud) => ud.borrow::<r_engine_kinds::lua::types::in_kinds::LEnumItem>().ok().map(|i| i.0),
+                    LuaValue::UserData(ud) => ud.view::<r_engine_kinds::lua::types::in_kinds::LEnumItem>().ok().map(|i| i.0),
                     _ => None,
                 };
                 let abbreviated = match args.get(2) {
-                    LuaValue::UserData(ud) => ud.borrow::<r_engine_kinds::lua::types::in_kinds::LEnumItem>().is_ok_and(|format| &*engine.reflection.enum_item_info(format.0).name == "Abbreviated"),
-                    LuaValue::String(format) => &*format.as_bytes() == b"Abbreviated",
+                    LuaValue::UserData(ud) => ud.view::<r_engine_kinds::lua::types::in_kinds::LEnumItem>().is_ok_and(|format| &*engine.reflection.enum_item_info(format.0).name == "Abbreviated"),
+                    LuaValue::String(format) => &*format.bytes().expect("live string") == b"Abbreviated",
                     LuaValue::Number(format) => *format as i64 == 1,
                     _ => false,
                 };
@@ -979,13 +979,13 @@ pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection
                 }
                 if !server && name.starts_with("Player") && name.ends_with("Event") {
                     let key = format!("r-engine.coreevent.{name}");
-                    if let Ok(event @ LuaValue::UserData(_)) = lua.named_registry_value::<LuaValue>(&key) {
+                    if let Ok(event @ LuaValue::UserData(_)) = lua.named()?.raw_read::<LuaValue>(&key) {
                         return Ok(values([event]));
                     }
                     let Some(class) = engine.reflection.class_id("BindableEvent") else { return Ok(values([LuaValue::Nil])) };
                     let event = core::create_named(&mut engine.state.borrow_mut(), &engine.reflection, class, "Event");
                     let event = instance_value(lua, engine, event)?;
-                    lua.set_named_registry_value(&key, event.clone())?;
+                    lua.named()?.raw_put(&key, event.clone())?;
                     return Ok(values([event]));
                 }
                 let active = matches!(name.as_str(), "ChatActive" | "PointsNotificationsActive" | "BadgesNotificationsActive");

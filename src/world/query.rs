@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 use glam::{Affine3A, Mat3, Vec2, Vec3};
 use lune_roblox::datatypes::types as lune;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rbx_dom_weak::types as dom;
 
 use super::box_cast;
@@ -1084,9 +1084,9 @@ fn method(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args) -> Result<LuaMultiVal
 /// one table for each type, read without the proxy's copies of its lists), None for any other value.
 fn params_data(engine: &Engine, kind: Params, params: &LuaValue) -> Option<LuaTable> {
     let LuaValue::UserData(ud) = params else { return None };
-    let stored: LuaTable = engine.prelude().exports.raw_get("ParamsData").ok()?;
-    let stored: LuaTable = stored.raw_get(kind.name()).ok()?;
-    stored.raw_get::<Option<LuaTable>>(ud.clone()).ok().flatten()
+    let stored: LuaTable = engine.prelude().exports.raw_read("ParamsData").ok()?;
+    let stored: LuaTable = stored.raw_read(kind.name()).ok()?;
+    stored.raw_read::<Option<LuaTable>>(ud.clone()).ok().flatten()
 }
 
 /// The params type a query takes
@@ -1168,8 +1168,7 @@ fn bool_argument(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> 
         LuaValue::Nil => Ok(false),
         LuaValue::Boolean(value) => Ok(*value),
         LuaValue::Number(value) => Ok(*value != 0.0),
-        LuaValue::Integer(value) => Ok(*value != 0),
-        LuaValue::String(text) if matches!(text.as_bytes().as_ref(), b"true" | b"false") => Ok(text.as_bytes().as_ref() == b"true"),
+        LuaValue::String(text) if matches!(text.bytes().expect("live string").as_ref(), b"true" | b"false") => Ok(text.bytes().expect("live string").as_ref() == b"true"),
         value => raise(format!("Unable to cast {} to bool", super::camera::cast_name(engine, value))),
     }
 }
@@ -1181,7 +1180,7 @@ fn ray_argument(engine: &Engine, args: &Args, at: usize) -> Result<(Vec3, Vec3),
         return raise(format!("Argument {at} missing or nil"));
     }
     let converted = match value {
-        LuaValue::UserData(ud) => ud.borrow::<lune::Ray>().ok().map(|ray| dom::Ray::from(*ray)),
+        LuaValue::UserData(ud) => ud.view::<lune::Ray>().ok().map(|ray| dom::Ray::from(*ray)),
         _ => None,
     };
     let Some(converted) = converted else { return raise(format!("Unable to cast {} to Ray", super::camera::cast_name(engine, value))) };
@@ -1191,7 +1190,7 @@ fn ray_argument(engine: &Engine, args: &Args, at: usize) -> Result<(Vec3, Vec3),
     // through its members, so its end keeps the infinity a client's does)
     if !(origin.is_finite() && direction.is_finite())
         && let LuaValue::UserData(ud) = value
-        && let (Some(own_origin), Some(own_direction)) = (ud.get::<LuaValue>("Origin").ok().and_then(|v| vector_arg(&v)), ud.get::<LuaValue>("Direction").ok().and_then(|v| vector_arg(&v)))
+        && let (Some(own_origin), Some(own_direction)) = (ud.field("Origin").ok().and_then(|v| vector_arg(&v)), ud.field("Direction").ok().and_then(|v| vector_arg(&v)))
     {
         (origin, direction) = (own_origin, own_direction);
     }
@@ -1213,22 +1212,22 @@ fn material_of(engine: &Engine, part: InstanceId) -> Option<EnumItemId> {
 }
 
 fn vector_lua(v: Vec3) -> LuaValue {
-    LuaValue::Vector(mlua::Vector::new(v.x, v.y, v.z))
+    LuaValue::Vector([v.x, v.y, v.z])
 }
 
 /// A RaycastResult (a read-only prelude proxy, typeof "RaycastResult": prelude.luau RaycastResult, its members, tostring and
 /// equality).
 fn result_value(lua: &Lua, engine: &Rc<Engine>, hit: &Hit) -> LuaResult<LuaValue> {
-    let make: LuaFunction = engine.prelude().exports.raw_get("RaycastResult")?;
+    let make: LuaFunction = engine.prelude().exports.raw_read("RaycastResult")?;
     let data = lua.create_table()?;
-    data.set("Instance", instance_value(lua, engine, hit.part)?)?;
-    data.set("Position", vector_lua(hit.position))?;
-    data.set("Normal", vector_lua(hit.normal))?;
-    data.set("Distance", hit.distance as f64)?;
+    data.put("Instance", instance_value(lua, engine, hit.part)?)?;
+    data.put("Position", vector_lua(hit.position))?;
+    data.put("Normal", vector_lua(hit.normal))?;
+    data.put("Distance", hit.distance as f64)?;
     if let Some(material) = hit.material.or_else(|| material_of(engine, hit.part)) {
-        data.set("Material", enum_item_value(lua, engine, material)?)?;
+        data.put("Material", enum_item_value(lua, engine, material)?)?;
     }
-    make.call(data)
+    make.call_one(&[data.into()])
 }
 
 fn hit_values(lua: &Lua, engine: &Rc<Engine>, hit: Option<Hit>) -> Result<LuaMultiValue, Flow> {
@@ -1258,7 +1257,7 @@ fn found_nothing(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, filter: Filt
 pub fn parts_table(lua: &Lua, engine: &Rc<Engine>, parts: impl IntoIterator<Item = InstanceId>) -> Result<LuaMultiValue, Flow> {
     let table = lua.create_table()?;
     for part in parts {
-        table.raw_push(instance_value(lua, engine, part)?)?;
+        table.raw_push(&instance_value(lua, engine, part)?)?;
     }
     Ok(values([LuaValue::Table(table)]))
 }
@@ -1278,9 +1277,9 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
     let mut entries = None;
     let list = if listed {
         let table = super::objects_arg(args, 2)?;
-        entries = Some(table.raw_len());
-        for index in 1..=table.raw_len() {
-            let entry: LuaValue = table.raw_get(index).map_err(Flow::from)?;
+        entries = Some(table.raw_len().unwrap_or(0));
+        for index in 1..=table.raw_len().unwrap_or(0) {
+            let entry: LuaValue = table.raw_lookup(index).map_err(Flow::from)?;
             if !entry.is_nil() && instance_id(&entry).is_none() {
                 return raise("Unable to cast value to Object");
             }

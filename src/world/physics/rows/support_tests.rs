@@ -52,7 +52,7 @@ impl Source for Suspension {
 #[test]
 fn rigid_physics_source_support_survives_reindex_and_wakes_across_a_gap() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Options::default() }).unwrap();
-    let lua = mlua::Lua::new();
+    let lua = crate::luau::Lua::new().expect("VM");
     lua::start(&lua, &engine).unwrap();
     run(&lua, &engine, r#"
             local floor = Instance.new("Part")

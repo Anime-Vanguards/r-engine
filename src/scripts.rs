@@ -30,7 +30,7 @@
 
 use std::rc::Rc;
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::{Engine, InstanceId, NameId, State, signal::ConnectionId, value::Value};
 

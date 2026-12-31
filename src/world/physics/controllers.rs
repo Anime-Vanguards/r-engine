@@ -339,7 +339,7 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Rc<part_sensor::Names>) {
             behaviors.add_getter(class, active, crate::services::getter(move |_, engine, id| {
                 let (on, air) = {
                     let registry = shared.borrow();
-                    if registry.kept.contains(&id) { return Ok(mlua::Value::Boolean(true)); }
+                    if registry.kept.contains(&id) { return Ok(crate::luau::Value::Boolean(true)); }
                     let names = &registry.names;
                     let driven = {
                         let state = engine.state.borrow();
@@ -350,7 +350,7 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Rc<part_sensor::Names>) {
                         driven.is_some_and(|(_, kind, _)| kind == Kind::Air))
                 };
                 if on && air { shared.borrow_mut().kept.push(id); }
-                Ok(mlua::Value::Boolean(on))
+                Ok(crate::luau::Value::Boolean(on))
             }));
         }
     }

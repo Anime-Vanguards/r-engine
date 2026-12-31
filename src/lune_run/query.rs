@@ -2,14 +2,14 @@
 //! against lune-roblox's instances as the engine's matcher is against its own.
 
 use lune_roblox::instance::Instance;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::services::query::{Compound, Selector, Step, parse_list, value_matches};
 
 /// What `root:QueryDescendants(text)` answers: each selector of the list in turn, its matches in tree order, an instance two
 /// selectors match listed twice. A malformed selector and a property of a type that cannot be compared raise the engine's text.
 pub(super) fn descendants(lua: &Lua, root: &Instance, text: &str) -> LuaResult<Vec<Instance>> {
-    let selectors = parse_list(text.as_bytes()).map_err(LuaError::RuntimeError)?;
+    let selectors = parse_list(text.as_bytes()).map_err(LuaError::message)?;
     let mut found = Vec::new();
     if selectors.is_empty() {
         return Ok(found);
@@ -89,14 +89,14 @@ fn compound_matches(lua: &Lua, instance: Instance, compound: &Compound) -> LuaRe
         let value = instance.into_cached_lua(lua)?;
         let LuaValue::UserData(userdata) = &value else { return Ok(false) };
         let actual = if *attribute {
-            userdata.call_method::<LuaValue>("GetAttribute", name.as_str())?
+            userdata.field("GetAttribute")?.as_function()?.call_one(&[value.clone(), lua.create_string(name)?.into()])?
         } else {
-            match userdata.get::<LuaValue>(name.as_str()) {
+            match userdata.field(name.as_str()) {
                 Ok(value) => value,
                 Err(_) => return Ok(false),
             }
         };
-        if !value_matches(&actual, name, *attribute, expected.as_deref(), || lua.globals().get::<LuaFunction>("typeof")?.call::<String>(&actual))? {
+        if !value_matches(&actual, name, *attribute, expected.as_deref(), || lua.globals()?.read::<LuaFunction>("typeof")?.call_one(std::slice::from_ref(&actual))?.to_str())? {
             return Ok(false);
         }
     }

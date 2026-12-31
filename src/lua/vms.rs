@@ -31,9 +31,9 @@
 //! thread's VM is [`STUDIO`] when it has it, else the VM its script globals carry (an Actor's), else the game's: a `setfenv` of a
 //! Studio function's environment moves no require and no crossing to the game's VM.
 
-use std::os::raw::{c_int, c_uint, c_void};
+use std::os::raw::{c_int, c_void};
 
-use mlua::{ffi, prelude::*};
+use crate::luau::{ffi, prelude::*};
 
 use crate::runtime::{Engine, InstanceId};
 
@@ -44,12 +44,8 @@ pub use r_engine_kinds::lua::vms::in_kinds;
 pub use in_luacore::{CONTEXT, HARNESS, STUDIO};
 pub use in_kinds::Vm;
 
-unsafe extern "C" {
-    pub(crate) fn lua_getthreadglobals(state: *mut ffi::lua_State, thread: *mut ffi::lua_State) -> c_int;
-    fn lua_getthreadowner(thread: *mut ffi::lua_State) -> c_uint;
-    fn lua_threadglobalspointer(thread: *mut ffi::lua_State) -> *const c_void;
-    fn lua_pushrandomstream(state: *mut ffi::lua_State);
-}
+pub(crate) use ffi::lua_getthreadglobals;
+use ffi::{lua_getthreadowner, lua_threadglobalspointer, lua_pushrandomstream};
 
 /// An Actor VM's key: its instance id as a number (what the environments' metatable holds)
 pub fn vm_key(actor: InstanceId) -> u64 {
@@ -143,20 +139,28 @@ const REALMS: &std::ffi::CStr = c"r-engine.realms";
 /// ([`meta_realm`]): the private marker for the harness's own, true for the Studio VM, an Actor's whole key ([`actor_key_value`])
 #[doc(hidden)]
 pub fn register_realm(lua: &Lua, meta: &LuaTable, (vm, private): (Vm, bool)) -> LuaResult<()> {
+    // meta_realm runs directly on any coroutine. Share the VM registry
+    // entry rather than the binding's private named-value table.
+    let registry = unsafe {
+        lua.with_state(1, |state| {
+            ffi::lua_pushvalue(state, ffi::LUA_REGISTRYINDEX);
+            lua.stack_value(-1)
+        })??
+    }.read::<LuaTable>()?;
     let name = REALMS.to_str().expect("ascii");
-    let realms = match lua.named_registry_value::<Option<LuaTable>>(name)? {
+    let realms = match registry.raw_read::<Option<LuaTable>>(name)? {
         Some(realms) => realms,
         None => {
             let realms = lua.create_table()?;
-            lua.set_named_registry_value(name, &realms)?;
+            registry.raw_put(name, &realms)?;
             realms
         }
     };
     let named = match vm {
-        _ if private => LuaValue::LightUserData(mlua::LightUserData(super::modules::private_marker())),
+        _ if private => LuaValue::LightUserData(super::modules::private_marker()),
         vm => to_lua(lua, vm)?,
     };
-    realms.raw_set(meta.clone(), named)
+    realms.raw_put(meta.clone(), named)
 }
 
 /// An Actor VM's key as a Luau value that holds all of its 64 bits: its eight bytes, little-endian, as a string (a number holds 53:
@@ -241,7 +245,7 @@ pub fn to_lua(lua: &Lua, vm: Vm) -> LuaResult<LuaValue> {
 pub fn from_lua(value: &LuaValue) -> Vm {
     match value {
         LuaValue::Boolean(true) => Vm::Studio,
-        LuaValue::String(bytes) => actor_key_of(&bytes.as_bytes()).map_or(Vm::Game, Vm::Actor),
+        LuaValue::String(bytes) => actor_key_of(&bytes.bytes().expect("live string")).map_or(Vm::Game, Vm::Actor),
         _ => Vm::Game,
     }
 }
@@ -309,7 +313,7 @@ unsafe extern "C-unwind" fn refuse_foreign(state: *mut ffi::lua_State) -> c_int 
     }
 }
 
-/// Pushes a new foreign C function directly onto `state`'s stack without creating an mlua registry ref.
+/// Pushes a new foreign C function directly onto `state`'s stack without creating a registry ref.
 ///
 /// # Safety
 /// `state` must be a live thread with at least 1 free stack slot.
@@ -326,7 +330,7 @@ pub unsafe fn push_foreign(state: *mut ffi::lua_State) {
 /// `refuse_foreign`'s message when called, read by `debug.info` as a C function with no name.
 pub fn foreign(lua: &Lua) -> LuaResult<LuaFunction> {
     // SAFETY: `refuse_foreign` touches only its own stack
-    unsafe { lua.create_c_function(refuse_foreign) }
+    unsafe { lua.create_c_function(c"", refuse_foreign, &[], None) }
 }
 
 /// Replaces every function reachable from the table at `index` with a fresh foreign C closure, in place on `state`.
@@ -372,10 +376,11 @@ pub fn cross(lua: &Lua, value: LuaValue) -> LuaResult<LuaValue> {
         LuaValue::Table(table) => {
             // SAFETY: `table` is pushed as the sole argument at index 1 and mutated in place on the C stack
             unsafe {
-                lua.exec_raw::<()>(table.clone(), |state| {
-                    let mut seen = Vec::new();
-                    cross_table_on_stack(state, 1, &mut seen);
-                })?;
+                lua.with_protected_state(2, |state| {
+                    lua.push_value(&LuaValue::from(&table))?;
+                    cross_table_on_stack(state, ffi::lua_gettop(state), &mut Vec::new());
+                    Ok::<_, LuaError>(())
+                })??;
             }
             Ok(LuaValue::Table(table))
         }
@@ -383,32 +388,12 @@ pub fn cross(lua: &Lua, value: LuaValue) -> LuaResult<LuaValue> {
     }
 }
 
-/// Crosses a BindableFunction:Invoke's copied arguments in place (zero `exec_raw` pcall or `LuaMultiValue` reallocation).
+/// Crosses a BindableFunction:Invoke's copied arguments in place.
 #[doc(hidden)]
-pub fn cross_args(lua: &Lua, engine: &Engine, args: &mut LuaMultiValue) -> LuaResult<()> {
-    let mut seen = Vec::new();
-    let state = lua.state();
+pub fn cross_args(lua: &Lua, _engine: &Engine, args: &mut LuaMultiValue) -> LuaResult<()> {
     for value in args.iter_mut() {
-        match value {
-            LuaValue::Function(_) => *value = LuaValue::Function(foreign(lua)?),
-            LuaValue::Table(_) => {
-                seen.clear();
-                // SAFETY: `state` is the running thread of `engine`'s VM; the pushed table is popped before moving on
-                let bridged = unsafe {
-                    if ffi::lua_checkstack(state, 6) != 0 && super::raw::push_bridged(state, engine, &*value) {
-                        cross_table_on_stack(state, -1, &mut seen);
-                        ffi::lua_pop(state, 1);
-                        true
-                    } else {
-                        false
-                    }
-                };
-                if !bridged {
-                    let taken = std::mem::replace(value, LuaValue::Nil);
-                    *value = cross(lua, taken)?;
-                }
-            }
-            _ => {}
+        if matches!(value, LuaValue::Function(_) | LuaValue::Table(_)) {
+            *value = cross(lua, value.clone())?;
         }
     }
     Ok(())
@@ -445,26 +430,31 @@ pub fn take_cross_next() -> bool {
 pub fn studio_math_functions(lua: &Lua) -> LuaResult<(LuaFunction, LuaFunction)> {
     // SAFETY: `lua_pushrandomstream` pushes the `(random, randomseed)` pair backed by a fresh 8-byte upvalue userdata.
     unsafe {
-        lua.exec_raw::<(LuaFunction, LuaFunction)>((), |state| {
+        lua.with_protected_state(4, |state| {
             lua_pushrandomstream(state);
-        })
+            Ok((lua.stack_value(-2)?.read()?, lua.stack_value(-1)?.read()?))
+        })?
     }
 }
 
-/// Shallow-copies all key-value pairs from `source` into `dest` directly on the Luau stack (zero mlua registry refs).
+/// Shallow-copies all key-value pairs from `source` into `dest` directly on the Luau stack (no new registry roots).
 #[doc(hidden)]
 pub fn copy_table_raw(lua: &Lua, source: &LuaTable, dest: &LuaTable) -> LuaResult<()> {
-    // SAFETY: `source` is at index 1 and `dest` at index 2; `lua_next` pushes key/value pairs which are raw-set into `dest`.
+    // SAFETY: `source` is below `dest` on top of the stack; `lua_next` pushes key/value pairs which are raw-set into `dest`.
     unsafe {
-        lua.exec_raw::<()>((source, dest), |state| {
+        lua.with_protected_state(7, |state| {
+            lua.push_value(&LuaValue::from(source))?;
+            lua.push_value(&LuaValue::from(dest))?;
+            let dest = ffi::lua_gettop(state);
             ffi::luaL_checkstack(state, 5, c"copy".as_ptr());
             ffi::lua_pushnil(state);
-            while ffi::lua_next(state, 1) != 0 {
+            while ffi::lua_next(state, dest - 1) != 0 {
                 ffi::lua_pushvalue(state, -2);
                 ffi::lua_insert(state, -2);
-                ffi::lua_rawset(state, 2);
+                ffi::lua_rawset(state, dest);
             }
-        })
+            Ok(())
+        })?
     }
 }
 
@@ -474,9 +464,9 @@ pub fn library_copy(lua: &Lua, library: &LuaTable, replaced: &[(&str, LuaValue)]
     let copy = lua.create_table()?;
     copy_table_raw(lua, library, &copy)?;
     for (name, value) in replaced {
-        copy.raw_set(*name, value.clone())?;
+        copy.raw_put(*name, value.clone())?;
     }
-    copy.set_readonly(true);
+    copy.set_readonly(true)?;
     Ok(copy)
 }
 
@@ -485,22 +475,24 @@ pub fn reseed(engine: &Engine) -> LuaResult<()> {
     let function = engine.lua.borrow().studio_randomseed.clone();
     if let Some(function) = function {
         let seed = engine.state.borrow().sched.random_seed;
-        function.call::<()>(seed)?;
+        function.call(&[LuaValue::from(seed)])?;
     }
     Ok(())
 }
 
 /// Freezes the library tables of the shared globals, as every VM's are (measured, see the module's notes): each table a global
-/// name holds but `_G`, `shared` and the engine's own (`__` names). Directly on the Luau stack (zero mlua registry refs per global
+/// name holds but `_G`, `shared` and the engine's own (`__` names). Directly on the Luau stack (no new registry roots per global
 /// at engine boot).
 #[doc(hidden)]
 pub fn freeze_libraries_in(lua: &Lua, shared: &LuaTable) -> LuaResult<()> {
-    // SAFETY: `shared` is at index 1; `lua_next` walks every entry without allocating mlua handles.
+    // SAFETY: `shared` is on top of the stack; `lua_next` walks every entry without allocating registry handles.
     unsafe {
-        lua.exec_raw::<()>(shared, |state| {
+        lua.with_protected_state(5, |state| {
+            lua.push_value(&LuaValue::from(shared))?;
+            let shared = ffi::lua_gettop(state);
             ffi::luaL_checkstack(state, 4, c"freeze".as_ptr());
             ffi::lua_pushnil(state);
-            while ffi::lua_next(state, 1) != 0 {
+            while ffi::lua_next(state, shared) != 0 {
                 if ffi::lua_type(state, -1) == ffi::LUA_TTABLE && ffi::lua_type(state, -2) == ffi::LUA_TSTRING {
                     let mut len = 0usize;
                     let ptr = ffi::lua_tolstring(state, -2, &mut len) as *const u8;
@@ -513,6 +505,7 @@ pub fn freeze_libraries_in(lua: &Lua, shared: &LuaTable) -> LuaResult<()> {
                 }
                 ffi::lua_pop(state, 1);
             }
-        })
+            Ok(())
+        })?
     }
 }

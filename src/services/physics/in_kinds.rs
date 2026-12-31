@@ -1,7 +1,7 @@
 //! What the crate `kinds` has of `services::physics`, which itself is in `guiserv`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 /// The groups a DataModel holds at most (GetMaxCollisionGroups)
 #[doc(hidden)]
@@ -77,11 +77,11 @@ impl Registry {
             let Some(name) = name else { continue };
             let entry = lua.create_table_with_capacity(0, 3)?;
             if with_id {
-                entry.raw_set("id", id as f64)?;
+                entry.set_field("id", LuaValue::Number(id as f64))?;
             }
-            entry.raw_set("mask", self.masks[id] as i32 as f64)?;
-            entry.raw_set("name", lua.create_string(name)?)?;
-            list.raw_push(entry)?;
+            entry.set_field("mask", LuaValue::Number(self.masks[id] as i32 as f64))?;
+            entry.set_field("name", LuaValue::String(lua.create_string(name)?))?;
+            list.raw_push(LuaValue::Table(entry))?;
         }
         Ok(list)
     }

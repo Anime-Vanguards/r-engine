@@ -70,7 +70,7 @@ pub struct Cold {
     pub script: Option<Box<ScriptSource>>,
     pub signals: Option<Box<InstanceSignals>>,
     /// Callback members assigned by scripts (OnInvoke, OnClientInvoke, ...)
-    pub callbacks: ThinVec<(NameId, mlua::Value)>,
+    pub callbacks: ThinVec<(NameId, crate::luau::Value)>,
     /// Properties a model file held that the engine does not model (a MeshPart's physics data, ...),
     /// kept as read so the instance can be written back out (engine::record)
     pub unmodeled: Option<crate::project::Unmodeled>,
@@ -152,7 +152,7 @@ impl Instance {
         }
     }
 
-    pub fn set_callbacks(&mut self, callbacks: ThinVec<(NameId, mlua::Value)>) {
+    pub fn set_callbacks(&mut self, callbacks: ThinVec<(NameId, crate::luau::Value)>) {
         if self.cold.is_some() || !callbacks.is_empty() {
             self.cold_mut().callbacks = callbacks;
         }
@@ -333,7 +333,7 @@ impl Instance {
         self.cold().attributes.get(name)
     }
 
-    pub fn callback(&self, name: NameId) -> Option<&mlua::Value> {
+    pub fn callback(&self, name: NameId) -> Option<&crate::luau::Value> {
         self.cold().callbacks.iter().find(|(n, _)| *n == name).map(|(_, v)| v)
     }
 }

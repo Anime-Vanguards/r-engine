@@ -1,7 +1,7 @@
 //! What the crate `sync` has of `lua::globals`, which itself is in `lualib`
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// Methods of `Call` that need what only this crate and those above it have

@@ -29,19 +29,19 @@ fn immutable_git_show_parser() {
 #[test]
 fn testing_clock_does_not_scan_the_queue_for_each_timer() -> LuaResult<()> {
     // Count VM interrupts (including loop back edges), not wall time. The clock needs none of the project libraries.
-    let lua = Lua::new();
-    #[cfg(feature = "jit")]
-    lua.enable_jit(false);
-    lua.globals().set("require", lua.create_function(|_, _: String| Ok(()))?)?;
-    let testing: LuaTable = lua.load(include_str!("../lune_run/testing.luau")).eval()?;
-    lua.globals().set("testing", testing)?;
+    let lua = Lua::new().expect("VM");
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    lua.set_eager_jit(false);
+    lua.globals().unwrap().put("require", lua.create_action(c"", |_, _| Ok(()))?)?;
+    let testing: LuaTable = lua.load("=Test", include_str!("../lune_run/testing.luau")).and_then(|f| f.call_one(&[])).and_then(|v| v.read())?;
+    lua.globals().unwrap().put("testing", testing)?;
     let work = Rc::new(Cell::new(0usize));
     let count = work.clone();
-    lua.set_interrupt(move |_| {
+    lua.set_interrupt(move || {
         count.set(count.get() + 1);
-        Ok(mlua::VmState::Continue)
-    });
-    lua.load(r#"
+        None
+    })?;
+    lua.load("=Test", r#"
 local clock = testing.clock()
 local seen = 0
 local function fire(i)
@@ -53,7 +53,7 @@ for i = 1, 4096 do
 end
 clock.advance(1024)
 assert(seen == 4096)
-"#).exec()?;
+"#).and_then(|f| f.call_void(&[]))?;
     // The reverse sorted array scanned over 8 million entries for this burst.
     assert!(work.get() < 4096 * 100, "{} interrupts for 4096 timers", work.get());
     Ok(())
@@ -61,8 +61,8 @@ assert(seen == 4096)
 
 #[test]
 fn lune_timer_queue_preserves_slot_order_across_drains() {
-    let lua = Lua::new();
-    let thread = lua.create_thread(lua.load("return").into_function().unwrap()).unwrap();
+    let lua = Lua::new().expect("VM");
+    let thread = lua.create_thread(&lua.load("=Test", "return").unwrap()).unwrap();
     let now = Instant::now();
     let mut timers = TimerQueue::default();
     let mut pending = Vec::new();
@@ -140,6 +140,12 @@ assert(typeof(part.Position) == "Vector3" and part.Position.X == 3, "Instance Ve
 local enc = serde.encode("json", { a = 1, b = "hi" })
 local dec = serde.decode("json", enc)
 assert(dec.a == 1 and dec.b == "hi", "json roundtrip")
+collectgarbage("stop")
+assert(not collectgarbage("isrunning") and collectgarbage("count") > 0)
+collectgarbage("restart")
+assert(collectgarbage("isrunning") and type(collectgarbage("step", 1)) == "boolean")
+assert(serde.encode("json", {1, 2.5, {3}}) == "[1,2.5,[3]]", "dense array and integer encoding")
+assert(serde.encode("json", {[1.5] = 4}) == '{"1.5":4}', "fractional keys are not array indices")
 assert(serde.decompress("zstd", serde.compress("zstd", "hello world")) == "hello world", "zstd")
 
 local fn = luau.load(luau.compile("return 40 + 2", { optimizationLevel = 2 }))
@@ -335,6 +341,42 @@ print(back.Name, back.Transparency, (pcall(function() return back.ColorMap end))
 }
 
 /// The codes and the order of what prints are Lune 0.10.2's, its release run on the same scripts
+#[test]
+fn lune_entry_error_drains_yielding_finalizers() {
+    check_entry_error_cleanup("");
+}
+
+#[test]
+fn lune_entry_error_after_wait_drains_yielding_finalizers_once_with_deadline() {
+    check_entry_error_cleanup("task.wait(0.001)");
+}
+
+fn check_entry_error_cleanup(before_error: &str) {
+    let dir = crate::test_temp::Temp::new("lune-entry-finalizers");
+    let script = dir.join("script.luau");
+    fs::write(&script, format!(r#"
+        local task = require("@lune/task")
+        coroutine.finally(coroutine.running(), function(status, err)
+            assert(err == "entry-error")
+            print("older", status)
+        end)
+        coroutine.finally(coroutine.running(), function(status, err)
+            assert(err == "entry-error")
+            print("newer", status)
+            task.wait(0.001)
+            print("resumed")
+        end)
+        {before_error}
+        task.delay(12, print, "past cleanup deadline")
+        error("entry-error", 0)
+    "#)).unwrap();
+    let start = Instant::now();
+    let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
+    assert_eq!(out.code, 1);
+    assert_eq!(out.output, "newer\terror\nresumed\nolder\terror\nentry-error\n");
+    assert!(start.elapsed() < Duration::from_secs(10));
+}
+
 #[test]
 fn lune_an_error_nothing_caught_exits_1() {
     let dir = crate::test_temp::Temp::new("lune-uncaught");

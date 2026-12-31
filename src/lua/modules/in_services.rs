@@ -1,7 +1,7 @@
 //! The `lua::modules` operations compiled in `r-engine-engine`.
 
 use super::*;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// The environment a script of the main VM runs in ([`environment_in`]).
@@ -30,33 +30,35 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
     // inline them with its own arithmetic (vector.magnitude in doubles), which Studio's interpreted scripts
     // do not, so a VM that compiles modules natively keeps the environment unsafe unless `--native` asks for
     // Roblox's native execution.
-    let safe = engine.options.native || engine.modules.borrow().interpreted || cfg!(not(feature = "jit"));
+    let safe = engine.options.native || engine.modules.borrow().interpreted || cfg!(not(all(feature = "jit", not(target_arch = "wasm32"))));
     let (globals, meta, shared) = {
         let shared_globals = engine.lua.borrow().shared.clone().expect("shared globals");
         match vm {
             Vm::Game if private => {
                 // (made once a VM, kept in its registry: LuaRefs stays as it was)
-                let meta = match lua.named_registry_value::<Option<LuaTable>>(PRIVATE_ENV_META)? {
+                let meta = match lua.named()?.raw_read::<Option<LuaTable>>(PRIVATE_ENV_META)? {
                     Some(meta) => meta,
                     None => {
                         let meta = environment_metatable(lua, &shared_globals)?;
                         // (the one metatable the harness's own code is known by: lua/vms.rs meta_realm)
                         super::super::vms::register_realm(lua, &meta, (Vm::Game, true))?;
-                        lua.set_named_registry_value(PRIVATE_ENV_META, &meta)?;
+                        lua.named()?.raw_put(PRIVATE_ENV_META, &meta)?;
                         // (and under the private marker, which getfenv's and setfenv's check reads with no string key: a script's
                         // call of either is charged nothing more than the VM's own, lua/builtins.rs install_environment_guard)
                         // SAFETY: the marker and the metatable are pushed as the arguments and stored in the registry
                         unsafe {
-                            lua.exec_raw::<()>(&meta, |state| {
-                                mlua::ffi::lua_pushlightuserdata(state, private_marker());
-                                mlua::ffi::lua_insert(state, -2);
-                                mlua::ffi::lua_rawset(state, mlua::ffi::LUA_REGISTRYINDEX);
-                            })?;
+                            lua.with_protected_state(2, |state| {
+                                lua.push_value(&LuaValue::from(&meta))?;
+                                crate::luau::ffi::lua_pushlightuserdata(state, private_marker());
+                                crate::luau::ffi::lua_insert(state, -2);
+                                crate::luau::ffi::lua_rawset(state, crate::luau::ffi::LUA_REGISTRYINDEX);
+                                Ok::<_, LuaError>(())
+                            })??;
                         }
                         meta
                     }
                 };
-                (shared_globals.raw_get::<LuaValue>("_G")?, meta, shared_globals.raw_get::<LuaValue>("shared")?)
+                (shared_globals.raw_lookup("_G")?, meta, shared_globals.raw_lookup("shared")?)
             }
             Vm::Game => {
                 let meta = engine.lua.borrow().env_meta.clone();
@@ -64,12 +66,12 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
                     Some(meta) => meta,
                     None => {
                         let meta = environment_metatable(lua, &shared_globals)?;
-                        engine.game_env_meta.set(meta.to_pointer());
+                        engine.game_env_meta.set(meta.identity());
                         engine.lua.borrow_mut().env_meta = Some(meta.clone());
                         meta
                     }
                 };
-                (shared_globals.raw_get::<LuaValue>("_G")?, meta, shared_globals.raw_get::<LuaValue>("shared")?)
+                (shared_globals.raw_lookup("_G")?, meta, shared_globals.raw_lookup("shared")?)
             }
             vm => {
                 let found = engine.lua.borrow().vm_envs.get(&vm).cloned();
@@ -98,8 +100,12 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
     // SAFETY: the four values are pushed as the arguments; the new table takes three of them as its fields and the fourth as its
     // metatable, and is left as the one result
     unsafe {
-        lua.exec_raw::<LuaTable>((globals, script_val, shared, meta), move |state| {
-            use mlua::ffi;
+        lua.with_protected_state(6, |state| {
+            lua.push_value(&globals)?;
+            lua.push_value(&script_val)?;
+            lua.push_value(&shared)?;
+            lua.push_value(&LuaValue::from(&meta))?;
+            use crate::luau::ffi;
             ffi::lua_rawcheckstack(state, 2);
             // (stack: -4 _G, -3 script, -2 shared, -1 metatable)
             ffi::lua_createtable(state, 0, 3);
@@ -114,9 +120,8 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
             if safe {
                 ffi::lua_setsafeenv(state, -1, 1);
             }
-            ffi::lua_replace(state, -5);
-            ffi::lua_pop(state, 3);
-        })
+            lua.stack_value(-1)?.read()
+        })?
     }
 }
 
@@ -193,7 +198,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
                         }
                         let bc = loadmodule_compiler().compile(&*source).map_err(|e| e.to_string())?;
                         crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Bytecode);
-                        let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
+                        let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_bytes().into_boxed_slice());
                         if let Some(s) = disk.as_deref() {
                             s.put(disk_key, arc.clone());
                         }
@@ -207,14 +212,14 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
                 if compiled.is_some() {
                     crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Bytecode);
                 }
-                compiled.map(StoredBytes::from_vec)
+                compiled.map(|bc| StoredBytes::from_vec(bc.into_bytes()))
             }
         } else {
             engine.modules.borrow_mut().text_compiles += 1;
             match loadmodule_compiler().compile(&*source) {
                 Ok(bc) => {
                     crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Bytecode);
-                    let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
+                    let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_bytes().into_boxed_slice());
                     if let Some(s) = disk.as_deref() {
                         s.put(disk_key, arc.clone());
                     }
@@ -235,35 +240,40 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
     let template_env = engine.lua.borrow().shared.clone().expect("shared globals");
     let tiered = engine.modules.borrow().tiered_jit;
     let skip_jit = !tiered && !should_jit_chunk(&source);
-    let load_template = |chunk: LuaChunk| {
+    let load_template = |bytes: Option<&[u8]>| {
+        let chunk = || {
+            let name = format!("={name}");
+            match bytes {
+                // SAFETY: the module store contains our own compiled templates.
+                Some(bytes) => unsafe { lua.load_trusted(&name, bytes, Some(&template_env)) },
+                None => lua.load_source(&name, &source, &loadmodule_compiler(), Some(&template_env)),
+            }
+        };
         if skip_jit {
-            #[cfg(feature = "jit")]
+            #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
             let was_interpreted = engine.modules.borrow().interpret_all;
-            #[cfg(feature = "jit")]
-            lua.enable_jit(false);
-            let loaded = crate::dispatch::timing::time("modules: compile + load", || {
-                chunk.set_name(format!("={name}")).set_environment(template_env.clone()).into_function()
-            });
-            #[cfg(feature = "jit")]
+            #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+            lua.set_eager_jit(false);
+            let loaded = crate::dispatch::timing::time("modules: compile + load", chunk);
+            #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
             if !was_interpreted {
-                lua.enable_jit(true);
+                lua.set_eager_jit(true);
             }
             loaded
         } else {
-            load(lua, engine, chunk.set_name(format!("={name}")).set_environment(template_env.clone()))
+            load(lua, engine, chunk)
         }
     };
-    let text = || lua.load(&*source).set_mode(mlua::chunk::ChunkMode::Text).set_compiler(loadmodule_compiler());
     let template = match &bytecode {
-        Some(bytecode) => match load_template(lua.load(&**bytecode).set_mode(mlua::chunk::ChunkMode::Binary)) {
+        Some(bytecode) => match load_template(Some(bytecode)) {
             Ok(template) => template,
             Err(_) => {
                 // (bytecode kept from an earlier compile that does not load: see compile_in)
                 forget_unloadable(engine, script);
-                load_template(text())?
+                load_template(None)?
             }
         },
-        None => load_template(text())?,
+        None => load_template(None)?,
     };
     crate::dispatch::cost::set_safe_sandbox(lua, &template)?;
     let mut modules = engine.modules.borrow_mut();
@@ -355,27 +365,25 @@ pub fn compile_named(
         precompiled = None;
     }
     let Some(raw_source) = raw_source.bytes() else {
-        return Err(LuaError::runtime(format!("{name}: its source file cannot be read, or was written after it was required")));
+        return Err(LuaError::message(format!("{name}: its source file cannot be read, or was written after it was required")));
     };
     let raw_source: &[u8] = &raw_source;
     // (a profile's annotated listing reads the chunk's source: profiler.rs)
     if crate::dispatch::profiler::active() {
         crate::dispatch::profiler::source_loaded(name, source_path.as_deref(), &std::rc::Rc::from(raw_source));
     }
-    if is_vide_values {
-        if let Some(ref path) = source_path {
-            if let Some(bc) = PATCHED_BYTECODE
-                .get()
-                .and_then(|map| map.read().ok())
-                .and_then(|map| map.get(&**path).and_then(|(cached_raw, bc)| (&**cached_raw == raw_source).then(|| bc.clone())))
-            {
-                let chunk = lua.load(&*bc).set_mode(mlua::chunk::ChunkMode::Binary).set_name(chunk_name).set_environment(env.clone());
-                if let Ok(function) = load(lua, engine, chunk) {
-                    return Ok(function);
-                }
-                forget_unloadable(engine, script);
-            }
+    if is_vide_values
+        && let Some(ref path) = source_path
+        && let Some(bc) = PATCHED_BYTECODE
+            .get()
+            .and_then(|map| map.read().ok())
+            .and_then(|map| map.get(&**path).and_then(|(cached_raw, bc)| (&**cached_raw == raw_source).then(|| bc.clone())))
+    {
+        let chunk = || unsafe { lua.load_trusted(chunk_name, &bc, Some(&env)) };
+        if let Ok(function) = load(lua, engine, chunk) {
+            return Ok(function);
         }
+        forget_unloadable(engine, script);
     }
     let source = if is_vide_values { deterministic_source(&name, raw_source) } else { std::borrow::Cow::Borrowed(raw_source) };
     let patched = matches!(&source, std::borrow::Cow::Owned(_));
@@ -406,7 +414,7 @@ pub fn compile_named(
                         match compiler().compile(&*source) {
                             Ok(bc) => {
                                 crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Bytecode);
-                                let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
+                                let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_bytes().into_boxed_slice());
                                 if let Some(s) = disk.as_deref() {
                                     s.put(disk_key, arc.clone());
                                 }
@@ -435,9 +443,8 @@ pub fn compile_named(
     // A script's chunk is its full name as Roblox names it: error positions, tracebacks and debug.info(f, "s") read
     // `ReplicatedStorage.Module:3:`, not Luau's `[string "ReplicatedStorage.Module"]:3:` for an unmarked name
     // (measured in a playing client, Studio 0.744: tools/parity/probes/chunknames.luau). The source is always text, as
-    // Roblox compiles it: left to guess, mlua takes text whose first byte is below 9 for bytecode, and a zero first byte
-    // then fails to load with an error whose text is only the chunk name.
-    let text = || lua.load(&*source).set_mode(mlua::chunk::ChunkMode::Text).set_compiler(compiler()).set_name(chunk_name).set_environment(env.clone());
+    // Roblox compiles it: compile it explicitly even when it begins with NUL or a byte in the bytecode version range.
+    let text = || lua.load_source(chunk_name, &source, &compiler(), Some(&env));
     match &bytecode {
         Some(bytecode) => {
             load_bytecode(lua, engine, bytecode, chunk_name, &env).or_else(|_| {
@@ -445,10 +452,10 @@ pub fn compile_named(
                 // not the script's error: compile the source again, so a script fails only for its own reasons
                 forget_unloadable(engine, script);
                 engine.modules.borrow_mut().text_compiles += 1;
-                load(lua, engine, text())
+                load(lua, engine, text)
             })
         }
-        None => load(lua, engine, text()),
+        None => load(lua, engine, text),
     }
 }
 
@@ -492,7 +499,7 @@ pub(crate) fn load_json_loadmodule(
         Some(template) => clone_with_env(lua, &template, &env)?,
         None => {
             let payload = bjson.clone();
-            let decode = lua.create_function(move |lua, ()| store::bjson_to_lua(lua, &payload).map_err(LuaError::runtime))?;
+            let decode = lua.create_function_one(c"decode", move |lua, _| store::bjson_to_lua(lua, &payload).map_err(LuaError::message))?;
             let template_env = engine.lua.borrow().shared.clone().expect("shared globals");
             let template = wrap_json_loadmodule(lua, engine, &name, decode, template_env)?;
             engine
@@ -603,14 +610,14 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
             if matches!(caller, LuaValue::Boolean(false)) {
                 return error_result(lua, NO_LUAU_CALLER.into(), 0);
             }
-            match resolve_path(lua, engine, &path.as_bytes(), caller_id) {
+            match resolve_path(lua, engine, &path.bytes().expect("live string"), caller_id) {
                 Ok(Some(module)) => module,
                 Ok(None) => return error_result(lua, format!("Unable to require module from given path '{}'", path.to_string_lossy()), 0),
                 Err(message) => return error_result(lua, message, 0),
             }
         }
-        LuaValue::Number(_) | LuaValue::Integer(_) => {
-            let text = lua.coerce_string(target.clone())?.map(|s| s.to_string_lossy()).unwrap_or_default();
+        LuaValue::Number(_) => {
+            let text = lua.coerce_string(&target)?.map(|s| s.to_string_lossy()).unwrap_or_default();
             // (a playing client's text, measured, Studio 0.744: tools/parity/probes/errors.luau; a server downloads the asset, which
             // fails here as it does in a Studio 0.751 play test for an id that names no module)
             if !engine.options.server() {
@@ -646,7 +653,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
                     crate::dispatch::profiler::caches::hit(crate::dispatch::profiler::caches::Cache::Requires);
                     // (a module required again: cost.rs REQUIRE_KEPT)
                     engine.state.borrow().sched.charge(crate::dispatch::cost::REQUIRE_KEPT);
-                    return Ok(LuaMultiValue::from_iter([LuaValue::Integer(0), record.result.clone().unwrap_or(LuaValue::Nil)]));
+                    return Ok(LuaMultiValue::from_iter([LuaValue::Number(0.0), record.result.clone().unwrap_or(LuaValue::Nil)]));
                 }
                 Status::Error => {
                     return error_result(lua, record.failure.into(), 0);
@@ -661,7 +668,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
         if let Some(record) = refs.records.get_mut(&key)
             && record.status == Status::Loading
         {
-            let current = lua.current_thread();
+            let current = lua.current_thread()?;
             // (recursive: the module's chunk is running in the chain of loads this require is part of, the chunk itself or a
             // thread it runs without a yield between, however deep (a cycle of modules raises in its last module). A thread
             // the chunk's thread resumes after it yielded, or any other thread, waits; so a cycle with a yield in it waits
@@ -675,7 +682,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
                 return error_result(lua, super::super::NOT_YIELDABLE.into(), 0);
             }
             record.waiting.push(current);
-            return Ok(LuaMultiValue::from_iter([LuaValue::Integer(2)]));
+            return Ok(LuaMultiValue::from_iter([LuaValue::Number(2.0)]));
         }
     }
     crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Requires);
@@ -696,7 +703,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
         return match decoded {
             Ok(value) => {
                 refs.records.insert(key, Record { status: Status::Done, result: Some(value.clone()), ..Record::loading() });
-                Ok(LuaMultiValue::from_iter([LuaValue::Integer(0), value]))
+                Ok(LuaMultiValue::from_iter([LuaValue::Number(0.0), value]))
             }
             Err(message) => {
                 refs.records.insert(key, Record { status: Status::Error, ..Record::loading() });
@@ -803,7 +810,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
                 work += crate::dispatch::cost::prepare_module(&bytes);
             }
             engine.state.borrow().sched.charge(work);
-            Ok(LuaMultiValue::from_iter([LuaValue::Integer(3), LuaValue::Function(chunk), instance_value(lua, engine, module)?]))
+            Ok(LuaMultiValue::from_iter([LuaValue::Number(3.0), LuaValue::Function(chunk), instance_value(lua, engine, module)?]))
         }
         Err(error) => {
             // A source that does not compile fails the module as an error in its chunk does: the compiler's message (named by the

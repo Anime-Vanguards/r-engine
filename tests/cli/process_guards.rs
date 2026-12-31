@@ -205,8 +205,7 @@ fn a_run_whose_parent_is_gone_exits() {
 
 #[test]
 fn a_runaway_that_fills_the_reference_stack_errors_in_its_script_and_the_run_goes_on() {
-    // A Heartbeat handler runs in a resumption no Luau pcall wraps: there mlua's panic for a full reference stack ended
-    // the run with exit 101 and no summary (a loop that queued a task.defer per hit). A BindableEvent fire
+    // A Heartbeat handler runs in a resumption no Luau pcall wraps. A BindableEvent fire
     // with a table argument holds a slot until its handler runs, as a deferred thread does, without a thread's memory.
     let root = scratch("refs");
     let runaway = harness(

@@ -58,7 +58,7 @@ pub use r_engine_sync::loopback::wire;
 
 use std::{cell::RefCell, rc::Rc};
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::session::{Emulator, Engine, InstanceId, Options, RunContext, instance as core};
 
@@ -334,7 +334,7 @@ pub fn link_other(first: &Rc<Engine>, other: Emulator, latency: u32) -> Result<(
 /// The session's clients that join at its start, in roster order, `client` the first: (its VM, its engine). One with a later join
 /// time joins the session in progress ([`join_late`])
 fn session_clients(client_lua: &Lua, client: &Rc<Engine>) -> Vec<(Lua, Rc<Engine>)> {
-    let mut clients = vec![(client_lua.clone(), client.clone())];
+    let mut clients = vec![(client_lua.weak().try_upgrade().expect("live client"), client.clone())];
     clients.extend(client.other_clients().into_iter().filter(|(_, other)| other.options.profile.join_at <= 0.0));
     clients
 }
@@ -904,12 +904,12 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
     if first_leaving || other_leaving {
         drop(peer);
         if first_leaving {
-            leave(client).map_err(LuaError::runtime)?;
+            leave(client).map_err(LuaError::message)?;
         }
         if other_leaving {
             for (_, other) in client.other_clients() {
                 if other.loopback().is_some_and(|endpoint| leave_asked(&endpoint.bridge)) {
-                    leave(&other).map_err(LuaError::runtime)?;
+                    leave(&other).map_err(LuaError::message)?;
                 }
             }
         }
@@ -989,7 +989,7 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
     // (the roster's clients whose join time this frame reached: their players come in before the frame's changes go out)
     let late = late_due(link, here.engine.state.borrow().sched.now);
     if late != 0 {
-        admit_late(here, link, late).map_err(LuaError::runtime)?;
+        admit_late(here, link, late).map_err(LuaError::message)?;
     }
     if !replicate::flush_and_seal(&here.engine, bridge) {
         bridge.seal(Side::Server);
@@ -1021,7 +1021,7 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
         }
     }
     if late != 0 {
-        join_late(here, link, late).map_err(LuaError::runtime)?;
+        join_late(here, link, late).map_err(LuaError::message)?;
     }
     if stepping(bridge) {
         crate::session::scheduler::step_one(lua, client, duration)?;
@@ -1180,7 +1180,7 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
     };
     link.release_lines(client, lines);
     stepped?;
-    served.map_err(LuaError::runtime)?;
+    served.map_err(LuaError::message)?;
     if client_steps {
         bridge.seal(Side::Client);
     }

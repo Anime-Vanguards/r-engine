@@ -1,12 +1,9 @@
 // The patched Luau VM and Lune datatypes the engine builds against, vendored in vendor/ so that a
 // plain `cargo build` (here, or in a crate that depends on this one) needs nothing else:
 //
-//   vendor/luau0-src      the Luau release pinned in patches/luau/upstream.json (the sources mlua-sys compiles, with
+//   vendor/luau0-src      the Luau release pinned in patches/luau/upstream.json (the sources r-engine-luau compiles, with
 //                         luau0-src's build logic) and the topic series patches/luau/NN-<topic>.patch
-//   vendor/mlua-sys       mlua-sys, the FFI layer under mlua, as Cargo.toml pins it, with patches/mlua-sys.patch (the
-//                         vendored Luau's C API where it moved) and the vendored Luau's bytecode version range
 //   vendor/lune-roblox    Lune 0.10.4's lune-roblox (Roblox datatypes as Luau values) with patches/lune.patch
-//   vendor/lune-utils     its lune-utils, with the same patch
 //   vendor/ustr           ustr, the table of names under rbx-dom, with patches/ustr.patch (it starts small), without its
 //                         benches' data and pictures
 //
@@ -27,10 +24,7 @@
 // topic at a time, and stops at a topic that conflicts, naming its files and lines; once they are resolved,
 // `bump --continue` goes on. The patches carry their history from r-interface's tools/native-host.
 //
-// The vendored manifests lose `[lints] workspace = true` (Lune's workspace lints, not ours) and take the engine's mlua
-// version, and each Lune crate gets Lune's license text (MPL-2.0, the archive's LICENSE.txt) beside it, since its files
-// are modified copies. luau0-src's crate carries its own LICENSE (MIT: Luau's and Lua's notices); mlua-sys's has none, so
-// mlua's (the same repository's MIT license) goes beside it.
+// The modified Lune sources retain LICENSE.txt (MPL-2.0). luau0-src carries the Luau and Lua MIT notices.
 //
 // Every download goes through tools/download.mjs: one that fails on the network (fetch failed, a reset, a stall) or on the
 // server (HTTP 5xx, 429) is tried again after 2, 4 and 8 s, while any other HTTP error and an archive whose SHA-256 is
@@ -59,25 +53,11 @@ const LUNE = {
 	sha256: "151b7b738b210920297b8afa560f440877662e02a48c64c28ce95baaefc96c95",
 };
 
-// mlua-sys tells Luau bytecode from source text by the chunk's version byte, checked against its own copy of Bytecode.h's
-// range, so it reads the bytecode of a Luau newer than the one it binds as text (and mlua refuses it in binary mode). The
-// vendored copy takes the range of the Luau it builds. The mlua crate supplies the license text mlua-sys's crate lacks.
-const MLUA_SYS = {
-	file: "mlua-sys-0.13.0.crate",
-	url: "https://static.crates.io/crates/mlua-sys/mlua-sys-0.13.0.crate",
-	sha256: "1631cda17bd6486410ab751d91f5fd4484f441589278cdad879eb3afc721a285",
-};
 const USTR = {
 	file: "ustr-1.1.0.crate",
 	url: "https://static.crates.io/crates/ustr/ustr-1.1.0.crate",
 	sha256: "18b19e258aa08450f93369cf56dd78063586adf19e92a75b338a800f799a0208",
 };
-const MLUA = {
-	file: "mlua-0.12.2.crate",
-	url: "https://static.crates.io/crates/mlua/mlua-0.12.2.crate",
-	sha256: "7a7ae6b65bf54b7fdd4cf5b6f44f60862350ebf3fe3779b3a9cc005e7fa14f81",
-};
-
 // Directories of a Luau release that luau0-src never builds (the type checker, the command line tools, tests)
 const UNBUILT = new Set(["Analysis", "CLI", "EqSat", "bench", "extern", "fuzz", "tests", "tools"]);
 
@@ -132,7 +112,7 @@ function readSeries() {
 
 // The unpatched luau0-src tree of a pin: the crate (its build logic, its Custom/ additions to the C API) and the pin's
 // upstream release's library directories in place of the crate's, with the release in the crate version's build
-// metadata (mlua-sys reads it for LUAU_VERSION)
+// metadata
 async function luauTree(pin, out) {
 	const crate = await archive(pin.crate);
 	fs.mkdirSync(out, { recursive: true });
@@ -168,47 +148,6 @@ async function luauTree(pin, out) {
 	}
 }
 
-function stripWorkspaceLints(manifest) {
-	const text = fs.readFileSync(manifest, "utf8");
-	fs.writeFileSync(manifest, text.replace(/\n\[lints\]\nworkspace = true\n/, "\n"));
-}
-
-// A vendored Lune crate builds against the engine's mlua (Cargo.toml's exact version), whatever Lune's release asked for
-function pinMlua(manifest) {
-	const engine = /^mlua = \{ version = "([^"]+)"/m.exec(fs.readFileSync(path.join(ROOT, "Cargo.toml"), "utf8"))?.[1];
-	if (!engine) throw new Error("Cargo.toml names no mlua version");
-	const text = fs.readFileSync(manifest, "utf8");
-	if (!/^mlua = \{ version = "[^"]*"/m.test(text)) throw new Error(`${manifest}: no mlua dependency`);
-	fs.writeFileSync(manifest, text.replace(/^(mlua = \{ version = )"[^"]*"/m, (_, start) => `${start}"${engine}"`));
-}
-
-// vendor/mlua-sys: the crate Cargo.toml pins with patches/mlua-sys.patch (the C API where the vendored Luau moved it past the
-// one the crate binds), its bytecode version range the vendored Luau's (`luau`, the luau0-src tree)
-async function mluaSysTree(luau, out) {
-	const pinned = /^mlua-sys = "=([^"]+)"/m.exec(fs.readFileSync(path.join(ROOT, "Cargo.toml"), "utf8"))?.[1];
-	const version = /^mlua-sys-(.+)\.crate$/.exec(MLUA_SYS.file)[1];
-	if (pinned !== version) throw new Error(`Cargo.toml pins mlua-sys ${pinned ?? "(no exact version)"} but tools/vendor.mjs vendors ${version}: move MLUA_SYS with it`);
-	fs.mkdirSync(out, { recursive: true });
-	extract(await archive(MLUA_SYS), out);
-	extract(await archive(MLUA), out, { files: [`${MLUA.file.replace(/\.crate$/, "")}/LICENSE`] });
-	// cargo never reads a dependency's lockfile
-	fs.rmSync(path.join(out, "Cargo.lock"), { force: true });
-	const patch = path.join(ROOT, "patches", "mlua-sys.patch");
-	if (fs.existsSync(patch))
-		applyPatchText(fs.readFileSync(patch, "utf8"), out, "patches/mlua-sys.patch");
-	const header = fs.readFileSync(path.join(luau, "luau", "Common", "include", "Luau", "Bytecode.h"), "utf8");
-	const compat = path.join(out, "src", "luau", "compat.rs");
-	let text = fs.readFileSync(compat, "utf8");
-	for (const name of ["LBC_VERSION_MAX", "LBC_TYPE_VERSION_MIN", "LBC_TYPE_VERSION_MAX"]) {
-		const value = new RegExp(`^\\s*${name} = (\\d+),`, "m").exec(header)?.[1];
-		const constant = new RegExp(`^const ${name}: u8 = \\d+;`, "m");
-		if (!value || !constant.test(text))
-			throw new Error(`${name} is not in the vendored Bytecode.h or not in mlua-sys's src/luau/compat.rs: see how this mlua-sys detects bytecode`);
-		text = text.replace(constant, `const ${name}: u8 = ${value};`);
-	}
-	fs.writeFileSync(compat, text);
-}
-
 // vendor/ustr: the crate with patches/ustr.patch
 async function ustrTree(out) {
 	fs.mkdirSync(out, { recursive: true });
@@ -235,14 +174,10 @@ async function build(work, pin = readPin(), series = readSeries()) {
 	const out = path.join(work, "vendor");
 	fs.mkdirSync(out, { recursive: true });
 	fs.cpSync(luau, path.join(out, "luau0-src"), { recursive: true });
-	await mluaSysTree(luau, path.join(out, "mlua-sys"));
 	await ustrTree(path.join(out, "ustr"));
-	for (const crate of ["lune-roblox", "lune-utils"]) {
-		fs.cpSync(path.join(work, "lune-0.10.4", "crates", crate), path.join(out, crate), { recursive: true });
-		stripWorkspaceLints(path.join(out, crate, "Cargo.toml"));
-		pinMlua(path.join(out, crate, "Cargo.toml"));
-		fs.copyFileSync(path.join(work, "lune-0.10.4", "LICENSE.txt"), path.join(out, crate, "LICENSE.txt"));
-	}
+	const roblox = path.join(out, "lune-roblox");
+	fs.cpSync(path.join(work, "lune-0.10.4", "crates", "lune-roblox"), roblox, { recursive: true });
+	fs.copyFileSync(path.join(work, "lune-0.10.4", "LICENSE.txt"), path.join(roblox, "LICENSE.txt"));
 	return out;
 }
 

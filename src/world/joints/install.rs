@@ -161,7 +161,7 @@ pub fn install(engine: &Rc<Engine>) {
             let root = shown_root(&mut engine.state.borrow_mut(), &engine.reflection, id);
             match root {
                 Some(root) => r_engine_engine::lua::instance_value(lua, engine, root).map_err(r_engine_engine::lua::Flow::from),
-                None => Ok(mlua::Value::Nil),
+                None => Ok(crate::luau::Value::Nil),
             }
         }));
     }

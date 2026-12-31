@@ -18,7 +18,7 @@
 //! `Engine::studio_services`: the child searches skip those for the running code when it is not Studio's own ([`hidden_from`],
 //! [`hidden_for`]), which costs a run that never made one a flag's read.
 
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 
 use crate::dispatch::{Engine, InstanceId};
 
@@ -85,7 +85,7 @@ fn run_bit(engine: &Engine) -> Option<u8> {
 /// Whether the running code is Studio's own in a play run: the harness's threads at `--identity 4` or `5` (scripts.rs HARNESS)
 pub fn studio_code(lua: &Lua, engine: &Engine) -> bool {
     // SAFETY: the running thread of `lua`
-    run_bit(engine).is_some() && unsafe { crate::dispatch::scripts::harness_identity(lua.current_thread().state()) }
+    run_bit(engine).is_some() && unsafe { crate::dispatch::scripts::harness_identity(lua.state()) }
 }
 
 /// Whether the running code gets `name`, a service a game script gets nil for ([`SEEN`]; one r-engine knows a class of)
@@ -122,7 +122,7 @@ pub fn get(engine: &Engine, game: InstanceId, name: &str) -> Result<InstanceId, 
 /// # Safety
 /// `state` must be a live thread of the running VM.
 #[inline]
-pub unsafe fn hidden_from(engine: &Engine, state: *mut mlua::ffi::lua_State) -> Option<Vec<InstanceId>> {
+pub unsafe fn hidden_from(engine: &Engine, state: *mut crate::luau::ffi::lua_State) -> Option<Vec<InstanceId>> {
     if !engine.studio_made.get() {
         return None;
     }
@@ -137,7 +137,7 @@ pub fn hidden_for(lua: &Lua, engine: &Engine) -> Option<Vec<InstanceId>> {
         return None;
     }
     // SAFETY: the running thread of `lua`
-    unsafe { hidden_slow(engine, lua.current_thread().state()) }
+    unsafe { hidden_slow(engine, lua.state()) }
 }
 
 /// Whether `id` is a service Studio's own code made that the code running on thread `state` does not see ([`hidden_from`]'s test for
@@ -146,13 +146,13 @@ pub fn hidden_for(lua: &Lua, engine: &Engine) -> Option<Vec<InstanceId>> {
 /// # Safety
 /// `state` must be a live thread of the running VM.
 #[inline]
-pub unsafe fn hides(engine: &Engine, state: *mut mlua::ffi::lua_State, id: InstanceId) -> bool {
+pub unsafe fn hides(engine: &Engine, state: *mut crate::luau::ffi::lua_State, id: InstanceId) -> bool {
     // SAFETY: the caller's
     engine.studio_made.get() && engine.studio_services.borrow().contains(&id) && !(run_bit(engine).is_some() && unsafe { crate::dispatch::scripts::harness_identity(state) })
 }
 
 #[cold]
-unsafe fn hidden_slow(engine: &Engine, state: *mut mlua::ffi::lua_State) -> Option<Vec<InstanceId>> {
+unsafe fn hidden_slow(engine: &Engine, state: *mut crate::luau::ffi::lua_State) -> Option<Vec<InstanceId>> {
     // SAFETY: the caller's
     if run_bit(engine).is_some() && unsafe { crate::dispatch::scripts::harness_identity(state) } {
         return None;

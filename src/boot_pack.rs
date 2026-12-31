@@ -213,7 +213,7 @@ pub fn cook_with_sources(options: &CookOptions, engine_sources: [&'static str; 6
                         rel,
                         source_len: bytes.len() as u64,
                         sha: key.hash,
-                        bytecode: compiled,
+                        bytecode: compiled.into_bytes(),
                         from_store: false,
                     },
                     Err(_) => CookedFile::Raw { rel, raw: bytes },
@@ -254,7 +254,7 @@ pub fn cook_with_sources(options: &CookOptions, engine_sources: [&'static str; 6
         .into_par_iter()
         .map(|src| {
             let bc = modules::engine_compiler().compile(src.as_bytes()).map_err(|e| format!("engine chunk compile: {e}"))?;
-            Ok((store::sha256(src.as_bytes()), src.len() as u64, bc))
+            Ok((store::sha256(src.as_bytes()), src.len() as u64, bc.into_bytes()))
         })
         .collect::<Result<Vec<_>, String>>()?;
 

@@ -1,10 +1,7 @@
-use std::{
-    borrow::Borrow,
-    collections::HashMap,
-    sync::{Arc, Mutex, OnceLock},
-};
+use std::{borrow::Borrow, cell::RefCell, collections::HashMap, rc::Rc, sync::OnceLock};
 
-use mlua::{AppDataRef, prelude::*};
+use crate::bindings::*;
+use std::cell::Ref as AppDataRef;
 use thiserror::Error;
 
 use super::Instance;
@@ -16,29 +13,23 @@ pub type HostQuery = fn(&Lua, &Instance, &str) -> LuaResult<Vec<Instance>>;
 /// Set once by the host ([`InstanceRegistry::set_host_query`])
 static HOST_QUERY: OnceLock<HostQuery> = OnceLock::new();
 
-type InstanceRegistryMap = HashMap<String, HashMap<String, LuaRegistryKey>>;
+type InstanceRegistryMap = HashMap<String, HashMap<String, LuaFunction>>;
 
 #[derive(Debug, Clone, Error)]
 pub enum InstanceRegistryError {
     #[error("class name '{0}' is not valid")]
     InvalidClassName(String),
     #[error("class '{class_name}' already registered method '{method_name}'")]
-    MethodAlreadyExists {
-        class_name: String,
-        method_name: String,
-    },
+    MethodAlreadyExists { class_name: String, method_name: String },
     #[error("class '{class_name}' already registered property '{property_name}'")]
-    PropertyAlreadyExists {
-        class_name: String,
-        property_name: String,
-    },
+    PropertyAlreadyExists { class_name: String, property_name: String },
 }
 
 #[derive(Debug, Clone)]
 pub struct InstanceRegistry {
-    getters: Arc<Mutex<InstanceRegistryMap>>,
-    setters: Arc<Mutex<InstanceRegistryMap>>,
-    methods: Arc<Mutex<InstanceRegistryMap>>,
+    getters: Rc<RefCell<InstanceRegistryMap>>,
+    setters: Rc<RefCell<InstanceRegistryMap>>,
+    methods: Rc<RefCell<InstanceRegistryMap>>,
 }
 
 impl InstanceRegistry {
@@ -58,13 +49,13 @@ impl InstanceRegistry {
     fn get_or_create(lua: &Lua) -> AppDataRef<'_, Self> {
         if lua.app_data_ref::<Self>().is_none() {
             lua.set_app_data(Self {
-                getters: Arc::new(Mutex::new(HashMap::new())),
-                setters: Arc::new(Mutex::new(HashMap::new())),
-                methods: Arc::new(Mutex::new(HashMap::new())),
-            });
+                getters: Rc::new(RefCell::new(HashMap::new())),
+                setters: Rc::new(RefCell::new(HashMap::new())),
+                methods: Rc::new(RefCell::new(HashMap::new())),
+            })
+            .expect("instance registry busy");
         }
-        lua.app_data_ref::<Self>()
-            .expect("Missing InstanceRegistry in app data")
+        lua.app_data_ref::<Self>().expect("Missing InstanceRegistry in app data")
     }
 
     /**
@@ -82,10 +73,7 @@ impl InstanceRegistry {
     ) -> Result<(), InstanceRegistryError> {
         let registry = Self::get_or_create(lua);
 
-        let mut methods = registry
-            .methods
-            .lock()
-            .expect("Failed to lock instance registry methods");
+        let mut methods = registry.methods.borrow_mut();
 
         let class_methods = methods.entry(class_name.to_string()).or_default();
         if class_methods.contains_key(method_name) {
@@ -95,10 +83,7 @@ impl InstanceRegistry {
             });
         }
 
-        let key = lua
-            .create_registry_value(method)
-            .expect("Failed to store method in lua registry");
-        class_methods.insert(method_name.to_string(), key);
+        class_methods.insert(method_name.to_string(), method);
 
         Ok(())
     }
@@ -118,10 +103,7 @@ impl InstanceRegistry {
     ) -> Result<(), InstanceRegistryError> {
         let registry = Self::get_or_create(lua);
 
-        let mut getters = registry
-            .getters
-            .lock()
-            .expect("Failed to lock instance registry getters");
+        let mut getters = registry.getters.borrow_mut();
 
         let class_getters = getters.entry(class_name.to_string()).or_default();
         if class_getters.contains_key(property_name) {
@@ -131,10 +113,7 @@ impl InstanceRegistry {
             });
         }
 
-        let key = lua
-            .create_registry_value(property_getter)
-            .expect("Failed to store getter in lua registry");
-        class_getters.insert(property_name.to_string(), key);
+        class_getters.insert(property_name.to_string(), property_getter);
 
         Ok(())
     }
@@ -154,10 +133,7 @@ impl InstanceRegistry {
     ) -> Result<(), InstanceRegistryError> {
         let registry = Self::get_or_create(lua);
 
-        let mut setters = registry
-            .setters
-            .lock()
-            .expect("Failed to lock instance registry getters");
+        let mut setters = registry.setters.borrow_mut();
 
         let class_setters = setters.entry(class_name.to_string()).or_default();
         if class_setters.contains_key(property_name) {
@@ -167,10 +143,7 @@ impl InstanceRegistry {
             });
         }
 
-        let key = lua
-            .create_registry_value(property_setter)
-            .expect("Failed to store getter in lua registry");
-        class_setters.insert(property_name.to_string(), key);
+        class_setters.insert(property_name.to_string(), property_setter);
 
         Ok(())
     }
@@ -183,19 +156,11 @@ impl InstanceRegistry {
     #[must_use]
     pub fn find_method(lua: &Lua, instance: &Instance, method_name: &str) -> Option<LuaFunction> {
         let registry = Self::get_or_create(lua);
-        let methods = registry
-            .methods
-            .lock()
-            .expect("Failed to lock instance registry methods");
+        let methods = registry.methods.borrow_mut();
 
-        class_name_chain(&instance.class_name)
-            .iter()
-            .find_map(|&class_name| {
-                methods
-                    .get(class_name)
-                    .and_then(|class_methods| class_methods.get(method_name))
-                    .map(|key| lua.registry_value::<LuaFunction>(key).unwrap())
-            })
+        class_name_chain(&instance.class_name).iter().find_map(|&class_name| {
+            methods.get(class_name).and_then(|class_methods| class_methods.get(method_name)).cloned()
+        })
     }
 
     /**
@@ -204,25 +169,13 @@ impl InstanceRegistry {
         Returns `None` if the property getter is not found.
     */
     #[must_use]
-    pub fn find_property_getter(
-        lua: &Lua,
-        instance: &Instance,
-        property_name: &str,
-    ) -> Option<LuaFunction> {
+    pub fn find_property_getter(lua: &Lua, instance: &Instance, property_name: &str) -> Option<LuaFunction> {
         let registry = Self::get_or_create(lua);
-        let getters = registry
-            .getters
-            .lock()
-            .expect("Failed to lock instance registry getters");
+        let getters = registry.getters.borrow_mut();
 
-        class_name_chain(&instance.class_name)
-            .iter()
-            .find_map(|&class_name| {
-                getters
-                    .get(class_name)
-                    .and_then(|class_getters| class_getters.get(property_name))
-                    .map(|key| lua.registry_value::<LuaFunction>(key).unwrap())
-            })
+        class_name_chain(&instance.class_name).iter().find_map(|&class_name| {
+            getters.get(class_name).and_then(|class_getters| class_getters.get(property_name)).cloned()
+        })
     }
 
     /**
@@ -231,25 +184,13 @@ impl InstanceRegistry {
         Returns `None` if the property setter is not found.
     */
     #[must_use]
-    pub fn find_property_setter(
-        lua: &Lua,
-        instance: &Instance,
-        property_name: &str,
-    ) -> Option<LuaFunction> {
+    pub fn find_property_setter(lua: &Lua, instance: &Instance, property_name: &str) -> Option<LuaFunction> {
         let registry = Self::get_or_create(lua);
-        let setters = registry
-            .setters
-            .lock()
-            .expect("Failed to lock instance registry setters");
+        let setters = registry.setters.borrow_mut();
 
-        class_name_chain(&instance.class_name)
-            .iter()
-            .find_map(|&class_name| {
-                setters
-                    .get(class_name)
-                    .and_then(|class_setters| class_setters.get(property_name))
-                    .map(|key| lua.registry_value::<LuaFunction>(key).unwrap())
-            })
+        class_name_chain(&instance.class_name).iter().find_map(|&class_name| {
+            setters.get(class_name).and_then(|class_setters| class_setters.get(property_name)).cloned()
+        })
     }
 }
 
@@ -270,10 +211,7 @@ pub fn class_name_chain(class_name: &str) -> Vec<&str> {
     let mut current_name = class_name;
 
     loop {
-        let class_descriptor = db
-            .classes
-            .get(current_name)
-            .expect("Got invalid class name");
+        let class_descriptor = db.classes.get(current_name).expect("Got invalid class name");
         if let Some(sup) = &class_descriptor.superclass {
             current_name = sup.borrow();
             list.push(current_name);

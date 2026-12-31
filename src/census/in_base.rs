@@ -1,14 +1,11 @@
 //! What the crate `vm` has of `census`, which itself is in `engine`
 
-use mlua::ffi;
+use crate::luau::ffi;
 use rustc_hash::FxHashMap;
 use std::ffi::CStr;
 use std::ffi::c_int;
 
-unsafe extern "C-unwind" {
-    #[doc(hidden)]
-    pub fn lua_costatus(state: *mut ffi::lua_State, co: *mut ffi::lua_State) -> c_int;
-}
+pub use crate::luau::ffi::lua_costatus;
 
 #[doc(hidden)]
 pub const ENGINE: u32 = 0;

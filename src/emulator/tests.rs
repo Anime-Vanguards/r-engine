@@ -125,9 +125,9 @@ fn native_edit_batches_with_load_module_use_a_smaller_heap_goal() {
         let mut previous = 0;
         // LUA_GCSETGOAL returns the old percentage. Restore it without triggering a collection.
         unsafe {
-            emulator.lua.exec_raw::<()>((), |state| {
-                previous = mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, 400);
-                mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, previous);
+            emulator.lua.with_state(16, |state| {
+                previous = crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCSETGOAL, 400);
+                crate::luau::ffi::lua_gc(state, crate::luau::ffi::LUA_GCSETGOAL, previous);
             }).unwrap();
         }
         previous

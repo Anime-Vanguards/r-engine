@@ -8,7 +8,6 @@
 
 use std::ffi::{CStr, c_char, c_int, c_void};
 
-use mlua::ffi::lua_State;
 
 use crate::cost::VmCounters;
 
@@ -55,127 +54,17 @@ pub const ALLOC_THREAD: i32 = 3;
 pub const ALLOC_STRINGS: i32 = 4;
 pub const ALLOC_PROTO: i32 = 5;
 
-/// lua.h `LUA_T*`: the type tags of the objects a heap walk or an allocation names. The value types are mlua-sys's (they
-/// bind the same lua.h: patches/mlua-sys.patch where the vendored release moved them); Luau 0.746 put LUA_TCLASS and
-/// LUA_TOBJECT after LUA_TBUFFER and LUA_TDEADKEY before the collector's own objects, and 0.747 removed LUA_TINTEGER,
-/// which moved every tag after LUA_TNUMBER down by one (profiler_tests.rs checks these against the vendored lua.h)
-pub const T_STRING: i32 = mlua::ffi::LUA_TSTRING;
-pub const T_TABLE: i32 = mlua::ffi::LUA_TTABLE;
-pub const T_FUNCTION: i32 = mlua::ffi::LUA_TFUNCTION;
-pub const T_USERDATA: i32 = mlua::ffi::LUA_TUSERDATA;
-pub const T_THREAD: i32 = mlua::ffi::LUA_TTHREAD;
-pub const T_BUFFER: i32 = mlua::ffi::LUA_TBUFFER;
+/// Tags as seen by heap walks and allocation hooks.
+pub const T_STRING: i32 = crate::luau::ffi::LUA_TSTRING;
+pub const T_TABLE: i32 = crate::luau::ffi::LUA_TTABLE;
+pub const T_FUNCTION: i32 = crate::luau::ffi::LUA_TFUNCTION;
+pub const T_USERDATA: i32 = crate::luau::ffi::LUA_TUSERDATA;
+pub const T_THREAD: i32 = crate::luau::ffi::LUA_TTHREAD;
+pub const T_BUFFER: i32 = crate::luau::ffi::LUA_TBUFFER;
 pub const T_CLASS: i32 = 11;
 pub const T_OBJECT: i32 = 12;
 pub const T_PROTO: i32 = 14;
 pub const T_UPVAL: i32 = 15;
-
-#[repr(C)]
-struct RawFunction {
-    source: *const c_char,
-    name: *const c_char,
-    linedefined: c_int,
-    flags: c_int,
-    sizecode: c_int,
-    code: *const u32,
-    lines: *const c_int,
-    counts: *const u64,
-    work: *const f64,
-    ncaches: c_int,
-    caches: *const RawCacheSite,
-    nbuiltins: c_int,
-    builtins: *const RawBuiltinSite,
-    nativeentries: u64,
-    nativework: f64,
-    ninlines: c_int,
-    inlines: *const RawInline,
-    split: *const f64,
-    exclusive: *const f64,
-    nphaselines: c_int,
-    phaselines: *const RawPhaseLines,
-    binding: c_int,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct RawPhaseLines {
-    phase: c_int,
-    counts: *const u64,
-    work: *const f64,
-    cold: *const f64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct RawCacheSite {
-    pc: c_int,
-    op: c_int,
-    key: c_int,
-    phase: c_int,
-    node: c_int,
-    charged: f64,
-    firsttouch: f64,
-    presized: f64,
-    outcomes: [u64; CACHE_OUTCOMES],
-    depths: [u64; CACHE_DEPTHS],
-    handlers: [c_int; CACHE_HANDLERS],
-    handlercounts: [u64; CACHE_HANDLERS],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct RawBuiltinSite {
-    pc: c_int,
-    builtin: c_int,
-    phase: c_int,
-    node: c_int,
-    charged: f64,
-    fastequivalent: f64,
-    fast: u64,
-    declines: [u64; DECLINES],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct RawInline {
-    function: c_int,
-    firstpc: c_int,
-    lastpc: c_int,
-    parent: c_int,
-    entries: u64,
-}
-
-#[repr(C)]
-struct RawNode {
-    parent: c_int,
-    function: c_int,
-    callpc: c_int,
-    calls: u64,
-    insns: u64,
-    work: f64,
-    split: [f64; SPLITS],
-    exclusive: f64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct RawColdPayer {
-    function: c_int,
-    pc: c_int,
-    cost: f64,
-}
-
-#[repr(C)]
-struct RawColdObject {
-    kind: c_int,
-    function: c_int,
-    pc: c_int,
-    cost: f64,
-    frames: u64,
-    sharedframes: u64,
-    npayers: c_int,
-    payers: *const RawColdPayer,
-}
 
 /// lua.h `LUA_PROFILE_SPLITS` and the kinds of work a profile keeps apart in each booking: cold and first-use charges, the collector's,
 /// prices from a Studio-era measurement, borrowed (defaulted) prices, and the engine's dispatch of a handler or resumption of a thread.
@@ -201,50 +90,7 @@ pub type CallHook = unsafe extern "C-unwind" fn(*mut c_void, *mut lua_State, c_i
 /// lua.h `LUA_PROFILECALL_*`
 pub const CALL_ENTER: c_int = 0;
 pub const CALL_LEAVE: c_int = 1;
-type HeapNode = unsafe extern "C-unwind" fn(*mut c_void, *mut c_void, u8, u8, usize, *const c_char);
-type HeapEdge = unsafe extern "C-unwind" fn(*mut c_void, *mut c_void, *mut c_void, *const c_char);
-type HeapDead = unsafe extern "C-unwind" fn(*mut c_void, u8, usize);
-
-unsafe extern "C-unwind" {
-    fn lua_profilestart(state: *mut lua_State, stepping: c_int, prices: *const f64, nprices: c_int, hostwork: *const f64, hostdrained: *const f64) -> c_int;
-    fn lua_profileprices(state: *mut lua_State, prices: *const f64, nprices: c_int, data: f64, table: c_int, hostmoved: f64);
-    fn lua_profilestop(state: *mut lua_State);
-    fn lua_profilefunctions(state: *mut lua_State, each: unsafe extern "C-unwind" fn(*mut c_void, c_int, *const RawFunction), ud: *mut c_void) -> c_int;
-    fn lua_profilenodes(state: *mut lua_State, each: unsafe extern "C-unwind" fn(*mut c_void, c_int, *const RawNode), ud: *mut c_void) -> c_int;
-    fn lua_profilecfunction(state: *mut lua_State, index: c_int) -> *const c_char;
-    fn lua_profilename(state: *mut lua_State, id: c_int) -> *const c_char;
-    fn lua_profilebuiltinname(id: c_int) -> *const c_char;
-    fn lua_setprofilevm(state: *mut lua_State, vm: Option<unsafe extern "C-unwind" fn(*mut c_void, *mut lua_State, c_int)>, ud: *mut c_void);
-    fn lua_profileop(state: *mut lua_State) -> c_int;
-    fn lua_profileengine(state: *mut lua_State) -> f64;
-    fn lua_profilephase(state: *mut lua_State, phase: c_int);
-    fn lua_profilefree(state: *mut lua_State);
-    fn lua_profilestack(state: *mut lua_State, functions: *mut c_int, lines: *mut c_int, max: c_int) -> c_int;
-    fn lua_profilepc(state: *mut lua_State, function: *mut c_int) -> c_int;
-    fn lua_profileentries(state: *mut lua_State, in_c_function: *mut c_int) -> c_int;
-    fn lua_profilechunks(state: *mut lua_State, on: c_int);
-    fn lua_allocblock(state: *mut lua_State, kind: *mut c_int) -> *mut c_void;
-    fn lua_profileobject(block: *mut c_void, tag: *mut c_int, data: *mut *mut c_void, type_name: *mut *const c_char) -> c_int;
-    fn lua_profilemark(block: *mut c_void);
-    fn lua_profilesplit(state: *mut lua_State, kinds: *const i8, nkinds: c_int, hostkinds: *const f64);
-    fn lua_profilecoldobjects(state: *mut lua_State, each: unsafe extern "C-unwind" fn(*mut c_void, *const RawColdObject), ud: *mut c_void) -> c_int;
-    fn lua_profilebooknext(state: *mut lua_State, co: *mut lua_State);
-    fn lua_profilecurrent(function: *mut c_int, pc: *mut c_int, node: *mut c_int, calls: *mut u64) -> c_int;
-    fn lua_profileresumes(state: *mut lua_State) -> u64;
-    fn lua_profileudataoffset() -> usize;
-    fn lua_setprofilefreed(state: *mut lua_State, freed: Option<unsafe extern "C-unwind" fn(*mut c_void, *mut c_void)>, ud: *mut c_void);
-    fn lua_setprofilerehash(state: *mut lua_State, rehash: Option<RehashHook>, ud: *mut c_void);
-    fn lua_setprofilecalls(state: *mut lua_State, hook: Option<CallHook>, ud: *mut c_void);
-    fn lua_setprofilecallevery(state: *mut lua_State, function: c_int, every: c_int, remeasure: c_int);
-    fn lua_profiletable(ptr: *mut c_void, arrayslots: *mut c_int, arrayused: *mut c_int, nodes: *mut c_int, nodesused: *mut c_int) -> c_int;
-    fn lua_profiletablebytes(header: *mut usize, slot: *mut usize, node: *mut usize);
-    fn lua_profilecachetotals(state: *mut lua_State, out: *mut u64) -> c_int;
-    fn lua_profiletoolchunks(state: *mut lua_State, prefixes: *const *const c_char, n: c_int);
-    fn lua_enumheap(state: *mut lua_State, context: *mut c_void, node: HeapNode, edge: HeapEdge, dead: Option<HeapDead>);
-    fn lua_gcstate(state: *mut lua_State) -> c_int;
-    fn lua_totalbytes(state: *mut lua_State, category: c_int) -> usize;
-    fn lua_mainthread(state: *mut lua_State) -> *mut lua_State;
-}
+use crate::luau::ffi::*;
 
 /// The price of one count of each 8-byte slot of the VM's work counters, in seconds: [`crate::cost::counted`] of a counter
 /// set holding 1 in that slot. With `linear`, the model is checked to be a weighted sum of its counts (what booking it
@@ -390,8 +236,6 @@ pub struct Function {
     pub exclusive: Vec<f64>,
     /// Its own instructions' dispatches, work and cold work in each phase that ran it (lines per phase)
     pub phase_lines: Vec<PhaseLines>,
-    /// A helper chunk of the binding (mlua's "=__mlua..."): its work is booked to the script line that called it
-    pub binding: bool,
 }
 
 /// A function's instructions in one phase: dispatches, work and cold work per instruction
@@ -552,7 +396,7 @@ struct Collected {
     state: *mut lua_State,
 }
 
-unsafe extern "C-unwind" fn each_function(ud: *mut c_void, _id: c_int, raw: *const RawFunction) {
+unsafe extern "C-unwind" fn each_function(ud: *mut c_void, _id: c_int, raw: *const lua_ProfileFunction) {
     let collected = unsafe { &mut *(ud as *mut Collected) };
     let state = collected.state;
     let raw = unsafe { &*raw };
@@ -605,12 +449,11 @@ unsafe extern "C-unwind" fn each_function(ud: *mut c_void, _id: c_int, raw: *con
                 .into_iter()
                 .map(|lines| PhaseLines { phase: lines.phase.max(0) as u32, counts: slice(lines.counts, len), work: slice(lines.work, len), cold: slice(lines.cold, len) })
                 .collect(),
-            binding: raw.binding != 0,
         }
     });
 }
 
-unsafe extern "C-unwind" fn each_cold(ud: *mut c_void, raw: *const RawColdObject) {
+unsafe extern "C-unwind" fn each_cold(ud: *mut c_void, raw: *const lua_ProfileColdObject) {
     let out = unsafe { &mut *(ud as *mut Vec<ColdObject>) };
     let raw = unsafe { &*raw };
     let mut payers: Vec<Payer> = Vec::new();
@@ -620,7 +463,7 @@ unsafe extern "C-unwind" fn each_cold(ud: *mut c_void, raw: *const RawColdObject
     out.push(ColdObject { kind: raw.kind, function: raw.function, pc: raw.pc, cost: raw.cost, frames: raw.frames, shared_frames: raw.sharedframes, payers });
 }
 
-unsafe extern "C-unwind" fn each_node(ud: *mut c_void, _id: c_int, raw: *const RawNode) {
+unsafe extern "C-unwind" fn each_node(ud: *mut c_void, _id: c_int, raw: *const lua_ProfileNode) {
     let out = unsafe { &mut *(ud as *mut Vec<Node>) };
     let raw = unsafe { &*raw };
     out.push(Node { parent: raw.parent, function: raw.function, callpc: raw.callpc, calls: raw.calls, insns: raw.insns, work: raw.work, split: raw.split, exclusive: raw.exclusive });
@@ -635,9 +478,9 @@ pub unsafe fn results(state: *mut lua_State) -> Results {
     let mut nodes: Vec<Node> = Vec::new();
     let mut cold_objects: Vec<ColdObject> = Vec::new();
     unsafe {
-        lua_profilefunctions(state, each_function, &mut collected as *mut _ as *mut c_void);
-        lua_profilenodes(state, each_node, &mut nodes as *mut _ as *mut c_void);
-        lua_profilecoldobjects(state, each_cold, &mut cold_objects as *mut _ as *mut c_void);
+        lua_profilefunctions(state, Some(each_function), &mut collected as *mut _ as *mut c_void);
+        lua_profilenodes(state, Some(each_node), &mut nodes as *mut _ as *mut c_void);
+        lua_profilecoldobjects(state, Some(each_cold), &mut cold_objects as *mut _ as *mut c_void);
     }
     let functions = collected.functions;
     crate::sort::by(&mut cold_objects, |a, b| b.cost.total_cmp(&a.cost).then(a.kind.cmp(&b.kind)).then(a.function.cmp(&b.function)).then(a.pc.cmp(&b.pc)));
@@ -658,13 +501,13 @@ pub unsafe fn results(state: *mut lua_State) -> Results {
 // (the state is the one the profile was started on, as every call here takes it)
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub fn walk_nodes(state: *mut lua_State, mut each: impl FnMut(usize, i32, i32, f64)) -> usize {
-    unsafe extern "C-unwind" fn visit(ud: *mut c_void, id: c_int, raw: *const RawNode) {
+    unsafe extern "C-unwind" fn visit(ud: *mut c_void, id: c_int, raw: *const lua_ProfileNode) {
         let each = unsafe { &mut *(ud as *mut &mut dyn FnMut(usize, i32, i32, f64)) };
         let raw = unsafe { &*raw };
         each(id.max(0) as usize, raw.parent, raw.function, raw.work);
     }
     let mut each: &mut dyn FnMut(usize, i32, i32, f64) = &mut each;
-    unsafe { lua_profilenodes(state, visit, &mut each as *mut &mut dyn FnMut(usize, i32, i32, f64) as *mut c_void).max(0) as usize }
+    unsafe { lua_profilenodes(state, Some(visit), &mut each as *mut &mut dyn FnMut(usize, i32, i32, f64) as *mut c_void).max(0) as usize }
 }
 
 /// The functions the profile registered from id `from` on, in id order, while it runs: `each(id, source, flags)` (a
@@ -675,7 +518,7 @@ pub fn walk_functions(state: *mut lua_State, from: usize, mut each: impl FnMut(u
         from: usize,
         each: &'a mut dyn FnMut(usize, &str, i32),
     }
-    unsafe extern "C-unwind" fn visit(ud: *mut c_void, id: c_int, raw: *const RawFunction) {
+    unsafe extern "C-unwind" fn visit(ud: *mut c_void, id: c_int, raw: *const lua_ProfileFunction) {
         let visit = unsafe { &mut *(ud as *mut Visit) };
         if (id as usize) < visit.from {
             return;
@@ -685,7 +528,7 @@ pub fn walk_functions(state: *mut lua_State, from: usize, mut each: impl FnMut(u
         (visit.each)(id as usize, &source, raw.flags);
     }
     let mut context = Visit { from, each: &mut each };
-    unsafe { lua_profilefunctions(state, visit, &mut context as *mut Visit as *mut c_void).max(0) as usize }
+    unsafe { lua_profilefunctions(state, Some(visit), &mut context as *mut Visit as *mut c_void).max(0) as usize }
 }
 
 /// What the work clock charged one inline-cache or builtin-call site in one calling context, cumulative over the run.
@@ -711,7 +554,7 @@ pub struct SiteCharges {
 
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub fn walk_site_charges(state: *mut lua_State, mut each: impl FnMut(SiteCharges)) {
-    unsafe extern "C-unwind" fn visit(ud: *mut c_void, function: c_int, raw: *const RawFunction) {
+    unsafe extern "C-unwind" fn visit(ud: *mut c_void, function: c_int, raw: *const lua_ProfileFunction) {
         let each = unsafe { &mut *(ud as *mut &mut dyn FnMut(SiteCharges)) };
         let raw = unsafe { &*raw };
         if !raw.caches.is_null() {
@@ -758,7 +601,7 @@ pub fn walk_site_charges(state: *mut lua_State, mut each: impl FnMut(SiteCharges
         }
     }
     let mut each: &mut dyn FnMut(SiteCharges) = &mut each;
-    unsafe { lua_profilefunctions(state, visit, &mut each as *mut &mut dyn FnMut(SiteCharges) as *mut c_void) };
+    unsafe { lua_profilefunctions(state, Some(visit), &mut each as *mut &mut dyn FnMut(SiteCharges) as *mut c_void) };
 }
 
 /// The frames of `state`, innermost first, as (function id, line) pairs (ids as [`Node::function`]; line -1 for C and
@@ -1000,7 +843,7 @@ pub unsafe fn enum_heap(state: *mut lua_State, mut node: impl FnMut(usize, u8, u
         (context.dead)(tt, size);
     }
     let mut context = Context { node: &mut node, edge: &mut edge, dead: &mut dead };
-    unsafe { lua_enumheap(state, &mut context as *mut Context as *mut c_void, on_node, on_edge, Some(on_dead)) };
+    unsafe { lua_enumheap(state, &mut context as *mut Context as *mut c_void, Some(on_node), Some(on_edge), Some(on_dead)) };
 }
 
 /// The collector's state: 0 pause, 1 propagate, 2 propagate again, 3 atomic, 4 sweep (lgc.h)

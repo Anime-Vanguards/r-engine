@@ -2646,7 +2646,7 @@ index 0000000..27c7b65
 +        if (cl->isC)
 +        {
 +            int function = cfunctionof(s, cl, ci, L->base_ci);
-+            // (one nothing names that the host itself called, nothing below it, as mlua runs the host's own Rust: the engine's,
++            // (one nothing names that the host itself called, nothing below it, as the binding runs the host's own Rust: the engine's,
 +            // where the stack ends)
 +            if (ci - 1 == L->base_ci && s->names[s->cfunctions[function]] == "?")
 +                continue;

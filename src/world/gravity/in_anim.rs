@@ -3,7 +3,7 @@
 use super::*;
 use glam::Mat3;
 use glam::Vec3;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use std::rc::Rc;
 
 /// The motion of `id`'s assembly at `point` as GetVelocityAtPosition reads it: its velocity there (its root's velocity, the root's

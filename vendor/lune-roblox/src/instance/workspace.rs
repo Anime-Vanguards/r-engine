@@ -1,15 +1,10 @@
-use mlua::prelude::*;
+use crate::bindings::*;
 
-use crate::shared::classes::{add_class_restricted_getter, get_or_create_property_ref_instance};
+use crate::shared::classes::get_or_create_property_ref_instance;
 
 use super::Instance;
 
 pub const CLASS_NAME: &str = "Workspace";
-
-pub fn add_fields<F: LuaUserDataFields<Instance>>(f: &mut F) {
-    add_class_restricted_getter(f, CLASS_NAME, "Terrain", workspace_get_terrain);
-    add_class_restricted_getter(f, CLASS_NAME, "CurrentCamera", workspace_get_camera);
-}
 
 /**
     Get the terrain parented under this workspace, or create it if it doesn't exist.
@@ -18,7 +13,7 @@ pub fn add_fields<F: LuaUserDataFields<Instance>>(f: &mut F) {
     * [`Terrain`](https://create.roblox.com/docs/reference/engine/classes/Workspace#Terrain)
       on the Roblox Developer Hub
 */
-fn workspace_get_terrain(lua: &Lua, this: &Instance) -> LuaResult<LuaValue> {
+pub(super) fn workspace_get_terrain(lua: &Lua, this: &Instance) -> LuaResult<LuaValue> {
     get_or_create_property_ref_instance(this, "Terrain", "Terrain")?.into_cached_lua(lua)
 }
 
@@ -29,6 +24,6 @@ fn workspace_get_terrain(lua: &Lua, this: &Instance) -> LuaResult<LuaValue> {
     * [`CurrentCamera`](https://create.roblox.com/docs/reference/engine/classes/Workspace#CurrentCamera)
       on the Roblox Developer Hub
 */
-fn workspace_get_camera(lua: &Lua, this: &Instance) -> LuaResult<LuaValue> {
+pub(super) fn workspace_get_camera(lua: &Lua, this: &Instance) -> LuaResult<LuaValue> {
     get_or_create_property_ref_instance(this, "CurrentCamera", "Camera")?.into_cached_lua(lua)
 }

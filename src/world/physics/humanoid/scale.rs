@@ -1,7 +1,7 @@
 //! A live R15 exposes its new sizes, attachment positions and HipHeight before the
 //! scale write returns. The avatar builder owns the saved dimensions and geometry.
 use std::rc::Rc;
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use crate::{instance as core, Engine, InstanceId, K, NameId, Reflection, State, Value};
 use crate::world::humanoid::in_services::in_workspace;
 

@@ -71,7 +71,7 @@
 use std::rc::Rc;
 
 use glam::{Affine3A, Vec3};
-use mlua::prelude::*;
+use crate::luau::prelude::*;
 use rustc_hash::FxHashMap;
 
 use super::{camera, frame, joints, parts, physics::humanoid::{WalkInput, ragdoll}};
@@ -1277,9 +1277,8 @@ fn switch_argument(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow
         LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
         LuaValue::Boolean(on) => Ok(*on),
         LuaValue::Number(number) => Ok(*number != 0.0),
-        LuaValue::Integer(number) => Ok(*number != 0),
-        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"true") => Ok(true),
-        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"false") => Ok(false),
+        LuaValue::String(text) if text.bytes().expect("live string").eq_ignore_ascii_case(b"true") => Ok(true),
+        LuaValue::String(text) if text.bytes().expect("live string").eq_ignore_ascii_case(b"false") => Ok(false),
         other => raise(format!("Unable to cast {} to bool", camera::cast_name(engine, other))),
     }
 }
@@ -1387,7 +1386,7 @@ fn move_to(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, args: 
 fn move_in(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, args: &Args) -> Ret {
     let direction = match args.get(1) {
         LuaValue::String(text) => {
-            let bytes = text.as_bytes();
+            let bytes = text.bytes().expect("live string");
             let mut parts = bytes.split(|byte| matches!(byte, b',' | b';')).map(|part| convert::leading_number(part).unwrap_or(0.0) as f32);
             Vec3::new(parts.next().unwrap_or(0.0), parts.next().unwrap_or(0.0), parts.next().unwrap_or(0.0))
         }
@@ -1395,9 +1394,8 @@ fn move_in(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, args: 
     };
     let relative = match args.get(2) {
         LuaValue::Boolean(on) => *on,
-        LuaValue::Integer(number) => *number != 0,
         LuaValue::Number(number) => *number != 0.0,
-        LuaValue::String(text) => text.as_bytes().eq_ignore_ascii_case(b"true"),
+        LuaValue::String(text) => text.bytes().expect("live string").eq_ignore_ascii_case(b"true"),
         _ => false,
     };
     // (a walk under way ends without an event)
