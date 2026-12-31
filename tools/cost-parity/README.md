@@ -216,11 +216,28 @@ the timed pass. Mark `synchronous` false for waits or frame crossings. Choose th
 run before observing the larger one. The tool checks the supplied identities and event
 order. It cannot verify how you collected the data.
 
+If you collect controls twice, check that the count and timed passes agree for each
+side, in the simulation at both sizes and in the smaller measurement. Equal simulation
+and measurement vectors can hide the same inconsistency in both. To check for this,
+include `"controlPasses":[[1,0],[1,0]]` in each applicable pair. The first vector holds
+the count pass and the second holds the timed pass. In each vector list both sides
+in order, including both simulated and measured controls for the smaller pair.
+Only include controls expected to stay constant between passes. When this field is
+absent you must check agreement yourself and withhold any inconsistent rehearsal.
+
 The example divides 30 measured microseconds by 15 estimated microseconds. The factor
 of two gives `forecastUs` of [80,60] and a change of −20 µs. A shared factor preserves
 the direction of the estimate. It can miss when setup costs or execution paths change
 with size. Record the forecast before starting the target and use `replay` to check it
 afterwards. Retain the raw timings as the reference.
+
+A long pause in the smaller run can make the forecast much too high. The tool uses
+the ratio only from 0.25 through 4 inclusive. Outside that range it returns the raw
+pair. This guard limits extrapolation and can also reject real differences in speed.
+In eight busy sessions the guard prevented two large errors. It also lost three
+matches within 5% compared with unrestricted scaling. On earlier lower-load samples,
+scaling sometimes matched fewer changes than the original estimates. Keep scores
+separate by load and include the cost of the smaller run in any speed comparison.
 
 A null smaller file (JSON `null`), a missing case, a different session or profile, a late
 or oversized rehearsal, waits, unequal checks or zero times leave the estimate unchanged.

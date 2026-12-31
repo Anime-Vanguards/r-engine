@@ -493,12 +493,18 @@ def rehearse(target, smaller):
             fields.update(("measuredUs", "expected", "recorded"))
         rows = {}
         for row in doc["pairs"]:
-            if not isinstance(row, dict) or set(row) != fields or type(row["synchronous"]) is not bool:
+            if not isinstance(row, dict) or set(row) - {"controlPasses"} != fields or type(row["synchronous"]) is not bool:
                 raise ValueError("expected " + ", ".join(sorted(fields)) + " with a boolean synchronous flag")
             key = label(row["case"])
             if key in rows:
                 raise ValueError(f"duplicate case {key}")
             times(row["rawUs"])
+            if "controlPasses" in row:
+                passes = row["controlPasses"]
+                if not isinstance(passes, list) or len(passes) != 2:
+                    raise ValueError("expected count and timed control vectors")
+                for values in passes:
+                    vector(values)
             if source:
                 times(row["measuredUs"])
                 for k in ("expected", "recorded"):
@@ -532,6 +538,8 @@ def rehearse(target, smaller):
                 fallback = "no matching case"
             elif not row["synchronous"] or not donor["synchronous"]:
                 fallback = "work includes a wait"
+            elif any(r["controlPasses"][0] != r["controlPasses"][1] for r in (row, donor) if "controlPasses" in r):
+                fallback = "count and timed controls differ"
             elif donor["expected"] != donor["recorded"]:
                 fallback = "work or controls differ"
             else:
@@ -542,6 +550,9 @@ def rehearse(target, smaller):
                     factor = number(number(sum(observed)) / number(sum(estimate)))
                     if not factor:
                         raise ValueError("rehearsal ratio underflow")
+                    # A pause in a small run can dwarf the work being timed.
+                    if not 0.25 <= factor <= 4:
+                        fallback, factor = "rehearsal ratio outside [0.25, 4]", 1.0
         forecast = [number(t * factor) for t in raw]
         if not fallback and not min(forecast):
             raise ValueError("forecast underflow")
@@ -739,6 +750,16 @@ def selftest():
     source = dict(session="batch", profile="desktop", available=2, size=8, pairs=[earlier])
     quote = rehearse(target, source)["pairs"][0]
     assert quote["forecastUs"] == [80, 60] and quote["forecastChangeUs"] == -20 and not quote["fallback"]
+    bad_passes = [[1, 0], [1, 1]]
+    for large, small in ((dict(arm, controlPasses=bad_passes), earlier),
+                         (arm, dict(earlier, controlPasses=bad_passes))):
+        quote = rehearse(dict(target, pairs=[large]), dict(source, pairs=[small]))["pairs"][0]
+        assert quote["fallback"] == "count and timed controls differ" and quote["forecastUs"] == arm["rawUs"]
+    for level, applied in ((0.24, False), (0.25, True), (4, True), (4.01, False), (141, False)):
+        control = dict(earlier, rawUs=[1, 1], measuredUs=[level, level])
+        quote = rehearse(target, dict(source, pairs=[control]))["pairs"][0]
+        assert quote["factor"] == (level if applied else 1.0)
+        assert (quote["fallback"] is None) == applied
     rounded = dict(target, pairs=[dict(arm, rawUs=[0.7, 0.7000000000000001])])
     control = dict(earlier, rawUs=[50, 50], measuredUs=[36, 36])
     quote = rehearse(rounded, dict(source, pairs=[control]))["pairs"][0]
