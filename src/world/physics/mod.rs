@@ -381,6 +381,8 @@ pub struct Names {
     #[doc(hidden)]
     pub align_position: Option<(ClassId, NameId)>,
     #[doc(hidden)]
+    pub align_orientation: Option<movers::alignment::TurnNames>,
+    #[doc(hidden)]
     pub linear_velocity: Option<ClassId>,
     #[doc(hidden)]
     pub skateboard: Option<skateboard::Names>,

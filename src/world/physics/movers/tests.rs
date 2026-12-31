@@ -704,6 +704,84 @@ fn movers_perpendicular_axis_uses_the_measured_velocity_feedback() {
     "#);
 }
 
+/// Studio 0.751, api_align_clock. On a coarse boundary the new cube starts with
+/// four fine intervals. Changing an active goal takes a coarse step straight away.
+#[test]
+fn a_new_cube_and_an_existing_drive_start_a_fast_turn_differently() {
+    play(r#"
+        local goal = CFrame.Angles(0.882933, 0, 0)
+        local function cube(at, frame)
+            local p,a = body(at)
+            p.Size = Vector3.one * 40
+            local drive = Instance.new("AlignOrientation")
+            drive.Mode, drive.Attachment0 = Enum.OrientationAlignmentMode.OneAttachment, a
+            drive.MaxTorque, drive.Responsiveness, drive.CFrame, drive.Parent = math.huge, 120, frame, p
+            return p,drive
+        end
+        local warm,drive = cube(V(0,200,0), CFrame.identity)
+        for i=1,20 do step:Wait() end
+        drive.CFrame = goal
+        local fresh = cube(V(100,200,0), goal)
+        step:Wait()
+        near(fresh.AssemblyAngularVelocity,X*20.3746967,0.005)
+        near(warm.AssemblyAngularVelocity,X*27.3155575,0.005)
+        step:Wait()
+        near(fresh.AssemblyAngularVelocity,X*23.0147533,0.005)
+        near(warm.AssemblyAngularVelocity,X*19.7399960,0.005)
+    "#);
+}
+
+/// Studio 0.751, api_align_legacy_goal. The alias and a direct assignment
+/// can report the same AlignType and act on different axes.
+#[test]
+fn legacy_align_types_turn_like_all_axes_unless_primary_only() {
+    play(r#"
+        local cases = {}
+        for i, name in {"AllAxes", "Parallel", "Perpendicular", "alias", "PrimaryAxisParallel"} do
+            local p,a = body(V(100*i,300,0))
+            p.Size = Vector3.one * 40
+            local drive = Instance.new("AlignOrientation")
+            drive.Mode, drive.Attachment0 = Enum.OrientationAlignmentMode.OneAttachment, a
+            drive.MaxTorque, drive.Responsiveness = math.huge, 120
+            if name == "alias" then drive.PrimaryAxisOnly = true else drive.AlignType = Enum.AlignType[name] end
+            drive.Parent = p
+            table.insert(cases, {p,drive})
+        end
+        for i=1,20 do step:Wait() end
+        for _,c in cases do c[2].CFrame = CFrame.Angles(0.882933,0,0) end
+        for _,spin in {27.315557, 19.739996} do
+            step:Wait()
+            for i,c in cases do
+                near(c[1].AssemblyAngularVelocity, if i <= 3 then X*spin else Vector3.zero, 0.005)
+            end
+        end
+    "#);
+}
+
+/// Studio 0.751, studio_physics_align_orientation_large and api_align_scale.
+/// A small running average alone can hide a fast reversal at the corner.
+#[test]
+fn a_soft_turn_can_keep_a_large_cube_awake() {
+    play(r#"
+        local cubes = {}
+        for i, t in {{20,120,true}, {40,120,false}, {40,150,true}, {100,150,false}} do
+            local p,a = body(V(120*i,200,0))
+            p.Size = Vector3.one * t[1]
+            local c = Instance.new("AlignOrientation")
+            c.Mode, c.Attachment0 = Enum.OrientationAlignmentMode.OneAttachment, a
+            c.MaxTorque, c.Responsiveness, c.CFrame, c.Parent = math.huge, t[2], CFrame.Angles(0.4,0.8,-0.3), p
+            table.insert(cubes,{p,t[3]})
+        end
+        for i=1,360 do step:Wait() end
+        for _, t in cubes do
+            local p, still = t[1],t[2]
+            assert((p.AssemblyAngularVelocity == Vector3.zero) == still, `{p.Size}: {p.AssemblyAngularVelocity}`)
+        end
+    "#);
+}
+
+/// Studio 0.751, api_align_attach. The first coarse step of a new drive on a
+/// moving world carries less than the undamped request, even on an old body.
 #[test]
 fn movers_compound_alignment_tracks_the_shortest_world_rotation() {
     play(r#"
@@ -713,11 +791,15 @@ fn movers_compound_alignment_tracks_the_shortest_world_rotation() {
         local c = Instance.new("AlignOrientation",p)
         c.Mode,c.Attachment0 = Enum.OrientationAlignmentMode.OneAttachment,a
         c.CFrame,c.Responsiveness,c.MaxTorque = CFrame.Angles(math.pi/6,0,math.pi/9),10,1e6
-        local axis,e = (c.CFrame*p.CFrame.Rotation:Inverse()):ToAxisAngle()
-        local w,h = 0,1/240
-        for i=1,4 do e,w = e+h*w,w+h*(25*e-10*w) end
-        step:Wait()
-        near(p.AssemblyAngularVelocity,axis*w,0.0001)
+        local axis = (c.CFrame*p.CFrame.Rotation:Inverse()):ToAxisAngle()
+        for _,expected in {
+            V(0.21783741,-0.14669123,0.10043825), V(0.40475407,-0.27256042,0.18661985),
+            V(0.56021470,-0.37724739,0.25829810), V(0.68806702,-0.46334270,0.31724688)
+        } do
+            step:Wait()
+            near(p.AssemblyAngularVelocity.Unit,axis,0.0001)
+            near(p.AssemblyAngularVelocity,expected,0.00004)
+        end
     "#);
 }
 

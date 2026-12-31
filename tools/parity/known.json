@@ -503,16 +503,6 @@
 			"why": "the part and the ground are met at one distance: Studio's client answers with the part and its server with the Terrain, r-engine with the Terrain on both"
 		}
 	],
-	"studio_physics_align_orientation_large": [
-		{
-			"line": "40 studs, Responsiveness 120 still false ",
-			"why": "shaken to and fro at its goal at about 1.2 studs/s at the corner: in Studio it never sleeps, though smaller cubes and the same one at 80 and 150 do. The running average of its spin with its direction is low, so r-engine puts it to sleep; what keeps it awake in Studio is not known"
-		},
-		{
-			"line": "100 studs, Responsiveness 150 still false ",
-			"why": "as the line above, at 1 to 4 studs/s"
-		}
-	],
 	"studio_stepping_adaptive": [
 		{
 			"line": "from rest falling slower than 50 60 Hz",

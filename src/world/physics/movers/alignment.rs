@@ -10,6 +10,42 @@ use in_kinds::{AlignType, Goal, RESPONSE_FLOOR, controller, position_axes, rigid
 
 const SMALL_TURN: f32 = 0.001;
 
+/// The rate selector runs before the first rows. Only an independent soft turn
+/// to a full pose has the observed coarse cadence and settling behaviour.
+#[doc(hidden)]
+pub struct TurnNames {
+    class: crate::ClassId,
+    rigid: crate::NameId,
+    axes: crate::NameId,
+    primary_only: crate::NameId,
+}
+
+impl TurnNames {
+    pub fn resolve(r: &crate::Reflection) -> Option<Self> {
+        Some(Self { class: r.class_id("AlignOrientation")?, rigid: r.name_id("RigidityEnabled")?,
+            axes: r.name_id("AlignType")?, primary_only: r.name_id("PrimaryAxisOnly")? })
+    }
+
+    pub fn soft(&self, state: &crate::State, r: &crate::Reflection, owner: crate::InstanceId, class: crate::ClassId) -> bool {
+        if class != self.class || state.dom.boolean(owner, self.rigid).unwrap_or(false) { return false; }
+        let axes = state.dom.raw_get(owner, self.axes).and_then(crate::value::Value::as_enum)
+            .map_or("", |id| r.enum_item_info(id).name.as_ref());
+        orientation_axes(axes, state.dom.boolean(owner, self.primary_only).unwrap_or(false)) == AlignType::All
+    }
+}
+
+// Studio 0.751, api_align_legacy_goal: assigning Parallel or Perpendicular
+// directly turns the full pose. PrimaryAxisOnly also reads back as Parallel.
+fn orientation_axes(name: &str, primary_only: bool) -> AlignType {
+    match name {
+        "PrimaryAxisParallel" => AlignType::Parallel,
+        "PrimaryAxisPerpendicular" => AlignType::Perpendicular,
+        "PrimaryAxisLookAt" => AlignType::LookAt,
+        _ if primary_only => AlignType::Parallel,
+        _ => AlignType::All,
+    }
+}
+
 #[doc(hidden)]
 pub struct Alignment {
     goal: Goal,
@@ -34,14 +70,7 @@ impl Alignment {
         let angular = kind == Kind::AlignOrientation;
         let goal = match kind {
             Kind::AlignOrientation => {
-                let mode = match props.choice(k.align_type) {
-                    "PrimaryAxisParallel" => AlignType::Parallel,
-                    "PrimaryAxisPerpendicular" => AlignType::Perpendicular,
-                    "PrimaryAxisLookAt" => AlignType::LookAt,
-                    // Studio 0.747 alignment: writing legacy Parallel directly kept PrimaryAxisOnly false and followed the full pose.
-                    _ if props.boolean(k.primary_only) => AlignType::Parallel,
-                    _ => AlignType::All,
-                };
+                let mode = orientation_axes(props.choice(k.align_type), props.boolean(k.primary_only));
                 let frame = props.cframe();
                 Goal::Orientation { world: crate::world::frame::goal_rotation(&frame), kind: mode, look_at: frame.translation.into() }
             }
@@ -63,6 +92,10 @@ impl Alignment {
             twist_impulse: primary.then_some(0.0),
             speed: if old || rigid { f32::INFINITY } else { props.number(if angular { k.max_spin } else { k.max_velocity }).max(0.0) },
             reaction: !old && props.boolean(if angular { k.reaction_torque } else { k.reaction_force }) }
+    }
+
+    pub(super) fn turns_alone(&self) -> bool {
+        !self.rigid && !self.two && matches!(self.goal, Goal::Orientation { kind: AlignType::All, .. })
     }
 
     pub fn retain_history(&mut self, previous: &Self) {

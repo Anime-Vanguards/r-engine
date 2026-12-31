@@ -257,8 +257,12 @@ impl Registry {
             }
             entry.drive = next;
             entry.binding.wake(state);
-            if entry.binding.parts() != binding.parts() {
-                entry.startup = kind.sampled_drive().then(Startup::default);
+            let rebound = entry.binding.parts() != binding.parts();
+            let sampled = entry.drive.sampled_drive(kind);
+            if rebound || sampled != entry.startup.is_some() {
+                entry.startup = sampled.then(Startup::default);
+            }
+            if rebound {
                 self.activity.unsubscribe(id, entry.binding);
                 self.activity.subscribe(id, binding);
             }
@@ -275,14 +279,14 @@ impl Registry {
                 Some((part, starts)) if part == binding.first.part => starts,
                 _ => 0,
             };
-            let startup = kind.sampled_drive().then(|| Startup::from_starts(starts));
+            let startup = drive.sampled_drive(kind).then(|| Startup::from_starts(starts));
             self.entries.push(Entry { id, binding, membership: Membership::default(), drive, flight, startup });
             index
         };
         if matches!(&self.entries[index].drive, Drive::Alignment(a) if a.rigid) && self.carried.capacity() < 2 * self.entries.len() {
             self.carried.reserve(2 * self.entries.len() - self.carried.len());
         }
-        if (kind.sampled_drive() || matches!(&self.entries[index].drive, Drive::Alignment(a) if a.twist_impulse.is_some()))
+        if (self.entries[index].startup.is_some() || matches!(&self.entries[index].drive, Drive::Alignment(a) if a.twist_impulse.is_some()))
             && self.feedback_rows.capacity() < self.entries.len() {
             self.feedback_rows.reserve(self.entries.len() - self.feedback_rows.len());
         }

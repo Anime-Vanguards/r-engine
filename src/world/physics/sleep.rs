@@ -21,6 +21,16 @@ const BALL_CORNER: f32 = 1.732_050_8;
 // hinge, sleep after 0.52 s though they still speed up, and at 1.6 they never do. Cubes of 10 to 40 studs that a soft
 // AlignOrientation shakes to and fro at 0.5 to 1.4 studs/s sleep after 1.5 to 2.2 s.
 const SPIN_AVERAGE_TIME: f32 = 0.245;
+// Studio 0.751, api_align_scale, api_align_edges and api_align_stops. For a cube in
+// zero gravity returning to a fixed orientation, doubling its side added about
+// 0.21 s to its stop. It stopped on a slower correction, even after the spins
+// in opposite directions averaged out. Estimate both limits in corner speeds.
+const TURN_AVERAGE_TIME: f32 = 0.31;
+const TURN_QUIET_TIME: f32 = 0.2;
+// Through a reversal a low speed lasts less than a step. Empirical allowance for
+// the change since the preceding sample (api_align_stops, responses 70 to 165).
+const TURN_CORNER_SPEED: f32 = 0.40;
+const TURN_CHANGE: f32 = 1.0 / 16.0;
 // A body that nothing touches or holds needs that long awake, but only its last five frames quiet (the same recordings).
 const FREE_SPELL: f32 = 19.0 / 240.0;
 // Studio 0.751, zz_movers_limit: a motor or a distant goal lets a part sleep at 0.015 studs/s but not 0.02,
@@ -167,6 +177,7 @@ impl Sleep {
 
     pub fn finish(&mut self, bodies: &mut Bodies, islands: &mut Islands, dt: f32, gravity: Vec3) -> bool {
         let share = 1.0 - (-dt / SPIN_AVERAGE_TIME).exp();
+        let turn_share = 1.0 - (-dt / TURN_AVERAGE_TIME).exp();
         for &id in &bodies.awake {
             let m = &mut bodies.meta[id];
             let (v, w) = (bodies.velocity.linear[id], bodies.velocity.spin[id]);
@@ -176,7 +187,14 @@ impl Sleep {
             let free_rest = gravity == Vec3::ZERO;
             let corner = if matches!(m.flight_shape, super::FlightShape::Ball) { m.radius * BALL_CORNER } else { m.radius };
             m.rest.awake += dt;
-            m.rest.spin += (w * corner - m.rest.spin) * share;
+            let turning = std::mem::take(&mut m.rest.turning) && free_rest && !m.contact;
+            // The first step can span both the fine starts and an entire coarse
+            // interval. The final speed alone misses how far it turned there.
+            let sampled = if turning && m.first && dt > 0.0 {
+                let turn = bodies.rot[id] * m.start_rot.conjugate();
+                (if turn.w < 0.0 { -turn } else { turn }).to_scaled_axis() / dt
+            } else { w };
+            m.rest.spin += (sampled * corner - m.rest.spin) * if turning { turn_share } else { share };
             // A body that steps at 60 Hz has frames without a step of its own, and what touches or holds it isn't sampled in them: it is
             // not free there. They count as quiet when the step before them was, and its island waits for the next one. One let go to be
             // looked at again (recheck: a new gravity or size) has no such frames: its quiet time is from before, and it may be
@@ -210,7 +228,11 @@ impl Sleep {
                 islands.quiet[root] = false;
                 continue;
             }
-            islands.quiet[root] &= if free { m.rest.awake >= FREE_QUIET_TIME && m.rest.quiet >= FREE_SPELL }
+            islands.quiet[root] &= if turning {
+                let speed = w + (w - m.last_spin) * TURN_CHANGE;
+                m.rest.awake >= FREE_QUIET_TIME && m.rest.quiet >= TURN_QUIET_TIME
+                    && speed.length_squared() * (corner * corner) < TURN_CORNER_SPEED * TURN_CORNER_SPEED
+            } else if free { m.rest.awake >= FREE_QUIET_TIME && m.rest.quiet >= FREE_SPELL }
                 else { m.rest.quiet >= if m.contact { CONTACT_QUIET_TIME } else { FREE_QUIET_TIME } };
         }
         self.put_quiet_islands_to_sleep(bodies, islands)

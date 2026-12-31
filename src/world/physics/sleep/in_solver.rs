@@ -23,6 +23,9 @@ pub struct Rest {
     /// Whether a joint or a mover names it this frame, though none may push it.
     #[doc(hidden)]
     pub jointed: bool,
+    /// A cube is turning to an independent orientation goal on the free-flight grid.
+    #[doc(hidden)]
+    pub turning: bool,
     /// A motor asked for motion or a servo was still short of its goal this frame.
     #[doc(hidden)]
     pub driven: bool,

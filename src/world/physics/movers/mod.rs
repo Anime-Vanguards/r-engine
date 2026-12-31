@@ -51,6 +51,12 @@ use in_kinds::Kind;
 pub enum Drive { Velocity(Velocity), Alignment(Alignment), Gyro(Gyro), Force(Force), Rocket(Rocket) }
 
 impl Drive {
+    fn sampled_drive(&self, kind: Kind) -> bool {
+        // Studio 0.751, api_align_clock: a cube starting a turn takes 0.87844 of
+        // the first fine step's command, with the same carry as BodyPosition.
+        kind.sampled_drive() || matches!(self, Self::Alignment(a) if a.turns_alone())
+    }
+
     fn read(kind: Kind, p: &Props<'_>) -> Self {
         match kind {
             Kind::LinearVelocity | Kind::AngularVelocity | Kind::BodyVelocity | Kind::BodyAngularVelocity => Self::Velocity(Velocity::read(kind, p)),

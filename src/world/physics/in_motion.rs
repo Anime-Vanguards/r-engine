@@ -54,7 +54,9 @@ pub fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_sensor:
     }
     engine.state.borrow_mut().physics = Some(Box::new(Physics {
         names: Names { shape, world_root, part, participation, group, gravity, fixed, fluid: aero_names::Fluid::resolve(r), spring: r.class_id("SpringConstraint"), hinge: r.class_id("HingeConstraint"), torsion: r.class_id("TorsionSpringConstraint"), humanoid: r.class_id("Humanoid"),
-            align_position: r.class_id("AlignPosition").zip(r.name_id("Responsiveness")), skateboard: skateboard::Names::resolve(r),
+            align_position: r.class_id("AlignPosition").zip(r.name_id("Responsiveness")),
+            align_orientation: movers::alignment::TurnNames::resolve(r),
+            skateboard: skateboard::Names::resolve(r),
             linear_velocity: r.class_id("LinearVelocity") }, dirty: true, masks_changed: false, written_groups: 0, exclusions_changed: true,
         pending: Parts::default(), handed: Parts::default(), candidates: Parts::default(), conveyors: Parts::default(), reanchored: Parts::default(), roots: Parts::default(), retiring: Vec::new(), departing: Vec::new(), reserved: Vec::new(), next: Vec::new(), pieces: body::Pieces::default(), members: Vec::new(),
         flights: humanoid::walk::flight::Flights::new(),
@@ -1186,9 +1188,13 @@ impl PhysicsInMotion for Physics {
             // In both moving-jump captures the active humanoid controller updated every fine tick.
             let stride = if frame.fixed || Some(obj.class) == self.names.humanoid { 1 } else if Some(obj.class) == self.names.spring || self.names.align_position.is_some_and(|(class, name)|
                 class == obj.class && state.dom.number(connection.owner, name).is_some_and(|r| r >= 100.0)) { 2 } else { 4 };
+            let single_turn = !frame.fixed && body == partner && self.names.align_orientation.as_ref()
+                .is_some_and(|turn| turn.soft(state, frame.reflection, connection.owner, obj.class));
             for id in connection.bodies {
                 if !b.live(id) || !b.meta[id].prepared { continue; }
                 let m = &mut b.meta[id];
+                let turns_in_place = single_turn && matches!(m.flight_shape, FlightShape::Cube { .. });
+                m.rest.turning = turns_in_place && (!m.rest.jointed || m.rest.turning);
                 m.rest.jointed = true;
                 // The articulated tip took four fine birth intervals alongside a free witness
                 // advancing six or seven. Both single and multi-link hinged controls share this start.
@@ -1204,7 +1210,9 @@ impl PhysicsInMotion for Physics {
                     change.tick = frame.schedule.first + 1 + ((left - 1) & (stride - 1));
                 }
                 let torsion = Some(obj.class) == self.names.torsion;
-                if stride > 1 {
+                // Studio 0.751, api_align_clock: a cube turning toward a new orientation at 27 to
+                // 160 rad/s took one coarse step again, even when its corner moved fast.
+                if stride > 1 && !turns_in_place {
                     limit = limit.min(angular_stride(m, b.velocity.spin[id].length_squared(), torsion, frame.schedule.first));
                 }
                 m.stride = m.stride.min(limit);
