@@ -9,6 +9,7 @@
     python -I tools/cost-parity/parity.py replay estimates.json recordings.json [--by-case]
     python -I tools/cost-parity/parity.py rehearse target.json smaller.json
     python -I tools/cost-parity/parity.py count-pass target.json counts.json
+    python -I tools/cost-parity/parity.py repeat target.json earlier.json
     python -I tools/cost-parity/parity.py --selftest
 
 Corpus.luau holds the workloads (engine calls by family, GC and memory) and Language.luau the language-level ones, which
@@ -545,6 +546,75 @@ def count_pass(target, control):
                 size=target["size"], pairs=result)
 
 
+def repeat_pairs(target, earlier):
+    """Bound each native duration by two earlier runs in opposite execution orders."""
+    identity = {"profile", "session", "workload"}
+
+    def validate(doc, keys):
+        if not isinstance(doc, dict) or set(doc) != keys:
+            raise ValueError("expected " + ", ".join(sorted(keys)))
+
+    def batch(doc, measured):
+        times = {"start", "available"} if measured else {"start"}
+        fields = {"order"} if measured else set()
+        validate(doc, identity | times | fields | {"pairs"})
+        for key in identity:
+            label(doc[key])
+        if any(type(doc[k]) is not int or doc[k] <= 0 for k in times):
+            raise ValueError("expected positive integer event positions")
+        if not isinstance(doc["pairs"], list) or not doc["pairs"]:
+            raise ValueError("expected cases in pairs")
+        rows = {}
+        for row in doc["pairs"]:
+            if not measured:
+                validate(row, {"case", "rawUs", "synchronous"})
+                flag, values = "synchronous", "rawUs"
+            else:
+                validate(row, {"case", "measuredUs", "matched"})
+                flag, values = "matched", "measuredUs"
+            key = label(row["case"])
+            if key in rows or type(row[flag]) is not bool:
+                raise ValueError(f"{key}: duplicate case or invalid {flag}")
+            rows[key] = paired_us(row[values]), row[flag]
+        return rows
+
+    targets = batch(target, measured=False)
+    reason = "need both earlier orders"
+    if not isinstance(earlier, list) or len(earlier) > 2:
+        raise ValueError("expected at most two prior runs")
+    priors, orders, end = [], set(), 0
+    for run in earlier:
+        if not isinstance(run, dict) or run.get("order") not in ("AB", "BA") or run["order"] in orders:
+            raise ValueError("expected distinct AB and BA runs")
+        orders.add(run["order"])
+        priors.append(batch(run, measured=True))
+        if not end < run["start"] <= run["available"]:
+            raise ValueError("expected ordered, non-overlapping earlier runs")
+        end = run["available"]
+    if len(priors) == 2:
+        if any(run[k] != target[k] for run in earlier for k in identity):
+            reason = "different profile, session or workload"
+        elif end >= target["start"]:
+            reason = "earlier readings unavailable before target"
+        else:
+            reason = None
+    result = []
+    for key, (raw, synchronous) in targets.items():
+        fallback, forecast = reason, raw
+        if not fallback:
+            if not synchronous:
+                fallback = "work includes a wait"
+            elif any(key not in p or not p[key][1] for p in priors):
+                fallback = "missing case or unmatched work"
+            else:
+                times = (p[key][0] for p in priors)
+                forecast = tuple(statistics.median(arm) for arm in zip(raw, *times))
+        result.append(dict(case=key, rawUs=list(raw), forecastUs=list(forecast), fallback=fallback,
+                           rawChangeUs=raw[1] - raw[0], forecastChangeUs=forecast[1] - forecast[0]))
+    return dict(session=target["session"], profile=target["profile"], workload=target["workload"],
+                start=target["start"], pairs=result)
+
+
 def rehearse(target, smaller):
     """Scale both sides of a synchronous estimate from one earlier, smaller run."""
     def vector(v):
@@ -886,6 +956,42 @@ def selftest():
             pass
         else:
             raise AssertionError("invalid count control accepted")
+    context = dict(profile="desktop", session="one", workload="layout-32")
+    plain = dict(case="layout", rawUs=[12, 4], synchronous=True)
+    again = dict(context, start=6, pairs=[plain, dict(plain, case="wait", synchronous=False)])
+    early = dict(case="layout", matched=True, measuredUs=[10, 7])
+    delayed = dict(early, measuredUs=[9, 60])
+    first = dict(context, start=1, available=2, order="AB", pairs=[early, dict(early, case="wait")])
+    second = dict(context, start=3, available=5, order="BA", pairs=[delayed, dict(delayed, case="wait")])
+    quoted, waiting = repeat_pairs(again, [first, second])["pairs"]
+    assert quoted["forecastUs"] == [10, 7] and quoted["forecastChangeUs"] == -3 and not quoted["fallback"]
+    assert waiting["forecastUs"] == [12, 4] and waiting["fallback"]
+    reversed_runs = [dict(first, order="BA"), dict(second, order="AB")]
+    assert repeat_pairs(again, reversed_runs)["pairs"][0] == quoted
+    zeros = [dict(run, pairs=[dict(early, measuredUs=[0, 0])]) for run in (first, second)]
+    assert repeat_pairs(again, zeros)["pairs"][0]["forecastUs"] == [0, 0]
+    for history in ([], [first], [first, dict(second, available=6)], [dict(first, profile="phone"), second],
+                    [first, dict(second, workload="layout-64")], [dict(first, session="two"), second],
+                    [dict(first, pairs=[dict(early, matched=False)]), second],
+                    [first, dict(second, pairs=[dict(delayed, case="different")])]):
+        skipped = repeat_pairs(again, history)["pairs"][0]
+        assert skipped["forecastUs"] == [12, 4] and skipped["fallback"]
+    for request, history in (
+        (dict(again, pairs=[dict(plain, measuredUs=[10, 8])]), [first, second]),
+        (dict(again, pairs=[plain, plain]), [first, second]),
+        (again, [first, dict(second, order="AB")]), (again, [first, dict(second, start=2)]),
+        (again, [dict(first, available=True), second]), (again, [first, dict(second, available=1)]),
+        (again, [second, first]), (again, [first, second, first]),
+        (again, [dict(first, pairs=[dict(early, measuredUs=[-1, 0])]), second]),
+        (again, [dict(first, pairs=[dict(early, matched=1)]), second]),
+        (again, [first, dict(second, pairs=[early, delayed])]),
+    ):
+        try:
+            repeat_pairs(request, history)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid repeat data accepted")
     print("parity selftest ok")
     return 0
 
@@ -904,6 +1010,9 @@ def main():
     k = sub.add_parser("count-pass", help="estimate both revisions from a preceding before-side count pass")
     k.add_argument("target")
     k.add_argument("counts")
+    t = sub.add_parser("repeat", help="estimate a repeated pair using both earlier execution orders")
+    t.add_argument("target")
+    t.add_argument("earlier")
     f = sub.add_parser("forecast", help="estimate paired timings using earlier independent desktop recordings")
     f.add_argument("request")
     f.add_argument("history")
@@ -934,9 +1043,11 @@ def main():
     args = parser.parse_args()
     if args.selftest:
         return selftest()
-    if args.command in ("replay", "rehearse", "count-pass"):
+    if args.command in ("replay", "rehearse", "count-pass", "repeat"):
         try:
-            if args.command == "count-pass":
+            if args.command == "repeat":
+                result = repeat_pairs(load_samples(args.target), load_samples(args.earlier))
+            elif args.command == "count-pass":
                 result = count_pass(load_samples(args.target), load_samples(args.counts))
             elif args.command == "rehearse":
                 result = rehearse(load_samples(args.target), load_samples(args.smaller))

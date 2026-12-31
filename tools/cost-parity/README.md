@@ -236,6 +236,62 @@ and 15 of 720 complete pairs matched. The default row above replays the
 same inputs without those fallback forecasts. The client released each
 forecast internally. Check the deadline separately in another process.
 
+## Estimating a repeat from both execution orders
+
+Use `python -I tools/cost-parity/parity.py repeat target.json earlier.json` only for
+repeatable work in the same live client. This is a separate estimate. The two
+earlier runs cost real time and the first run still needs the work clock.
+
+`target.json` supplies the simulated values, without any current observation.
+
+```json
+{"session":"one","profile":"desktop","workload":"layout-32","start":5,
+ "pairs":[{"case":"layout","rawUs":[12,4],"synchronous":true}]}
+```
+
+`earlier.json` lists completed trials in chronological order. A is the before
+revision and B the after revision. Always store durations as [before, after]
+in microseconds, even for BA. Set `matched` only when both sides completed the
+expected work with the same controls. The caller must verify this, including
+the scene, sizes, initial state and revisions. Use a distinct workload name
+for every configuration. Set `synchronous` to false for work that includes
+a wait. Keep a zero reading as zero.
+
+```json
+[
+ {"session":"one","profile":"desktop","workload":"layout-32","order":"AB",
+  "start":1,"available":2,
+  "pairs":[{"case":"layout","measuredUs":[10,7],"matched":true}]},
+ {"session":"one","profile":"desktop","workload":"layout-32","order":"BA",
+  "start":3,"available":4,
+  "pairs":[{"case":"layout","measuredUs":[9,60],"matched":true}]}
+]
+```
+
+Use positive integer positions on one event sequence. The first run must
+finish and its results become available before the second starts. Both
+results must be available before the target starts. Include collection
+and delivery time in `available` for a live forecast. Ordering by itself
+cannot guarantee that a tool has time to issue the estimate. A missing
+trial, different context, late reading, wait or unmatched case leaves the
+native estimate in place. Pass an empty array when neither run is available.
+
+The median of the two previous readings and the native value bounds each
+forecast between the previous readings. The example gives [10,7] and a
+change of −3 µs. Always compute the change from those two estimates. This
+can change the predicted direction. Keep both forecasts when comparing
+individual observations with `replay`.
+
+This is experimental. On a separate desktop test with 2,280 repeated pairs,
+both durations and the signed change matched within 5% on 146 pairs, up from
+29. That gained 128 complete hits and lost 11. Of 4,560 individual durations,
+1,410 matched, up from 463. The two order schedules differed. One lost 13
+correct directions and the other increased mean absolute change error by
+15 µs. In the development run the two earlier passes occupied about 134
+seconds across 236 units. Those were retrospective comparisons using recorded
+command positions. They do not measure live prediction latency or improve
+first-run estimates.
+
 ## Rehearse a smaller workload
 
 Use `python -I tools/cost-parity/parity.py rehearse target.json smaller.json` when you can
