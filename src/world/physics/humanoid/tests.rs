@@ -1237,6 +1237,148 @@ fn humanoids_in_one_assembly_each_brake_its_spin_and_hold_a_body_force() {
     }
 }
 
+/// Studio 0.751, a play test's server and client (loopback/studio_humanoid_spin.luau): each tick leaves 0.583 of the spin of a character
+/// that faces nowhere, so four leave 0.1156, and it turns by 0.00583 s of the spin until it is at rest, standing, walking or falling.
+#[test]
+fn a_character_that_faces_nowhere_brakes_its_spin_over_several_ticks() {
+    for context in [RunContext::Server, RunContext::Client] {
+        for (turns, spin, first) in [(false, 1.0, ""), (true, 10.0, ""), (false, 1.0, "h:Move(Vector3.xAxis)"), (false, 1.0, "model:PivotTo(CFrame.new(0, 300, 0))"),
+            (true, 1.0, "h:Move(Vector3.xAxis) frames(30) h:Move(Vector3.zero) frames(30)")] {
+            check(context, &format!(r#"
+                h.AutoRotate = {turns}
+                {first}
+                frames(10)
+                local facing = root.CFrame
+                game:GetService("RunService").PreSimulation:Wait()
+                root.AssemblyAngularVelocity = Vector3.new(0, {spin}, 0)
+                frames(1)
+                local left = root.AssemblyAngularVelocity.Y / {spin}
+                assert(math.abs(left - 0.11562) < 0.0001, "{first} left " .. left)
+                frames(15)
+                local _, turned = facing:ToObjectSpace(root.CFrame):ToOrientation()
+                assert(math.abs(turned / {spin} - 0.00583) < 0.00002, "{first} turned " .. turned / {spin})
+                local rest = root.AssemblyAngularVelocity
+                assert(rest.Y == 0 and rest.Magnitude < 1e-12, tostring(rest))
+            "#));
+        }
+        // (switched off while it turns to walk another way, it brakes what is left of that turn from there on)
+        check(context, r#"
+            h:Move(Vector3.xAxis)
+            frames(30)
+            h:Move(-Vector3.xAxis)
+            frames(6)
+            local spin = root.AssemblyAngularVelocity.Y
+            assert(math.abs(spin) > 1, "it turns: " .. spin)
+            h.AutoRotate = false
+            frames(1)
+            local left = root.AssemblyAngularVelocity.Y / spin
+            assert(math.abs(left - 0.11562) < 0.0001, "left " .. left)
+            frames(15)
+            local rest = root.AssemblyAngularVelocity
+            assert(rest.Y == 0 and rest.Magnitude < 1e-12, tostring(rest))
+        "#);
+    }
+}
+
+/// While its spin dies out, a character's limbs stand where their joints put them from its root: carried by each tick's turn they would drift
+/// by a float step or two, and the next resize would move them, which in Studio it doesn't (loopback/studio_humanoid_leftover_spin.luau).
+#[test]
+fn a_character_that_brakes_its_spin_keeps_its_limbs_on_their_joints() {
+    for context in [RunContext::Server, RunContext::Client] {
+        check(context, r#"
+            h.AutoRotate = false
+            local function held(case, turns)
+                for _ = 1, 4 do
+                    frames(1)
+                    assert(turns or root.AssemblyAngularVelocity.Y == 0, "no spin about the vertical: " .. root.AssemblyAngularVelocity.Y)
+                    for _, joint in model:GetDescendants() do
+                        if joint:IsA("Motor6D") then
+                            local off = ((joint.Part0.CFrame * joint.C0 * joint.C1:Inverse()).Position - joint.Part1.Position).Magnitude
+                            assert(off < 1e-6, joint.Name .. ", " .. case .. ": off by " .. off)
+                        end
+                    end
+                end
+            end
+            -- (first one that only rights itself, with no spin about the vertical: later there is some of 1e-20 left)
+            for _, tilt in {0.1, 0.2, 0.3} do
+                model:PivotTo(CFrame.new(103.3, 40.7, -57.1))
+                root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                frames(2)
+                game:GetService("RunService").PreSimulation:Wait()
+                root.CFrame *= CFrame.Angles(tilt, 0, 0)
+                held("tilted by " .. tilt)
+            end
+            for _, at in {CFrame.new(103.3, 40.7, -57.1) * CFrame.Angles(0, 0.7, 0), CFrame.new(13.3, 3, -7.1) * CFrame.Angles(0, 2.1, 0)} do
+                model:PivotTo(at)
+                for _, spin in {1e-3, 1, 10} do
+                    game:GetService("RunService").PreSimulation:Wait()
+                    root.AssemblyAngularVelocity = Vector3.new(0, spin, 0)
+                    held("spin " .. spin .. " at " .. tostring(at.Position), true)
+                end
+            end
+        "#);
+    }
+}
+
+/// Only a character that brakes its spin has its limbs placed after a step: not one whose Humanoid leaves its body alone, or the car it sits in.
+#[test]
+fn only_a_character_that_brakes_its_spin_has_its_limbs_placed() {
+    for (state, setup, brakes) in [
+        ("standing", "", true),
+        ("falling", "model:PivotTo(CFrame.new(0, 300, 0))", true),
+        ("standing on the platform", "model:PivotTo(CFrame.new(0, 300, 0)) h.PlatformStand = true", false),
+        ("a ragdoll", "model:PivotTo(CFrame.new(0, 300, 0)) h:ChangeState(Enum.HumanoidStateType.Physics)", false),
+        ("sitting", "local seat = Instance.new('Seat') seat.Parent = workspace seat:Sit(h) frames(5) model:PivotTo(CFrame.new(0, 300, 0))", false),
+    ] {
+        let (engine, lua) = scene(RunContext::Server);
+        crate::world::joints::PLACED.set(0);
+        run(&lua, &engine, &format!(r#"{RIG}
+            h.AutoRotate = false
+            {setup}
+            frames(20)
+            game:GetService("RunService").PreSimulation:Wait()
+            root.AssemblyAngularVelocity = Vector3.new(0, 1, 0)
+            frames(1)
+            assert(root.AssemblyAngularVelocity.Y > 0.1, "it turns: " .. tostring(root.AssemblyAngularVelocity))
+        "#));
+        assert_eq!(crate::world::joints::PLACED.with(std::cell::Cell::take) > 0, brakes, "{state}");
+    }
+}
+
+/// The spin a character brakes ends, so it goes to sleep as one that never had any.
+#[test]
+fn a_character_that_braked_its_spin_goes_to_sleep() {
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, &format!("{RIG}\nframes(30)\nroot.AssemblyAngularVelocity = Vector3.new(0, 1, 0)\nframes(75)\nh:Move(Vector3.zero)\nframes(2)"));
+    let state = engine.state.borrow();
+    let scene = state.physics.as_ref().unwrap();
+    let model = state.dom.find_child(engine.world().workspace, b"Model").unwrap();
+    let id = scene.bodies.find(state.dom.find_child(model, b"HumanoidRootPart").unwrap()).unwrap();
+    assert!(scene.sleep.sleeping(id), "spin {}", scene.bodies.velocity.spin[id]);
+}
+
+/// Two characters in one weld each take the brake's part of its spin, however small it is: neither takes all of it, which would turn the
+/// weld the other way by as much.
+#[test]
+fn characters_in_one_weld_never_turn_a_small_spin_round() {
+    check(RunContext::Server, r#"
+        local other = model:Clone()
+        other.Parent = workspace
+        other:PivotTo(model:GetPivot() + Vector3.xAxis * 4)
+        local weld = Instance.new("WeldConstraint")
+        weld.Part0, weld.Part1, weld.Parent = root, other.HumanoidRootPart, root
+        for _, humanoid in {h, other.Humanoid} do humanoid.AutoRotate = false end
+        frames(60)
+        for _, spin in {1e-3, 8e-7, 1e-7} do
+            game:GetService("RunService").PreSimulation:Wait()
+            root.AssemblyAngularVelocity = Vector3.new(0, spin, 0)
+            frames(1)
+            local left = root.AssemblyAngularVelocity.Y / spin
+            assert(math.abs(left) < 0.2 and left > -0.01, spin .. " left " .. left)
+        end
+    "#);
+}
+
 /// Studio 0.751, a play test's server (loopback/studio_humanoid_turns.luau): R6 rigs welded into an assembly whose root is A's, each walking
 /// its own way (A along X, B along Z, C against X or Z, D against the other). The speed they end at tells the order they take turns in: over
 /// the tree GetConnectedParts(true) lists, where a weld that closes a ring counts by when it was made and not by when it was joined.
