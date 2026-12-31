@@ -1,8 +1,8 @@
-//! The `lua::types` operations compiled in `r-engine-engine`.
+//! The `lua::types` operations compiled in `r-engine-script`.
 
 use super::*;
-use crate::dispatch::in_base::ScriptError;
-use crate::dispatch::reflection::EnumId;
+use r_engine_engine::in_base::ScriptError;
+use r_engine_engine::reflection::EnumId;
 use mlua::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -38,7 +38,7 @@ pub fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>
         let args = Args::new(args);
         super::super::encode(lua, match instance_handle_of(args.get(0)) {
             Some(Some(id)) if e.state.borrow().dom.get(id).is_some() => {
-                charge_handle(&e, crate::dispatch::cost::HANDLE_GET);
+                charge_handle(&e, crate::cost::HANDLE_GET);
                 super::super::instance_value(lua, &e, id).map(|value| values([value])).map_err(Flow::from)
             }
             Some(_) => Ok(values([LuaValue::Nil])),
@@ -103,7 +103,7 @@ pub fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>
     }))?;
     let e = engine.clone();
     let eq = super::super::create_boxed_val2(lua, Box::new(move |_, a, b| {
-        charge_handle(&e, crate::dispatch::cost::HANDLE_EQ);
+        charge_handle(&e, crate::cost::HANDLE_EQ);
         Ok(LuaValue::Boolean(matches!((instance_handle_of(&a), instance_handle_of(&b)), (Some(a), Some(b)) if a == b)))
     }))?;
     lua.register_userdata_type::<LInstanceHandle>(|registry| {
@@ -935,36 +935,6 @@ pub fn register_random(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     library.set("new", random_constructor(lua, engine, false)?)?;
     engine.lua.borrow_mut().libraries.insert("Random", library);
     Ok(())
-}
-
-/// Random.new: a seed's object, or without one the next of the run's unseeded sequence. Studio seeds from entropy; offline runs
-/// stay deterministic, from the run's seed (the default seed 1 keeps the sequence it always had); the sequence's state is the
-/// scheduler's, so a harness's Context.SetRandomSeed restarts it. The Studio VM (`studio`: lua/vms.rs) draws from a sequence of
-/// its own, which starts as the game VM's does: its draws leave the game's sequence as it was.
-pub(crate) fn random_constructor(lua: &Lua, engine: &Rc<Engine>, studio: bool) -> LuaResult<LuaFunction> {
-    let seeded = engine.clone();
-    wrapped(lua, "new", move |lua, args| {
-        let args = Args::new(args);
-        let seed = match args.get(0) {
-            LuaValue::Nil => {
-                let mut state = seeded.state.borrow_mut();
-                let run = state.sched.random_seed;
-                let sequence = if studio { &mut state.sched.studio_unseeded_random } else { &mut state.sched.unseeded_random };
-                let start = sequence.unwrap_or_else(|| luau_u32(0x9E3779B9u32 as f64 + (run - 1.0) * 2654435761.0) as f64);
-                let next = start * 1103515245.0 + 12345.0;
-                let next = luau_u32(next) as f64;
-                *sequence = Some(next);
-                next
-            }
-            // (measured likewise, Random-new-arguments: raised at the calling line, a vector named Vector3)
-            other => match random_number(lua, other)? {
-                Some(n) => n,
-                None => return raise_at_caller(format!("invalid argument #1 to 'new' (number expected, got {})", typeof_value(&seeded, other))),
-            },
-        };
-        let userdata = lua.create_any_userdata(new_random(&seeded, seed_random(seed)))?;
-        Ok(values([LuaValue::UserData(userdata)]))
-    })
 }
 
 #[inline(never)]

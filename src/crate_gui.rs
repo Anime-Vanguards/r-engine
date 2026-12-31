@@ -16,7 +16,33 @@ use r_engine_engine::scene::world;
 
 pub mod gui;
 pub mod path2d;
-pub(crate) use r_engine_engine::gui_state::styles;
+pub mod styles {
+    pub use r_engine_engine::gui_state::styles::*;
+    use in_kinds::view;
+    use in_world::{flip_gui_state, non_interactable};
+    use rules::conditions;
+    use codec::Held;
+    #[doc(hidden)]
+    pub mod cast;
+    #[doc(hidden)]
+    pub mod resolve;
+    #[doc(hidden)]
+    pub mod query {
+        pub use r_engine_engine::styles::query::*;
+        use in_kinds::Held;
+        use super::Names;
+        use crate::{InstanceId, State, reflection::EnumItemId, value::Value};
+        pub mod in_gui;
+        pub(crate) use in_gui::check;
+    }
+    #[doc(hidden)]
+    pub mod transition {
+        pub use r_engine_engine::styles::transition::*;
+        use crate::NameId;
+        pub mod in_gui;
+        pub(crate) use in_gui::pick;
+    }
+}
 
 pub mod cost {
     pub(crate) use r_engine_engine::gui_state::cost::in_gui;
@@ -44,7 +70,15 @@ mod lua {
     }
 }
 
-pub(crate) use r_engine_engine::scheduler;
+pub mod scheduler {
+    pub use r_engine_engine::scheduler::*;
+    use crate::{Engine, profile};
+    use r_engine_kinds::scheduler::in_kinds::QueuedJob;
+    #[doc(hidden)]
+    pub mod frame;
+    #[doc(hidden)]
+    pub mod in_gui;
+}
 
 pub mod services {
     pub(crate) use r_engine_engine::services::in_engine::{self, Behaviors, GetterFn, MethodFn, find_service, getter, method};

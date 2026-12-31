@@ -33,7 +33,8 @@ pub use r_engine_kinds::styles::codec::in_kinds;
 pub use in_kinds::Transition;
 
 /// The name of a rule's default transition in [`encode_transitions`]
-pub(crate) const DEFAULT_TRANSITION: &[u8] = b"*";
+#[doc(hidden)]
+pub const DEFAULT_TRANSITION: &[u8] = b"*";
 
 const STRING: u8 = 0x02;
 const BOOL: u8 = 0x03;
@@ -84,7 +85,8 @@ impl Held {
     }
 
     /// The bytes of a kept buffer, None for any other entry
-    pub(crate) fn buffer_bytes(&self) -> Option<&[u8]> {
+    #[doc(hidden)]
+    pub fn buffer_bytes(&self) -> Option<&[u8]> {
         match self {
             Held::Raw(BUFFER, bytes) => bytes.get(4..),
             _ => None,

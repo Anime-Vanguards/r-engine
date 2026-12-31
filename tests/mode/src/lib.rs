@@ -18,7 +18,8 @@ mod tests {
 
     /// What a crate lacks, or nothing
     fn missing(member: &str, manifest: &str, root: &str) -> Vec<&'static str> {
-        if AS_PEOPLE_HAVE_IT.contains(&member) || !manifest.lines().any(|line| line.trim_start().starts_with("r-engine =")) {
+        let suite = member.starts_with("crates/r-engine-tests-");
+        if AS_PEOPLE_HAVE_IT.contains(&member) || !(suite || manifest.lines().any(|line| line.trim_start().starts_with("r-engine ="))) {
             return Vec::new();
         }
         let root = root.replace("\r\n", "\n");
@@ -211,6 +212,7 @@ mod tests {
             assert_eq!(missing("crates/r-engine-tests-new", manifest, &whole.replace(part, "\n")), [*part]);
         }
         assert_eq!(missing("crates/r-engine-tests-new", manifest, "").len(), PARTS.len());
+        assert_eq!(missing("crates/r-engine-tests-in-world", "[dev-dependencies]\n", "").len(), PARTS.len());
         assert!(missing("crates/other", "[dependencies]\nglam = \"0.30\"\n", "").is_empty());
     }
 }

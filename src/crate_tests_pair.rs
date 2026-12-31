@@ -41,10 +41,6 @@ pub mod player_scripts {
 pub use r_engine_test_help::player_scripts::tests::*;
     }
 }
-pub mod client_profile {
-    pub use r_engine::client_profile::*;
-    pub(crate) mod tests;
-}
 pub mod meshes_collision {
     pub use ::glam::Mat3;
     pub use ::glam::Vec3;

@@ -84,7 +84,8 @@ fn enum_name(engine: &Engine, value: &LuaValue) -> Option<String> {
 }
 
 /// SetCore(name, value), its arguments as given
-pub(super) fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool) -> Ret {
+#[doc(hidden)]
+pub fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool) -> Ret {
     let sent = match bindable::capture(lua, engine, args.get(2), HEIGHT, &mut bindable::Tally::default()) {
         Ok(sent) => sent,
         Err(refused) => return refused.raise(),

@@ -35,7 +35,8 @@ use crate::gui_state::{ClassId, Engine, InstanceId, State, instance as core, lua
 
 
 /// The StyleSheet or StyleRule whose list a rule (or derive) under `parent` is in: `parent`, past the Folders above it, if it is one
-pub(crate) fn base_of(state: &State, names: &Names, mut parent: Option<InstanceId>) -> Option<InstanceId> {
+#[doc(hidden)]
+pub fn base_of(state: &State, names: &Names, mut parent: Option<InstanceId>) -> Option<InstanceId> {
     while let Some(at) = parent {
         let instance = state.dom.at(at);
         if instance.class == names.folder {

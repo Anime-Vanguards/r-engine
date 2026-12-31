@@ -40,13 +40,17 @@ pub mod lua {
     pub(crate) use r_engine_engine::runtime::lua::users;
 }
 pub mod project {
-    pub use r_engine_engine::project::in_engine;
+    pub mod in_engine;
+    use r_engine_engine::{in_engine::{Engine, State}, dom::{InstanceId, flags}, reflection::{ClassId, K, KClass, NameId, Reflection}, value::{Str, Value}};
+    use r_engine_project::project::ignore_paths::IgnoreRule;
+    use r_engine_engine::dispatch::instance as core;
+    use in_engine::*;
     pub use r_engine_kinds::project::in_kinds;
     pub use r_engine_project::project::*;
     pub use r_engine_kinds::project::received;
     pub use r_engine_engine::project::dom_enum_value;
     #[doc(hidden)]
-    pub use r_engine_engine::dispatch::project::in_services;
+    pub mod in_services;
     #[cfg(feature = "bundles")]
     pub mod model_assets {
         pub use r_engine_project::project::model_assets::*;
@@ -105,31 +109,31 @@ pub mod project {
     pub use crate::project::in_services::mount_layout_root;
     pub use crate::project::in_services::mount_place_content;
     pub use crate::project::in_services::mount_subtree;
-    pub use r_engine_engine::project::in_engine::ProjectState;
-    pub use r_engine_engine::project::in_engine::SnapshotPlan;
-    pub use r_engine_engine::project::in_engine::apply_studio_names;
-    pub use r_engine_engine::project::in_engine::begin_root_listings;
-    pub use r_engine_engine::project::in_engine::bundle_waits;
-    pub use r_engine_engine::project::in_engine::convert_model;
-    pub use r_engine_engine::project::in_engine::end_root_listings;
-    pub use r_engine_engine::project::in_engine::find_child;
-    pub use r_engine_engine::project::in_engine::find_module_by_path;
-    pub use r_engine_engine::project::in_engine::instantiate_snapshot;
-    pub use r_engine_engine::project::in_engine::load_model;
-    pub use r_engine_engine::project::in_engine::load_snapshot;
-    pub use r_engine_engine::project::in_engine::materialize;
-    pub use r_engine_engine::project::in_engine::mount_children;
-    pub use r_engine_engine::project::in_engine::mount_stand_in_packages;
-    pub use r_engine_engine::project::in_engine::placeholder_used;
-    pub use r_engine_engine::project::in_engine::rename;
-    pub use r_engine_engine::project::in_engine::repo_path;
-    pub use r_engine_engine::project::in_engine::resolve_rojo_refs;
-    pub use r_engine_engine::project::in_engine::share_studio;
-    pub use r_engine_engine::project::in_engine::snapshot_plan_path;
-    pub use r_engine_engine::project::in_engine::snapshot_service;
-    pub use r_engine_engine::project::in_engine::studio_share;
-    pub use r_engine_engine::project::in_engine::take_studio;
-    pub use r_engine_engine::project::in_engine::use_studio_hierarchy;
+    pub use in_engine::ProjectState;
+    pub use in_engine::SnapshotPlan;
+    pub use in_engine::apply_studio_names;
+    pub use in_engine::begin_root_listings;
+    pub use in_engine::bundle_waits;
+    pub use in_engine::convert_model;
+    pub use in_engine::end_root_listings;
+    pub use in_engine::find_child;
+    pub use in_engine::find_module_by_path;
+    pub use in_engine::instantiate_snapshot;
+    pub use in_engine::load_model;
+    pub use in_engine::load_snapshot;
+    pub use in_engine::materialize;
+    pub use in_engine::mount_children;
+    pub use in_engine::mount_stand_in_packages;
+    pub use in_engine::placeholder_used;
+    pub use in_engine::rename;
+    pub use in_engine::repo_path;
+    pub use in_engine::resolve_rojo_refs;
+    pub use in_engine::share_studio;
+    pub use in_engine::snapshot_plan_path;
+    pub use in_engine::snapshot_service;
+    pub use in_engine::studio_share;
+    pub use in_engine::take_studio;
+    pub use in_engine::use_studio_hierarchy;
     pub use r_engine_engine::project::plan::LazyImport;
     pub use r_engine_engine::project::plan::ModelPlan;
     pub use r_engine_engine::project::plan::PlanProps;
@@ -161,6 +165,8 @@ pub mod services {
     #[doc(hidden)]
     pub use r_engine_engine::scene::services::body_colors;
     pub use r_engine_engine::dispatch::services::clock;
+    mod install;
+    pub use install::*;
     pub mod encoding;
     #[doc(hidden)]
     pub mod lighting_changed;
@@ -239,3 +245,12 @@ pub(crate) use r_engine_engine::reflection::K;
 pub(crate) use r_engine_engine::reflection::NameId;
 pub(crate) use r_engine_engine::in_engine::Engine;
 pub(crate) use r_engine_engine::in_engine::State;
+
+pub mod mount {
+    pub use r_engine_engine::mount::in_engine;
+    use in_engine::{DomTemplate, Mounting};
+    use r_engine_engine::{in_engine::Engine, dispatch::services};
+    use r_engine_project::mount::in_project::{Project, ProjectSpec};
+    use crate::project;
+    pub mod in_services;
+}

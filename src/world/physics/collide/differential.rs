@@ -3,10 +3,6 @@
 //! payloads included, and a panic on one side only. A fast path that cannot give the reference's answer for an input
 //! must hand that input to the reference algorithm. `NARROWPHASE_FUZZ_N` (cases), `_SEED`, `_THREADS` and `_CLASS`
 //! (`clean`, `drift`, `adversarial`, comma separated) widen a run; CI runs the default seed.
-#[allow(unused_imports)]
-use r_engine::lua::stand_ins::StandInInAnim as _;
-#[allow(unused_imports)]
-use r_engine::world::physics::terrain::RangesInMotion as _;
 use crate::world::physics::collide as live;
 use super::reference as base;
 use glam::{Mat3, Quat, Vec3};

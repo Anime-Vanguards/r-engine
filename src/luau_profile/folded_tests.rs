@@ -1,5 +1,3 @@
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
 /// A profile file lists `stack weight` lines, the largest first and equal weights by stack, rounded,

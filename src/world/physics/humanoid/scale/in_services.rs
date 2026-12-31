@@ -53,7 +53,8 @@ pub fn resize_asked(engine: &Engine) {
 
 /// The Humanoids there are before something is made in place with no Parent write (a mount after the start, a model bundle that waited),
 /// for [`rigs_made`]. None where no rig is resized, and while the project mounts, whose end looks at every rig ([`rigs_mounted`]).
-pub(crate) fn rigs_before(engine: &Engine) -> Option<rustc_hash::FxHashSet<InstanceId>> {
+#[doc(hidden)]
+pub fn rigs_before(engine: &Engine) -> Option<rustc_hash::FxHashSet<InstanceId>> {
     let state = &mut *engine.state.borrow_mut();
     if state.humanoids.resize.is_none() || state.humanoids.scales.mounting { return None; }
     let class = state.humanoids.class?;
@@ -61,7 +62,8 @@ pub(crate) fn rigs_before(engine: &Engine) -> Option<rustc_hash::FxHashSet<Insta
 }
 
 /// Resizes the rigs made in the Workspace since `before`, as the place's own are, and no other: a script may have set those's joints.
-pub(crate) fn rigs_made(engine: &Engine, before: Option<rustc_hash::FxHashSet<InstanceId>>) {
+#[doc(hidden)]
+pub fn rigs_made(engine: &Engine, before: Option<rustc_hash::FxHashSet<InstanceId>>) {
     let Some(before) = before else { return };
     let (resize, made) = {
         let state = &mut *engine.state.borrow_mut();
@@ -103,7 +105,8 @@ fn mounted(state: &mut State, h: InstanceId) -> bool {
 /// The project is mounted: the rigs its place holds are resized before the first script runs, as Studio does (0.751, a play test's
 /// server: a saved C0 is the rig attachment's at a Script's first line; a rig with no scales keeps it, as does one in a WorldModel), and
 /// the accessories of each are joined, with scales or without (loopback/accessory_rigs_saved.luau, accessory_rigs_saved_more.luau).
-pub(crate) fn rigs_mounted(engine: &Engine) {
+#[doc(hidden)]
+pub fn rigs_mounted(engine: &Engine) {
     let (resize, rigs) = {
         let state = &mut *engine.state.borrow_mut();
         let (Some(resize), Some(names)) = (state.humanoids.resize, state.humanoids.names.clone()) else { return };

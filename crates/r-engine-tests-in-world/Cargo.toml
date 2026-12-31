@@ -9,32 +9,19 @@ path = "../../src/crate_tests_in_world.rs"
 doctest = false
 
 [features]
-# r-engine's own, on as in its default build. A test behind a feature that its crate doesn't name would be left out without a
-# word, so that is an error here (unexpected_cfgs)
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["r-engine/jit"]
-bundles = ["r-engine/bundles"]
-meshes = ["r-engine/meshes"]
-cli = ["r-engine/cli"]
-dhat-heap = ["r-engine/dhat-heap"]
+jit = ["r-engine-solver/jit"]
+bundles = ["r-engine-solver/bundles"]
+meshes = ["r-engine-solver/meshes"]
+cli = ["r-engine-solver/cli"]
+dhat-heap = ["r-engine-solver/dhat-heap"]
 
 [lints.rust]
 unexpected_cfgs = "deny"
 
 [dev-dependencies]
-r-engine = { path = "../.." }
 r-engine-test-mode = { path = "../../tests/mode" }
-# (the VM's own checks, as every test build of r-engine has them)
-mlua-sys = { workspace = true, features = ["luau-asserts"] }
-r-engine-test-help = { path = "../r-engine-test-help" }
-base64 = { workspace = true }
+r-engine-solver = { path = "../r-engine-solver" }
+r-engine-support = { path = "../r-engine-support" }
 glam = { workspace = true }
-lune-roblox = { workspace = true }
-mlua = { workspace = true }
 rayon = { workspace = true }
-rbx_binary = { workspace = true }
-rbx_dom_weak = { workspace = true }
-rbx_xml = { workspace = true }
-rustc-hash = { workspace = true }
-serde = { workspace = true }
-serde_json = { workspace = true }

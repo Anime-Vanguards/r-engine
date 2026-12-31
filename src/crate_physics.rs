@@ -28,6 +28,13 @@ pub mod services {
 }
 pub(crate) use r_engine_engine::value;
 pub mod world {
+    pub mod joints {
+        mod check;
+        pub use check::check_index;
+        mod install;
+        pub use install::install;
+        pub mod step;
+    }
     pub mod camera {
         pub(crate) use r_engine_engine::runtime::world::camera::in_script::cast_name;
     }

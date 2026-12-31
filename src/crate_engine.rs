@@ -261,6 +261,7 @@ pub mod project {
     #[doc(hidden)]
     pub mod conversion_digest;
     #[doc(hidden)]
+    #[path = "state.rs"]
     pub mod in_engine;
     pub use r_engine_kinds::project::in_kinds;
     #[cfg(feature = "bundles")]
@@ -332,60 +333,24 @@ pub mod project {
     #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
     #[allow(unused_imports)] pub(crate) use crate::instance as core;
     pub use crate::project::in_engine::ProjectState;
-    pub use crate::project::in_engine::SnapshotPlan;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::apply_meta;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::apply_node_values;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::apply_node_values_as;
-    pub use crate::project::in_engine::apply_studio_names;
     pub use crate::project::in_engine::begin_root_listings;
     pub use crate::project::in_engine::bundle_waits;
     pub use crate::project::in_engine::convert_model;
     pub use crate::project::in_engine::end_root_listings;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::ensure_child;
     pub use crate::project::in_engine::find_child;
     pub use crate::project::in_engine::find_module_by_path;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::in_project;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::instantiate_model;
-    pub use crate::project::in_engine::instantiate_snapshot;
     #[allow(unused_imports)] pub(crate) use crate::project::in_engine::keep_listing;
     #[allow(unused_imports)] pub(crate) use crate::project::in_engine::last_child;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::lighting_given;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::listed_target;
-    pub use crate::project::in_engine::load_model;
-    pub use crate::project::in_engine::load_snapshot;
     pub use crate::project::in_engine::materialize;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mount_beside_service;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mount_child_nodes;
-    pub use crate::project::in_engine::mount_children;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mount_directory;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mount_directory_as;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mount_file;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mount_http;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mount_plain_directory_as;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mount_project_node;
-    pub use crate::project::in_engine::mount_stand_in_packages;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::mounted_plan;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::names_made;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::nested_project;
     #[allow(unused_imports)] pub(crate) use crate::project::in_engine::note_rojo_id;
     #[allow(unused_imports)] pub(crate) use crate::project::in_engine::note_rojo_ref;
     pub use crate::project::in_engine::placeholder_used;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::plain_directory_on_service;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::read_meta;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::read_project_file;
     pub use crate::project::in_engine::rename;
     pub use crate::project::in_engine::repo_path;
-    pub use crate::project::in_engine::resolve_rojo_refs;
     pub use crate::project::in_engine::share_studio;
-    pub use crate::project::in_engine::snapshot_plan_path;
-    pub use crate::project::in_engine::snapshot_service;
     pub use crate::project::in_engine::studio_share;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::take_node_class;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::take_place_class;
     pub use crate::project::in_engine::take_studio;
-    pub use crate::project::in_engine::use_studio_hierarchy;
     #[allow(unused_imports)] pub(crate) use crate::project::in_engine::warn_notes;
-    #[allow(unused_imports)] pub(crate) use crate::project::in_engine::with_ignored;
     pub use crate::project::plan::LazyImport;
     pub use crate::project::plan::ModelPlan;
     pub use crate::project::plan::PlanProps;

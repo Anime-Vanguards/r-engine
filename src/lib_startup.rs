@@ -244,14 +244,14 @@ pub mod lua {
         pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
         pub(crate) use r_engine_luacore::lua::in_luacore::lock_metatable;
         pub(crate) use r_engine_luacore::lua::in_luacore::raise;
-        pub(crate) use r_engine_engine::dispatch::lua::types::in_services::read_only;
-        pub(crate) use r_engine_engine::dispatch::lua::types::in_services::register_content;
-        pub(crate) use r_engine_engine::dispatch::lua::types::in_services::register_date_time;
-        pub(crate) use r_engine_engine::dispatch::lua::types::in_services::register_enums;
-        pub(crate) use r_engine_engine::dispatch::lua::types::in_services::register_font;
-        pub(crate) use r_engine_engine::dispatch::lua::types::in_services::register_instance_handle;
-        pub(crate) use r_engine_engine::dispatch::lua::types::in_services::register_random;
-        pub(crate) use r_engine_engine::dispatch::lua::types::in_services::register_tween_info;
+        pub(crate) use r_engine_script::lua::types::in_services::read_only;
+        pub(crate) use r_engine_script::lua::types::in_services::register_content;
+        pub(crate) use r_engine_script::lua::types::in_services::register_date_time;
+        pub(crate) use r_engine_script::lua::types::in_services::register_enums;
+        pub(crate) use r_engine_script::lua::types::in_services::register_font;
+        pub(crate) use r_engine_script::lua::types::in_services::register_instance_handle;
+        pub(crate) use r_engine_script::lua::types::in_services::register_random;
+        pub(crate) use r_engine_script::lua::types::in_services::register_tween_info;
     }
     pub mod users {
         pub use r_engine_engine::runtime::lua::users::*;
@@ -287,16 +287,16 @@ pub mod project {
         pub use r_engine_engine::members::project::model_assets::in_anim::fetching_asset;
         pub use r_engine_engine::members::project::model_assets::in_anim::load_asset;
     }
-    pub use r_engine_engine::project::in_engine::apply_studio_names;
-    pub use r_engine_engine::project::in_engine::begin_root_listings;
-    pub use r_engine_engine::project::in_engine::end_root_listings;
-    pub use r_engine_engine::project::in_engine::load_snapshot;
-    pub use r_engine_engine::project::in_engine::mount_stand_in_packages;
-    pub use r_engine_engine::project::in_engine::resolve_rojo_refs;
+    pub use r_engine_services::project::in_engine::apply_studio_names;
+    pub use r_engine_services::project::in_engine::begin_root_listings;
+    pub use r_engine_services::project::in_engine::end_root_listings;
+    pub use r_engine_services::project::in_engine::load_snapshot;
+    pub use r_engine_services::project::in_engine::mount_stand_in_packages;
+    pub use r_engine_services::project::in_engine::resolve_rojo_refs;
     pub use r_engine_engine::project::plan::materialize_lazy;
-    pub use r_engine_engine::dispatch::project::in_services::Prescan;
-    pub(crate) use r_engine_engine::dispatch::project::in_services::migrate_place_lighting;
-    pub use r_engine_engine::dispatch::project::in_services::mount_at;
+    pub use r_engine_services::project::in_services::Prescan;
+    pub(crate) use r_engine_services::project::in_services::migrate_place_lighting;
+    pub use r_engine_services::project::in_services::mount_at;
 }
 pub use r_engine_vm::reflection;
 pub use r_engine_project::rojo;
@@ -423,6 +423,7 @@ pub mod world {
     pub use r_engine_world::geometry::world::interact;
     pub mod joints {
         pub use r_engine_engine::spatial::world::joints::*;
+        pub use r_engine_physics::world::joints::step::{step_motors, step_transforms};
         pub mod unread {
             pub(crate) use r_engine_engine::world::joints::unread::in_engine::read_within;
             pub use r_engine_engine::spatial::world::joints::unread::*;
@@ -438,7 +439,7 @@ pub mod world {
         pub(crate) use crate::behaviors::world::joints::in_services::unjoin_to_move;
         pub(crate) use r_engine_engine::scene::world::joints::in_world::aim;
         pub(crate) use r_engine_engine::scene::world::joints::in_world::end_batch;
-        pub use r_engine_engine::scene::world::joints::in_world::install;
+        pub use r_engine_physics::world::joints::install;
         pub(crate) use r_engine_engine::scene::world::joints::in_world::joins_again;
         pub(crate) use r_engine_engine::scene::world::joints::in_world::move_roots;
     }

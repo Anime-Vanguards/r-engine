@@ -1,19 +1,12 @@
-//! The `project` operations compiled in `r-engine-engine`.
+//! The `project` operations compiled in `r-engine-services`.
 
 use super::*;
+pub use r_engine_engine::dispatch::project::materialize_deep;
+use r_engine_engine::dispatch::services;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use std::path::Path;
 use super::super::dom::StudioNode;
-
-/// MaterializeDeep: materializes a whole subtree (Clone, GetDescendants).
-pub fn materialize_deep(engine: &Engine, id: InstanceId) {
-    let mut stack = vec![id];
-    while let Some(node) = stack.pop() {
-        crate::dispatch::lua::instance::materialize(engine, node);
-        engine.state.borrow().dom.at(node).children.copy_to(&mut stack);
-    }
-}
 
 /// A scanned directory mounted on service `service` (a Rojo project node's `$path`, `<root>/<Service>`, a service's data root):
 /// the tree of its `default.project.json`, else its own values and contents, given to the service ([`project_on_service`],
@@ -154,10 +147,10 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
 /// [`mount_at`] once the project is mounted (Context.Mount): its reference attributes are resolved, and the rigs it brought into the
 /// Workspace sized, as the end of the project's own mount does for its.
 pub fn mount_later(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
-    let before = crate::dispatch::world::physics::humanoid::scale::in_services::rigs_before(engine);
+    let before = r_engine_engine::dispatch::world::physics::humanoid::scale::in_services::rigs_before(engine);
     let counts = mount_at(engine, spec)?;
     resolve_rojo_refs(engine);
-    crate::dispatch::world::physics::humanoid::scale::in_services::rigs_made(engine, before);
+    r_engine_engine::dispatch::world::physics::humanoid::scale::in_services::rigs_made(engine, before);
     Ok(counts)
 }
 
@@ -216,7 +209,7 @@ pub fn mount_at_with_node(engine: &Engine, spec: &Mount, pre_node: Option<std::s
         },
         MountTarget::Path(path) => {
             let path = normalize(path).trim_end_matches('/').to_string();
-            crate::dispatch::files::note(Path::new(&path));
+            r_engine_engine::files::note(Path::new(&path));
             let files = template_files();
             let is_dir = match &files {
                 Some(files) => files.is_dir(&path),
@@ -320,7 +313,7 @@ fn mount_service_model(engine: &Engine, path: &str, service: InstanceId, service
         let made = &reflection.class(made).name;
         return Err(NotService::Other(format!("{service_name}={path}: the model's top instance is a {made}, not a {service_name}; Rojo builds a {made} named {service_name}, not the service")));
     }
-    crate::dispatch::lua::instance::materialize(engine, service);
+    r_engine_engine::dispatch::lua::instance::in_services::materialize(engine, service);
     {
         let mut state = engine.state.borrow_mut();
         plan.merge_root_into(&mut state, reflection, service, plan::Given::default());
@@ -358,13 +351,13 @@ fn mount_scanned_layout_root(engine: &Engine, scanned: ScanListing) -> MountCoun
 /// Engine.Start, which needs no files): [`Prescan::mount`] mounts each as [`mount_layout_root`] would.
 /// A pool of the caller's thread alone lists them when the caller waits ([`listing`]).
 pub struct Prescan {
-    roots: Vec<(String, crate::dispatch::sort::channel::Receiver<ScanListing>)>,
-    early_roots: Vec<(String, crate::dispatch::sort::channel::Receiver<Vec<EarlyEntry>>)>,
+    roots: Vec<(String, r_engine_engine::sort::channel::Receiver<ScanListing>)>,
+    early_roots: Vec<(String, r_engine_engine::sort::channel::Receiver<Vec<EarlyEntry>>)>,
     /// The data roots ([`data_roots`]) and their subtrees listed: (relative path, listing) in order
-    data: Option<crate::dispatch::sort::channel::Receiver<ScanListing>>,
+    data: Option<r_engine_engine::sort::channel::Receiver<ScanListing>>,
     /// Directory trees of a Rojo project's `$path` mounts listed in parallel during Engine.Start
     #[doc(hidden)]
-    pub rojo: FxHashMap<String, crate::dispatch::sort::channel::Receiver<std::sync::Arc<ScanNode>>>,
+    pub rojo: FxHashMap<String, r_engine_engine::sort::channel::Receiver<std::sync::Arc<ScanNode>>>,
     /// Whether this prescan schedules background directory listings (false for [`Prescan::none`])
     enabled: bool,
 }
@@ -387,14 +380,14 @@ impl Prescan {
     /// reflection and scanned in order during [`Prescan::mount`].
     #[doc(hidden)]
     pub fn start_early(roots: &[String], place_roots: &[String]) -> Prescan {
-        if crate::dispatch::lua::modules::is_batch_frozen() {
+        if r_engine_engine::lua::modules::in_project::is_batch_frozen() {
             return Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None, rojo: FxHashMap::default(), enabled: false };
         }
         let given = place_roots.to_vec();
         let early_roots: Vec<_> = roots
             .iter()
             .map(|root| {
-                let (send, receive) = crate::dispatch::sort::channel::channel();
+                let (send, receive) = r_engine_engine::sort::channel::channel();
                 let path = root.clone();
                 rayon::spawn(move || {
                     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -404,7 +397,7 @@ impl Prescan {
                 (root.clone(), receive)
             })
             .collect();
-        let (send, receive) = crate::dispatch::sort::channel::channel();
+        let (send, receive) = r_engine_engine::sort::channel::channel();
         rayon::spawn(move || {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
                 let listed: ScanListing = data_roots(&given).into_iter().flat_map(|(root, paths)| paths.into_iter().map(move |path| (root.clone(), path))).map(|(root, path)| { let node = listed(format!("{root}/{path}")); (path, node) }).collect();
@@ -415,18 +408,18 @@ impl Prescan {
     }
 
     /// [`Prescan::start`] of layout roots `roots`, with the data roots of the place `place_roots` names
-    /// ([`crate::dispatch::mount::place_roots`]: a Rojo project file's folder when it is mounted without roots).
+    /// ([`r_engine_engine::dispatch::mount::place_roots`]: a Rojo project file's folder when it is mounted without roots).
     pub fn start_for(roots: &[String], place_roots: &[String], reflection: &std::sync::Arc<Reflection>) -> Prescan {
         // In `r-engine run --batch`, OS worker threads share `batch_listed` directly instead of queuing
         // duplicate prescan jobs onto the global rayon pool.
-        if crate::dispatch::lua::modules::is_batch_frozen() {
+        if r_engine_engine::lua::modules::in_project::is_batch_frozen() {
             return Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None, rojo: FxHashMap::default(), enabled: false };
         }
         let given = place_roots.to_vec();
         let layout: Vec<_> = roots
             .iter()
             .map(|root| {
-                let (send, receive) = crate::dispatch::sort::channel::channel();
+                let (send, receive) = r_engine_engine::sort::channel::channel();
                 let (path, reflection) = (root.clone(), reflection.clone());
                 rayon::spawn(move || {
                     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -436,7 +429,7 @@ impl Prescan {
                 (root.clone(), receive)
             })
             .collect();
-        let (send, receive) = crate::dispatch::sort::channel::channel();
+        let (send, receive) = r_engine_engine::sort::channel::channel();
         rayon::spawn(move || {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
                 let listed: ScanListing = data_roots(&given).into_iter().flat_map(|(root, paths)| paths.into_iter().map(move |path| (root.clone(), path))).map(|(root, path)| { let node = listed(format!("{root}/{path}")); (path, node) }).collect();
@@ -449,7 +442,7 @@ impl Prescan {
     /// Queue directory listings in mount order. Returns the number of mounts to apply before scanning can resume.
     #[doc(hidden)]
     pub fn start_rojo(&mut self, mounts: &[Mount], reflection: &Reflection) -> usize {
-        if !self.enabled || crate::dispatch::lua::modules::is_batch_frozen() || template_files().is_some() || crate::dispatch::files::is_noting() {
+        if !self.enabled || r_engine_engine::lua::modules::in_project::is_batch_frozen() || template_files().is_some() || r_engine_engine::files::is_noting() {
             return mounts.len();
         }
         for (index, mount) in mounts.iter().enumerate() {
@@ -473,7 +466,7 @@ impl Prescan {
                 }
                 continue;
             }
-            let (send, receive) = crate::dispatch::sort::channel::channel();
+            let (send, receive) = r_engine_engine::sort::channel::channel();
             let scan_path = path.clone();
             rayon::spawn(move || {
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -581,7 +574,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
     let _body_colors = services::body_colors::mounting(engine);
     // a standalone run has no checkout of its own: it reads place content only from a repo named with `--repo`
     let names_input_repo = !engine.options.repo.as_os_str().is_empty();
-    if crate::dispatch::is_standalone(&engine.options.repo) && !names_input_repo {
+    if r_engine_engine::in_base::is_standalone(&engine.options.repo) && !names_input_repo {
         return 0;
     }
     let Some(place) = Path::new(hierarchy).file_stem().map(|stem| stem.to_string_lossy().into_owned()) else { return 0 };
@@ -593,7 +586,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
     for (link, above) in loops {
         engine.warn(format!("place content {}: a link back to {}, which would hold itself; not read", normalize(&link), normalize(&above)));
     }
-    crate::dispatch::sort::ord(&mut files);
+    r_engine_engine::sort::ord(&mut files);
     let mut mounted = 0;
     for file in files {
         let segments: Vec<String> = file.parent().and_then(|dir| dir.strip_prefix(&top).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect()).unwrap_or_default();
@@ -609,7 +602,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
         };
         let mut missing = None;
         for segment in &segments[1..] {
-            crate::dispatch::lua::instance::materialize(engine, parent);
+            r_engine_engine::dispatch::lua::instance::in_services::materialize(engine, parent);
             match find_child(&engine.state.borrow(), parent, segment) {
                 Some(child) => parent = child,
                 None => {
@@ -622,7 +615,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
             engine.warn(format!("place content {path}: no {segment} in the place"));
             continue;
         }
-        crate::dispatch::lua::instance::materialize(engine, parent);
+        r_engine_engine::dispatch::lua::instance::in_services::materialize(engine, parent);
         let Some(plan) = mounted_plan(engine, &path) else {
             engine.warn(format!("place content {path}: does not read as a model file"));
             continue;
@@ -646,7 +639,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
                 .collect()
         };
         for child in obsolete {
-            crate::dispatch::lua::instance::set_parent(engine, child, None).ok();
+            r_engine_engine::dispatch::lua::instance::in_services::set_parent(engine, child, None).ok();
         }
         // (and the file is the whole subtree: the snapshot, which can be older than the place, adds nothing below it)
         let roots = plan.instantiate(engine, Some(parent));
@@ -663,12 +656,12 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
                 };
                 match stored {
                     Some((stored, true)) => {
-                        crate::dispatch::lua::instance::set_parent(engine, stored, None).ok();
+                        r_engine_engine::dispatch::lua::instance::in_services::set_parent(engine, stored, None).ok();
                     }
                     Some((_, false)) => continue,
                     None => {}
                 }
-                crate::dispatch::lua::instance::set_parent(engine, kid, Some(root)).ok();
+                r_engine_engine::dispatch::lua::instance::in_services::set_parent(engine, kid, Some(root)).ok();
             }
         }
         let mut state = engine.state.borrow_mut();
@@ -678,7 +671,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
         mounted += roots.len();
     }
     // (then the values the place stores for its own instances, a service's first)
-    crate::dispatch::sort::ord(&mut metas);
+    r_engine_engine::sort::ord(&mut metas);
     for file in metas {
         let path = normalize(&file.to_string_lossy());
         let segments: Vec<String> = file.parent().and_then(|dir| dir.strip_prefix(&top).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect()).unwrap_or_default();
@@ -693,7 +686,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
         };
         let mut missing = None;
         for segment in &segments[1..] {
-            crate::dispatch::lua::instance::materialize(engine, target);
+            r_engine_engine::dispatch::lua::instance::in_services::materialize(engine, target);
             match find_child(&engine.state.borrow(), target, segment) {
                 Some(child) => target = child,
                 None => {
@@ -754,8 +747,8 @@ pub fn migrate_place_lighting(engine: &Engine) {
         Some(technology) => technology,
     };
     let mut state = engine.state.borrow_mut();
-    core::set_attribute(&mut state, &engine.reflection, lighting, Str::from(MIGRATED_LIGHTING), Value::Bool(true));
-    core::set_attribute(&mut state, &engine.reflection, lighting, Str::from("RBX_OriginalTechnologyOnFileLoad"), Value::Number(f64::from(original)));
+    core::in_services::set_attribute(&mut state, &engine.reflection, lighting, Str::from(MIGRATED_LIGHTING), Value::Bool(true));
+    core::in_services::set_attribute(&mut state, &engine.reflection, lighting, Str::from("RBX_OriginalTechnologyOnFileLoad"), Value::Number(f64::from(original)));
 }
 
 /// Gives `lighting` a place's migrated values ([`migrate_place_lighting`])
@@ -810,7 +803,7 @@ fn migrate_compatibility(engine: &Engine, lighting: InstanceId) {
         ("RBX_LightingCompatibilityMigrated", Value::Bool(true)),
     ];
     for (name, value) in backups {
-        core::set_attribute(&mut engine.state.borrow_mut(), reflection, lighting, Str::from(name), value);
+        core::in_services::set_attribute(&mut engine.state.borrow_mut(), reflection, lighting, Str::from(name), value);
     }
     for (property, value) in [("Brightness", converted), ("ExposureCompensation", 0.0)] {
         if let Some(name) = reflection.name_id(property) {
@@ -864,7 +857,7 @@ fn add_compatibility_effects(engine: &Engine, lighting: InstanceId, classes: &[&
                 core::raw_set_silent(&mut state, reflection, id, property, value);
             }
         }
-        if let Err(error) = core::set_parent(&mut state, reflection, &hooks, id, Some(lighting)) {
+        if let Err(error) = core::in_services::set_parent(&mut state, reflection, &hooks, id, Some(lighting)) {
             drop(state);
             drop(hooks);
             engine.warn(format!("Lighting's {name}: {error:?}"));

@@ -40,7 +40,7 @@ use in_luacore::{
     raw_continue, raw_library,
 };
 pub use in_luacore::{Kind, RawBody, RawContinue, extra};
-pub(crate) use in_engine::{charge_error_work, charge_raised};
+pub(crate) use in_engine::charge_raised;
 use in_engine::{answered, luau_continue, rust_continue, rust_library, rust_served};
 
 /// Marks the trampolines as the VM's engine functions (lua_setenginecfunction), once a process, before any script runs.

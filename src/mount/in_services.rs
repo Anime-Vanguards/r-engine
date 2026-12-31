@@ -1,4 +1,4 @@
-//! The `mount` operations compiled in `r-engine-engine`.
+//! The `mount` operations compiled in `r-engine-services`.
 
 use super::*;
 use std::rc::Rc;
@@ -23,10 +23,10 @@ impl MountingInServices for Mounting {
         if engine.options.http_enabled.is_some()
             && let Ok(http) = services::get_service(engine, engine.world().game, "HttpService")
         {
-            project::mount_http(engine, http, engine.options.http_enabled);
+            project::in_engine::mount_http(engine, http, engine.options.http_enabled);
         }
         if self.rigs.take().is_some() {
-            crate::dispatch::world::physics::humanoid::scale::in_services::rigs_mounted(engine);
+            r_engine_engine::dispatch::world::physics::humanoid::scale::in_services::rigs_mounted(engine);
             services::accessories::loose_saved(engine);
         }
         self.phase(engine, "studio hierarchy");

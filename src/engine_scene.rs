@@ -13,7 +13,6 @@ pub mod derived {
     pub mod in_world;
     pub(crate) use crate::scene::instance::in_world::raw_set;
     pub(crate) use r_engine_vm::derived::in_base::brick_color3;
-    pub(crate) use r_engine_vm::derived::in_base::material_variant_physics;
     pub(crate) use r_engine_vm::reflection::Reflection;
     pub(crate) use r_engine_vm::value::Value;
 }

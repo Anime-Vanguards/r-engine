@@ -1411,6 +1411,7 @@ name = "r-engine-gui"
 version = "0.41.0"
 dependencies = [
  "glam",
+ "lune-roblox",
  "mlua",
  "mlua-sys",
  "r-engine-engine",
@@ -1518,6 +1519,7 @@ dependencies = [
  "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
+ "rustc-hash 2.1.3",
 ]
 
 [[package]]
@@ -1594,6 +1596,7 @@ name = "r-engine-script"
 version = "0.41.0"
 dependencies = [
  "glam",
+ "lune-roblox",
  "mlua",
  "mlua-sys",
  "r-engine-engine",
@@ -1606,11 +1609,13 @@ version = "0.41.0"
 dependencies = [
  "base64",
  "glam",
+ "lune-roblox",
  "mlua",
  "mlua-sys",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-project",
+ "rayon",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "serde_json",
@@ -1719,31 +1724,25 @@ dependencies = [
 name = "r-engine-tests-in-rest"
 version = "0.0.0"
 dependencies = [
- "base64",
- "glam",
- "mlua",
  "mlua-sys",
- "r-engine",
  "r-engine-base",
- "r-engine-test-help",
+ "r-engine-project",
  "r-engine-test-mode",
- "rbx_binary",
- "rbx_dom_weak",
+ "r-engine-vm",
  "rustc-hash 2.1.3",
  "serde_json",
- "sha2",
- "symphonia",
- "zstd",
 ]
 
 [[package]]
 name = "r-engine-tests-in-script"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "glam",
  "mlua",
  "mlua-sys",
  "r-engine",
+ "r-engine-base",
  "r-engine-test-help",
  "r-engine-test-mode",
  "r-object-archive",
@@ -1754,27 +1753,20 @@ dependencies = [
  "rbx_reflection_database",
  "rustc-hash 2.1.3",
  "serde_json",
+ "sha2",
+ "symphonia",
+ "zstd",
 ]
 
 [[package]]
 name = "r-engine-tests-in-world"
 version = "0.0.0"
 dependencies = [
- "base64",
  "glam",
- "lune-roblox",
- "mlua",
- "mlua-sys",
- "r-engine",
- "r-engine-test-help",
+ "r-engine-solver",
+ "r-engine-support",
  "r-engine-test-mode",
  "rayon",
- "rbx_binary",
- "rbx_dom_weak",
- "rbx_xml",
- "rustc-hash 2.1.3",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -1836,14 +1828,20 @@ dependencies = [
 name = "r-engine-tests-world"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "glam",
+ "lune-roblox",
  "mlua",
  "mlua-sys",
  "r-engine",
  "r-engine-test-help",
  "r-engine-test-mode",
+ "rayon",
+ "rbx_binary",
  "rbx_dom_weak",
+ "rbx_xml",
  "rustc-hash 2.1.3",
+ "serde",
  "serde_json",
 ]
 

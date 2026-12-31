@@ -27,6 +27,7 @@ r-engine-engine = { path = "../r-engine-engine", default-features = false }
 r-engine-kinds = { path = "../r-engine-kinds", default-features = false }
 
 mlua = { workspace = true }
+rustc-hash = { workspace = true }
 
 [dev-dependencies]
 mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }

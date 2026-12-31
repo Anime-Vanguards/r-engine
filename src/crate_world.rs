@@ -100,7 +100,7 @@ pub mod world {
         }
         #[doc(hidden)]
         pub use r_engine_engine::spatial::world::joints::unread;
-        pub use crate::world::joints::in_world::{install, property_changed, reparented, move_alone};
+        pub use crate::world::joints::in_world::{property_changed, reparented, move_alone};
     }
     #[doc(hidden)]
     pub use r_engine_engine::scene::world::lift;

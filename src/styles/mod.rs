@@ -22,51 +22,19 @@
 //!   write or move runs a pass that sets its SelectorError alone).
 
 #[doc(hidden)]
-pub mod cast;
-#[doc(hidden)]
 pub mod codec;
 #[doc(hidden)]
 pub mod lists;
 #[doc(hidden)]
 pub mod pseudo;
 #[doc(hidden)]
-pub mod query {
-    pub use crate::styles::query::*;
-    #[doc(hidden)]
-    pub mod in_gui;
-    #[allow(unused_imports)]
-    pub(crate) use crate::gui_state::styles::query::in_gui::check;
-    #[allow(unused_imports)]
-    pub(crate) use crate::reflection::EnumItemId;
-    #[allow(unused_imports)]
-    pub(crate) use r_engine_kinds::styles::query::in_kinds::Held;
-    #[allow(unused_imports)]
-    pub(crate) use crate::dom::in_base::InstanceId;
-    #[allow(unused_imports)]
-    pub(crate) use r_engine_kinds::styles::in_kinds::Names;
-    #[allow(unused_imports)]
-    pub(crate) use crate::in_engine::State;
-    #[allow(unused_imports)]
-    pub(crate) use crate::value::Value;
-}
-#[doc(hidden)]
-pub mod resolve;
+pub use crate::styles::query;
 #[doc(hidden)]
 pub mod rules;
 #[doc(hidden)]
 pub mod selector;
 #[doc(hidden)]
-pub mod transition {
-    pub use crate::styles::transition::*;
-    #[doc(hidden)]
-    pub mod in_gui;
-    #[allow(unused_imports)]
-    pub(crate) use crate::gui_state::styles::transition::in_gui::pick;
-    #[allow(unused_imports)]
-    pub(crate) use crate::reflection::NameId;
-}
-
-
+pub use crate::styles::transition;
 
 use crate::gui_state::{Hooks, InstanceId, NameId, Reflection, State, reflection::EnumItemId, services::Behaviors, value::Value};
 
@@ -75,7 +43,6 @@ pub(crate) use codec::{DEFAULT_TRANSITION, Held, Table, Transition, Transitions}
 #[allow(unused_imports)]
 pub(crate) use lists::{base_of, derives_of, rules_of};
 pub use pseudo::Pseudo;
-pub(crate) use resolve::{pass_idle, state_pass};
 #[allow(unused_imports)]
 pub(crate) use rules::{conditions, properties, transitions};
 
@@ -90,10 +57,11 @@ pub(crate) use in_kinds::view;
 pub use in_kinds::Names;
 pub(crate) use in_engine::in_data_model_root;
 pub use in_engine::{Styles, pseudo, styled};
-pub(crate) use in_world::{flip_gui_state, non_interactable};
+use in_world::non_interactable;
 
 /// The StyleSheet a rule, a Folder of one or a sheet's derive is in (walking up past rules and Folders); a sheet is its own
-pub(super) fn top_sheet(state: &State, names: &Names, mut at: Option<InstanceId>) -> Option<InstanceId> {
+#[doc(hidden)]
+pub fn top_sheet(state: &State, names: &Names, mut at: Option<InstanceId>) -> Option<InstanceId> {
     while let Some(here) = at {
         let instance = state.dom.get(here)?;
         if instance.class == names.sheet {

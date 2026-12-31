@@ -91,8 +91,8 @@ pub use r_engine_vm::profile;
 pub use r_engine_vm::packed;
 pub use r_engine_engine::profiler;
 pub mod project {
-    pub use r_engine_engine::dispatch::project::in_services::mount_later;
-    pub(crate) use r_engine_engine::dispatch::project::in_services::give_migrated_lighting;
+    pub use r_engine_services::project::in_services::mount_later;
+    pub(crate) use r_engine_services::project::in_services::give_migrated_lighting;
     pub use r_engine_services::project::*;
 }
 pub mod record {
@@ -113,12 +113,12 @@ pub mod scheduler {
     pub use crate::session::scheduler::in_sync::step_one;
     pub(crate) use r_engine_vm::scheduler::in_base::BeatClock;
     pub(crate) use r_engine_engine::in_engine::Engine;
-    pub use r_engine_engine::dispatch::scheduler::in_services::deliver_log;
+    pub use r_engine_gui::scheduler::frame::deliver_log;
     pub use r_engine_engine::dispatch::scheduler::in_services::flush_deferred;
-    pub(crate) use r_engine_engine::dispatch::scheduler::in_services::render;
-    pub(crate) use r_engine_engine::dispatch::scheduler::in_services::run_hooks;
-    pub(crate) use r_engine_engine::dispatch::scheduler::in_services::run_timers;
-    pub use r_engine_engine::dispatch::scheduler::in_services::skip_idle;
+    pub(crate) use r_engine_gui::scheduler::frame::render;
+    pub(crate) use r_engine_gui::scheduler::frame::run_hooks;
+    pub(crate) use r_engine_gui::scheduler::frame::run_timers;
+    pub use r_engine_gui::scheduler::frame::skip_idle;
 }
 pub mod scripts {
     pub use r_engine_engine::scripts::*;
@@ -172,6 +172,7 @@ pub mod world {
     }
     pub mod joints {
         pub use r_engine_engine::spatial::world::joints::*;
+        pub use r_engine_physics::world::joints::step::step_transforms;
         pub mod unread {
             pub(crate) use r_engine_engine::world::joints::unread::in_engine::Loose;
             pub use r_engine_engine::spatial::world::joints::unread::*;

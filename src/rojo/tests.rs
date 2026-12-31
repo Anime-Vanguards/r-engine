@@ -1,5 +1,3 @@
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::EntriesInLualib as _;
 use super::*;
 
 fn temp_dir(name: &str) -> crate::test_temp::Temp {

@@ -86,7 +86,8 @@ use crate::dispatch::{ClassId, Hooks, InstanceId, NameId, Reflection, State, ins
 pub use r_engine_kinds::services::accessories::in_kinds;
 pub(crate) use in_kinds::{Accessories, Names};
 
-pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool, edit: bool) {
+#[doc(hidden)]
+pub fn install(state: &mut State, reflection: &Reflection, server: bool, edit: bool) {
     let class = |name| reflection.class_id(name);
     let name = |name| reflection.name_id(name);
     let (Some(accoutrement), Some(humanoid), Some(model), Some(base_part), Some(attachment), Some(joint), Some(weld), Some(rigid), Some(vector3_value)) = (
@@ -473,7 +474,8 @@ fn handle_of(state: &State, reflection: &Reflection, names: &Names, accessory: I
 }
 
 /// The place brings in loose accessories even when it has no Humanoid. A client on its own sees what the server would send.
-pub(crate) fn loose_saved(engine: &crate::dispatch::Engine) {
+#[doc(hidden)]
+pub fn loose_saved(engine: &crate::dispatch::Engine) {
     let state = &mut *engine.state.borrow_mut();
     let Some(names) = state.collection.accessories.names.filter(|_| arrive_saved(state)) else { return };
     let Some(workspace) = state.collection.departures.workspace() else { return };

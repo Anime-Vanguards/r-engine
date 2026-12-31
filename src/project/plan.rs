@@ -33,6 +33,7 @@ pub mod codec {
 #[doc(hidden)]
 pub use r_engine_project::project::plan::store;
 
+#[cfg(feature = "bundles")]
 pub(crate) use store::Mapping;
 use store::Array;
 
@@ -525,7 +526,8 @@ impl ModelPlan {
     }
 
     /// A saved enum on the first root, for a service that takes only selected properties from a place.
-    pub(super) fn root_enum(&self, name: NameId) -> Option<EnumItemId> {
+    #[doc(hidden)]
+    pub fn root_enum(&self, name: NameId) -> Option<EnumItemId> {
         let root = self.nodes.first()?;
         let prop = self.props[root.props.range()].iter().find(|prop| prop.name == name && prop.value & NODE_REF == 0)?;
         match self.val(prop.value) {
@@ -717,7 +719,8 @@ impl ModelPlan {
 
     /// Instantiates only the children (and descendants) of the plan's single root directly under
     /// `parent` using shared [`PlanProps`].
-    pub(crate) fn instantiate_root_children_shared(self: &Arc<Self>, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
+    #[doc(hidden)]
+    pub fn instantiate_root_children_shared(self: &Arc<Self>, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
         self.instantiate_root_children_with_table(engine, parent, Some(Rc::new(PlanProps::new_with(self.clone(), engine.reflection.clone()))), false)
     }
 

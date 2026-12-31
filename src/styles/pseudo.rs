@@ -60,7 +60,8 @@ pub(crate) enum Target {
 /// style_pseudo_edges.luau, a rule of no values per class on each: a layer collector takes UIPadding, the two constraints of sizes,
 /// UIListLayout, UIGridLayout, UIScale and UIPageLayout; a TextLabel, TextButton or TextBox every one but UITableLayout and
 /// UIShadow; any other GuiObject every one but UITableLayout and UITextSizeConstraint; none takes a UITableLayout)
-pub(crate) fn takes(reflection: &Reflection, class: ClassId) -> u16 {
+#[doc(hidden)]
+pub fn takes(reflection: &Reflection, class: ClassId) -> u16 {
     let bit = |name: &str| selector::PSEUDO_CLASSES.iter().position(|held| *held == name).map_or(0, |at| 1u16 << at);
     let is = |name: &str| reflection.class_id(name).is_some_and(|of| reflection.class(class).is_a(of));
     let all = (1u16 << selector::PSEUDO_CLASSES.len()) - 1;
@@ -82,7 +83,8 @@ pub(crate) fn takes(reflection: &Reflection, class: ClassId) -> u16 {
 /// The docs' aliasing ("Multiple instances can be created for StyleQuery and UIStroke by aliasing the instance with a name
 /// selector") holds for the other GuiObjects; for the text objects r-engine keeps what it did before, until a Studio recording
 /// says (a recording through the public API is asked for).
-pub(crate) fn one_of_each(takes: u16) -> bool {
+#[doc(hidden)]
+pub fn one_of_each(takes: u16) -> bool {
     let bit = selector::PSEUDO_CLASSES.iter().position(|held| *held == "UITextSizeConstraint").map_or(0, |at| 1u16 << at);
     takes & bit != 0
 }

@@ -33,7 +33,8 @@ use crate::gui_state::{ClassId, InstanceId, Reflection, State, services::query::
 
 #[doc(hidden)]
 pub use r_engine_kinds::styles::selector::in_kinds;
-pub(crate) use in_kinds::Combinator;
+#[doc(hidden)]
+pub use in_kinds::Combinator;
 #[doc(hidden)]
 pub use in_kinds::{Group, Segment, Selector};
 
@@ -56,14 +57,16 @@ fn too_long() -> Cow<'static, str> {
 }
 
 /// The classes a `::Class` segment may name (another class is an error that drops the segment)
-pub(crate) const PSEUDO_CLASSES: [&str; 14] = [
+#[doc(hidden)]
+pub const PSEUDO_CLASSES: [&str; 14] = [
     "UICorner", "UIStroke", "UIPadding", "UIGradient", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIListLayout",
     "UIGridLayout", "UIScale", "UIFlexItem", "UIPageLayout", "UITableLayout", "UIShadow",
 ];
 
 /// The pseudo classes a `::Class#Name` may name (one an element's last matching rule names is read by `GetStyled(p, "::Class#Name")`;
 /// another class's name is an error, and a name a nested rule merges into one is ignored)
-pub(crate) const PSEUDO_NAMED: [&str; 2] = ["UIStroke", "UIShadow"];
+#[doc(hidden)]
+pub const PSEUDO_NAMED: [&str; 2] = ["UIStroke", "UIShadow"];
 
 /// The GuiStates a `:State` part names, as bits of [`Segment::states`] (the enum's values: Idle 0, Hover 1, Press 2,
 /// NonInteractable 3)
@@ -701,7 +704,8 @@ pub fn compose(reflection: &Reflection, parent: &Selector, child: &Selector) -> 
 }
 
 /// What matching reads of an element beside the dom: its GuiState
-pub(crate) trait Element {
+#[doc(hidden)]
+pub trait Element {
     /// The element's GuiState as a [`STATES`] index, None for one that has none (no GuiObject)
     fn state(&self, state: &State, id: InstanceId) -> Option<u8>;
 }
@@ -737,7 +741,8 @@ fn segment_matches<E: Element>(state: &State, reflection: &Reflection, element: 
 
 /// Whether `group` (no pseudo-instance) styles `id` under the scope root `root`
 #[inline]
-pub(crate) fn matches<E: Element>(state: &State, reflection: &Reflection, element: &E, group: &Group, id: InstanceId, root: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn matches<E: Element>(state: &State, reflection: &Reflection, element: &E, group: &Group, id: InstanceId, root: InstanceId) -> bool {
     let segments = &group.segments;
     let Some(last) = segments.last() else { return false };
     segment_matches(state, reflection, element, last, id) && chain(state, reflection, element, segments, segments.len() - 1, id, root)

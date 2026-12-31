@@ -1,5 +1,3 @@
-#[allow(unused_imports)]
-use r_engine::world::physics::terrain::RangesInMotion as _;
 use super::contacts::{self, Patch};
 use super::poly::Placed;
 use super::{Manifold, Pose, Shape, support};

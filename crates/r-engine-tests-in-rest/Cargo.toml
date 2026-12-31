@@ -9,32 +9,21 @@ path = "../../src/crate_tests_in_rest.rs"
 doctest = false
 
 [features]
-# r-engine's own, on as in its default build. A test behind a feature that its crate doesn't name would be left out without a
-# word, so that is an error here (unexpected_cfgs)
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["r-engine/jit"]
-bundles = ["r-engine/bundles"]
-meshes = ["r-engine/meshes"]
-cli = ["r-engine/cli"]
-dhat-heap = ["r-engine/dhat-heap"]
+jit = ["r-engine-base/jit", "r-engine-vm/jit", "r-engine-project/jit"]
+bundles = ["r-engine-base/bundles", "r-engine-vm/bundles", "r-engine-project/bundles"]
+meshes = ["r-engine-base/meshes", "r-engine-vm/meshes", "r-engine-project/meshes"]
+cli = ["r-engine-base/cli", "r-engine-vm/cli", "r-engine-project/cli"]
+dhat-heap = ["r-engine-base/dhat-heap", "r-engine-vm/dhat-heap", "r-engine-project/dhat-heap"]
 
 [lints.rust]
 unexpected_cfgs = "deny"
 
 [dev-dependencies]
-r-engine = { path = "../.." }
-r-engine-base = { path = "../r-engine-base" }
 r-engine-test-mode = { path = "../../tests/mode" }
-r-engine-test-help = { path = "../r-engine-test-help" }
-# (the VM's own checks, as every test build of r-engine has them)
+r-engine-base = { path = "../r-engine-base" }
+r-engine-vm = { path = "../r-engine-vm" }
+r-engine-project = { path = "../r-engine-project" }
 mlua-sys = { workspace = true, features = ["luau-asserts"] }
-base64 = { workspace = true }
-glam = { workspace = true }
-mlua = { workspace = true }
-rbx_binary = { workspace = true }
-rbx_dom_weak = { workspace = true }
 rustc-hash = { workspace = true }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
-symphonia = { workspace = true }
-zstd = { workspace = true }

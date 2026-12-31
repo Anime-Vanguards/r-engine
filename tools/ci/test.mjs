@@ -339,7 +339,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	const plan = JSON.parse(fs.readFileSync(new URL("../../split.json", import.meta.url), "utf8"));
 	assert.equal(plan.package, root.name);
 	assert.deepEqual(plan.standaloneChecks, ["r-engine-support", "r-engine-base", "r-engine-io", "r-engine-project", "r-engine-run-api", "r-engine-solver", "r-engine-profiler"]);
-	for (const name of [...plan.standaloneChecks, "r-engine-test-mode", "r-engine-test-solver"]) excludes(name, vm, { allTargets: true });
+	for (const name of [...plan.standaloneChecks, "r-engine-test-mode", "r-engine-test-solver", "r-engine-tests-in-world"]) excludes(name, vm, { allTargets: true });
 	assert.deepEqual(packages.get("r-engine-support").dependencies, [], "support uses only the standard library");
 
 	// No subsystem may pull a sibling into its build, even through a shared dependency.
@@ -347,6 +347,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	independent("base", "io", "solver", "profiler");
 	independent("vm", "io", "solver", "profiler");
 	independent("vm", "project");
+	excludes("r-engine-tests-in-rest", ["r-engine", "r-engine-engine", "r-engine-deps", "r-engine-test-help", "lune-roblox"], { allTargets: true });
 	excludes("r-engine-test-base", ["r-engine", "r-engine-engine", "r-engine-deps", "lune-roblox"], { allTargets: true });
 	independent("luacore", "kinds");
 	independent("script", "physics");

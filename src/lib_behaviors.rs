@@ -169,7 +169,7 @@ pub mod player_scripts;
 pub mod project {
     pub use r_engine_project::project::*;
     #[doc(hidden)]
-    pub use r_engine_engine::dispatch::project::in_services;
+    pub use r_engine_services::project::in_services;
     pub use crate::behaviors::project::in_services::materialize_deep;
 }
 pub use r_engine_vm::reflection;

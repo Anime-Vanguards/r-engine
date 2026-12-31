@@ -377,7 +377,7 @@ pub mod lua {
         #[doc(hidden)] pub use crate::startup::lua::types::in_motion;
         pub use crate::startup::lua::types::in_motion::register;
         pub use r_engine_engine::runtime::lua::types::*;
-        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::types::in_services;
+        #[doc(hidden)] pub use r_engine_script::lua::types::in_services;
     }
     pub mod users {
         pub use r_engine_engine::runtime::lua::users::*;
@@ -505,12 +505,12 @@ pub mod profiler {
     pub use r_engine_top::profiler::whatif;
 }
 pub mod project {
-    #[doc(hidden)] pub use r_engine_engine::project::in_engine;
+    #[doc(hidden)] pub use r_engine_services::project::in_engine;
     #[doc(hidden)] pub use r_engine_kinds::project::in_kinds;
     pub use r_engine_project::project::*;
     pub use r_engine_kinds::project::received;
     pub use r_engine_engine::project::dom_enum_value;
-    #[doc(hidden)] pub use r_engine_engine::dispatch::project::in_services;
+    #[doc(hidden)] pub use r_engine_services::project::in_services;
     #[cfg(feature = "bundles")]
     pub mod model_assets {
         pub use r_engine_project::project::model_assets::*;
@@ -567,32 +567,32 @@ pub mod project {
             pub use r_engine_project::project::plan::codec::*;
         }
     }
-    pub use r_engine_engine::project::in_engine::ProjectState;
-    #[doc(hidden)] pub use r_engine_engine::project::in_engine::SnapshotPlan;
-    pub use r_engine_engine::project::in_engine::apply_studio_names;
-    pub use r_engine_engine::project::in_engine::begin_root_listings;
-    pub use r_engine_engine::project::in_engine::bundle_waits;
-    pub use r_engine_engine::project::in_engine::convert_model;
-    pub use r_engine_engine::project::in_engine::end_root_listings;
-    #[doc(hidden)] pub use r_engine_engine::project::in_engine::find_child;
-    pub use r_engine_engine::project::in_engine::find_module_by_path;
-    #[doc(hidden)] pub use r_engine_engine::project::in_engine::instantiate_snapshot;
-    pub use r_engine_engine::project::in_engine::load_model;
-    pub use r_engine_engine::project::in_engine::load_snapshot;
-    pub use r_engine_engine::project::in_engine::materialize;
-    pub use r_engine_engine::project::in_engine::mount_children;
-    pub use r_engine_engine::project::in_engine::mount_stand_in_packages;
-    #[doc(hidden)] pub use r_engine_engine::project::in_engine::mounted_plan;
-    pub use r_engine_engine::project::in_engine::placeholder_used;
-    #[doc(hidden)] pub use r_engine_engine::project::in_engine::rename;
-    pub use r_engine_engine::project::in_engine::repo_path;
-    pub use r_engine_engine::project::in_engine::resolve_rojo_refs;
-    pub use r_engine_engine::project::in_engine::share_studio;
-    #[doc(hidden)] pub use r_engine_engine::project::in_engine::snapshot_plan_path;
-    #[doc(hidden)] pub use r_engine_engine::project::in_engine::snapshot_service;
-    pub use r_engine_engine::project::in_engine::studio_share;
-    pub use r_engine_engine::project::in_engine::take_studio;
-    pub use r_engine_engine::project::in_engine::use_studio_hierarchy;
+    pub use r_engine_services::project::in_engine::ProjectState;
+    #[doc(hidden)] pub use r_engine_services::project::in_engine::SnapshotPlan;
+    pub use r_engine_services::project::in_engine::apply_studio_names;
+    pub use r_engine_services::project::in_engine::begin_root_listings;
+    pub use r_engine_services::project::in_engine::bundle_waits;
+    pub use r_engine_services::project::in_engine::convert_model;
+    pub use r_engine_services::project::in_engine::end_root_listings;
+    #[doc(hidden)] pub use r_engine_services::project::in_engine::find_child;
+    pub use r_engine_services::project::in_engine::find_module_by_path;
+    #[doc(hidden)] pub use r_engine_services::project::in_engine::instantiate_snapshot;
+    pub use r_engine_services::project::in_engine::load_model;
+    pub use r_engine_services::project::in_engine::load_snapshot;
+    pub use r_engine_services::project::in_engine::materialize;
+    pub use r_engine_services::project::in_engine::mount_children;
+    pub use r_engine_services::project::in_engine::mount_stand_in_packages;
+    #[doc(hidden)] pub use r_engine_services::project::in_engine::mounted_plan;
+    pub use r_engine_services::project::in_engine::placeholder_used;
+    #[doc(hidden)] pub use r_engine_services::project::in_engine::rename;
+    pub use r_engine_services::project::in_engine::repo_path;
+    pub use r_engine_services::project::in_engine::resolve_rojo_refs;
+    pub use r_engine_services::project::in_engine::share_studio;
+    #[doc(hidden)] pub use r_engine_services::project::in_engine::snapshot_plan_path;
+    #[doc(hidden)] pub use r_engine_services::project::in_engine::snapshot_service;
+    pub use r_engine_services::project::in_engine::studio_share;
+    pub use r_engine_services::project::in_engine::take_studio;
+    pub use r_engine_services::project::in_engine::use_studio_hierarchy;
     pub use r_engine_engine::project::plan::LazyImport;
     pub use r_engine_engine::project::plan::ModelPlan;
     pub use r_engine_engine::project::plan::PlanProps;
@@ -604,13 +604,13 @@ pub mod project {
     pub use r_engine_engine::project::plan::materialize_lazy_subtree;
     pub use r_engine_engine::project::plan::materialize_region;
     #[doc(hidden)] pub use r_engine_kinds::project::in_kinds::SPARE_ROOT_LISTINGS;
-    pub use r_engine_engine::dispatch::project::in_services::Prescan;
-    pub use r_engine_engine::dispatch::project::in_services::materialize_deep;
-    pub use r_engine_engine::dispatch::project::in_services::mount_at;
-    #[doc(hidden)] pub use r_engine_engine::dispatch::project::in_services::mount_at_with_node;
-    pub use r_engine_engine::dispatch::project::in_services::mount_layout_root;
-    pub use r_engine_engine::dispatch::project::in_services::mount_place_content;
-    pub use r_engine_engine::dispatch::project::in_services::mount_subtree;
+    pub use r_engine_services::project::in_services::Prescan;
+    pub use r_engine_services::project::in_services::materialize_deep;
+    pub use r_engine_services::project::in_services::mount_at;
+    #[doc(hidden)] pub use r_engine_services::project::in_services::mount_at_with_node;
+    pub use r_engine_services::project::in_services::mount_layout_root;
+    pub use r_engine_services::project::in_services::mount_place_content;
+    pub use r_engine_services::project::in_services::mount_subtree;
 }
 pub mod record {
     pub use r_engine_record::record::*;
@@ -641,21 +641,22 @@ pub use r_engine_project::rojo;
 pub mod scheduler {
     #[doc(hidden)] pub use r_engine_engine::members::scheduler::in_anim;
     pub use r_engine_engine::scheduler::*;
-    #[doc(hidden)] pub use r_engine_engine::gui_state::scheduler::in_gui;
-    #[doc(hidden)] pub use r_engine_engine::gui_state::scheduler::in_gui::frame_idle;
+    #[doc(hidden)] pub use r_engine_gui::scheduler::in_gui;
+    #[doc(hidden)] pub use r_engine_gui::scheduler::in_gui::frame_idle;
     #[doc(hidden)] pub use r_engine_engine::spatial::scheduler::in_physics;
     #[doc(hidden)] pub use r_engine_engine::runtime::scheduler::in_script;
     pub use r_engine_engine::runtime::scheduler::in_script::use_recorded_clock;
     #[doc(hidden)]
     pub mod in_services {
         pub use r_engine_engine::dispatch::scheduler::in_services::*;
+        pub use r_engine_gui::scheduler::frame::*;
         #[doc(hidden)]
         pub use super::in_sync::heartbeat_handlers;
     }
-    pub use r_engine_engine::dispatch::scheduler::in_services::deliver_log;
+    pub use r_engine_gui::scheduler::frame::deliver_log;
     pub use r_engine_engine::dispatch::scheduler::in_services::flush_deferred;
     pub use r_engine_engine::dispatch::scheduler::in_services::flush_deferred_once;
-    pub use r_engine_engine::dispatch::scheduler::in_services::skip_idle;
+    pub use r_engine_gui::scheduler::frame::skip_idle;
     #[doc(hidden)] pub use crate::session::scheduler::in_sync;
     pub use crate::session::scheduler::in_sync::run_until;
     pub use crate::session::scheduler::in_sync::step;
@@ -716,7 +717,7 @@ pub use r_engine_engine::playback::sound_length;
 pub use r_engine_engine::sound_wave;
 pub use r_engine_services::video_info;
 pub mod styles {
-    pub use r_engine_engine::gui_state::styles::*;
+    pub use r_engine_gui::styles::*;
     #[doc(hidden)] pub use crate::behaviors::styles::in_services;
     #[doc(hidden)]
     pub mod lists {
@@ -726,12 +727,12 @@ pub mod styles {
     #[doc(hidden)]
     pub mod query {
         pub use r_engine_engine::styles::query::*;
-        pub use r_engine_engine::gui_state::styles::query::in_gui;
+        pub use r_engine_gui::styles::query::in_gui;
     }
     #[doc(hidden)]
     pub mod transition {
         pub use r_engine_engine::styles::transition::*;
-        pub use r_engine_engine::gui_state::styles::transition::in_gui;
+        pub use r_engine_gui::styles::transition::in_gui;
     }
 }
 #[doc(hidden)] pub use r_engine_base::sort;
@@ -825,8 +826,14 @@ pub mod world {
     }
     pub mod joints {
         pub use r_engine_engine::spatial::world::joints::*;
+        pub use r_engine_physics::world::joints::step::{step_motors, step_transforms};
         #[doc(hidden)] pub use crate::behaviors::world::joints::in_services;
-        #[doc(hidden)] pub use r_engine_engine::scene::world::joints::in_world;
+        pub use r_engine_physics::world::joints::check_index;
+        #[doc(hidden)]
+        pub mod in_world {
+            pub use r_engine_engine::scene::world::joints::in_world::*;
+            pub use r_engine_physics::world::joints::install;
+        }
         #[doc(hidden)]
         pub mod listed {
             pub use r_engine_engine::world::joints::listed::*;
@@ -836,7 +843,7 @@ pub mod world {
         pub use crate::behaviors::world::joints::in_services::make_joints;
         pub use crate::behaviors::world::joints::in_services::make_model_joints;
         pub use crate::behaviors::world::joints::in_services::unjoin_from_outsiders;
-        pub use r_engine_engine::scene::world::joints::in_world::install;
+        pub use r_engine_physics::world::joints::install;
         pub use r_engine_engine::scene::world::joints::in_world::move_alone;
         pub use r_engine_engine::scene::world::joints::in_world::property_changed;
         pub use r_engine_engine::scene::world::joints::in_world::reparented;

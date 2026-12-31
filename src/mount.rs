@@ -34,7 +34,7 @@ pub mod in_project {
 #[doc(hidden)]
 pub use r_engine_engine::mount::in_engine;
 #[doc(hidden)]
-pub use r_engine_engine::dispatch::mount::in_services;
+pub use r_engine_services::mount::in_services;
 pub(crate) mod in_motion;
 use in_project::lua_error;
 pub use in_project::{Project, ProjectSpec, place_roots};

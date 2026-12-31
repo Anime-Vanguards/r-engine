@@ -27,6 +27,7 @@ r-engine-engine = { path = "../r-engine-engine", default-features = false }
 r-engine-kinds = { path = "../r-engine-kinds", default-features = false }
 
 glam = { workspace = true }
+lune-roblox = { workspace = true }
 mlua = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rustc-hash = { workspace = true }

@@ -157,9 +157,9 @@ use in_engine::{
     Assemblies, Assembly, Component, KeptRoots, Setup, Side, TakenOut, WalkedSide, across_edge, alive, anchored,
     applied_transform, assemblies_of, attached_parts, attachments, centre_from_joint_frames, cframe_of, component,
     derive_weld, drop_flipped, edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home,
-    kinematic, link_in, linked_pair, list_logged, listed_now, members, motor_pose, note_turning, order_from, parts_of,
+    kinematic, linked_pair, list_logged, listed_now, members, motor_pose, note_turning, order_from, parts_of,
     reference, refresh_attached, refresh_centres, reindex, relink, root_priority, root_rank, scan_and_take, setup_of,
-    sibling_order, spare_links, standing, stepped_again, take_homes, takes_steps, tree_path, turn,
+    sibling_order, spare_links, standing, stepped_again, tree_path, turn,
     untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
 };
 pub use in_engine::{Joints, assembly_parts, made_in_place, root_part, stored};
@@ -367,7 +367,8 @@ pub fn posed(state: &State, reflection: &Reflection, setup: &Setup, joint: Insta
         || legacy_angle(state, reflection, setup, joint).is_some()
 }
 
-fn is_motor6d(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn is_motor6d(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId) -> bool {
     setup.motor6d.is_some_and(|motor| reflection.class(state.dom.at(joint).class).is_a(motor))
 }
 
@@ -440,249 +441,6 @@ fn transform_written(state: &mut State, setup: &Setup, joint: InstanceId) {
             found.settled.set(false);
         }
     }
-}
-
-/// Whether the joint index holds together (tests), once it took the homes the dom logged: each indexed joint at its place in its
-/// live parts' lists (one place when it names one part as both), marked there as in a world exactly when it has a home, each
-/// list holding each of its joints once, as many as it counts, and none empty.
-/// And each place marked as linking exactly when its joint links the part now ([`link_in`]), the walks taking up those, in order;
-/// each kept component holding the parts linked to each of its parts; each joint in its parts' lists of active joints exactly
-/// while it is active ([`refresh_attached`]).
-#[doc(hidden)]
-pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), String> {
-    let Some(setup) = state.joints.setup.clone() else { return Ok(()) };
-    let _ = take_homes(state, reflection, &setup, None);
-    list_logged(state, reflection, &setup, None);
-    for (&part, list) in &state.joints.by_part {
-        let world = if alive(state, part) { world_of(state, reflection, &setup, part) } else { None };
-        let mut links = 0usize;
-        for (place, slot) in list.slots.iter().enumerate() {
-            let linking = slot.is_some_and(|joint| world.is_some_and(|world| link_in(state, reflection, &setup, joint, part, world).is_some()));
-            if list.is_linking(place) != linking {
-                return Err(format!("{part:?} marks {slot:?} at {place} as linking: {}, where it does: {linking}", list.is_linking(place)));
-            }
-            links += usize::from(linking);
-        }
-        let want = || list.slots.iter().enumerate().filter(|&(place, _)| list.is_linking(place)).filter_map(|(_, slot)| *slot);
-        if !list.linking().eq(want()) || list.linking != links || list.homed != list.homed().count() {
-            let walked: Vec<_> = list.linking().collect();
-            let want: Vec<_> = want().collect();
-            return Err(format!("{part:?}'s walk takes up {walked:?} where its linking joints are {want:?} (counted {}, {} in a world)", list.linking, list.homed));
-        }
-    }
-    // (each joint that links two parts is listed under their pair by its order, and the pairs hold nothing else)
-    let mut linking = 0usize;
-    for (&joint, entry) in &state.joints.indexed {
-        let Some(pair) = linked_pair(&state.joints, joint) else { continue };
-        linking += 1;
-        let order = pair_order(entry);
-        let there = match state.joints.pairs.get(&pair_key(pair)) {
-            Some(PairLinks::One(was, other)) => *was == order && *other == joint,
-            Some(PairLinks::Many(many)) => many.len() > 1 && many.get(&order) == Some(&joint),
-            None => false,
-        };
-        if !there {
-            return Err(format!("{joint:?} links {pair:?} but is not listed under the pair by its order {order}"));
-        }
-    }
-    let held: usize = state.joints.pairs.values().map(|links| match links {
-        PairLinks::One(..) => 1,
-        PairLinks::Many(many) => many.len(),
-    }).sum();
-    if held != linking {
-        return Err(format!("the pairs list {held} joints where {linking} link two parts"));
-    }
-    let mut checked: Vec<*const Component> = Vec::new();
-    let components: Vec<(InstanceId, Rc<Component>)> = state.joints.components.iter().map(|(&part, found)| (part, found.clone())).collect();
-    for (part, found) in components {
-        if checked.contains(&Rc::as_ptr(&found)) {
-            continue;
-        }
-        checked.push(Rc::as_ptr(&found));
-        let mut seen: FxHashSet<InstanceId> = FxHashSet::default();
-        let mut queue = vec![part];
-        seen.insert(part);
-        while let Some(at) = queue.pop() {
-            for (_, other) in edges(state, reflection, &setup, at) {
-                if seen.insert(other) {
-                    queue.push(other);
-                }
-            }
-        }
-        let kept: FxHashSet<InstanceId> = found.parts().into_iter().collect();
-        if seen != kept || kept.len() < 2 {
-            return Err(format!("{part:?}'s kept component holds {} parts where {} are linked to it", kept.len(), seen.len()));
-        }
-        // (the links each part keeps are the ones a walk takes up, in order; each part is kept with it; its anchored parts)
-        for &at in &kept {
-            let walked = edges(state, reflection, &setup, at);
-            if found.links.borrow().get(&at) != Some(&walked) {
-                return Err(format!("{at:?}'s kept links are {:?} where a walk takes up {walked:?}", found.links.borrow().get(&at)));
-            }
-            if !state.joints.components.get(&at).is_some_and(|other| Rc::ptr_eq(other, &found)) {
-                return Err(format!("{at:?} is in {part:?}'s kept component, which is not kept for it"));
-            }
-        }
-        let anchored_now: FxHashSet<InstanceId> = kept.iter().copied().filter(|&at| anchored(state, &setup, at)).collect();
-        if *found.anchored.borrow() != anchored_now {
-            return Err(format!("{part:?}'s kept component counts {} anchored parts where {} are", found.anchored.borrow().len(), anchored_now.len()));
-        }
-        // (known to be derived: none of its WeldConstraints still waits for its parts' relative CFrame)
-        if found.derived.get() {
-            let waits = |joint: InstanceId| setup.kind(state.dom.at(joint).class) == Kind::WeldConstraint && !weld_valid(state, &setup, joint);
-            if let Some(joint) = found.links.borrow().values().flatten().map(|&(joint, _)| joint).find(|&joint| waits(joint)) {
-                return Err(format!("{part:?}'s kept component counts as derived, but {joint:?} has no offset yet"));
-            }
-        }
-        // (its root, when kept without its tree, and whether every part is where its joints put it, against a fresh walk's tree)
-        let fresh = walk_component(state, reflection, &setup, part).expect("linked");
-        let tree = assemblies_of(state, reflection, &setup, &fresh, part, None, false);
-        if let Some(root) = found.single_root()
-            && (tree.list.len() != 1 || tree.list[0].nodes[0].part != root)
-        {
-            return Err(format!("{part:?}'s kept component has root {root:?} where a walk's tree has {:?}", tree.list.iter().map(|assembly| assembly.nodes[0].part).collect::<Vec<_>>()));
-        }
-        // (the assemblies kept through link changes: each part's root and its assembly's size, as the walk's tree has them)
-        if let Some(roots) = found.roots.borrow().as_ref() {
-            for &at in &kept {
-                let want = tree.of(at).map(|(assembly, ..)| (assembly.nodes[0].part, assembly.nodes.len()));
-                let have = roots.root(at).zip(roots.size(at));
-                if have != want {
-                    return Err(format!("{at:?}'s kept roots give its root and assembly size as {have:?} where a walk's tree has {want:?}"));
-                }
-            }
-        }
-        if found.settled.get() {
-            for assembly in &tree.list {
-                let places = placed_from(state, &setup, assembly, cframe_of(state, &setup, assembly.nodes[0].part));
-                for (index, node) in assembly.nodes.iter().enumerate().skip(1) {
-                    if cframe_of(state, &setup, node.part) != places[index] {
-                        let (current, target) = (cframe_of(state, &setup, node.part), places[index]);
-                        return Err(format!(
-                            "{part:?}'s kept component is settled, but {:?} is not where its joints put it (node {index} of {}, root {:?} anchored {}, {} assemblies; at {:?} where {:?})",
-                            node.part,
-                            assembly.nodes.len(),
-                            assembly.nodes[0].part,
-                            anchored(state, &setup, assembly.nodes[0].part),
-                            tree.list.len(),
-                            current.translation,
-                            target.translation
-                        ));
-                    }
-                }
-            }
-        }
-    }
-    // (once the index looked at the place, each rigid joint in a world or JointsService that names a live part is indexed: none
-    // made since without a Parent write is left out, made_in_place)
-    if state.joints.scanned {
-        for slot in 0..state.dom.slot_count() as u32 {
-            let Some(joint) = state.dom.id_at_slot(slot) else { continue };
-            if setup.kind(state.dom.at(joint).class) != Kind::Other && joint_home(state, joint).is_some() && parts_of(state, &setup, joint).iter().any(Option::is_some) && !state.joints.indexed.contains_key(&joint) {
-                return Err(format!("{joint:?} is in a world and names a part, but is not indexed"));
-            }
-        }
-    }
-    // (each joint active exactly when it is in its parts' lists of active joints, at its places there: no active joint is missed)
-    for &joint in state.joints.indexed.keys() {
-        let active = active_parts(state, reflection, &setup, joint, None);
-        let listed = state.joints.attached_parts.get(&joint).map(|places| places.map(|(part, _)| part));
-        if active != listed {
-            return Err(format!("{joint:?} is active between {active:?} but listed under {listed:?}"));
-        }
-        for &(part, place) in state.joints.attached_parts.get(&joint).into_iter().flatten() {
-            if state.joints.attached.get(&part).and_then(|list| list.get(place as usize)) != Some(&joint) {
-                return Err(format!("{joint:?} is not at its place {place} in {part:?}'s list of active joints"));
-            }
-        }
-    }
-    let listed: usize = state.joints.attached.values().map(Vec::len).sum();
-    if listed != 2 * state.joints.attached_parts.len() {
-        return Err(format!("the lists of active joints hold {listed} places for {} joints", state.joints.attached_parts.len()));
-    }
-    // (and so for the lists of every kind: [`Joints::listed`])
-    for &joint in state.joints.indexed.keys() {
-        let active = listed_now(state, reflection, &setup, joint, None);
-        let listed = state.joints.listed_parts.get(&joint).map(|places| places.map(|(part, _)| part));
-        if active != listed {
-            return Err(format!("{joint:?} is active between {active:?} but in GetJoints' lists under {listed:?}"));
-        }
-        for &(part, place) in state.joints.listed_parts.get(&joint).into_iter().flatten() {
-            if state.joints.listed.get(&part).and_then(|list| list.get(place as usize)) != Some(&joint) {
-                return Err(format!("{joint:?} is not at its place {place} in {part:?}'s list of joints"));
-            }
-        }
-    }
-    let listed: usize = state.joints.listed.values().map(Vec::len).sum();
-    if listed + state.joints.single_count.values().sum::<usize>() != 2 * state.joints.listed_parts.len() {
-        return Err(format!("GetJoints' lists hold {listed} places for {} joints", state.joints.listed_parts.len()));
-    }
-    // (each part's one-ended constraints fill the front of its list, as many as it counts, and none sits past them: a missed swap in
-    // listed.rs would show only as a reordered GetJoints)
-    for (&part, list) in &state.joints.listed {
-        let front = state.joints.single_count.get(&part).copied().unwrap_or(0);
-        if front > list.len() {
-            return Err(format!("{part:?} counts {front} one-ended constraints in a list of {}", list.len()));
-        }
-        for (place, joint) in list.iter().enumerate() {
-            let single = state.joints.listed_parts.get(joint).is_some_and(|[(a, _), (b, _)]| a == b);
-            if single != (place < front) {
-                return Err(format!("{joint:?} at {place} in {part:?}'s list of joints is one-ended: {single}, where its first {front} are"));
-            }
-        }
-    }
-    if let Some(part) = state.joints.single_count.keys().find(|part| !state.joints.listed.contains_key(part)) {
-        return Err(format!("{part:?} counts one-ended constraints but has no list of joints"));
-    }
-    let joints = &state.joints;
-    for (&joint, entry) in &joints.indexed {
-        for side in 0..2 {
-            let Some(part) = entry.parts[side] else { continue };
-            match joints.by_part.get(&part) {
-                Some(list) if list.slots.get(entry.places[side] as usize).copied().flatten() == Some(joint) => {}
-                None if !alive(state, part) => {}
-                _ => return Err(format!("{joint:?} is not at its place {} under {part:?}", entry.places[side])),
-            }
-        }
-    }
-    // Reuse the list across parts. A leaf with just one joint needs no set to count distinct joints.
-    let mut listed = Vec::<InstanceId>::new();
-    for (&part, list) in &joints.by_part {
-        listed.clear();
-        listed.extend(list.iter());
-        let distinct = if listed.len() < 2 { listed.len() } else { listed.iter().copied().collect::<FxHashSet<_>>().len() };
-        if listed.is_empty() || listed.len() != list.live || distinct != listed.len() {
-            return Err(format!("{part:?} lists {} joints ({distinct} distinct) where it counts {}", listed.len(), list.live));
-        }
-        if let Some(joint) = listed.iter().find(|joint| !joints.indexed.get(joint).is_some_and(|entry| entry.parts.contains(&Some(part)))) {
-            return Err(format!("{part:?} lists {joint:?}, which is not indexed under it"));
-        }
-        for (place, slot) in list.slots.iter().enumerate() {
-            let homed = slot.is_some_and(|joint| joint_home(state, joint).is_some());
-            if list.is_homed(place) != homed {
-                return Err(format!("{part:?} marks {slot:?} at {place} as in a world: {}, where it is: {homed}", list.is_homed(place)));
-            }
-        }
-        let homed = || listed.iter().copied().filter(|&joint| joint_home(state, joint).is_some());
-        if !list.homed().eq(homed()) {
-            let walked: Vec<_> = list.homed().collect();
-            let homed: Vec<_> = homed().collect();
-            return Err(format!("{part:?}'s walk takes up {walked:?} where its joints in a world are {homed:?}"));
-        }
-    }
-    Ok(())
-}
-
-/// The parts of `joint` while it is active ([`Kind::unjoined`], Enabled, naming two different parts in one WorldRoot, and itself
-/// in that WorldRoot or in JointsService with the parts in the Workspace, as [`edges`] reads a link: [`homed_in`]), None while it
-/// is not. While a subtree moves, its instances count as `moving` says.
-#[doc(hidden)]
-fn active_parts(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId, moving: Option<&Moving>) -> Option<[InstanceId; 2]> {
-    let kind = setup.kind(state.dom.get(joint)?.class);
-    if !kind.unjoined() {
-        return None;
-    }
-    listed_now(state, reflection, setup, joint, moving)
 }
 
 /// Readies the joints' index for reads (the joints made before anything needed it), as an assembly read does (world/broadphase.rs).
@@ -1394,7 +1152,8 @@ fn settle_with_skip(
 }
 
 /// Keep the first 32 transforms inline so typical rigs settle without allocating.
-struct SmallPlaces {
+#[doc(hidden)]
+pub struct SmallPlaces {
     inline: [Affine3A; 32],
     spill: Vec<Affine3A>,
 }
@@ -1411,7 +1170,8 @@ impl std::ops::Index<usize> for SmallPlaces {
 /// Where the joints put each node of an assembly whose root is at `root`: each part from its parent's place in the world, parent *
 /// (C0 * C1:Inverse()), and not the root times the joints multiplied up from it, whose last float32 digits differ (Studio 0.751, a
 /// play test's server and client: all 15 parts of an R15 rig, tools/parity/probes/description_rig_frames.luau "free placed").
-fn placed_from(state: &State, setup: &Setup, assembly: &Assembly, root: Affine3A) -> SmallPlaces {
+#[doc(hidden)]
+pub fn placed_from(state: &State, setup: &Setup, assembly: &Assembly, root: Affine3A) -> SmallPlaces {
     let inline = [Affine3A::IDENTITY; 32];
     let spill = Vec::with_capacity(assembly.nodes.len().saturating_sub(inline.len()));
     let mut places = SmallPlaces { inline, spill };
@@ -1438,7 +1198,8 @@ pub fn settle_from_roots(state: &mut State, reflection: &Reflection, hooks: &Hoo
 
 /// [`settle_from_roots`]; `tolerant` false: every part placed where its joints put it, as the simulation step places the parts of
 /// the assemblies whose joints it turned ([`step_transforms`], [`step_motors`]).
-fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, seeds: &[InstanceId], tolerant: bool) {
+#[doc(hidden)]
+pub fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, seeds: &[InstanceId], tolerant: bool) {
     state.joints.visited_epoch = state.joints.visited_epoch.wrapping_add(1);
     if state.joints.visited_epoch == 0 {
         state.joints.visited_epoch = 1;
@@ -3294,114 +3055,4 @@ impl Drop for Unpriced<'_> {
 pub fn idle(state: &State) -> bool {
     let joints = &state.joints;
     joints.pending.is_empty() && joints.turning.is_empty()
-}
-
-/// The deferred Motor6D.Transform batch: each changed motor's assembly settles from its root, every part placed where its joints put
-/// it (Studio 0.747, a playing client and its server: Transforms turned by 1e-6 to 1e-4 rad a frame, a Motor6D's and an
-/// AnimationConstraint's, and an Animator playing the R15 idle, leave each part within 5e-7 of Part0 * C0 * Transform * C1:Inverse()
-/// at PostSimulation; rigid_constraints.luau. Settled tolerantly, a slow turn left parts up to 3e-5 behind.)
-pub fn step_transforms(engine: &Engine) {
-    let hooks = engine.hooks.borrow();
-    let mut state = engine.state.borrow_mut();
-    if state.joints.pending.is_empty() {
-        return;
-    }
-    let Some(setup) = setup_of(&state) else {
-        state.joints.pending.clear();
-        state.joints.clear_pending_marks();
-        return;
-    };
-    // (a joint outside every world or disabled is passed over: it goes on placing its parts by what it had, there and when it is back)
-    for place in 0..state.joints.pending.len() {
-        let joint = state.joints.pending[place];
-        if !alive(&state, joint) {
-            continue;
-        }
-        // (a Motor6D's first step with a written Transform ends its angle)
-        let angled = !state.joints.is_transformed(joint) && is_motor6d(&state, &engine.reflection, &setup, joint);
-        if takes_steps(&state, &setup, joint) {
-            if angled {
-                state.joints.mark_transformed(joint);
-            }
-        } else if state.joints.applied[place].is_some() || angled {
-            let applied = applied_transform(&state, &setup, joint);
-            state.joints.waiting.insert(joint, applied);
-        }
-    }
-    let mut motors = std::mem::take(&mut state.joints.pending);
-    state.joints.clear_pending_marks();
-    ensure_scanned(&mut state, &engine.reflection, &setup);
-    let mut seeds = std::mem::take(&mut state.joints.step_seeds);
-    seeds.clear();
-    for &motor in &motors {
-        if alive(&state, motor) {
-            let parts = match state.joints.indexed.get(&motor) {
-                Some(entry) => entry.parts,
-                None => parts_of(&state, &setup, motor),
-            };
-            for part in parts.into_iter().flatten() {
-                if alive(&state, part) {
-                    seeds.push(part);
-                }
-            }
-        }
-    }
-    settle_roots(&mut state, &engine.reflection, &hooks, &setup, &seeds, false);
-    seeds.clear();
-    if seeds.capacity() <= 4096 && state.joints.step_seeds.is_empty() {
-        state.joints.step_seeds = seeds;
-    }
-    motors.clear();
-    if motors.capacity() <= 4096 && state.joints.pending.is_empty() {
-        state.joints.pending = motors;
-    }
-}
-
-/// The simulation step's legacy motors, at the end of a frame of `delta` seconds that ends at `now`: each active Motor (and Motor6D)
-/// whose CurrentAngle is not its DesiredAngle turns toward it by its MaxVelocity a 60th of a second, for as many 240ths as the frame
-/// holds, and lands on DesiredAngle itself where no more than that is left (a NaN DesiredAngle turns it down), and its assembly settles
-/// from its root. Studio 0.751, a playing client and its server, three sessions each: all 686 angles of 11 motors on their way, to the
-/// bit. How many 240ths a client's frame holds goes by real time, so its angle after a frame varies between runs. The angle changes
-/// without Changed events, as physics moves parts. A motor outside every world does not turn. Its assembly's parts are placed where the
-/// joints put them, as [`step_transforms`] places them (a client's: a motor turning 1e-5 rad a frame leaves its part within 4e-7).
-pub fn step_motors(engine: &Engine, now: f64, delta: f64) {
-    let hooks = engine.hooks.borrow();
-    let mut state = engine.state.borrow_mut();
-    if state.joints.turning.is_empty() {
-        return;
-    }
-    // (a frame's time summed from its steps may fall a rounding short of the step it ends on)
-    let ticks = |time: f64| (time * 240.0 + 1e-6).floor();
-    let frames = (ticks(now) - ticks(now - delta)) as f32 * (1.0 / 240.0) * 60.0;
-    if frames <= 0.0 {
-        return;
-    }
-    let Some(setup) = setup_of(&state) else { return };
-    let (Some(current_name), Some(desired_name), Some(velocity_name)) = (setup.current_angle, setup.desired_angle, setup.max_velocity) else { return };
-    let mut motors: Vec<InstanceId> = state.joints.turning.iter().copied().collect();
-    motors.sort_by_key(|&motor| state.dom.get(motor).map(|instance| instance.serial));
-    ensure_scanned(&mut state, &engine.reflection, &setup);
-    let mut seeds = Vec::new();
-    for motor in motors {
-        if !alive(&state, motor) {
-            state.joints.turning.remove(&motor);
-            continue;
-        }
-        if listed_now(&state, &engine.reflection, &setup, motor, None).is_none() {
-            continue;
-        }
-        let read = |name: NameId| state.dom.number(motor, name).unwrap_or(0.0) as f32;
-        let (angle, desired, turn) = (read(current_name), read(desired_name), read(velocity_name).abs() * frames);
-        let left = desired - angle;
-        if left == 0.0 || turn == 0.0 {
-            state.joints.turning.remove(&motor);
-            continue;
-        }
-        let angle = if turn >= left.abs() { desired } else { angle + if left > 0.0 { turn } else { -turn } };
-        core::raw_set_unsignalled(&mut state, &engine.reflection, &hooks, motor, current_name, Value::Number(f64::from(angle)));
-        seeds.extend(parts_of(&state, &setup, motor).into_iter().flatten());
-    }
-    if !seeds.is_empty() {
-        settle_roots(&mut state, &engine.reflection, &hooks, &setup, &seeds, false);
-    }
 }

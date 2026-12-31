@@ -256,6 +256,15 @@ pub fn unimplemented_function(lua: &Lua, engine: &Rc<Engine>, class: ClassId, na
     Ok(LuaValue::Function(function))
 }
 
+/// MaterializeDeep: materializes a whole subtree (Clone, GetDescendants).
+pub fn materialize_deep(engine: &Engine, id: InstanceId) {
+    let mut stack = vec![id];
+    while let Some(node) = stack.pop() {
+        materialize(engine, node);
+        engine.state.borrow().dom.at(node).children.copy_to(&mut stack);
+    }
+}
+
 /// Hooks.Materialize (Studio-only children, once per instance) before children are looked up.
 #[inline]
 pub fn materialize(engine: &Engine, id: InstanceId) {

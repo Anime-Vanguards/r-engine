@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-// Only modules owned by crate_tests_in_rest, crate_tests_sim and crate_tests_in_world. An unfamiliar file
+// Only modules owned by crate_tests_in_rest, crate_tests_in_script, crate_tests_sim and crate_tests_world. An unfamiliar file
 // (even another tests.rs) counts until we know what uses it. Keep the directory watches for new files.
 pub(crate) const TEST_MODULES: &[&str] = &[
     "src/project/data_files/tests.rs",

@@ -80,7 +80,8 @@ const KICK_DELAY: f64 = 1.0;
 const JOIN_LOAD_DELAY: f64 = 0.05;
 
 /// Interns what the leave reads (services.rs install_players).
-pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) {
+#[doc(hidden)]
+pub fn install(state: &mut State, reflection: &Reflection, server: bool) {
     let (Some(players), Some(player)) = (reflection.class_id("Players"), reflection.class_id("Player")) else { return };
     let (Some(character), Some(character_added), Some(character_removing), Some(player_removing)) = (
         reflection.name_id("Character"),
@@ -259,7 +260,8 @@ pub(crate) fn spawner_made(state: &State) -> bool {
 /// network step [`JOIN_LOAD_DELAY`] on ([`network_step`]; its wait for the avatar's appearance is server.luau's). A Character a script
 /// sets meanwhile, or takes out again, doesn't stop it: the load's character takes that one's place
 /// (loopback/character_join_write.luau, loopback/character_join_write_rig.luau).
-pub(crate) fn joined(state: &mut State, player: InstanceId) {
+#[doc(hidden)]
+pub fn joined(state: &mut State, player: InstanceId) {
     if !state.collection.departures.server || state.collection.departures.names.is_none() {
         return;
     }

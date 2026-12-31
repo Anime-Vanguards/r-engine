@@ -496,7 +496,8 @@ pub struct Physics {
 
 /// Tells the run's Output that the place asks for a solver r-engine doesn't have (`Workspace.NextGenerationPhysicsSolver`
 /// saved as Enabled). Such a place steps with the standard solver. A loopback run's server says it for its clients.
-pub(crate) fn warn_place_solver(engine: &Engine) {
+#[doc(hidden)]
+pub fn warn_place_solver(engine: &Engine) {
     if engine.loopback.borrow().as_ref().is_some_and(|end| matches!(end.side, crate::loopback::Side::Client)) { return; }
     if let Some(scene) = &mut engine.state.borrow_mut().physics { scene.other_solver = true; }
     engine.warn(PLACE_SOLVER_WARNING);

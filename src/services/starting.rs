@@ -345,7 +345,8 @@ pub fn share_client(client: &Engine) {
 
 /// A player coming into a server's Players, before its own events: its connection, opened now unless it was ([`open`]), and from
 /// now on its ServerReplicator's GetPlayer answers it.
-pub(super) fn connect(state: &mut State, reflection: &Reflection, hooks: &Hooks, game: InstanceId, player: InstanceId) {
+#[doc(hidden)]
+pub fn connect(state: &mut State, reflection: &Reflection, hooks: &Hooks, game: InstanceId, player: InstanceId) {
     if !state.starting.play {
         return;
     }

@@ -126,7 +126,7 @@ pub mod joints {
         #[allow(unused_imports)]
         pub(crate) use crate::world::joints::unread::in_engine::{read_up, read_within};
     }
-    pub use crate::scene::world::joints::in_world::{install, property_changed, reparented, move_alone};
+    pub use crate::scene::world::joints::in_world::{property_changed, reparented, move_alone};
     #[allow(unused_imports)]
     pub(crate) use crate::scene::world::joints::in_world::{solver_mass, end_batch, Surfaces, aim, place_written, take_up_at, move_roots, joins_again};
     #[allow(unused_imports)]

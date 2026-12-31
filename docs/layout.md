@@ -93,14 +93,14 @@ r-engine-run-api   run arguments and the lazy frame schedule shared by Sync and 
 r-engine-solver    physics: collision shapes and the constraint solver
 r-engine-kinds     options, Lune colour and rotation conversions, joints, terrain, GUI layout, tweens and boot packs
 r-engine-engine    Engine and State, the DOM, shared Luau dispatch, spatial queries, joints, assets and scheduler operations
-r-engine-script    builtin functions and user and secret bindings
-r-engine-physics   collision group queries and registration
+r-engine-script    builtin functions, datatype registration and user and secret bindings
+r-engine-physics   collision groups, joint registration, motor stepping and joint index checks
 r-engine-world     camera movement, terrain tools, regions, navigation, CSG and interaction
 r-engine-sound     sound methods and playback loudness
 r-engine-anim      animation tracks, poses and clips
 r-engine-assets    image fetching and decoding
-r-engine-gui       GUI layout and hit tests
-r-engine-services  service implementations including reflection, encoding, text filtering and JSON
+r-engine-gui       GUI layout, hit tests, style resolution and frame scheduling
+r-engine-services  service registration, project mounting, reflection, encoding, text filtering and JSON
 r-engine-guiserv   input actions, localization and tweens
 r-engine-lualib    Luau instance access, shared tables and rig helpers
 r-engine-motion    the physics step, sensors, humanoids, gravity and ownership
@@ -121,7 +121,10 @@ Cargo can build these parts independently once their shared inputs are ready.
   with VM types and owns the Lune conversions for received models. The GUI colour conversion lives in Lualib.
 - The fourteen subsystems (Script through Record and Top), can build in parallel once Engine and
   their other shared inputs are ready. Keep operations called by several of them with the data they use in Engine.
-  The public crate combines their installers, wires up Luau globals and runs the frame and loopback sessions.
+  Services mounts project trees and snapshots. Engine keeps lazy instance lookups and project state for other subsystems.
+  GUI runs the frame phases that apply styles, release render signals and decide when idle frames can be skipped.
+  Engine keeps the queues, clocks and immediate dispatch shared by instance handlers.
+  The public crate combines the installers, wires up Luau globals and runs the frame and loopback sessions.
   Run API depends only on Project inside the workspace. The public crate connects the recorder to the session driver.
   Session startup embeds the scripts it loads. Warmup and the boot pack use those same strings.
   The selector parser in Kinds and typed comparisons in Luacore serve both Lune and Services.
@@ -146,4 +149,6 @@ Use these rules when adding code.
   `r_engine::cost`. Editing one of these prices leaves Base and unrelated crates fresh.
 - A small function that other crates call in a hot loop needs `#[inline]`: without it the call isn't inlined across crates.
 - Tests are in `crates/r-engine-tests-*`, by the part of the engine they need; their root files are `src/crate_tests_*.rs`.
+  The in-world suite exercises geometry and the solver without Luau. The in-rest suite covers project data, costs
+  and VM primitives without Engine. The other five suites link the full library and its session test helpers.
 

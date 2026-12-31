@@ -7,7 +7,6 @@ pub mod boot_pack {
 }
 pub(crate) use r_engine_vm::boundary;
 pub(crate) use crate::census;
-pub(crate) use r_engine_project::client_profile;
 pub mod cost {
     pub use r_engine_vm::cost::*;
     #[doc(hidden)]
@@ -34,6 +33,7 @@ pub mod instance {
     pub(crate) use crate::dispatch::instance::in_services::begin_destroy;
     pub(crate) use crate::dispatch::instance::in_services::finish_destroy;
     pub(crate) use crate::dispatch::instance::in_services::new_instance;
+    #[cfg(feature = "bundles")]
     pub(crate) use crate::dispatch::instance::in_services::set_attribute;
     pub(crate) use crate::dispatch::instance::in_services::set_parent;
     pub(crate) use crate::dispatch::instance::in_services::set_parent_unlocked;
@@ -167,7 +167,6 @@ pub mod lua {
         pub(crate) use crate::dispatch::lua::globals::in_services::memory_category_from;
         pub(crate) use crate::dispatch::lua::globals::in_services::missing_child;
         pub(crate) use crate::dispatch::lua::globals::in_services::reuse_thread;
-        pub(crate) use crate::dispatch::lua::globals::in_services::take_starter_settings;
         pub(crate) use crate::dispatch::lua::instance;
         pub(crate) use crate::dispatch::scheduler;
         pub(crate) use r_engine_vm::dom::in_base::InstanceId;
@@ -192,7 +191,6 @@ pub mod lua {
         pub(crate) use crate::dispatch::lua::instance::in_services::clone;
         pub(crate) use crate::dispatch::lua::instance::in_services::destroy;
         pub(crate) use crate::dispatch::lua::instance::in_services::find_first_child;
-        pub(crate) use crate::dispatch::lua::instance::in_services::fire_immediate;
         pub(crate) use crate::dispatch::lua::instance::in_services::fire_immediate_costing;
         pub(crate) use crate::dispatch::lua::instance::in_services::full_name;
         pub(crate) use crate::dispatch::lua::instance::in_services::get;
@@ -292,7 +290,6 @@ pub mod lua {
         pub(crate) use crate::dispatch::lua::raw::in_services::charge_value_call;
         pub(crate) use crate::dispatch::lua::raw::in_services::remember_index_function;
         pub(crate) use crate::dispatch::lua::raw::in_services::reveal_stack_arguments;
-        pub(crate) use crate::dispatch::lua::raw::in_services::set_table_namecall;
         pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         pub(crate) use r_engine_vm::reflection::ClassId;
         pub(crate) use r_engine_vm::reflection::K;
@@ -317,10 +314,6 @@ pub mod lua {
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::namecalled;
         pub(crate) use r_engine_luacore::lua::raw::in_luacore::push_bytes;
     }
-    pub mod refs {
-        pub(crate) use crate::lua::refs::in_engine::admit;
-        pub(crate) use r_engine_luacore::lua::refs::*;
-    }
     pub use crate::runtime::lua::sides;
     pub mod stand_ins {
         pub(crate) use crate::members::lua::stand_ins::in_anim;
@@ -342,21 +335,8 @@ pub mod lua {
     pub mod types {
         pub use crate::runtime::lua::types::*;
         #[doc(hidden)]
-        pub mod in_services;
-        pub(crate) use crate::dispatch::lua::types::in_services::random_constructor;
-        pub(crate) use r_engine_vm::reflection::EnumItemId;
-        pub(crate) use r_engine_vm::value::ContentValue;
-        pub(crate) use r_engine_vm::value::FontValue;
-        pub(crate) use r_engine_vm::value::Str;
-        pub(crate) use crate::in_engine::Engine;
-        pub(crate) use crate::lua::Args;
-        pub(crate) use crate::lua::typeof_value;
-        pub(crate) use r_engine_kinds::lua::types::in_kinds::TWO32;
-        pub(crate) use r_engine_luacore::lua::cfunction::in_luacore::Kind::Library;
-        pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
-        pub(crate) use r_engine_luacore::lua::in_luacore::lock_metatable;
-        pub(crate) use r_engine_luacore::lua::in_luacore::raise;
-        pub(crate) use r_engine_luacore::lua::in_luacore::raise_at_caller;
+        pub mod random;
+        pub(crate) use random::random_constructor;
     }
     pub use crate::runtime::lua::users;
     pub mod vms {
@@ -366,40 +346,24 @@ pub mod lua {
         pub(crate) use crate::dispatch::lua::vms::in_services::studio_globals;
         pub(crate) use crate::in_engine::Engine;
     }
-    pub(crate) use crate::dispatch::lua::cfunction::over_rust as named;
     pub(crate) use crate::dispatch::lua::in_services::library_function;
     pub(crate) use crate::dispatch::lua::in_services::wrapped;
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_fn;
-    pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_unit;
-    pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_val;
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_val2;
 }
 pub mod luau_profile {
     pub(crate) use crate::luau_profile::in_engine::ApiCall;
-    pub(crate) use crate::luau_profile::in_engine::engine_step;
 }
 pub mod meshes_collision {
     pub(crate) use crate::meshes_collision::in_engine::receive;
     pub(crate) use crate::spatial::meshes_collision::in_physics::binding;
 }
 pub(crate) use r_engine_vm::microprofile;
-pub mod mount {
-    #[doc(hidden)]
-    pub mod in_services;
-    pub(crate) use crate::dispatch::project;
-    pub(crate) use crate::dispatch::services;
-    pub(crate) use crate::in_engine::Engine;
-    pub(crate) use crate::mount::in_engine::DomTemplate;
-    pub(crate) use crate::mount::in_engine::Mounting;
-    pub(crate) use r_engine_project::mount::in_project::Project;
-    pub(crate) use r_engine_project::mount::in_project::ProjectSpec;
-}
 #[cfg(feature = "bundles")]
 pub(crate) use r_engine_vm::output;
 pub(crate) use r_engine_vm::profile;
 pub mod profiler {
     pub(crate) use crate::profiler::*;
-    pub(crate) use r_engine_vm::profiler::attribution;
 }
 pub mod project {
     pub use crate::project::in_engine;
@@ -407,8 +371,9 @@ pub mod project {
     pub use r_engine_project::project::*;
     pub use r_engine_kinds::project::received;
     pub use crate::project::dom_enum_value;
-    #[doc(hidden)]
-    pub mod in_services;
+
+    pub use crate::dispatch::lua::instance::in_services::materialize_deep;
+
     #[cfg(feature = "bundles")]
     pub mod model_assets {
         pub use r_engine_project::project::model_assets::*;
@@ -489,67 +454,20 @@ pub mod project {
             pub use r_engine_project::project::plan::codec::*;
         }
     }
-    pub use crate::dispatch::project::in_services::Prescan;
-    pub use crate::dispatch::project::in_services::materialize_deep;
-    pub use crate::dispatch::project::in_services::mount_at;
-    pub use crate::dispatch::project::in_services::mount_at_with_node;
-    pub use crate::dispatch::project::in_services::mount_layout_root;
-    pub use crate::dispatch::project::in_services::mount_place_content;
-    pub use crate::dispatch::project::in_services::mount_subtree;
-    pub(crate) use crate::in_engine::Engine;
     pub use crate::project::in_engine::ProjectState;
-    pub use crate::project::in_engine::SnapshotPlan;
-    pub(crate) use crate::project::in_engine::apply_meta;
-    pub(crate) use crate::project::in_engine::apply_node_values;
-    pub(crate) use crate::project::in_engine::apply_node_values_as;
-    pub use crate::project::in_engine::apply_studio_names;
     pub use crate::project::in_engine::begin_root_listings;
     pub use crate::project::in_engine::bundle_waits;
     pub use crate::project::in_engine::convert_model;
     pub use crate::project::in_engine::end_root_listings;
-    pub(crate) use crate::project::in_engine::ensure_child;
     pub use crate::project::in_engine::find_child;
     pub use crate::project::in_engine::find_module_by_path;
-    pub(crate) use crate::project::in_engine::in_project;
-    pub(crate) use crate::project::in_engine::instantiate_model;
-    pub use crate::project::in_engine::instantiate_snapshot;
-    pub(crate) use crate::project::in_engine::keep_listing;
-    pub(crate) use crate::project::in_engine::last_child;
-    pub(crate) use crate::project::in_engine::lighting_given;
-    pub(crate) use crate::project::in_engine::listed_target;
-    pub use crate::project::in_engine::load_model;
-    pub use crate::project::in_engine::load_snapshot;
     pub use crate::project::in_engine::materialize;
-    pub(crate) use crate::project::in_engine::mount_beside_service;
-    pub(crate) use crate::project::in_engine::mount_child_nodes;
-    pub use crate::project::in_engine::mount_children;
-    pub(crate) use crate::project::in_engine::mount_directory;
-    pub(crate) use crate::project::in_engine::mount_directory_as;
-    pub(crate) use crate::project::in_engine::mount_file;
-    pub(crate) use crate::project::in_engine::mount_http;
-    pub(crate) use crate::project::in_engine::mount_plain_directory_as;
-    pub(crate) use crate::project::in_engine::mount_project_node;
-    pub use crate::project::in_engine::mount_stand_in_packages;
-    pub(crate) use crate::project::in_engine::mounted_plan;
-    pub(crate) use crate::project::in_engine::names_made;
-    pub(crate) use crate::project::in_engine::nested_project;
-    pub(crate) use crate::project::in_engine::note_rojo_id;
     pub use crate::project::in_engine::placeholder_used;
-    pub(crate) use crate::project::in_engine::plain_directory_on_service;
-    pub(crate) use crate::project::in_engine::read_meta;
-    pub(crate) use crate::project::in_engine::read_project_file;
     pub use crate::project::in_engine::rename;
     pub use crate::project::in_engine::repo_path;
-    pub use crate::project::in_engine::resolve_rojo_refs;
     pub use crate::project::in_engine::share_studio;
-    pub use crate::project::in_engine::snapshot_plan_path;
-    pub use crate::project::in_engine::snapshot_service;
     pub use crate::project::in_engine::studio_share;
-    pub(crate) use crate::project::in_engine::take_node_class;
-    pub(crate) use crate::project::in_engine::take_place_class;
     pub use crate::project::in_engine::take_studio;
-    pub use crate::project::in_engine::use_studio_hierarchy;
-    pub(crate) use crate::project::in_engine::with_ignored;
     pub use crate::project::plan::LazyImport;
     pub use crate::project::plan::ModelPlan;
     pub use crate::project::plan::PlanProps;
@@ -561,18 +479,6 @@ pub mod project {
     pub use crate::project::plan::materialize_lazy_subtree;
     pub use crate::project::plan::materialize_region;
     pub use r_engine_kinds::project::in_kinds::SPARE_ROOT_LISTINGS;
-
-    pub(crate) use crate::dispatch::dom::flags;
-    pub(crate) use crate::dispatch::instance as core;
-    pub(crate) use crate::dispatch::services;
-    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-    pub(crate) use r_engine_vm::reflection::ClassId;
-    pub(crate) use r_engine_vm::reflection::K;
-    pub(crate) use r_engine_vm::reflection::KClass;
-    pub(crate) use r_engine_vm::reflection::NameId;
-    pub(crate) use r_engine_vm::reflection::Reflection;
-    pub(crate) use r_engine_vm::value::Str;
-    pub(crate) use r_engine_vm::value::Value;
 }
 pub(crate) use r_engine_vm::reflection;
 pub mod scheduler {
@@ -583,11 +489,8 @@ pub mod scheduler {
     pub(crate) use crate::dispatch::scheduler::in_services::flush_deferred;
     pub(crate) use crate::dispatch::scheduler::in_services::handler_label;
     pub(crate) use crate::dispatch::scheduler::in_services::run_at_once;
-    pub(crate) use crate::members::scheduler::in_anim::child_answers;
     pub(crate) use crate::members::scheduler::in_anim::job_args;
-    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     pub(crate) use r_engine_vm::scheduler::in_base::DispatchPrice;
-    pub(crate) use r_engine_vm::scheduler::in_base::EngineJob;
     pub(crate) use r_engine_vm::scheduler::in_base::Ran;
     pub(crate) use r_engine_vm::scheduler::in_base::Report;
     pub(crate) use r_engine_vm::scheduler::in_base::Rounds;
@@ -596,8 +499,6 @@ pub mod scheduler {
     pub(crate) use r_engine_vm::signal::in_base::SignalId;
     pub(crate) use r_engine_vm::value::Value;
     pub(crate) use crate::in_engine::Engine;
-    pub(crate) use crate::gui_state::scheduler::in_gui::frame_idle;
-    pub(crate) use crate::gui_state::scheduler::in_gui::release_render_signals;
     pub(crate) use r_engine_kinds::scheduler::in_kinds::QueuedJob;
     pub(crate) use r_engine_kinds::scheduler::in_kinds::ThreadEnd;
     pub(crate) use crate::spatial::scheduler::in_physics::resumption_point;
@@ -618,10 +519,6 @@ pub(crate) use crate::signal;
 pub(crate) use r_engine_vm::sort;
 pub mod styles {
     pub(crate) use crate::gui_state::styles::*;
-    pub(crate) use crate::gui_state::styles::resolve::pass;
-    pub(crate) use crate::gui_state::styles::resolve::pass_pending;
-    pub(crate) use crate::gui_state::styles::resolve::pass_ready;
-    pub(crate) use crate::gui_state::styles::resolve::state_pass;
 }
 pub(crate) use r_engine_vm::testing;
 pub(crate) use r_engine_vm::timing;
@@ -737,11 +634,8 @@ pub mod world {
     pub use crate::world::in_engine::world_root_of;
 }
 pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-pub(crate) use r_engine_vm::in_base::LogLine;
-pub(crate) use r_engine_kinds::in_base::Options;
 pub(crate) use r_engine_vm::in_base::RunContext;
 pub(crate) use r_engine_vm::in_base::ScriptError;
-pub(crate) use r_engine_vm::in_base::is_standalone;
 pub(crate) use r_engine_vm::reflection::ClassId;
 pub(crate) use r_engine_vm::reflection::K;
 pub(crate) use r_engine_vm::reflection::NameId;

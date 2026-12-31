@@ -93,7 +93,8 @@ pub use crate::services::tools::in_engine;
 pub use crate::playback::services::tools::in_sound;
 use in_kinds::{Held, Names};
 
-pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool, edit: bool) {
+#[doc(hidden)]
+pub fn install(state: &mut State, reflection: &Reflection, server: bool, edit: bool) {
     let class = |name| reflection.class_id(name);
     let name = |name| reflection.name_id(name);
     let (Some(tool), Some(humanoid), Some(base_part), Some(joint), Some(attachment), Some(weld)) =

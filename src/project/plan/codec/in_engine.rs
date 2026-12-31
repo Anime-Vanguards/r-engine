@@ -55,7 +55,8 @@ impl ModelPlan {
 
     /// [`ModelPlan::decode`] of an aligned subslice inside a mapped file: its plain arrays are read
     /// in place when `offset` is 4-byte aligned in `file`.
-    pub(crate) fn decode_mapped_slice(file: Arc<Mapping>, offset: usize, len: usize, key: &[u8]) -> Option<ModelPlan> {
+    #[doc(hidden)]
+    pub fn decode_mapped_slice(file: Arc<Mapping>, offset: usize, len: usize, key: &[u8]) -> Option<ModelPlan> {
         let end = offset.checked_add(len)?;
         let slice = file.bytes().get(offset..end)?;
         ModelPlan::decode_from(slice, Some(&file), key)
