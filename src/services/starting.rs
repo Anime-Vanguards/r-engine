@@ -188,9 +188,17 @@ pub fn finish_load(engine: &Engine) {
     }
 }
 
-/// Whether the DataModel's GetService of `name` makes nothing new (no ServiceAdded): a service either side's client holds from the
-/// start, and on a server its own. A server's SpawnerService is made by the first character's spawn (a game script gets it from then
-/// on; r-engine's spawns do not make it).
+/// Two Studio 0.751 play servers listed these services at startup (starting_tree), two others did not (vet_services).
+/// Their absence affects discovery and ServiceAdded, not which services a script may request.
+pub(super) fn on_demand(engine: &Engine, name: &str) -> bool {
+    matches!(name, "DataStoreService" | "VirtualInputManager")
+        && engine.options.server()
+        && engine.options.studio
+        && !engine.options.edit_mode()
+        && engine.options.profile.game.studio_server_preloads == Some(false)
+}
+
+/// Whether the default session makes no new service on GetService. The first server character load makes SpawnerService.
 pub fn holds_service(name: &str, server: bool, studio: bool) -> bool {
     if studio_starts(name, server, studio) {
         return true;
@@ -228,7 +236,7 @@ pub fn make(engine: &Engine, id: InstanceId) {
             let names = if state.starting.server { SERVER_SERVICES } else { CLIENT_SERVICES };
             let mut services: Vec<InstanceId> = Vec::with_capacity(names.len() + 1);
             for name in names {
-                if studio_leaves_out(name, state.starting.server, state.starting.studio) {
+                if on_demand(engine, name) || studio_leaves_out(name, state.starting.server, state.starting.studio) {
                     continue;
                 }
                 services.extend(service(state, reflection, id, name));
@@ -241,7 +249,9 @@ pub fn make(engine: &Engine, id: InstanceId) {
             }
             if state.starting.studio {
                 for extra in if state.starting.server { STUDIO_START_SERVER } else { STUDIO_START_CLIENT } {
-                    services.extend(service(state, reflection, id, extra));
+                    if !on_demand(engine, extra) {
+                        services.extend(service(state, reflection, id, extra));
+                    }
                 }
             }
             state.dom.lead_children(id, &services);

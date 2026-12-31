@@ -340,9 +340,11 @@ const EDIT_RENDERING = fs.readFileSync(path.join(HERE, "studio-edit.json"), "utf
 const PLAYER_ID = new RegExp(`(?<![0-9-])${PLAY.identity.userId}(?![0-9])`, "g");
 export const STUDIO_PLAY_PROFILE = JSON.stringify({ device: { topbarInset: 58 }, ...PLAY });
 export const STUDIO_PLAY_SERVER_PROFILE = JSON.stringify(PLAY);
-// ... and that server has the play test's client as its one player. The harness lets it in on its first line, so no line of the probe
-// moves; its character loads as any player's does, a moment after the probe began.
+const ON_DEMAND_SERVER_PROFILE = JSON.stringify({ ...PLAY, game: { ...PLAY.game, studioServerPreloads: false } });
+// Keep the whole join on the first line so the recorded script's line numbers do not move. A server may already have a
+// character when the recorder starts the probe. Wait for the ordinary load instead of requesting a second one.
 export const STUDIO_PLAY_SERVER_JOIN = " Context.Join()";
+const JOIN_WITH_CHARACTER = " do local p = Context.Join() if not p.Character then p.CharacterAdded:Wait() end end";
 
 // (and that client steps 240 frames a second, the Maximum Frame Rate of the Studio these recordings come from, so a probe that counts
 // frames reads what steps of 1/240 s give: recordings parity/deferred_points/2026-12-16-182428-c29bc9 and
@@ -424,11 +426,13 @@ const HARNESS_LINES = 1 + HARNESS_PRINT.split("\n").length;
 // same whether the file is written or the text given with a batch's job), and the run's other arguments.
 export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	const harness = path.join(scratch, `${name}.luau`);
-	const text = `return function(Context)${server && studioPlayServer(name) ? STUDIO_PLAY_SERVER_JOIN : ""}\n${HARNESS_PRINT}\n${body(name)}\n${HARNESS_FLUSH}\nend\n`;
+	const options = probeOptions(name);
+	const playServer = server && studioPlayServer(name);
+	const join = options["server-start"] === "character" ? JOIN_WITH_CHARACTER : STUDIO_PLAY_SERVER_JOIN;
+	const text = `return function(Context)${playServer ? join : ""}\n${HARNESS_PRINT}\n${body(name)}\n${HARNESS_FLUSH}\nend\n`;
 	// (the server capture's place has ServerScriptService.LoadStringEnabled on;
 	// "context=edit" runs it as a plugin's code, in r-engine's edit run context: a probe captured at identity 4, which has the
 	// Plugin capability a game script lacks)
-	const options = probeOptions(name);
 	const context = server ? ["--run-context", "server", "--load-string"] : options.context === "edit" ? ["--mode", "edit", "--run-context", "edit"] : [];
 	// ("identity=4": a probe the capture ran at the command bar's identity: the harness's own code runs at it, as the capture's job
 	// did, and the scripts it starts at a game script's. "identity=2" with "context=edit": an edit run whose code is a game
@@ -459,7 +463,10 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	if (edit?.includes("Roblox Studio 0.751.0.7511587, a Studio edit session's") && edit.includes("Studio's own MCP server")) context.push("--client-profile", EDIT_RENDERING);
 	if (!server && (studioPlayClient(name) || edit)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// (a Studio play test server's too: studioPlayServer)
-	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS), "--client-profile", STUDIO_PLAY_SERVER_PROFILE);
+	if (playServer) {
+		const profile = options["server-services"] === "on-demand" ? ON_DEMAND_SERVER_PROFILE : STUDIO_PLAY_SERVER_PROFILE;
+		context.push("--fps", String(STUDIO_PLAY_FPS), "--client-profile", profile);
+	}
 	// ("sources": the probe's scripts are clones of the templates places/sources.project.json holds, P.script)
 	// ("project=<name>": the place of places/<name>.project.json, as a paired probe's)
 	const place = options.sources ? ["--rojo", SOURCES_PROJECT] : options.project ? ["--rojo", path.join(HERE, "places", `${options.project}.project.json`)] : ["--roots", emptyRoot(scratch)];
@@ -613,7 +620,8 @@ export function runInREngineLoopback(name, rEngine, scratch) {
 // Apply the recorder's identity substitution to this play profile's prints only.
 // Keep signs, punctuation, and numbers that merely contain these digits.
 export function playPrint(line, profile) {
-	return profile === STUDIO_PLAY_PROFILE || profile === STUDIO_PLAY_SERVER_PROFILE ? line.replace(PLAYER_ID, "0") : line;
+	return profile === STUDIO_PLAY_PROFILE || profile === STUDIO_PLAY_SERVER_PROFILE || profile === ON_DEMAND_SERVER_PROFILE
+		? line.replace(PLAYER_ID, "0") : line;
 }
 
 // A run's summary read: its printed lines (its `@done` dropped), the other output lines, and why it failed if it did

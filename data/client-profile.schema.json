@@ -219,6 +219,7 @@
 				"privateServerId": { "description": "game.PrivateServerId. Unset: empty", "type": "string" },
 				"privateServerOwnerId": { "description": "game.PrivateServerOwnerId. Unset: 0", "$ref": "#/$defs/id" },
 				"published": { "description": "Whether the place is published. False: a place that was never published, where Studio refuses every data store and memory store. Unset: the stores work", "type": "boolean" },
+				"studioServerPreloads": { "description": "On a Studio play server, start with DataStoreService and VirtualInputManager already present. Set false to create each on first request.", "type": "boolean", "default": true },
 				"streamingTargetRadius": { "description": "The place streams with this Workspace.StreamingTargetRadius (--streaming). Unset: the project's, else no streaming", "type": "number", "minimum": 0 }
 			}
 		},

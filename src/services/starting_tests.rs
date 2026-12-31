@@ -260,6 +260,53 @@ fn the_terrain_keeps_nothing_of_some_writes() {
     );
 }
 
+/// Same Studio build, two initial trees. The first GetService creates an absent service just once, whether the script
+/// listed the DataModel first or not. A character is a separate cause of service creation.
+#[test]
+fn studio_server_services_can_start_on_demand() {
+    let json = serde_json::json!({ "game": { "studioServerPreloads": false } });
+    let profile = crate::client_profile::ClientProfile::from_json(&json).unwrap();
+    assert_eq!(profile.to_json()["game"], json["game"]);
+    assert!(crate::client_profile::ClientProfile::parse(r#"{"game":{"studioServerPreloads":"false"}}"#).is_err());
+    let ask = r#"
+        local added = {}
+        game.ServiceAdded:Connect(function(service)
+            if service.ClassName == "DataStoreService" or service.ClassName == "VirtualInputManager" then
+                table.insert(added, service.ClassName)
+            end
+        end)
+        for _, name in {"DataStoreService", "VirtualInputManager"} do
+            print(name, game:FindService(name), game:FindFirstChildOfClass(name), pcall(function() return game[name] end) and "found" or "missing")
+            local service = game:GetService(name)
+            print(service.ClassName, service == game:FindService(name), service == game:GetService(name), service == game[name])
+        end
+        task.wait()
+        print(#game:GetChildren(), table.concat(added, " "), game:FindService("SpawnerService"))
+    "#;
+    for first in ["", "assert(#game:GetChildren() == 107)"] {
+        let (lua, engine) = start(Options { profile: profile.clone(), ..server() });
+        let output = run(&lua, &engine, &format!("{first}\n{ask}"));
+        assert_eq!(output, [
+            "print: DataStoreService nil nil missing",
+            "print: DataStoreService true true true",
+            "print: VirtualInputManager nil nil missing",
+            "print: VirtualInputManager true true true",
+            "print: 109 DataStoreService VirtualInputManager nil",
+        ]);
+    }
+    let initial = r#"
+        print(game:FindService("DataStoreService"), game:FindService("VirtualInputManager"), #game:GetChildren())
+    "#;
+    for opt in [server(), play(), Options { studio: false, ..server() }, Options::default()] {
+        let (lua, engine) = start(opt.clone());
+        let ordinary = run(&lua, &engine, initial);
+        let mut other = opt;
+        other.profile.game.studio_server_preloads = Some(other.server() && other.studio && !other.edit_mode());
+        let (lua, engine) = start(other);
+        assert_eq!(run(&lua, &engine, initial), ordinary);
+    }
+}
+
 /// A server lists its own services, its DataModel named Game; a player's ServerReplicator and Stats items come before its PlayerAdded
 /// and go after its leave.
 #[test]

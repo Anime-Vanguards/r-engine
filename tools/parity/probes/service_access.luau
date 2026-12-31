@@ -1,3 +1,4 @@
+-- parity: server-start=character server-services=on-demand
 -- What a game script gets of each service whose answers differ by service: FindService before any GetService, GetService,
 -- FindService again, FindFirstChildOfClass and an index of the DataModel. Services Roblox keeps for its own scripts, Studio and plugins
 -- are nil to all of them (some read nil through an index too), a client holds its starting services from the start (FindService finds

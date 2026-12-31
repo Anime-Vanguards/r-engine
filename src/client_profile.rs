@@ -353,6 +353,9 @@ pub struct Game {
     /// The animation assets the session has loaded before the scripts start, as a play test's has its character's own: a track of one
     /// has its clip when LoadAnimation returns. Unset: none
     pub loaded_animations: Option<Vec<u64>>,
+    /// A Studio play server that starts with DataStoreService and VirtualInputManager already present (the default).
+    /// False starts both on demand. A client, a live game and edit mode ignore this setting.
+    pub studio_server_preloads: Option<bool>,
     /// The place streams (Workspace.StreamingEnabled) with this StreamingTargetRadius (`--streaming`). Unset: the project's
     /// (r-interface.json `streamingTargetRadius`), else no streaming
     pub streaming_target_radius: Option<f64>,
@@ -623,7 +626,7 @@ const SOCIAL: [&str; 3] = ["groups", "friends", "blocked"];
 const GROUP: [&str; 6] = ["id", "rank", "role", "name", "isPrimary", "roles"];
 const ROLE: [&str; 4] = ["id", "name", "rank", "public"];
 const FRIEND: [&str; 7] = ["userId", "name", "displayName", "online", "presence", "universeId", "played"];
-const GAME: [&str; 11] = ["placeId", "gameId", "creatorId", "creatorType", "jobId", "loadedAnimations", "placeVersion", "privateServerId", "privateServerOwnerId", "published", "streamingTargetRadius"];
+const GAME: [&str; 12] = ["placeId", "gameId", "creatorId", "creatorType", "jobId", "loadedAnimations", "placeVersion", "privateServerId", "privateServerOwnerId", "published", "streamingTargetRadius", "studioServerPreloads"];
 const DATA: [&str; 4] = ["dataStores", "orderedDataStores", "globalDataStore", "memoryStores"];
 const MEMORY: [&str; 3] = ["hashMaps", "sortedMaps", "queues"];
 const PROMPTS: [&str; 3] = ["accepts", "invites", "outfitName"];
@@ -935,6 +938,7 @@ impl ClientProfile {
                 private_server_owner_id: integer(map, path, "privateServerOwnerId")?,
                 published: boolean(map, path, "published")?,
                 loaded_animations: loaded,
+                studio_server_preloads: boolean(map, path, "studioServerPreloads")?,
                 streaming_target_radius: radius,
             };
         }
@@ -1219,6 +1223,7 @@ impl ClientProfile {
         whole(&mut map, "privateServerOwnerId", g.private_server_owner_id);
         put(&mut map, "published", &g.published);
         put(&mut map, "loadedAnimations", &g.loaded_animations);
+        put(&mut map, "studioServerPreloads", &g.studio_server_preloads);
         put(&mut map, "streamingTargetRadius", &g.streaming_target_radius);
         section("game", map);
         if let Some(data) = &self.data {

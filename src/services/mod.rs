@@ -419,7 +419,9 @@ pub fn refused_service(engine: &Engine, name: &str) -> Option<&'static str> {
 /// (measured likewise: FindService before any GetService answers each).
 #[doc(hidden)]
 pub fn starting_service(engine: &Engine, name: &str) -> bool {
-    !engine.options.edit_mode() && (starting::side_holds_service(name, engine.options.server(), engine.options.studio) || studio_shows(engine, name))
+    !engine.options.edit_mode()
+        && !starting::on_demand(engine, name)
+        && (starting::side_holds_service(name, engine.options.server(), engine.options.studio) || studio_shows(engine, name))
 }
 
 /// An index of the DataModel `game` by `name` that names no member or child: nil for a hidden service the client holds
@@ -455,7 +457,7 @@ fn held_from_start(engine: &Engine, name: &str) -> bool {
     if engine.options.edit_mode() {
         return starting::holds_service(name, server, false) || (!server && studio && name == "ServerStorage");
     }
-    starting::holds_service(name, server, studio) || studio_shows(engine, name)
+    !starting::on_demand(engine, name) && (starting::holds_service(name, server, studio) || studio_shows(engine, name))
 }
 
 /// GetService: the existing service child, or a new one (named, parented without events and

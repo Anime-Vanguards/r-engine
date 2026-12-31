@@ -151,6 +151,20 @@ test("only the synthetic play player's printed id takes the recording's alias", 
 	}
 });
 
+test("a server can start after the first character, with services loaded on demand, independently of the client", () => {
+	const server = rEngineRun("service_access", os.tmpdir(), true);
+	const client = rEngineRun("service_access", os.tmpdir());
+	const profile = run => run.args[run.args.indexOf("--client-profile") + 1];
+	const options = JSON.parse(profile(server));
+	assert.equal(options.game.studioServerPreloads, false);
+	assert.equal(options.game.published, false);
+	assert.equal(playPrint(String(options.identity.userId), profile(server)), "0");
+	assert.equal(server.text.split("\n")[0], "return function(Context) do local p = Context.Join() if not p.Character then p.CharacterAdded:Wait() end end");
+	assert.equal(client.text.split("\n")[0], "return function(Context)");
+	assert.equal(profile(client), STUDIO_PLAY_PROFILE);
+	assert.equal(JSON.parse(profile(rEngineRun("starting_tree", os.tmpdir(), true))).game.studioServerPreloads, undefined);
+});
+
 test("a probe recorded in a Studio play test's server has the test's one player in it", () => {
 	const first = run => run.text.split("\n")[0];
 	assert.equal(first(rEngineRun("stores_sync", os.tmpdir(), true)), "return function(Context) Context.Join()");

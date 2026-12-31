@@ -607,9 +607,15 @@ fn probe_headers_keep_the_first_scale_and_match_the_recorded_side() {
 
 /// The same synthetic player, place and already loaded clips as run.mjs.
 fn play_profile(server: bool) -> String {
+    session_profile(server, false)
+}
+
+fn session_profile(server: bool, on_demand: bool) -> String {
     let mut profile: serde_json::Value = serde_json::from_str(include_str!("../tools/parity/studio-play.json")).unwrap();
     if !server {
         profile["device"] = serde_json::json!({ "topbarInset": 58 });
+    } else if on_demand {
+        profile["game"]["studioServerPreloads"] = serde_json::Value::Bool(false);
     }
     profile.to_string()
 }
@@ -619,7 +625,7 @@ fn play_profile(server: bool) -> String {
 #[cfg(feature = "cli")]
 fn recorded_player(job: &serde_json::Value, server: bool) -> Option<String> {
     let profile = job["args"].as_array()?.windows(2).find(|args| args[0] == "--client-profile")?[1].as_str()?;
-    if profile != play_profile(server) {
+    if profile != play_profile(server) && (!server || profile != session_profile(true, true)) {
         return None;
     }
     Some(serde_json::from_str::<serde_json::Value>(profile).unwrap()["identity"]["userId"].as_u64().unwrap().to_string())
@@ -652,6 +658,8 @@ fn the_play_players_id_is_aliased_only_on_print() {
     let id = recorded_player(&server, true).unwrap();
     assert!(id.parse::<u64>().unwrap() > 1);
     assert_eq!(recorded_player(&job(&play_profile(false)), false).as_ref(), Some(&id));
+    assert_eq!(recorded_player(&job(&session_profile(true, true)), true).as_ref(), Some(&id));
+    assert_eq!(recorded_player(&job(&session_profile(true, true)), false), None);
     assert_eq!(recorded_player(&job(&format!(r#"{{"identity":{{"userId":{id}}}}}"#)), true), None);
     assert_eq!(recorded_player(&server, false), None);
     let next = id.parse::<u64>().unwrap() + 1;
@@ -661,18 +669,46 @@ fn the_play_players_id_is_aliased_only_on_print() {
     assert_eq!(printed_lines(&summary, None), [line]);
 }
 
+#[cfg(feature = "cli")]
+#[test]
+fn the_recorded_character_and_server_services_are_separate_inputs() {
+    let scratch = scratch_dir("server_start");
+    let empty = scratch.join("empty");
+    let capture = "# engine: a Studio play test's server";
+    let setup = |options: &str, recording: &str| {
+        let source = format!("-- parity: {options}\nprint(1)");
+        let job = probe_job(&scratch, &empty, "startup", &source, recording, true, true);
+        let text = std::fs::read_to_string(scratch.join("startup.luau")).unwrap();
+        let profile = job["args"].as_array().unwrap().windows(2)
+            .find(|pair| pair[0] == "--client-profile").map(|pair| pair[1].as_str().unwrap().to_owned());
+        (text.lines().next().unwrap().to_owned(), profile)
+    };
+    let both = "server-start=character server-services=on-demand";
+    let started = "return function(Context) do local p = Context.Join() if not p.Character then p.CharacterAdded:Wait() end end";
+    assert_eq!(setup(both, capture), (started.into(), Some(session_profile(true, true))));
+    assert_eq!(setup("server-start=character", capture), (started.into(), Some(play_profile(true))));
+    assert_eq!(setup("server-services=on-demand", capture), ("return function(Context) Context.Join()".into(), Some(session_profile(true, true))));
+    assert_eq!(setup(both, "# engine: own recording"), ("return function(Context)".into(), None));
+}
+
 fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &str, server: bool, stand_ins: bool) -> serde_json::Value {
     let harness = scratch.join(format!("{name}.luau"));
     let play = if server { "a Studio play test's server" } else { "a Studio play test's client" };
     let studio_play = engine_headers(capture).any(|line| line.contains(play));
-    // (a play test's server had one player in it: run.mjs STUDIO_PLAY_SERVER_JOIN)
-    let join = if server && studio_play { " Context.Join()" } else { "" };
-    std::fs::write(&harness, format!("return function(Context){join}\n{HARNESS_PRINT}\n{source}\n{HARNESS_FLUSH}\nend\n")).unwrap();
-    // (the server capture's place has ServerScriptService.LoadStringEnabled on;
-    // "context=edit" runs it as a plugin's code, in the edit run context: run.mjs runInREngine)
     let directives: Vec<_> = source.lines().filter(|line| line.starts_with("-- parity:")).collect();
     let words = || directives.iter().flat_map(|line| line.split_whitespace());
     let directive = |word: &str| words().any(|part| part == word);
+    // Keep the join on one line as run.mjs does, and let the first character load when the recording started after it.
+    let join = if !server || !studio_play {
+        ""
+    } else if directive("server-start=character") {
+        " do local p = Context.Join() if not p.Character then p.CharacterAdded:Wait() end end"
+    } else {
+        " Context.Join()"
+    };
+    std::fs::write(&harness, format!("return function(Context){join}\n{HARNESS_PRINT}\n{source}\n{HARNESS_FLUSH}\nend\n")).unwrap();
+    // (the server capture's place has ServerScriptService.LoadStringEnabled on;
+    // "context=edit" runs it as a plugin's code, in the edit run context: run.mjs runInREngine)
     let device = directives.iter().any(|line| line.contains("device="));
     // ("sources": the probe's scripts are clones of the templates places/sources.project.json holds: run.mjs SOURCES_PROJECT)
     let (place_flag, place) = if directive("sources") {
@@ -759,7 +795,7 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &s
     }
     // (the same place on a play test's server: run.mjs STUDIO_PLAY_SERVER_PROFILE)
     if server && studio_play {
-        args.extend(["--client-profile".to_owned(), play_profile(true)]);
+        args.extend(["--client-profile".to_owned(), session_profile(true, directive("server-services=on-demand"))]);
     }
     serde_json::json!({ "id": name, "args": args })
 }
