@@ -26,6 +26,11 @@ python -I tools/cost-parity/fit.py luau r-engine.json engine.json [--native]
 python -I tools/cost-parity/fit.py sizes r-engine.json tools/cost-parity/reference/*.json --fastest
 ```
 
+For a regular desktop client script (identity 2), use `job --inline` and `r-engine --inline` with matching families and rounds.
+This embeds the corpus and the interpreted language workloads in the script. It skips the separate native and unsafe
+modules, leaves `ModuleScript.Source` untouched and marks the result with `meta.inline`. The offline profile defaults
+to Windows in this mode. Compare like modes because compiling the workloads together can change their bytecode.
+
 Pass `--fastest` to compare against each row's minimum across sessions (slower sessions reflect background scheduling or GC phase noise).
 
 **Native rows:** Roblox compiles `--!native` code for server scripts and for client scripts on Android only ([docs](https://create.roblox.com/docs/luau/native-code-gen)), so r-engine prices it natively there and interpreted on any other client. The kept reference sessions ran native rows natively, so `parity.py r-engine` runs as an Android client (`--platform`).

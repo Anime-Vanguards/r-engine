@@ -16,8 +16,9 @@ Corpus.luau holds the workloads (engine calls by family, GC and memory) and Lang
 run twice: interpreted and as a `--!native` module. One job text runs on both sides: it makes the three ModuleScripts
 from their sources, requires them and returns every workload's rounds. In the engine os.clock is the real time; in r-engine
 it is the work clock (src/cost.rs), so a row's ratio r-engine / engine is how far r-engine's price of that workload is off.
-The engine side is any client that can set ModuleScript.Source (a plugin-level command bar in a playtest client, or a
-job at identity 4) and returns the job's value as JSON; `compare` takes one or more such files (several engine runs give
+With --inline a regular client script can run the interpreted corpus directly. Otherwise the engine side is any client
+that can set ModuleScript.Source (a plugin-level command bar in a playtest client, or a job at identity 4) and returns
+the job's value as JSON; `compare` takes one or more such files (several engine runs give
 the noise: each row's spread between runs is printed beside its error).
 
 A third of the workloads, chosen by a hash of their names, is held out: `compare` reports it apart, and a price fitted
@@ -57,12 +58,30 @@ def long_string(text):
     return "[" + "=" * level + "[\n" + text + "]" + "=" * level + "]"
 
 
-def job_text(families, rounds=9, printer="print"):
-    """The job both sides run: the corpus and the language modules made from their sources (as is, `--!native`, and one whose
-    environment getfenv made unsafe), then Corpus.Run."""
+def job_text(families, rounds=9, printer="print", *, inline=False):
+    """Run the same workload sources on both sides, either inline or as separately compiled modules."""
     corpus = (HERE / "Corpus.luau").read_text(encoding="utf-8")
     language = (HERE / "Language.luau").read_text(encoding="utf-8")
     family_list = "{" + ", ".join(f'"{f}"' for f in families) + "}"
+    run = f"local Result = Corpus.Run({{ Families = {family_list}, Rounds = {rounds}, Language = Language, Print = {printer} }})"
+    if inline:
+        if "native" in families:
+            raise ValueError("the inline job cannot compile a separate native module")
+        # A regular client cannot assign Source. Keep each module's locals in its own function.
+        return f"""local function loadCorpus()
+{corpus}
+end
+local function loadLanguage()
+{language}
+end
+local Corpus = loadCorpus()
+local Language = {{ interp = loadLanguage() }}
+task.wait()
+{run}
+Corpus.Cleanup()
+Result.meta.inline = true
+return Result
+"""
     return f"""local Sources = {{ Corpus = {long_string(corpus)}, Language = {long_string(language)} }}
 local Folder = Instance.new("Folder")
 Folder.Name = "ParityBench"
@@ -78,7 +97,7 @@ local Corpus = require(Module("Corpus", Sources.Corpus))
 local Language = {{ interp = require(Module("Language", Sources.Language)), native = require(Module("LanguageNative", "--!native\\n" .. Sources.Language)),
 	unsafe = require(Module("LanguageUnsafe", "local _ = getfenv()\\n" .. Sources.Language)) }}
 task.wait()
-local Result = Corpus.Run({{ Families = {family_list}, Rounds = {rounds}, Language = Language, Print = {printer} }})
+{run}
 -- (a client runs each group of families as a job of one session: each job takes its scene out again)
 Corpus.Cleanup()
 Folder:Destroy()
@@ -86,9 +105,9 @@ return Result
 """
 
 
-def r_engine_harness(families, rounds):
+def r_engine_harness(families, rounds, *, inline=False):
     """The job as an r-engine harness: it prints the result as one line and ends the run (`@done`)."""
-    body = job_text(families, rounds)
+    body = job_text(families, rounds, inline=inline)
     body = body.replace("\nreturn Result\n", '\nprint("PARITY-RESULT " .. game:GetService("HttpService"):JSONEncode(Result))\nprint("@done")\n')
     return "return function(Context)\n" + body + "end\n"
 
@@ -102,22 +121,32 @@ def git_head(path):
         return None
 
 
+def selected_families(args):
+    if args.families:
+        families = args.families.split(",")
+        if args.inline and "native" in families:
+            sys.exit("parity: --inline only supports interpreted workloads")
+        return families
+    return [f for f in FAMILIES if not (args.inline and f == "native")]
+
+
 def run_r_engine(args):
     r_engine = Path(args.r_engine or ROOT / "target" / "release" / ("r-engine.exe" if os.name == "nt" else "r-engine"))
-    families = args.families.split(",") if args.families else FAMILIES
+    families = selected_families(args)
     with tempfile.TemporaryDirectory(prefix="parity-") as folder:
         harness = Path(folder) / "Parity.luau"
-        harness.write_text(r_engine_harness(families, args.rounds), encoding="utf-8")
+        harness.write_text(r_engine_harness(families, args.rounds, inline=args.inline), encoding="utf-8")
         empty = Path(folder) / "roots"
         empty.mkdir()
         env = dict(os.environ)
         env["R_ENGINE_WORK_COUNTERS"] = "1"  # each row also gets the VM's counts of one round (fit.py)
         if args.device:
             env["R_ENGINE_DEVICE"] = args.device
-        # (the job writes its ModuleScripts' Source, which a game script is refused: identity 4, as the engine side's job runs)
-        command = [str(r_engine), "run", "--harness", str(harness), "--roots", str(empty), "--seconds", "3600", "--identity", "4",
+        # Only the module job needs permission to write Source.
+        platform = args.platform or ("Windows" if args.inline else "Android")
+        command = [str(r_engine), "run", "--harness", str(harness), "--roots", str(empty), "--seconds", "3600", "--identity", "2" if args.inline else "4",
                    # (the kept reference sessions ran `--!native` code natively, as a server and an Android client do)
-                   "--client-profile", json.dumps({"device": {"platform": args.platform}})]
+                   "--client-profile", json.dumps({"device": {"platform": platform}})]
         started = time.time()
         done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", env=env)
     try:
@@ -808,6 +837,11 @@ def selftest():
     text = job_text(["read"])
     assert "Corpus.Run" in text and '"--!native\\n" .. Sources.Language' in text
     assert "Corpus.Cleanup()" in text
+    inline = r_engine_harness(["read", "lang"], 3, inline=True)
+    assert "M.Source =" not in inline and "loadCorpus()" in inline and "loadLanguage()" in inline
+    assert "Rounds = 3" in inline and "Corpus.Cleanup()" in inline and "PARITY-RESULT" in inline
+    assert "Result.meta.inline = true" in inline and "LanguageUnsafe" not in inline
+    assert "native" not in selected_families(argparse.Namespace(families=None, inline=True))
     assert long_string("a ]] b ]=] c").startswith("[==[")
     harness = r_engine_harness(["read"], 3)
     assert harness.startswith("return function(Context)") and "PARITY-RESULT" in harness and "@done" in harness
@@ -1027,11 +1061,13 @@ def main():
     r.add_argument("--families")
     r.add_argument("--rounds", type=int, default=9)
     r.add_argument("--device")
-    r.add_argument("--platform", default="Android", help="the client profile's device.platform: Android compiles --!native code, as the reference sessions did")
+    r.add_argument("--platform", help="device.platform (Windows for --inline, otherwise Android for native reference sessions)")
     r.add_argument("--out")
     j = sub.add_parser("job")
     j.add_argument("--families")
     j.add_argument("--rounds", type=int, default=9)
+    for command in (r, j):
+        command.add_argument("--inline", action="store_true", help="run interpreted workloads at identity 2 without writing ModuleScript.Source")
     c = sub.add_parser("compare")
     c.add_argument("r_engine", metavar="r-engine")
     c.add_argument("engine", nargs="+")
@@ -1079,7 +1115,7 @@ def main():
             print(text)
         return 0
     if args.command == "job":
-        print(job_text(args.families.split(",") if args.families else FAMILIES, args.rounds))
+        print(job_text(selected_families(args), args.rounds, inline=args.inline))
         return 0
     if args.command == "compare":
         r_engine = load(args.r_engine)[0]
