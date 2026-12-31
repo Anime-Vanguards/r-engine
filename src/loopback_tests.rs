@@ -573,6 +573,172 @@ return {
 }
 
 #[test]
+fn server_authority_automatically_predicts_nearby_roots_and_models() {
+    let dir = scratch("authority-auto");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	local Server = Run:IsServer()
+	if Server then
+		Context.HoldJoin()
+		local Player = Context.Join()
+		workspace.Gravity = 0
+		local Rig = Instance.new("Model", workspace)
+		Rig.Name = "Pilot"
+		local Root = Instance.new("Part")
+		Root.Name, Root.CanCollide = "HumanoidRootPart", false
+		Root.Position = Vector3.new(0, 40, 0)
+		Root.Parent = Rig
+		Rig.PrimaryPart = Root
+		local Humanoid = Instance.new("Humanoid")
+		Humanoid.RequiresNeck = false
+		Humanoid.EvaluateStateMachine = false
+		Humanoid.Parent = Rig
+		Player.Character = Rig
+		local Lab = Instance.new("Model", workspace)
+		Lab.Name = "Lab"
+		for Name, X in {Near = 4, Fixed = 6, Far = 2100} do
+			local Part = Instance.new("Part")
+			Part.Name, Part.Anchored, Part.CanCollide = Name, Name == "Fixed", false
+			Part.Position = Vector3.new(X, 40, 0)
+			Part.Parent = Lab
+		end
+	end
+	local Rig, Lab = workspace.Pilot, workspace.Lab
+	local Root, Humanoid, Near = Rig.HumanoidRootPart, Rig.Humanoid, Lab.Near
+	local N, Replays = 0, 0
+	local function Status(Tag)
+		local Result = {}
+		for _, Part in {Rig, Root, Humanoid, Lab, Near, Lab.Fixed, Lab.Far} do
+			table.insert(Result, Run:GetPredictionStatus(Part).Name)
+		end
+		print(Tag, table.concat(Result, ","))
+	end
+	if not Server then
+		Run.Rollback:Connect(function(t)
+			print("rollback", math.round(t*60) + 1, Root:GetAttribute("Code"), Near:GetAttribute("Code"))
+		end)
+	end
+	Run:BindToSimulation(function()
+		if Run:IsResimulating() then Replays += 1 else N += 1 end
+		if Server and N == 4 then Root:SetAttribute("Code", 8) end
+		if Server and N == 9 then Near:SetAttribute("Code", 17) end
+	end)
+	Run.Heartbeat:Connect(function()
+		if N == 2 then Status("auto") end
+		if N == 14 and not Server then
+			Run:SetPredictionMode(Near, Enum.PredictionMode.Off)
+			Status("off")
+		end
+		if N == 15 and not Server then assert(Run:GetPredictionStatus(Near) == Enum.PredictionStatus.None) end
+		if N == 16 and not Server then Run:SetPredictionMode(Near, Enum.PredictionMode.Automatic) end
+		if N == 24 then
+			Status("resumed")
+			print("steps", N, Replays)
+			Near.Position = Lab.Far.Position
+		end
+		if N == 26 and not Server then Status("left") end
+	end)
+end
+return { Server = Check, Client = Check }
+"#;
+    let summary = run_pair("auto", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--fps", "60", "--latency", "4", "--studio", "true", "--seconds", "0.5",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    for tag in ["auto", "resumed"] {
+        assert!(has(&output, &format!("client print: {tag} Predicted,Predicted,Predicted,Predicted,Predicted,None,None")), "{output:#?}");
+    }
+    assert!(has(&output, "client print: off Predicted,Predicted,Predicted,Predicted,None,None,None"), "{output:#?}");
+    assert!(has(&output, "client print: left Predicted,Predicted,Predicted,None,None,None,None"), "{output:#?}");
+    assert!(has(&output, "server print: auto Authoritative,Authoritative,Authoritative,Authoritative,Authoritative,Authoritative,Authoritative"), "{output:#?}");
+    assert!(has(&output, "client print: rollback 4 8 nil") && has(&output, "client print: rollback 9 8 17"), "{output:#?}");
+    assert!(has(&output, "client print: steps 24 6") && has(&output, "server print: steps 24 0"), "{output:#?}");
+}
+
+#[test]
+fn server_authority_restores_pose_and_velocity_before_rollback() {
+    let dir = scratch("authority-pose");
+    let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	local Server = Run:IsServer()
+	if Server then
+		Context.HoldJoin() Context.Join()
+		workspace.Gravity = 0
+		local Part = Instance.new("Part")
+		Part.Name, Part.Anchored, Part.CanCollide = "Marker", true, false
+		Part.CFrame = CFrame.new(0, 40, 0)
+		Part.Parent = workspace
+	end
+	local Part = workspace.Marker
+	local Live, Replays, Posts = 0, 0, 0
+	local Signal = Instance.new("BindableEvent")
+	local Seen = false
+	Signal.Event:Connect(function() Seen = true end)
+	Signal:Fire()
+	assert(not Seen)
+	local function Log(Name, Step)
+		print(Name, Step, Part.Position.X, Part.AssemblyLinearVelocity.X, Part.AssemblyAngularVelocity.Y, Part:GetAttribute("Count"))
+	end
+	if not Server then
+		Run:SetPredictionMode(Part, Enum.PredictionMode.On)
+		Run.Rollback:Connect(function(t)
+			local Step = math.round(t*60) + 1
+			Log("restore", Step)
+			assert(Part:GetAttribute("Count") == Step and Part:GetAttribute("Extra") == nil)
+			assert(Part.Position.X == 15 and Part.CFrame.LookVector.X < -0.99)
+			assert(Part.AssemblyLinearVelocity.X == (if Step >= 9 then 12 else 0))
+			assert(Part.AssemblyAngularVelocity.Y == (if Step >= 14 then 2 else 0))
+			assert(not Run:IsResimulating())
+		end)
+	end
+	Run:BindToSimulation(function()
+		local Step = math.round(time()*60) + 1
+		if Run:IsResimulating() then Replays += 1 else Live += 1 end
+		Part:SetAttribute("Count", Step)
+		if Step == 4 and Server then Part.CFrame = CFrame.new(15, 40, 0) * CFrame.Angles(0, math.pi/2, 0) end
+		if Step == 9 and Server then Part.AssemblyLinearVelocity = Vector3.new(12, 0, 0) end
+		if Step == 14 and Server then Part.AssemblyAngularVelocity = Vector3.new(0, 2, 0) end
+		if Step == 19 and not Server then Part:SetAttribute("Extra", 1) end
+		if Step >= 24 then
+			Part.Position = Vector3.new(Step, 40, 0)
+			Part.AssemblyLinearVelocity = Vector3.new(Step, 0, 0)
+			Part.AssemblyAngularVelocity = Vector3.new(0, Step, 0)
+		end
+	end)
+	Run.PostSimulation:Connect(function()
+		if Run:IsResimulating() then Posts += 1 end
+	end)
+	Run.Heartbeat:Connect(function()
+		if Live == 32 then
+			assert(Seen)
+			Log("end", Live)
+			print("replayed", Replays, Posts)
+		end
+	end)
+end
+return { Server = Check, Client = Check }
+"#;
+    for place in [authority_place(&dir), input_place(&dir)] {
+        let summary = run_pair("pose", harness, None, &[
+            "--snapshot", &place.to_string_lossy(), "--fps", "60", "--latency", "4", "--studio", "true", "--seconds", "0.6",
+        ]);
+        let output = lines(&summary);
+        assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+        for step in [4, 9, 14, 19] {
+            assert!(output.iter().any(|line| line.starts_with(&format!("client print: restore {step} "))), "{output:#?}");
+        }
+        assert!(has(&output, "client print: replayed 12 12") && has(&output, "server print: replayed 0 0"), "{output:#?}");
+        for side in ["client", "server"] {
+            assert!(has(&output, &format!("{side} print: end 32 32 32 32 32")), "{output:#?}");
+        }
+    }
+}
+
+#[test]
 fn server_authority_samples_replayed_steps_before_post_simulation_writes() {
     let dir = scratch("authority-post-sampling");
     let place = input_place(&dir);
@@ -758,7 +924,7 @@ end
 return { Server = Check, Client = Check }
 "#;
     // Confirm between steps and just before a live step. Each correction has three later steps.
-    for delay in ["14", "16"] {
+    for (place, delay) in [(&place, "14"), (&place, "16"), (&authority_place(&dir), "14")] {
         let summary = run_pair("sustained", harness, None, &[
             "--snapshot", &place.to_string_lossy(), "--fps", "240", "--latency", delay, "--studio", "true", "--seconds", "2.1",
         ]);
@@ -807,7 +973,12 @@ return { Server = Check, Client = Check }
 #[test]
 fn server_authority_replays_only_unconfirmed_client_steps_after_an_attribute_mismatch() {
     let dir = scratch("authority-replay");
-    let place = authority_place(&dir);
+    // Exercise the immediate-signal path explicitly. Default now defers in Server Authority places.
+    let place = dir.join("immediate.rbxlx");
+    std::fs::write(&place, r#"<roblox version="4"><Item class="Workspace" referent="W"><Properties>
+        <string name="Name">Workspace</string><token name="AuthorityMode">0</token><token name="UseFixedSimulation">2</token>
+        <token name="SignalBehavior2">1</token>
+    </Properties></Item></roblox>"#).unwrap();
     let harness = r#"
 local Run = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")

@@ -469,15 +469,22 @@ Fixed bindings and prediction calls report the remaining gaps under `Workspace.A
 `RunService:SetPredictionMode(copy, Enum.PredictionMode.On)` on an instance under `Workspace`. Calling it on
 `Workspace` itself or outside it raises an error, even for an instance under the local player. The server stays
 `Authoritative`. A client-only instance can report `Predicted` but has no server copy to correct it.
-An existing prediction survives a move into `ReplicatedStorage`. Detaching the instance from the game ends
-prediction at the next simulation update. Off and Automatic both end explicit prediction.
+An explicit prediction survives a move into `ReplicatedStorage`. Detaching the instance from the game ends
+prediction at the next simulation update. `Off` excludes the instance. `Automatic` returns it to proximity checks.
+
+In a same-process pair using simple motion, the client checks unanchored assembly roots within seven studs
+of the local character's primary part or `HumanoidRootPart` before each fixed step. It predicts the replicated
+root, its direct parent model and that model's Humanoid. This covers the inner range observed from the first
+update. Roblox's [simulation radius](https://create.roblox.com/docs/projects/server-authority/techniques#simulation-radius)
+can grow beyond that range. Use `On` to include a particular copy explicitly.
 
 Following Roblox's [server authority model](https://create.roblox.com/docs/projects/server-authority) and
 [RunService reference](https://create.roblox.com/docs/reference/engine/classes/RunService), each server step confirms
-the eligible attributes even if only the client wrote them. Explicitly predicted copies also track these properties.
+the eligible attributes even if only the client wrote them. Predicted copies also track these properties.
 
 | Class | Properties restored before rollback |
 | --- | --- |
+| `BasePart` | `CFrame`, `AssemblyLinearVelocity`, `AssemblyAngularVelocity` |
 | `NumberValue`, `IntValue`, `BoolValue`, `Vector3Value`, `CFrameValue`, `Color3Value`, `BrickColorValue`, `RayValue` | `Value` |
 | `IntConstrainedValue`, `DoubleConstrainedValue` | `MinValue`, `MaxValue` |
 | `Tool` | `Enabled`, `Grip` |
@@ -501,11 +508,12 @@ Write [predicted attributes](https://create.roblox.com/docs/projects/server-auth
 inside `BindToSimulation`. The engine saves both live and replayed values after the simulation bindings,
 before `PostSimulation`. A later write stays visible to scripts without changing the saved value for that step.
 
-With fixed simulation and the required `Deferred` signal behavior, the client repeats `BindToAnimation`,
+In Server Authority play, a place that omits `SignalBehavior` or saves `Default` defers signals on both sides.
+With fixed simulation and deferred signals, the client repeats `BindToAnimation`,
 `BindToSimulation` and `PostSimulation` in that order for each later step. The bindings read the original
 step start and `PostSimulation` reads its end. `DistributedGameTime` stays on the receiving frame.
 `IsResimulating()` is false in `Rollback`, true throughout each replayed step and false again for the live
-frame. Guard one-time effects with this check. Neither `Heartbeat` nor the server repeats. With immediate
+frame. Guard one-time effects with this check. Neither `Heartbeat` nor the server repeats. With explicit immediate
 signals the engine replays only the bindings and restores their earlier `DistributedGameTime` readings.
 Each replayed step starts with the local `InputAction:GetState()` values from before its original bindings.
 The live action values return after replay. Restoring those values fires no input events.
@@ -523,7 +531,8 @@ already run the intended step, it takes the input at its next available step. A 
 inside a folder **below** the context can change locally but prevents the server from receiving that step's
 batch. Actions outside player-owned contexts keep their ordinary local behavior.
 
-Automatic assembly prediction, physics and animation track replay, host device input delivery to the server,
+Adaptive range, automatic prediction of every assembly member, physics and animation track replay,
+host device input delivery to the server,
 other predicted properties and prediction on split links or without a paired server remain unsupported.
 
 **Immediate signals in play (rendered clients, Studio 0.751).** The client runs the bindings, `RenderStepped` and `PreRender` before stepping `TweenService`. A tween played in any of the three can move in that render. A change handler sees the value just written before the next tween writes. On a final write it can see `Playing` before `Completed` fires. The bindings' deferred work follows the render handlers and tween updates, even on a frame without a tween. The order of separate properties of one tween can differ from Studio. Elapsed time across a render boundary also depends on how the client overlaps simulation and rendering.

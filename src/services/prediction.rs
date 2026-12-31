@@ -1,4 +1,4 @@
-//! Script-side prediction for an explicitly predicted copy in a loopback pair.
+//! Prediction for a tracked copy in a loopback pair.
 //! https://create.roblox.com/docs/projects/server-authority describes the comparison at the same
 //! simulation step, the attribute limits and which later steps to repeat. For individual properties
 //! the measured set and the server change that triggers comparison are in docs/engine.md. RunService.Rollback
@@ -9,6 +9,7 @@ use crate::{Engine, InstanceId, Str, Value, reflection::EnumItemId};
 use crate::loopback::{Side, replicate, wire};
 use crate::luau::prelude::*;
 use r_engine_guiserv::InputSnapshot;
+use rustc_hash::FxHashSet;
 use std::{cell::{Cell, RefCell}, collections::VecDeque, rc::Rc};
 
 pub(super) fn enabled(engine: &Engine) -> bool {
@@ -20,7 +21,7 @@ pub(super) fn check(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
         return Ok(false);
     }
     let limit = if engine.loopback().is_some_and(|end| !end.bridge.split()) {
-        "AuthorityMode (Server automatic prediction, replay of other properties, physics and animations, and device input delivery to the server)"
+        "AuthorityMode (Server adaptive prediction range, replay of other properties, physics and animations, and device input delivery to the server)"
     } else {
         "AuthorityMode (Server prediction and rollback replay)"
     };
@@ -101,6 +102,8 @@ struct Frame {
 #[derive(Default)]
 struct Prediction {
     copies: RefCell<Vec<Tracked>>,
+    automatic: RefCell<FxHashSet<InstanceId>>,
+    disabled: RefCell<FxHashSet<InstanceId>>,
     // A client-only instance can report Predicted but has no server step to confirm.
     local: RefCell<Vec<InstanceId>>,
     incoming: RefCell<VecDeque<Confirmation>>,
@@ -136,33 +139,112 @@ pub(super) fn set_mode(engine: &Engine, id: InstanceId, mode: EnumItemId) -> Res
         crate::instance::raw_set(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), id, name, Value::EnumItem(mode));
     }
     let prediction = engine.extension_or_insert_with(Prediction::default);
-    if on {
-        if predicts(engine, id) {
-            return Ok(());
-        }
+    prediction.automatic.borrow_mut().remove(&id);
+    if engine.reflection.enum_item_info(mode).name.as_ref() == "Off" {
+        prediction.disabled.borrow_mut().insert(id);
+    } else {
+        prediction.disabled.borrow_mut().remove(&id);
+    }
+    if !on {
+        untrack(prediction, id);
+    } else if !predicts(engine, id) {
         if bridge.ids.borrow().to_server.get(id).is_none() {
             prediction.local.borrow_mut().push(id);
-            return Ok(());
-        }
-        let state = engine.state.borrow();
-        let instance = state.dom.at(id);
-        let properties = property_names(&engine.reflection.class(instance.class).name).iter().filter_map(|key| {
-            let name = engine.reflection.name_id(key)?;
-            let value = wire::portable_property(&engine.reflection, instance.class, name, state.dom.raw_get_of(instance, name)?)?;
-            Some(Property { name, value, changed: false })
-        }).collect();
-        prediction.copies.borrow_mut().push(Tracked { id, properties });
-    } else {
-        prediction.local.borrow_mut().retain(|&copy| copy != id);
-        prediction.copies.borrow_mut().retain(|copy| copy.id != id);
-        for confirmation in prediction.incoming.borrow_mut().iter_mut() {
-            confirmation.values.retain(|(copy, _)| *copy != id);
-        }
-        for frame in prediction.history.borrow_mut().iter_mut() {
-            frame.values.retain(|(copy, _)| *copy != id);
+        } else {
+            track(engine, prediction, id);
         }
     }
     Ok(())
+}
+
+fn track(engine: &Engine, prediction: &Prediction, id: InstanceId) {
+    let state = engine.state.borrow();
+    let instance = state.dom.at(id);
+    let names = if engine.reflection.is_a(instance.class, "BasePart") {
+        &["CFrame", "AssemblyLinearVelocity", "AssemblyAngularVelocity"][..]
+    } else {
+        property_names(&engine.reflection.class(instance.class).name)
+    };
+    let properties = names.iter().filter_map(|key| {
+        let name = engine.reflection.name_id(key)?;
+        let value = wire::portable_property(&engine.reflection, instance.class, name, state.dom.raw_get_of(instance, name)?)?;
+        Some(Property { name, value, changed: false })
+    }).collect();
+    prediction.copies.borrow_mut().push(Tracked { id, properties });
+}
+
+fn untrack(prediction: &Prediction, id: InstanceId) {
+    prediction.local.borrow_mut().retain(|&copy| copy != id);
+    prediction.copies.borrow_mut().retain(|copy| copy.id != id);
+    for confirmation in prediction.incoming.borrow_mut().iter_mut() {
+        confirmation.values.retain(|(copy, _)| *copy != id);
+    }
+    for frame in prediction.history.borrow_mut().iter_mut() {
+        frame.values.retain(|(copy, _)| *copy != id);
+    }
+}
+
+// The automatic range grows with device performance. Use only the inner region present
+// from the first update in both recordings (docs/engine.md). Explicit modes take priority.
+fn automatic_copies(engine: &Engine) -> Vec<InstanceId> {
+    use r_engine_engine::world::frame::in_kinds::affine_of;
+    const INNER_RADIUS: f32 = 7.0;
+    let mut found = Vec::new();
+    let Some(player) = engine.world().local_player else { return found };
+    let mut state = engine.state.borrow_mut();
+    let Some(setup) = state.gravity.setup.clone() else { return found };
+    let workspace = engine.world().workspace;
+    let reference = |id, name| state.dom.raw_get(id, name).and_then(Value::as_instance);
+    let Some(model) = setup.character.and_then(|name| reference(player, name))
+        .filter(|&id| state.dom.get(id).is_some() && state.dom.is_descendant_of(id, workspace)) else { return found };
+    let Some(root) = setup.primary_part.and_then(|name| reference(model, name))
+        .or_else(|| state.dom.find_child(model, b"HumanoidRootPart"))
+        .filter(|&id| state.dom.get(id).is_some() && state.dom.is_descendant_of(id, model)) else { return found };
+    let position = |state: &crate::State, id| affine_of(state.dom.raw_get(id, setup.cframe)).translation;
+    let centre = position(&state, root);
+    let mut models = FxHashSet::default();
+    for i in 0..state.gravity.loose.len() {
+        let id = state.gravity.loose[i];
+        if state.dom.get(id).is_none() || state.dom.boolean(id, setup.anchored) != Some(false)
+            || !state.dom.is_descendant_of(id, workspace) || position(&state, id).distance_squared(centre) > INNER_RADIUS * INNER_RADIUS
+            || crate::world::joints::root_part(&mut state, &engine.reflection, id) != Some(id)
+        {
+            continue;
+        }
+        found.push(id);
+        if let Some(parent) = state.dom.parent_of(id)
+            && engine.reflection.is_a(state.dom.at(parent).class, "Model") && models.insert(parent)
+        {
+            found.push(parent);
+            if let Some(h) = setup.humanoid.and_then(|class| state.dom.find_child_of_class(parent, class)) {
+                found.push(h);
+            }
+        }
+    }
+    found
+}
+
+fn refresh_automatic(engine: &Engine) {
+    let Some(end) = engine.loopback() else { return };
+    if end.bridge.split() || end.bridge.cut.get() { return; }
+    let candidates = automatic_copies(engine);
+    if candidates.is_empty() && engine.extension::<Prediction>().is_none() { return; }
+    let prediction = engine.extension_or_insert_with(Prediction::default);
+    let ids = end.bridge.ids.borrow();
+    let mut automatic = prediction.automatic.borrow_mut();
+    let mut previous = std::mem::take(&mut *automatic);
+    let disabled = prediction.disabled.borrow();
+    for id in candidates {
+        if previous.remove(&id) {
+            automatic.insert(id);
+        } else if !disabled.contains(&id) && ids.to_server.get(id).is_some() && !predicts(engine, id) {
+            track(engine, prediction, id);
+            automatic.insert(id);
+        }
+    }
+    for id in previous {
+        untrack(prediction, id);
+    }
 }
 
 fn attributes(instance: &crate::dom::Instance, map: impl Fn(InstanceId) -> Option<InstanceId>) -> Attributes {
@@ -241,6 +323,9 @@ fn confirm(server: &Engine, step: u64) {
 /// Save the local action states before either binding runs, including steps that read
 /// no inputs on the original path but can read them after an authoritative correction.
 pub(super) fn before_step(engine: &Engine) -> InputSnapshot {
+    if !engine.options.server() {
+        refresh_automatic(engine);
+    }
     if !engine.options.server() && engine.extension::<Prediction>().is_some_and(|p| !p.copies.borrow().is_empty()) {
         InputSnapshot::capture(engine)
     } else {
@@ -310,6 +395,8 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
         // prediction, but detaching from the DataModel ends it at the next step.
         let live = |id| !bridge.cut.get() && state.dom.get(id).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED))
             && state.dom.is_descendant_of(id, engine.world().game);
+        prediction.disabled.borrow_mut().retain(|&id| state.dom.get(id).is_some());
+        prediction.automatic.borrow_mut().retain(|&id| live(id) && ids.to_server.get(id).is_some());
         prediction.local.borrow_mut().retain(|&id| live(id));
         prediction.copies.borrow_mut().retain(|copy| live(copy.id) && ids.to_server.get(copy.id).is_some());
     }

@@ -2300,12 +2300,15 @@ pub fn refuse(engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
 pub fn read_signal_mode(engine: &Engine) {
     let Some(name) = engine.reflection.name_id("SignalBehavior") else { return };
     let workspace = engine.world().workspace;
+    let authority = !engine.options.edit_mode() && crate::scene::server_authority(engine);
     let mut state = engine.state.borrow_mut();
     let item = match state.dom.get(workspace).and_then(|workspace| workspace.stored(name)) {
         Some(Value::EnumItem(item)) => &*engine.reflection.enum_item_info(*item).name,
         _ => return,
     };
     let mode = match item {
+        // A saved Server Authority place defers the default on both sides, even with no saved signal setting.
+        "Default" if authority => SignalMode::Deferred,
         "Default" | "Immediate" => SignalMode::Immediate,
         "AncestryDeferred" => SignalMode::AncestryDeferred,
         _ => SignalMode::Deferred,
