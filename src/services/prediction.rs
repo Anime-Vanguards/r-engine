@@ -42,26 +42,41 @@ type Snapshot = Vec<(InstanceId, Sample)>;
 
 struct Sample {
     attributes: Attributes,
-    value: Option<Value>,
+    properties: Vec<Property>,
+}
+
+#[derive(Clone)]
+struct Property {
+    name: NameId,
+    value: Value,
     changed: bool,
 }
 
 struct Tracked {
     id: InstanceId,
-    // A changed server value can trigger rollback. An unchanged one still participates
-    // in restoration if another predicted value differs (docs/engine.md, Server authority).
-    last_value: Option<Value>,
+    // Only a changed server property can trigger rollback. All tracked properties
+    // participate in restoration if another predicted field differs.
+    properties: Vec<Property>,
 }
 
-const VALUE: NameId = K::Value as NameId;
-
-fn plain_value(class: &str) -> bool {
-    matches!(class, "NumberValue" | "IntValue" | "BoolValue" | "Vector3Value" | "CFrameValue"
-        | "Color3Value" | "BrickColorValue" | "RayValue")
+// The simulation access list alone does not determine rollback. In particular,
+// constrained values predict the limits but the contained number replicates normally.
+fn property_names(engine: &Engine, class: &str) -> impl Iterator<Item = NameId> {
+    let names = match class {
+        "NumberValue" | "IntValue" | "BoolValue" | "Vector3Value" | "CFrameValue"
+        | "Color3Value" | "BrickColorValue" | "RayValue" => [Some(K::Value as NameId), None],
+        "IntConstrainedValue" | "DoubleConstrainedValue" => [
+            engine.reflection.name_id("MinValue"),
+            engine.reflection.name_id("MaxValue"),
+        ],
+        _ => [None, None],
+    };
+    names.into_iter().flatten()
 }
 
-pub(crate) fn predicts_value(engine: &Engine, id: InstanceId) -> bool {
-    engine.extension::<Prediction>().is_some_and(|p| p.copies.borrow().iter().any(|copy| copy.id == id && copy.last_value.is_some()))
+pub(crate) fn predicts_property(engine: &Engine, id: InstanceId, name: NameId) -> bool {
+    engine.extension::<Prediction>().is_some_and(|p| p.copies.borrow().iter()
+        .any(|copy| copy.id == id && copy.properties.iter().any(|property| property.name == name)))
 }
 
 struct Confirmation {
@@ -82,6 +97,8 @@ struct Frame {
 #[derive(Default)]
 struct Prediction {
     copies: RefCell<Vec<Tracked>>,
+    // A client-only instance can report Predicted but has no server step to confirm.
+    local: RefCell<Vec<InstanceId>>,
     incoming: RefCell<VecDeque<Confirmation>>,
     history: RefCell<VecDeque<Frame>>,
     replay: Cell<bool>,
@@ -90,39 +107,49 @@ struct Prediction {
 impl crate::Extension for Prediction {}
 
 pub(crate) fn predicts(engine: &Engine, id: InstanceId) -> bool {
-    engine.extension::<Prediction>().is_some_and(|p| p.copies.borrow().iter().any(|copy| copy.id == id))
+    engine.extension::<Prediction>().is_some_and(|p| p.local.borrow().contains(&id) || p.copies.borrow().iter().any(|copy| copy.id == id))
 }
 
 pub(super) fn replaying(engine: &Engine) -> bool {
     engine.extension::<Prediction>().is_some_and(|p| p.replay.get())
 }
 
-pub(super) fn set_mode(engine: &Engine, id: InstanceId, mode: EnumItemId) {
-    let Some(end) = engine.loopback() else { return };
+pub(super) fn set_mode(engine: &Engine, id: InstanceId, mode: EnumItemId) -> Result<(), super::Flow> {
+    let Some(end) = engine.loopback() else { return Ok(()) };
     let bridge = &end.bridge;
-    if bridge.split() || bridge.cut.get() || bridge.ids.borrow().to_server.get(id).is_none() {
-        return;
+    if bridge.split() || bridge.cut.get() {
+        return Ok(());
     }
-    let prediction = engine.extension_or_insert_with(Prediction::default);
-    let mut copies = prediction.copies.borrow_mut();
     let on = engine.reflection.enum_item_info(mode).name.as_ref() == "On";
+    if on {
+        let state = engine.state.borrow();
+        let Some(instance) = state.dom.get(id) else { return Ok(()) };
+        if !state.dom.is_descendant_of(id, engine.world().workspace) {
+            return super::raise(format!("Cannot predict instance {}: Only instances under Workspace can be predicted.", instance.name.to_str_lossy()));
+        }
+    }
     if let Some(name) = engine.reflection.name_id("PredictionMode") {
         crate::instance::raw_set(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), id, name, Value::EnumItem(mode));
     }
-    if on && !copies.iter().any(|copy| copy.id == id) {
+    let prediction = engine.extension_or_insert_with(Prediction::default);
+    if on {
+        if predicts(engine, id) {
+            return Ok(());
+        }
+        if bridge.ids.borrow().to_server.get(id).is_none() {
+            prediction.local.borrow_mut().push(id);
+            return Ok(());
+        }
         let state = engine.state.borrow();
-        let Some(instance) = state.dom.get(id) else { return };
-        let last_value = if plain_value(&engine.reflection.class(instance.class).name) {
-            if !state.dom.is_descendant_of(id, engine.world().workspace) {
-                return;
-            }
-            state.dom.raw_get_of(instance, VALUE).and_then(|v| wire::portable_property(&engine.reflection, instance.class, VALUE, v))
-        } else {
-            None
-        };
-        copies.push(Tracked { id, last_value });
-    } else if !on {
-        copies.retain(|copy| copy.id != id);
+        let instance = state.dom.at(id);
+        let properties = property_names(engine, &engine.reflection.class(instance.class).name).filter_map(|name| {
+            let value = wire::portable_property(&engine.reflection, instance.class, name, state.dom.raw_get_of(instance, name)?)?;
+            Some(Property { name, value, changed: false })
+        }).collect();
+        prediction.copies.borrow_mut().push(Tracked { id, properties });
+    } else {
+        prediction.local.borrow_mut().retain(|&copy| copy != id);
+        prediction.copies.borrow_mut().retain(|copy| copy.id != id);
         for confirmation in prediction.incoming.borrow_mut().iter_mut() {
             confirmation.values.retain(|(copy, _)| *copy != id);
         }
@@ -130,6 +157,7 @@ pub(super) fn set_mode(engine: &Engine, id: InstanceId, mode: EnumItemId) {
             frame.values.retain(|(copy, _)| *copy != id);
         }
     }
+    Ok(())
 }
 
 fn attributes(instance: &crate::dom::Instance, map: impl Fn(InstanceId) -> Option<InstanceId>) -> Attributes {
@@ -149,9 +177,12 @@ fn sample(engine: &Engine, prediction: &Prediction) -> Snapshot {
     let state = engine.state.borrow();
     prediction.copies.borrow().iter().filter_map(|copy| {
         let instance = state.dom.get(copy.id)?;
-        let value = copy.last_value.as_ref().and_then(|_| state.dom.raw_get_of(instance, VALUE))
-            .and_then(|v| wire::portable_property(&engine.reflection, instance.class, VALUE, v));
-        Some((copy.id, Sample { attributes: attributes(instance, Some), value, changed: false }))
+        let properties = copy.properties.iter().filter_map(|property| {
+            let name = property.name;
+            let value = wire::portable_property(&engine.reflection, instance.class, name, state.dom.raw_get_of(instance, name)?)?;
+            Some(Property { name, value, changed: false })
+        }).collect();
+        Some((copy.id, Sample { attributes: attributes(instance, Some), properties }))
     }).collect()
 }
 
@@ -188,17 +219,14 @@ fn confirm(server: &Engine, step: u64) {
                 return None;
             }
             let instance = state.dom.at(id);
-            let mut changed = false;
-            if let Some(last) = &mut copy.last_value {
-                if !state.dom.is_descendant_of(id, server.world().workspace) {
-                    return None;
-                }
-                let value = wire::portable_property(&server.reflection, instance.class, VALUE, state.dom.raw_get_of(instance, VALUE)?)?;
-                changed = !last.same(&value);
-                *last = value;
+            for property in &mut copy.properties {
+                let name = property.name;
+                let value = wire::portable_property(&server.reflection, instance.class, name, state.dom.raw_get_of(instance, name)?)?;
+                property.changed = !property.value.same(&value);
+                property.value = value;
             }
             let attributes = attributes(instance, |target| ids.to_client.get(target));
-            Some((copy.id, Sample { attributes, value: copy.last_value.clone(), changed }))
+            Some((copy.id, Sample { attributes, properties: copy.properties.clone() }))
         }).collect();
         let due = bridge.frames[Side::Client.index()].get() + u64::from(bridge.latency);
         prediction.incoming.borrow_mut().push_back(Confirmation { due, step, values });
@@ -238,8 +266,10 @@ pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
 }
 
 fn agrees(old: &Sample, server: &Sample) -> bool {
-    if server.changed && let (Some(a), Some(b)) = (&old.value, &server.value) && !a.same(b) {
-        return false;
+    for property in &server.properties {
+        if property.changed && old.properties.iter().any(|p| p.name == property.name && !p.value.same(&property.value)) {
+            return false;
+        }
     }
     let (a, b) = (&old.attributes, &server.attributes);
     a.len() == b.len() && a.iter().all(|(name, value)| b.iter().any(|(n, v)| n == name && v.same(value)))
@@ -247,11 +277,11 @@ fn agrees(old: &Sample, server: &Sample) -> bool {
 
 fn restore(engine: &Engine, snapshot: Snapshot) {
     let mut state = engine.state.borrow_mut();
-    for (id, Sample { attributes: values, value, .. }) in snapshot {
+    for (id, Sample { attributes: values, properties }) in snapshot {
         let Some(instance) = state.dom.get(id) else { continue };
         let old = attributes(instance, Some);
-        if let Some(value) = value {
-            crate::instance::raw_set(&mut state, &engine.reflection, &engine.hooks.borrow(), id, VALUE, value);
+        for property in properties {
+            crate::instance::raw_set(&mut state, &engine.reflection, &engine.hooks.borrow(), id, property.name, property.value);
         }
         for (name, _) in old {
             if !values.iter().any(|(n, _)| *n == name) {
@@ -271,9 +301,12 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
     {
         let state = engine.state.borrow();
         let ids = bridge.ids.borrow();
-        prediction.copies.borrow_mut().retain(|copy| !bridge.cut.get() && ids.to_server.get(copy.id).is_some()
-            && state.dom.get(copy.id).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED))
-            && (copy.last_value.is_none() || state.dom.is_descendant_of(copy.id, engine.world().workspace)));
+        // Workspace is checked at the call. Moving to another service keeps an existing
+        // prediction, but detaching from the DataModel ends it at the next step.
+        let live = |id| !bridge.cut.get() && state.dom.get(id).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED))
+            && state.dom.is_descendant_of(id, engine.world().game);
+        prediction.local.borrow_mut().retain(|&id| live(id));
+        prediction.copies.borrow_mut().retain(|copy| live(copy.id) && ids.to_server.get(copy.id).is_some());
     }
     if prediction.copies.borrow().is_empty() {
         prediction.history.borrow_mut().clear();

@@ -305,7 +305,7 @@ local Storage = game:GetService("ReplicatedStorage")
 return {
 	Server = function(Context)
 		Context.HoldJoin() Context.Join()
-		local State = Instance.new("Folder", Storage)
+		local State = Instance.new("Folder", workspace)
 		State.Name = "State"
 		State:SetAttribute("Count", 0)
 		State:SetAttribute("Gone", true)
@@ -320,7 +320,7 @@ return {
 		print("server forward", N > 5)
 	end,
 	Client = function()
-		local State = Storage.State
+		local State = workspace.State
 		Run:SetPredictionMode(State, Enum.PredictionMode.On)
 		assert(Run:GetPredictionStatus(State) == Enum.PredictionStatus.Predicted)
 		local N, Rollbacks, Replays, Before, After = 0, 0, 0, 0, 0
@@ -544,7 +544,8 @@ return {
 		local D = game:GetService("ReplicatedStorage").D
 		local Rollbacks = 0
 		local function On(V) Run:SetPredictionMode(V, Enum.PredictionMode.On) end
-		for _, V in {A,B,C,D} do On(V) end
+		for _, V in {A,B,C} do On(V) end
+		assert(not pcall(On, D))
 		assert(Run:GetPredictionStatus(D) == Enum.PredictionStatus.None)
 		Run.Rollback:Connect(function() Rollbacks += 1 end)
 		for _ = 1, 3 do Run.Heartbeat:Wait() end
@@ -573,16 +574,15 @@ fn server_authority_corrects_a_client_only_write_even_with_no_server_binding() {
     let place = authority_place(&dir);
     let harness = r#"
 local Run = game:GetService("RunService")
-local Storage = game:GetService("ReplicatedStorage")
 return {
 	Server = function(Context)
 		Context.HoldJoin() Context.Join()
-		local State = Instance.new("Folder", Storage)
+		local State = Instance.new("Folder", workspace)
 		State.Name = "State"
 		State:SetAttribute("Score", 7)
 	end,
 	Client = function()
-		local State = Storage.State
+		local State = workspace.State
 		Run:SetPredictionMode(State, Enum.PredictionMode.On)
 		local N, Rollbacks, Replays = 0, 0, 0
 		Run.Rollback:Connect(function()
@@ -607,6 +607,182 @@ return {
     let output = lines(&summary);
     assert!(has(&output, "client print: static 1 0 7"), "{output:#?}");
     assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+}
+
+/// Paired recordings in docs/engine.md: only changes of the limits cause rollback.
+/// The reference and the numbers they constrain still use ordinary delivery.
+#[test]
+fn server_authority_restores_limits_but_not_object_references_or_constrained_numbers() {
+    let dir = scratch("authority-limits");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		local Ref = Instance.new("ObjectValue", workspace)
+		local I = Instance.new("IntConstrainedValue", workspace)
+		local D = Instance.new("DoubleConstrainedValue", workspace)
+		Ref.Name, I.Name, D.Name = "Ref", "I", "D"
+		I.MinValue, D.MinValue = -100, -100
+		I.MaxValue, D.MaxValue = 100, 100
+		local Target = Instance.new("Folder", Storage)
+		Target.Name = "Target"
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 2 then
+				Ref.Value, I.Value, D.Value = Target, 121, -122.5
+			elseif N == 5 then
+				Ref.Value = nil
+			elseif N == 12 then
+				I.MinValue = -90
+			elseif N == 18 then
+				I.MaxValue = 80
+			elseif N == 24 then
+				D.MinValue = -70.25
+			elseif N == 30 then
+				D.MaxValue = 65.5
+			end
+		end)
+	end,
+	Client = function()
+		local Ref, I, D = workspace.Ref, workspace.I, workspace.D
+		for _, X in {Ref, I, D} do
+			Run:SetPredictionMode(X, Enum.PredictionMode.On)
+			assert(Run:GetPredictionStatus(X) == Enum.PredictionStatus.Predicted)
+		end
+		local Targets = ""
+		Ref.Changed:Connect(function(V)
+			assert(V == nil or V == Storage.Target or V == I)
+			Targets ..= if V then "T" else "N"
+		end)
+		local Rollbacks, Replays = 0, 0
+		Run.Rollback:Connect(function()
+			assert(not Run:IsResimulating())
+			Rollbacks += 1
+			assert(I.MinValue == -90 and I.MaxValue == (if Rollbacks >= 2 then 80 else 100))
+			assert(D.MinValue == (if Rollbacks >= 3 then -70.25 else -100))
+			assert(D.MaxValue == (if Rollbacks >= 4 then 65.5 else 100))
+			assert(Ref.Value == I and I.Value == 55 and D.Value == 32.25)
+		end)
+		local N = 0
+		Run:BindToSimulation(function()
+			if Run:IsResimulating() then
+				Replays += 1
+				assert(Rollbacks > 0 and I.MinValue == -90 and Ref.Value == I)
+				return
+			end
+			N += 1
+			if N == 9 then
+				assert(Rollbacks == 0 and Targets == "TN" and Ref.Value == nil)
+				assert(I.Value == 100 and D.Value == -100)
+				Ref.Value, I.Value, D.Value = I, 55, 32.25
+				D.MaxValue = 75
+			end
+		end)
+		task.wait(0.7)
+		print("limits", Rollbacks, Replays)
+		print("@done")
+	end,
+}
+"#;
+    let summary = run_pair("limits", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--latency", "3", "--fps", "60", "--studio", "true",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert!(has(&output, "client print: limits 4 8"), "{output:#?}");
+}
+
+#[test]
+fn server_authority_checks_workspace_when_enabling_prediction() {
+    let dir = scratch("authority-scope");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+local Mode = Enum.PredictionMode
+local Status = Enum.PredictionStatus
+local ServerAuthority = workspace.AuthorityMode == Enum.AuthorityMode.Server
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		for _, Class in {"Folder", "NumberValue", "ObjectValue", "StringValue", "IntConstrainedValue", "DoubleConstrainedValue"} do
+			local V = Instance.new(Class, Storage)
+			V.Name = Class .. "Test"
+			Run:SetPredictionMode(V, Mode.On)
+			assert(Run:GetPredictionStatus(V) == Status.Authoritative)
+		end
+		local V = Instance.new("NumberValue", workspace)
+		V.Name = "Moving"
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 6 then V.Value = 42 end
+		end)
+		for _ = 1, 3 do Run.Heartbeat:Wait() end
+		V.Parent = Storage
+	end,
+	Client = function()
+		local function On(X) Run:SetPredictionMode(X, Mode.On) end
+		local function Outside(X)
+			local Ok, Err = pcall(On, X)
+			if ServerAuthority then
+				assert(not Ok and Err == "Cannot predict instance " .. X.Name .. ": Only instances under Workspace can be predicted.", tostring(Err))
+			else
+				assert(Ok)
+			end
+		end
+		for _, Class in {"Folder", "NumberValue", "ObjectValue", "StringValue", "IntConstrainedValue", "DoubleConstrainedValue"} do
+			local V = Storage[Class .. "Test"]
+			Outside(V)
+			assert(Run:GetPredictionStatus(V) == Status.None)
+			Run:SetPredictionMode(V, Mode.Off)
+			Run:SetPredictionMode(V, Mode.Automatic)
+		end
+		Outside(workspace)
+		Outside(Instance.new("IntValue"))
+		Outside(Instance.new("NumberValue", game:GetService("Players").LocalPlayer))
+		local Local = Instance.new("Folder", workspace)
+		local V = workspace.Moving
+		On(Local)
+		On(V)
+		local Expected = if ServerAuthority then Status.Predicted else Status.None
+		assert(Run:GetPredictionStatus(Local) == Expected and Run:GetPredictionStatus(V) == Expected)
+		local Rollbacks = 0
+		Run.Rollback:Connect(function()
+			assert(V.Parent == Storage and V.Value == 42)
+			Rollbacks += 1
+		end)
+		task.wait(0.25)
+		assert(Storage.Moving == V and V.Value == 42)
+		Outside(V)
+		assert(Run:GetPredictionStatus(V) == Expected)
+		Local.Parent = nil
+		V.Parent = nil
+		Run.Heartbeat:Wait()
+		Run.Heartbeat:Wait()
+		assert(Run:GetPredictionStatus(Local) == Status.None and Run:GetPredictionStatus(V) == Status.None)
+		print("scope", Rollbacks)
+		print("@done")
+	end,
+}
+"#;
+    for authority in [false, true] {
+        let path = place.to_string_lossy();
+        let mut args = vec!["--latency", "3", "--fps", "60", "--studio", "true"];
+        if authority {
+            args.extend(["--snapshot", &path]);
+        } else {
+            args.extend(["--unemulated", "error"]);
+        }
+        let summary = run_pair("scope", harness, None, &args);
+        let output = lines(&summary);
+        assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+        assert!(has(&output, if authority { "client print: scope 1" } else { "client print: scope 0" }), "{output:#?}");
+    }
 }
 
 /// A place saved with Workspace.NextGenerationPhysicsSolver Enabled says once that it runs on the standard solver: the server

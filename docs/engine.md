@@ -446,19 +446,22 @@ the server delivers a batch every fourth frame. The client keeps the 240 Hz sign
 `Heartbeat` every frame. On both sides `Stepped` passes the batch's ending `DistributedGameTime` rounded to float32.
 Scripts see the previous value through `PreSimulation` and the new value in fixed callbacks and `PostSimulation`.
 
-Fixed bindings and prediction calls report
-the missing prediction and replay support under `Workspace.AuthorityMode`. With `--unemulated error` the call raises
-before it registers a binding. In report mode an ordinary loopback client can call
-`RunService:SetPredictionMode(copy, Enum.PredictionMode.On)` on a replicated instance to predict its attributes.
-`GetPredictionStatus` then returns `Predicted` there and `Authoritative` on the server. Off or Automatic ends explicit prediction.
+Fixed bindings and prediction calls report the remaining gaps under `Workspace.AuthorityMode`. With
+`--unemulated error` the call raises before registering a binding. In report mode a loopback client can call
+`RunService:SetPredictionMode(copy, Enum.PredictionMode.On)` on an instance under `Workspace`. Calling it on
+`Workspace` itself or outside it raises an error, even for an instance under the local player. The server stays
+`Authoritative`. A client-only instance can report `Predicted` but has no server copy to correct it.
+An existing prediction survives a move into `ReplicatedStorage`. Detaching the instance from the game ends
+prediction at the next simulation update. Off and Automatic both end explicit prediction.
 
 Following Roblox's [server authority model](https://create.roblox.com/docs/projects/server-authority) and
 [RunService reference](https://create.roblox.com/docs/reference/engine/classes/RunService), each server step confirms
-the eligible attributes even if only the client wrote them. For explicitly predicted copies in `Workspace`, the engine
+the eligible attributes even if only the client wrote them. For explicitly predicted copies, the engine
 also tracks `Value` on `NumberValue`, `IntValue`, `BoolValue`, `Vector3Value`, `CFrameValue`, `Color3Value`, `BrickColorValue`
-and `RayValue`. Only a change in the server value triggers a comparison of that property. A client edit alone can persist
-until another correction. `StringValue.Value` uses ordinary replication. An instance reporting `Predicted` does not mean
-every writable property can trigger a rollback.
+and `RayValue`. On `IntConstrainedValue` and `DoubleConstrainedValue`, it tracks `MinValue` and `MaxValue`.
+Only a change in a server property triggers a comparison of that property. A client edit alone can persist until
+another correction. The constrained numbers themselves, `StringValue.Value` and `ObjectValue.Value` use ordinary
+replication and stay untouched during rollback. An instance reporting `Predicted` can have properties outside replay.
 
 After the link's delay the client compares the corresponding step. On a mismatch it restores the authoritative
 attributes and tracked values together, fires `Rollback` with that step's time in seconds and

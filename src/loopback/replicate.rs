@@ -2468,12 +2468,12 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
     Ok(())
 }
 
-// A predicted Value uses its dated confirmation. Applying the same write again at
+// A predicted property uses its dated confirmation. Applying the same write again at
 // frame delivery would overwrite later predictions, including after a matching step.
 #[inline]
 fn apply_property(client: &Engine, state: &mut State, hooks: &crate::session::Hooks, copy: InstanceId, name: NameId, value: (Value, Option<InstanceId>), told: Told) {
-    if name == K::Value as NameId && crate::startup::services::prediction::predicts_value(client, copy)
-        && state.dom.is_descendant_of(copy, client.world().workspace)
+    if crate::startup::services::prediction::predicts_property(client, copy, name)
+        && state.dom.is_descendant_of(copy, client.world().game)
     {
         return;
     }
