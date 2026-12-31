@@ -707,6 +707,26 @@ pub fn charge_find(engine: &Engine, looked: usize, recursive: bool) {
     charge_work(engine, if recursive { looked as f64 * crate::cost::FIND_NODE } else { looked.saturating_sub(1) as f64 * crate::cost::FIND_CHILD });
 }
 
+// Saved methods and coerced arguments bypass raw::base_call. The method dispatch charges the receiver,
+// but it is the lookup that reads its children or attributes. Charge that side once, after materialization.
+fn charge_child_lookup(engine: &Engine, id: InstanceId, first: f64, each: f64) {
+    if let Some(api) = raw::api(engine) {
+        let class = engine.state.borrow().dom.at(id).class;
+        raw::charge_children_alone(&api, engine, id, class, first, each);
+    }
+}
+
+pub(super) fn attribute_lookup(state: &State, id: InstanceId, value: Option<&Value>) -> f64 {
+    let instance = state.dom.at(id);
+    let mut touched = state.sched.touched.borrow_mut();
+    let first = match value {
+        None | Some(Value::Nil) if !touched.sides_apart() || instance.cold().attributes.is_empty() => return 0.0,
+        None | Some(Value::Nil) => crate::cost::ATTRIBUTE_LACKING,
+        Some(_) => crate::cost::ATTRIBUTE_ALONE,
+    };
+    touched.alone_more(first, id.index, instance.class, crate::cost::Side::Attributes)
+}
+
 #[inline]
 fn resolve_class_id(engine: &Engine, name: Option<&[u8]>) -> Option<ClassId> {
     name.and_then(|n| std::str::from_utf8(n).ok()).and_then(|n| engine.reflection.class_id(n))
@@ -1079,6 +1099,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     // reaches this)
     let get_children = method(|lua, engine, id, _| {
         materialize(engine, id);
+        charge_child_lookup(engine, id, crate::cost::LIST_ALONE, crate::cost::LISTED_ALONE);
         let mut children = engine.state.borrow().dom.at(id).children.to_vec();
         // (the services Studio's own code made, which game code does not list: services/studio_view.rs)
         if let Some(hidden) = crate::services::studio_view::hidden_for(lua, engine) {
@@ -1114,6 +1135,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
         let found = find_first_child_counting(engine, id, name.as_ref().map(|s| s.bytes().expect("live string")).as_deref(), recursive, &mut looked, hidden.as_deref());
         charge_find(engine, looked, recursive);
+        charge_child_lookup(engine, id, crate::cost::FIND_ALONE, 0.0);
         optional_instance(lua, engine, found)
     });
     behaviors.add_method(base, K::FindFirstChild as NameId, find_first_child_method.clone());
@@ -1123,12 +1145,14 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let wanted = args.string(1).map(|s| s.to_string_lossy());
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
         let found = find_child_where(engine, id, hidden.as_deref(), |state, child| wanted.as_deref() == Some(&*engine.reflection.class(state.dom.at(child).class).name));
+        charge_child_lookup(engine, id, crate::cost::FIND_ALONE, 0.0);
         optional_instance(lua, engine, found)
     })));
     behaviors.add_method(base, K::FindFirstChildWhichIsA as NameId, searching(|lua, engine, id, args, recursive| {
         let name = args.string(1);
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
         let found = find_first_child_which_is_a(engine, id, name.as_ref().map(|s| s.bytes().expect("live string")).as_deref(), recursive, hidden.as_deref());
+        charge_child_lookup(engine, id, crate::cost::FIND_ALONE, 0.0);
         optional_instance(lua, engine, found)
     }));
     // (not enabled in Roblox: measured likewise, `FindFirstDescendant is not enabled`, once its name is read)
@@ -1296,7 +1320,12 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     // SetAttribute(5, 1) set)
     behaviors.add_method(base, K::GetAttribute as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let Some(name) = string_arg(args, 1) else { return Ok(values([LuaValue::Nil])) };
-        let value = engine.state.borrow().dom.at(id).attribute(name.as_bytes()).cloned();
+        let value = {
+            let state = engine.state.borrow();
+            let value = state.dom.at(id).attribute(name.as_bytes());
+            charge_work(engine, attribute_lookup(&state, id, value));
+            value.cloned()
+        };
         Ok(values([match value {
             Some(value) => attribute_to_lua(lua, engine, &value)?,
             None => LuaValue::Nil,

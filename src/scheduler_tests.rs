@@ -652,6 +652,25 @@ fn a_playing_clients_style_pass_follows_the_bindings_and_its_signals_the_prerend
 }
 
 #[test]
+fn structural_cost_cancelled_signal_waiter_pays_no_resume() {
+    let (lua, engine) = start();
+    run(&lua, &engine, "_G.Waiter = coroutine.create(function() _G.Ran = true end)");
+    let LuaValue::Thread(thread) = global(&engine, "Waiter") else { panic!("missing waiter") };
+    {
+        let mut state = engine.state.borrow_mut();
+        let signal = state.signals.create("Event".into());
+        state.signals.wait(signal, thread.clone());
+        crate::instance::fire_measured(&mut state, signal, Vec::new(), crate::cost::SignalKind::Bindable);
+        assert!(state.sched.has_deferred());
+        state.sched.cancel(&thread);
+    }
+    let queued = engine.state.borrow().sched.work_total();
+    scheduler::flush_deferred(&lua, &engine).unwrap();
+    assert!(global(&engine, "Ran").is_nil());
+    assert_eq!(engine.state.borrow().sched.work_total(), queued);
+}
+
+#[test]
 fn deferred_budget_and_errors() {
     let (lua, engine) = start();
     // The emergency flush budget leaves the next job pending instead of silently losing it

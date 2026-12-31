@@ -326,20 +326,10 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 let Some(name) = arg_bytes(state, 2) else { return Out::General };
                 let dom_state = engine.state.borrow();
                 let value = dom_state.dom.at(id).attribute(name);
-                // (an attribute it has lies apart from a lone instance, and in a game so do the others it looks through for one it lacks:
-                // cost::ATTRIBUTE_ALONE, cost::ATTRIBUTE_LACKING)
-                let seconds = {
-                    let mut touched = api.touched.borrow_mut();
-                    let first = match value {
-                        None | Some(Value::Nil) if !touched.sides_apart() || dom_state.dom.at(id).cold().attributes.is_empty() => 0.0,
-                        None | Some(Value::Nil) => crate::cost::ATTRIBUTE_LACKING,
-                        Some(_) => crate::cost::ATTRIBUTE_ALONE,
-                    };
-                    if first > 0.0 { touched.alone_more(first, id.index, class, crate::cost::Side::Attributes) } else { 0.0 }
-                };
-                read_extra(api, seconds);
                 match value {
                     None | Some(Value::Nil | Value::Bool(_) | Value::Number(_) | Value::String(_)) => {
+                        // Other values fall through to the behaviour, which charges the same lookup there.
+                        read_extra(api, linstance::attribute_lookup(&dom_state, id, value));
                         push_value(state, api, &dom_state, id, 0, value);
                         Out::Ret(1)
                     }

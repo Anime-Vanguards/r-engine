@@ -13127,6 +13127,53 @@ fn a_lone_instances_first_touch_costs_more_than_one_made_with_the_last() {
 /// made with the last: its attribute, its children, its pivot. An attribute or a child it does not have, and its class, cost none.
 #[test]
 fn a_lone_instances_attributes_and_children_are_misses_of_their_own() {
+    let lookup = lone_lookup_cost();
+    let pass = |list: &str, call: &str| lookup(list, "", call);
+    let uses = [
+        ("One:GetAttribute('Held')", 0.41, true),
+        ("One:GetAttribute('Missing')", 0.0, true),
+        ("One:FindFirstChild('Child3')", 0.33, false),
+        ("One:FindFirstChildOfClass('Folder')", 0.33, false),
+        ("One.Child3", 0.35, false),
+        ("One:GetChildren()", 0.28 + 3.0 * 0.06, false),
+        ("One:GetPivot()", 0.45, true),
+        ("One:IsA('Model')", 0.0, true),
+    ];
+    let touch = (crate::cost::COLD_TOUCH_ALONE - crate::cost::COLD_TOUCH) * 1e6;
+    for (call, more, bare) in uses {
+        let extra = pass("Lone", call) - pass("Near", call) - touch;
+        assert!((extra - more).abs() < 0.01, "{call} of a lone instance {extra:.3} us more, not {more:.3}");
+        // (what needs no child costs one without children the same)
+        if bare {
+            let extra = pass("Bare", call) - pass("Near", call) - touch;
+            assert!((extra - more).abs() < 0.01, "{call} of a lone instance without children {extra:.3} us more, not {more:.3}");
+        }
+    }
+    let extra = pass("Bare", "One:FindFirstChild('Child3')") - pass("Near", "One:FindFirstChild('Child3')") - touch;
+    assert!(extra < 0.01, "FindFirstChild of a lone instance without children {extra:.3} us more");
+}
+
+#[test]
+fn structural_cost_saved_methods_read_the_same_cold_data() {
+    let pass = lone_lookup_cost();
+    for (name, args) in [
+        ("GetAttribute", "'Held'"),
+        ("GetAttribute", "'Point'"),
+        ("GetChildren", ""),
+        ("FindFirstChild", "'Child3'"),
+        ("FindFirstChildOfClass", "'Folder'"),
+        ("FindFirstChildWhichIsA", "'Folder'"),
+    ] {
+        let comma = if args.is_empty() { "" } else { ", " };
+        let saved = format!("Saved(One{comma}{args})");
+        let direct = format!("One:{name}({args})");
+        let extra = |call: &str| pass("Lone", name, call) - pass("Near", name, call);
+        let (actual, expected) = (extra(&saved), extra(&direct));
+        assert!((actual - expected).abs() < 0.01, "{name}: saved {actual:.3} us, direct {expected:.3} us");
+    }
+}
+
+fn lone_lookup_cost() -> impl Fn(&str, &str, &str) -> f64 {
     let (lua, engine) = start();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
@@ -13144,27 +13191,20 @@ fn a_lone_instances_attributes_and_children_are_misses_of_their_own() {
                     Child.Parent = if J <= Children + 1 then One else nil
                 end
                 One:SetAttribute("Held", 5)
+                One:SetAttribute("Point", Vector3.yAxis)
             end
             return List
         end
         _G.Near, _G.Lone, _G.Bare = Made(4, 3), Made(9, 3), Made(9, 0)
         "#,
     );
-    let uses = [
-        ("One:GetAttribute('Held')", 0.41, true),
-        ("One:GetAttribute('Missing')", 0.0, true),
-        ("One:FindFirstChild('Child3')", 0.33, false),
-        ("One:FindFirstChildOfClass('Folder')", 0.33, false),
-        ("One.Child3", 0.35, false),
-        ("One:GetChildren()", 0.28 + 3.0 * 0.06, false),
-        ("One:GetPivot()", 0.45, true),
-        ("One:IsA('Model')", 0.0, true),
-    ];
-    let pass = |list: &str, call: &str| -> f64 {
+    move |list: &str, method: &str, call: &str| -> f64 {
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let saved = if method.is_empty() { String::new() } else { format!("local Saved = List[1].{method}") };
         let source = format!(
             r#"
             local List = _G.{list}
+            {saved}
             local function Use(One) return {call} end
             Use(List[1])
             local T0 = os.clock()
@@ -13175,19 +13215,7 @@ fn a_lone_instances_attributes_and_children_are_misses_of_their_own() {
             "#
         );
         run(&lua, &engine, &source).last().unwrap().split_once(": ").unwrap().1.parse().unwrap()
-    };
-    let touch = (crate::cost::COLD_TOUCH_ALONE - crate::cost::COLD_TOUCH) * 1e6;
-    for (call, more, bare) in uses {
-        let extra = pass("Lone", call) - pass("Near", call) - touch;
-        assert!((extra - more).abs() < 0.01, "{call} of a lone instance {extra:.3} us more, not {more:.3}");
-        // (what needs no child costs one without children the same)
-        if bare {
-            let extra = pass("Bare", call) - pass("Near", call) - touch;
-            assert!((extra - more).abs() < 0.01, "{call} of a lone instance without children {extra:.3} us more, not {more:.3}");
-        }
     }
-    let extra = pass("Bare", "One:FindFirstChild('Child3')") - pass("Near", "One:FindFirstChild('Child3')") - touch;
-    assert!(extra < 0.01, "FindFirstChild of a lone instance without children {extra:.3} us more");
 }
 
 /// A move of a part no code touched in this frame or the one before reads it cold (cost.rs BULK_COLD_PART); a part a script moves every

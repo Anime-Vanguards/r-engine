@@ -96,9 +96,10 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
             }
             let args = job_args(lua, engine, &job.args, sender_vm, &|| super::super::lua::vms::thread_vm_for(engine, lua, &thread))?;
             let _scope = crate::dispatch::microprofile::scope("Resume thread");
-            // (a thread a signal's Wait parked: its resumption is booked to its wait)
-            charge_dispatch_to(lua, engine, &thread, job.resume_cost, 0);
             if can_resume(engine, &thread) {
+                // A signal waiter can be cancelled after the fire queued it. Only a real resume
+                // incurs the dispatch charge and books work to the waiting thread.
+                charge_dispatch_to(lua, engine, &thread, job.resume_cost, 0);
                 resume_ready(lua, engine, &thread, args);
             } else if deferred {
                 // (task.defer of a thread that died on an error: refused_resume)
