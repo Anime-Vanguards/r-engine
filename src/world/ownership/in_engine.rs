@@ -1,9 +1,13 @@
 //! What the crate `engine` has of `world::ownership`, which itself is in `motion`
 
 use super::*;
+use crate::dom::{StudioNode, flags};
+use crate::project::StudioIndex;
+use crate::value::Str;
 use glam::Vec3;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
+use std::collections::hash_map::Entry;
 
 #[derive(Default)]
 pub struct Ownership {
@@ -37,6 +41,21 @@ pub struct Ownership {
     // Properties supplied by an owner this frame. Keep the final writer when the server also writes one.
     #[doc(hidden)]
     pub owner_writes: FxHashMap<(InstanceId, crate::NameId), (Option<InstanceId>, bool)>,
+    /// Client: the VehicleSeat inputs written this frame ([`end_frame`])
+    #[doc(hidden)]
+    pub driven: Driven,
+    /// Client: how many of its writes to an input are still on the way to the server
+    #[doc(hidden)]
+    pub driving: FxHashMap<(InstanceId, Input), u32>,
+    /// Client: the VehicleSeats whose inputs its server hears nothing of, and what has some of the place's Studio hierarchy below it that will be
+    /// among them as they are made ([`super::taken_out`])
+    #[doc(hidden)]
+    pub unheard: FxHashSet<InstanceId>,
+    /// VehicleSeat and its inputs' names, from the link on; none once a client is cut off
+    #[doc(hidden)]
+    pub inputs: Option<Inputs>,
+    #[doc(hidden)]
+    pub studio_seats: StudioSeats,
     #[doc(hidden)]
     pub corrections: FxHashSet<InstanceId>,
     // Server: a player gets a body the server still steps this frame at the frame's end.
@@ -72,7 +91,62 @@ pub struct Ownership {
     pub taken: FxHashMap<InstanceId, u64>,
 }
 
+/// The VehicleSeat inputs a client wrote in a frame, each once, in the order first written since its seat was last taken out
+#[derive(Default)]
+#[doc(hidden)]
+pub struct Driven {
+    /// With those that were dropped: only the one at the place `at` has counts
+    order: Vec<(InstanceId, Input)>,
+    at: FxHashMap<(InstanceId, Input), usize>,
+}
+
+impl Driven {
+    pub fn push(&mut self, input: (InstanceId, Input)) {
+        if let Entry::Vacant(at) = self.at.entry(input) {
+            at.insert(self.order.len());
+            self.order.push(input);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.at.is_empty()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (InstanceId, Input)> {
+        self.order.iter().enumerate().filter(|(at, input)| self.at.get(input) == Some(at)).map(|(_, &input)| input)
+    }
+
+    /// Drops what was written to `seat`, without a look at the others
+    pub fn drop_seat(&mut self, seat: InstanceId) {
+        for input in [Input::Throttle, Input::Steer] { self.at.remove(&(seat, input)); }
+        if self.at.is_empty() { self.order.clear() }
+    }
+
+    pub fn clear(&mut self) {
+        self.order.clear();
+        self.at.clear();
+    }
+}
+
 impl Ownership {
+    /// Client: nothing of what it wrote to a VehicleSeat is sent or answered any more.
+    #[doc(hidden)]
+    pub fn retire_inputs(&mut self) {
+        (self.driven, self.driving, self.unheard, self.inputs, self.studio_seats) = Default::default();
+    }
+
+    /// Whether `id` is a VehicleSeat
+    #[doc(hidden)]
+    pub fn is_seat(&self, dom: &crate::dom::Dom, id: InstanceId) -> bool {
+        self.inputs.is_some_and(|inputs| dom.get(id).is_some_and(|instance| instance.class == inputs.class))
+    }
+
+    /// Whether `instance`, just made of the place's Studio hierarchy, is a VehicleSeat or has some below it
+    #[doc(hidden)]
+    pub fn is_or_has_seats(&self, instance: &crate::dom::Instance) -> bool {
+        self.inputs.is_some_and(|inputs| instance.class == inputs.class) || self.studio_seats.node(instance, None).is_some()
+    }
+
     // (automatic ownership reads the grant: a body the server still steps reads the server until the frame's end)
     // (a body a server write took back reads the server at once; its grant goes at the frame's end)
     #[doc(hidden)]
@@ -128,6 +202,26 @@ impl Ownership {
         self.taken.remove(&id);
     }
 
+    /// Client: one of its writes to an input arrived at the server. Whether it was the last on its way there
+    #[doc(hidden)]
+    pub fn arrived(&mut self, seat: InstanceId, input: Input) -> bool {
+        let Some(left) = self.driving.get_mut(&(seat, input)) else { return false };
+        *left -= 1;
+        let last = *left == 0;
+        if last { self.driving.remove(&(seat, input)); }
+        last
+    }
+
+    /// Client: whether a value the server sends for `name` is older than a write of this client's own that is still on its way there,
+    /// which takes its place on the server: the client keeps its own, so both sides end on the same value
+    #[inline]
+    #[doc(hidden)]
+    pub fn outdated_input(&self, id: InstanceId, name: crate::NameId) -> bool {
+        !self.driving.is_empty() && self.inputs.is_some_and(|inputs| {
+            [Input::Throttle, Input::Steer].into_iter().any(|input| inputs.names[input as usize].contains(&name) && self.driving.contains_key(&(id, input)))
+        })
+    }
+
     // A client write to another owner's assembly reads back inline. Restore the last authoritative
     // velocity before physics, or accept a newer server value if it arrives first.
     #[doc(hidden)]
@@ -158,6 +252,87 @@ impl Ownership {
         }
         // (a velocity the server writes never reaches the owner: only a teleport is corrected)
         if property == "CFrame" { state.ownership.corrections.insert(root); }
+    }
+}
+
+/// The nodes of the place's Studio hierarchy that have a VehicleSeat somewhere below them, whose instances are made as a script looks at them:
+/// each with its children that are one or have one
+#[derive(Default)]
+#[doc(hidden)]
+pub struct StudioSeats(FxHashMap<u32, Seated>);
+
+#[derive(Default)]
+struct Seated {
+    children: Vec<u32>,
+    /// Those that are the first child of their name, as an instance the place's files made is found (project/state.rs `studio_node_of`)
+    named: FxHashMap<Str, u32>,
+}
+
+impl StudioSeats {
+    pub fn of(studio: &StudioIndex) -> Self {
+        let (mut nodes, mut listed) = (FxHashMap::<u32, Seated>::default(), FxHashSet::default());
+        for mut node in studio.nodes_of("VehicleSeat") {
+            while listed.insert(node) && let parent @ 1.. = studio.parent(node) {
+                nodes.entry(parent).or_default().children.push(node);
+                node = parent;
+            }
+        }
+        for (&parent, seated) in &mut nodes {
+            let mut names = FxHashSet::default();
+            let first = studio.children(parent).iter().filter(|&&child| names.insert(studio.name(child)) && listed.contains(&child));
+            seated.named = first.map(|&child| (Str::new(studio.name(child)), child)).collect();
+        }
+        Self(nodes)
+    }
+
+    #[doc(hidden)]
+    pub fn is_empty(&self) -> bool { self.0.is_empty() }
+
+    /// `instance`'s node if it has VehicleSeats below it; that of one the place's files made comes from its parent's, `above`.
+    fn node(&self, instance: &crate::dom::Instance, above: Option<u32>) -> Option<u32> {
+        let node = match instance.studio_node() {
+            StudioNode::Node(node) => node,
+            StudioNode::Unknown if instance.flags & flags::SCRIPT_CREATED == 0 => *self.0.get(&above?)?.named.get(&instance.name)?,
+            _ => return None,
+        };
+        self.0.contains_key(&node).then_some(node)
+    }
+
+    /// [`Self::node`] of `id`, looked up from the nearest instance above it whose node is known
+    #[doc(hidden)]
+    pub fn node_of(&self, state: &State, id: InstanceId) -> Option<u32> {
+        let game = state.project.studio.as_ref().filter(|_| !self.0.is_empty())?.game;
+        let (mut at, mut under) = (id, Vec::new());
+        let mut node = loop {
+            let instance = state.dom.at(at);
+            if at == game { break self.0.contains_key(&1).then_some(1) }
+            match instance.parent.filter(|_| instance.studio_node() == StudioNode::Unknown && instance.flags & flags::SCRIPT_CREATED == 0) {
+                Some(parent) => under.push(std::mem::replace(&mut at, parent)),
+                None => break self.node(instance, None),
+            }
+        };
+        while let Some(id) = under.pop() { node = self.node(state.dom.at(id), node) }
+        node
+    }
+
+    /// What at or below `top` has VehicleSeats below it but not its children of the hierarchy yet, with its node
+    #[doc(hidden)]
+    pub fn unmade(&self, state: &State, top: InstanceId) -> Vec<(InstanceId, u32)> {
+        let mut found = Vec::new();
+        if self.is_empty() { return found }
+        let mut stack = vec![(top, self.node_of(state, top))];
+        while let Some((id, node)) = stack.pop() {
+            let instance = state.dom.at(id);
+            found.extend(node.filter(|_| instance.flags & flags::MATERIALIZED == 0).map(|node| (id, node)));
+            stack.extend(instance.children.iter().rev().map(|&child| (child, self.node(state.dom.at(child), node))));
+        }
+        found
+    }
+
+    /// `node`'s children that are a VehicleSeat or have one below them
+    #[doc(hidden)]
+    pub fn below(&self, node: u32) -> &[u32] {
+        self.0.get(&node).map_or(&[], |seated| &seated.children)
     }
 }
 

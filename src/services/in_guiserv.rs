@@ -252,6 +252,7 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
     }
     // A VehicleSeat's Throttle and Steer, "-1", "0" or "1", go with their floats: the float rounded, a half away from 0, and a
     // write to either is kept within -1 to 1 (Studio 0.751, recording physics-probes/eng-phys/vehicle_seat_floats/2026-12-17-073552-d782b1).
+    // The float changes first, whichever is written (tools/parity/probes/loopback/studio_vehicle_seat_input.luau).
     for (float, whole) in [("ThrottleFloat", "Throttle"), ("SteerFloat", "Steer")] {
         let (Some(seat), Some(float), Some(whole)) = (class(&reflection, "VehicleSeat"), n(float), n(whole)) else { continue };
         behaviors.add_setter(seat, float, Rc::new(move |lua, engine, id, value| {
@@ -259,15 +260,15 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
             let number = number.clamp(-1.0, 1.0);
             set_property(engine, id, float, Value::Number(number));
-            set_property(engine, id, whole, Value::Number(number.round()));
+            set_property(engine, id, whole, Value::Number(r_engine_kinds::world::ownership::in_kinds::Input::whole(number)));
             Ok(())
         }));
         behaviors.add_setter(seat, whole, Rc::new(move |lua, engine, id, value| {
             let Some(info) = engine.reflection.class_property(seat, whole).cloned() else { return Ok(()) };
             let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
             let number = number.clamp(-1.0, 1.0);
-            set_property(engine, id, whole, Value::Number(number));
             set_property(engine, id, float, Value::Number(number));
+            set_property(engine, id, whole, Value::Number(number));
             Ok(())
         }));
     }

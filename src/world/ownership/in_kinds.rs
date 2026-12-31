@@ -48,6 +48,29 @@ pub struct Motion {
     pub state: Option<(InstanceId, u8)>,
 }
 
+/// What drives a VehicleSeat: a float and the whole number that goes with it
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Input { Throttle, Steer }
+
+impl Input {
+    /// `Throttle` or `Steer` beside its float: that rounded, a half away from 0, and 0 for a NaN
+    /// (Studio 0.751: tools/parity/probes/loopback/studio_vehicle_seat_input.luau).
+    #[doc(hidden)]
+    pub fn whole(float: f64) -> f64 {
+        if float.is_nan() { 0.0 } else { float.round() }
+    }
+}
+
+/// VehicleSeat, and by [`Input`] the names of its float and its whole number
+#[derive(Clone, Copy)]
+#[doc(hidden)]
+pub struct Inputs {
+    #[doc(hidden)]
+    pub class: crate::reflection::ClassId,
+    #[doc(hidden)]
+    pub names: [[NameId; 2]; 2],
+}
+
 #[derive(Clone)]
 pub enum Packet {
     Grant { root: InstanceId, serial: Option<u64>, motion: Option<Motion> },
@@ -63,6 +86,10 @@ pub enum Packet {
     Board { root: InstanceId, serial: u64, character: InstanceId, humanoid: InstanceId, seat: InstanceId, word: u64 },
     /// Server to a client: its `Board` of that number came under the grant it has, whatever becomes of it
     Heard { word: u64 },
+    /// A client to the server: a script there wrote this input of a VehicleSeat, its float now `value`
+    Drive { seat: InstanceId, input: Input, value: f64 },
+    /// The server to that client: the write arrived (`seat` is the client's own copy), and the float the server took, if it did
+    Driven { seat: InstanceId, input: Input, taken: Option<f64> },
     /// A client to the server: a touch that the body it owns began or ended, the parts by the server's ids, a bit in `ends` for each
     /// part it is reported to (world/physics/events/reports.rs)
     Touch { root: InstanceId, serial: u64, began: bool, parts: [InstanceId; 2], ends: u8 },

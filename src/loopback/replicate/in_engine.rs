@@ -268,6 +268,9 @@ pub enum Change {
     /// services/tools.rs), which is not sent it
     Moved { id: InstanceId, parent: Option<InstanceId>, inside: bool, was: bool, held: bool, gone: bool, by: Option<InstanceId> },
     Prop(InstanceId, NameId, bool),
+    /// A VehicleSeat the client has a copy of came back into the containers, in this frame's moves, or an instance with VehicleSeats of the
+    /// place's Studio hierarchy below it that aren't made yet ([`Log::made_under`], [`Msg::SeatsBack`])
+    Back(InstanceId),
     /// Player:AddReplicationFocus or RemoveReplicationFocus changed the view without writing a property.
     Focus,
     Attr(InstanceId, Str),
@@ -299,6 +302,10 @@ const COMPACT_AT: usize = 8192;
 pub struct Log {
     changes: Vec<Change>,
     limit: usize,
+    /// It holds a [`Change::Back`]
+    back: bool,
+    /// What was made after one, by its parent then ([`Log::made_under`])
+    made: FxHashMap<InstanceId, Vec<InstanceId>>,
 }
 
 /// Where a run of changes the engine puts in another order began, and the log's limit before it ([`Log::hold`])
@@ -310,7 +317,7 @@ pub struct Hold {
 
 impl Default for Log {
     fn default() -> Log {
-        Log { changes: Vec::new(), limit: COMPACT_AT }
+        Log { changes: Vec::new(), limit: COMPACT_AT, back: false, made: FxHashMap::default() }
     }
 }
 
@@ -338,6 +345,31 @@ impl Log {
             self.compact();
         }
         self.changes.push(change);
+    }
+
+    /// `id` came back into the containers: a VehicleSeat, or what has some below it that aren't made yet
+    #[doc(hidden)]
+    pub fn back(&mut self, id: InstanceId) {
+        self.back = true;
+        self.push(Change::Back(id));
+    }
+
+    /// Whether something came back into the containers since the last flush
+    #[doc(hidden)]
+    pub fn has_back(&self) -> bool { self.back }
+
+    /// `child` of `parent` was made only now: it came back whenever `parent` did since the last flush ([`Change::Back`]), or what that was
+    /// made under itself, and is told with it, before what came after
+    #[doc(hidden)]
+    pub fn made_under(&mut self, parent: InstanceId, child: InstanceId) {
+        self.made.entry(parent).or_default().push(child);
+    }
+
+    /// What [`Log::made_under`] was told
+    #[doc(hidden)]
+    pub fn take_made(&mut self) -> FxHashMap<InstanceId, Vec<InstanceId>> {
+        self.back = false;
+        std::mem::take(&mut self.made)
     }
 
     /// The flush reads final values at the first write, including a mesh's final binding. A new copy takes
@@ -373,7 +405,7 @@ impl Log {
                     start = kept + 1;
                     true
                 }
-                Change::CollisionGroups | Change::Terrain | Change::WorldGroups(_) => true,
+                Change::Back(_) | Change::CollisionGroups | Change::Terrain | Change::WorldGroups(_) => true,
             };
             kept += usize::from(keep);
             keep
@@ -396,6 +428,7 @@ impl Log {
     #[doc(hidden)]
     pub fn clear(&mut self) {
         self.changes.clear();
+        drop(self.take_made());
         if self.changes.capacity() > 4096 {
             self.changes.shrink_to(256);
         }
@@ -588,6 +621,8 @@ pub fn attributes_of(instance: &crate::dom::Instance) -> Vec<(Str, Value)> {
 #[doc(hidden)]
 pub struct HiddenTable {
     map: FxHashMap<InstanceId, (u64, u64)>,
+    /// The clients that are still to hear that a VehicleSeat, or what has some below it, is back ([`Self::made_under`])
+    untold: FxHashMap<InstanceId, u64>,
 }
 
 impl HiddenTable {
@@ -650,6 +685,8 @@ impl HiddenTable {
         let mut stack = vec![root];
         while let Some(node) = stack.pop() {
             let Some(instance) = state.dom.get(node) else { continue };
+            // (what is hidden itself is told of as it comes back)
+            self.take_untold(node, bits);
             let entry = self.map.entry(node).or_insert((0, 0));
             let unset = bits & !(entry.0 | entry.1);
             match why {
@@ -658,6 +695,56 @@ impl HiddenTable {
             }
             stack.extend(instance.children.iter().copied());
         }
+    }
+
+    /// `child` of the place's Studio hierarchy, made just now under `parent`, is a VehicleSeat or has some below it. It isn't hidden itself, but the
+    /// clients whose copy of `parent` is out of their view hear that it is back as it comes into it, by itself or with `parent`.
+    #[doc(hidden)]
+    pub fn made_under(&mut self, parent: InstanceId, child: InstanceId) {
+        let bits = self.bits(parent).1 | self.untold.get(&parent).copied().unwrap_or(0);
+        if bits != 0 { self.untold.insert(child, bits); }
+    }
+
+    /// `id` moved while it is away from the clients in `bits`: for those that are still to hear that it is back, what holds it now leads to it as
+    /// [`Self::made_under`] has it, up to what is hidden from them itself or not streamed to them (`outside`).
+    #[doc(hidden)]
+    pub fn waits_there(&mut self, state: &State, id: InstanceId, bits: u64, outside: &dyn Fn(InstanceId) -> u64) {
+        let mut bits = bits & self.untold.get(&id).copied().unwrap_or(0);
+        for above in std::iter::successors(state.dom.at(id).parent, |&at| state.dom.at(at).parent) {
+            bits &= !(self.any_bits(above) | outside(above));
+            let there = self.untold.get(&above).copied().unwrap_or(0);
+            if bits & !there == 0 { return }
+            self.untold.insert(above, there | bits);
+        }
+    }
+
+    /// The clients in `bits` are still to hear that `id` is back, which isn't hidden from them any more but in what is away ([`Self::waits_there`])
+    #[doc(hidden)]
+    pub fn untold_there(&mut self, state: &State, id: InstanceId, bits: u64, outside: &dyn Fn(InstanceId) -> u64) {
+        *self.untold.entry(id).or_insert(0) |= bits;
+        self.waits_there(state, id, bits, outside);
+    }
+
+    /// Whether anything is hidden from a client
+    #[doc(hidden)]
+    pub fn hides_any(&self) -> bool {
+        !self.map.is_empty() || !self.untold.is_empty()
+    }
+
+    /// Whether a client is still to hear that something is back ([`Self::made_under`])
+    #[doc(hidden)]
+    pub fn tells_any(&self) -> bool {
+        !self.untold.is_empty()
+    }
+
+    /// Which of the clients in `bits` are still to hear that `id` is back ([`Self::made_under`]); they do now
+    #[doc(hidden)]
+    pub fn take_untold(&mut self, id: InstanceId, bits: u64) -> u64 {
+        let Some(left) = self.untold.get_mut(&id) else { return 0 };
+        let told = *left & bits;
+        *left &= !bits;
+        if *left == 0 { self.untold.remove(&id); }
+        told
     }
 
     /// Removes `bit` from `id`, returning why it was hidden for that client if it was
@@ -685,6 +772,7 @@ impl HiddenTable {
         if !self.map.is_empty() {
             self.map.remove(&id);
         }
+        if !self.untold.is_empty() { self.untold.remove(&id); }
     }
 
     /// Takes `bit` out of every entry (a client that joins a session in progress starts from its join's copy: [`join_late`])
@@ -695,27 +783,46 @@ impl HiddenTable {
             *stale &= !bit;
             *lacks != 0 || *stale != 0
         });
+        self.untold.retain(|_, untold| {
+            *untold &= !bit;
+            *untold != 0
+        });
     }
 }
 
-/// Sets or clears [`flags::REPLICATED`] on `root` and what is below it (a withheld instance and its subtree stay out)
+/// Sets or clears [`flags::REPLICATED`] on `root` and what is below it (a withheld instance and its subtree stay out). Logs each VehicleSeat
+/// that is back in the containers, and what has some of the place's Studio hierarchy below it that aren't made yet.
 #[doc(hidden)]
 pub fn mark(state: &mut State, reflection: &Reflection, root: InstanceId, on: bool, withheld: &Withheld) {
     let mut stack = vec![root];
+    let seats = state.ownership.inputs.map(|inputs| inputs.class);
+    let mut unmade = false;
     while let Some(node) = stack.pop() {
         if on && withheld.holds(state, reflection, node) {
             continue;
         }
         let instance = state.dom.at_mut(node);
+        let seat = Some(instance.class) == seats;
         if on {
             instance.flags |= flags::REPLICATED;
+            unmade |= instance.flags & (flags::STALE | flags::MATERIALIZED) == flags::STALE;
+            if seat && instance.flags & (flags::SENT | flags::STALE) != 0 && let Some(log) = state.loopback_log.as_mut() {
+                log.back(node);
+            }
         } else {
-            if instance.flags & flags::SENT != 0 {
+            // (a seat too that goes before the flush that sends it: its return in that same frame counts)
+            if seat || instance.flags & flags::SENT != 0 {
                 instance.flags |= flags::STALE;
             }
             instance.flags &= !flags::REPLICATED;
         }
         state.dom.at(node).children.copy_to(&mut stack);
+    }
+    if !unmade { return }
+    const BACK: u16 = flags::STALE | flags::REPLICATED;
+    for (id, _) in state.ownership.studio_seats.unmade(state, root) {
+        let instance = state.dom.at(id);
+        if instance.flags & BACK == BACK && Some(instance.class) != seats && let Some(log) = state.loopback_log.as_mut() { log.back(id) }
     }
 }
 

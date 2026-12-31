@@ -17,7 +17,7 @@ use std::path::Path;
 
 use crate::{
     launch::Host,
-    loopback_tests::{has, run_pair, scratch},
+    loopback_tests::{has, run_pair, scratch, studio_project},
     record::run,
 };
 
@@ -3629,4 +3629,981 @@ return {
     let lines = lines(&summary);
     assert!(lines.iter().any(|line| line.starts_with("client[93] print: prompt true")), "{lines:?}");
     assert!(has(&lines, "server print: in 93 true"), "{lines:?}");
+}
+
+/// What a client writes to a VehicleSeat's Throttle, Steer and their floats reaches the server, nobody sitting there and with physics
+/// off too; its author hears no echo, the server's later write counts, and the seat's MaxSpeed stays the client's own
+/// (Studio 0.751: tools/parity/probes/loopback/studio_vehicle_seat_input.luau; that physics may be off is r-engine's own choice).
+#[test]
+fn a_clients_vehicle_seat_inputs_reach_the_server() {
+    let script = r##"
+local function hear(seat, log)
+    for _, name in { "Throttle", "ThrottleFloat", "Steer", "SteerFloat" } do
+        seat:GetPropertyChangedSignal(name):Connect(function() table.insert(log, `{name}={math.round(seat[name] * 10) / 10}`) end)
+    end
+end
+return {
+    Server = function()
+        for i = 1, 3 do
+            local seat = Instance.new("VehicleSeat")
+            seat.Name, seat.Anchored, seat.Position, seat.Parent = "Car" .. i, true, Vector3.new(i * 20, 50, 0), workspace
+            local log = {}
+            hear(seat, log)
+            task.delay(3, function() print(seat.Name, table.concat(log, " "), seat.MaxSpeed) end)
+        end
+        workspace:SetAttribute("Ready", true)
+        task.wait(2)
+        workspace.Car1.ThrottleFloat = -.5
+    end,
+    Client = function()
+        while not workspace:GetAttribute("Ready") do task.wait() end
+        local logs = {}
+        for i = 1, 3 do
+            local seat = workspace:WaitForChild("Car" .. i)
+            logs[i] = {}
+            hear(seat, logs[i])
+        end
+        task.wait(1)
+        workspace.Car1.ThrottleFloat, workspace.Car1.MaxSpeed = .6, 77
+        workspace.Car2.Steer = -1
+        workspace.Car3.SteerFloat = 1
+        workspace.Car3.SteerFloat = 0
+        task.wait(2)
+        for i, log in logs do print("Car" .. i, table.concat(log, " ")) end
+    end,
+}
+"##;
+    for physics in ["on", "off"] {
+        let summary = run_pair(&format!("seat-inputs-{physics}"), script, None, &["--physics", physics, "--seconds", "6"]);
+        let lines = lines(&summary);
+        for wanted in ["server print: Car1 ThrottleFloat=0.6 Throttle=1 ThrottleFloat=-0.5 Throttle=-1 25", "server print: Car2 SteerFloat=-1 Steer=-1 25",
+            "server print: Car3  25", "client print: Car1 ThrottleFloat=0.6 Throttle=1 ThrottleFloat=-0.5 Throttle=-1", "client print: Car2 SteerFloat=-1 Steer=-1"] {
+            assert!(has(&lines, wanted), "physics {physics}, no {wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// A VehicleSeat that comes back from ServerStorage out of a client's streaming range is still away for that client: what it writes to its
+/// copy never counts, until the seat streams in with the server's inputs. (That a seat out of range counts as taken out is r-engine's own
+/// choice: Studio's isn't measured.)
+#[test]
+fn a_vehicle_seat_that_comes_back_out_of_range_drives_once_it_streams_in() {
+    let place = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/stream-out.rbxlx");
+    let script = r##"
+return {
+    Server = function(Context)
+        local function Place(Class, Name, X, Parent)
+            local New = Instance.new(Class)
+            New.Name, New.Anchored, New.Position, New.Parent = Name, true, Vector3.new(X, 0, 0), Parent
+            return New
+        end
+        local Home, Far = Place("Part", "Home", 0, workspace), Place("Part", "Far", 5000, workspace)
+        local Rig = Instance.new("Model")
+        Rig.Name, Rig.ModelStreamingMode = "Rig", Enum.ModelStreamingMode.Atomic
+        local Seat = Place("VehicleSeat", "Seat", 20, Rig)
+        Rig.Parent = workspace
+        game:GetService("Players").PlayerAdded:Connect(function(Player) Player.ReplicationFocus = Home end)
+        game:GetService("Players").PlayerAdded:Wait()
+        task.wait(.3)
+        Rig.Parent = game:GetService("ServerStorage")
+        task.wait(.2)
+        Context.Player.ReplicationFocus = Far
+        Rig.Parent = workspace
+        task.wait(.2)
+        workspace:SetAttribute("Do", "write")
+        task.wait(.2)
+        print("out of range", Seat.ThrottleFloat)
+        Context.Player.ReplicationFocus = Home
+        task.wait(.2)
+        workspace:SetAttribute("Do", "write again")
+        task.wait(.2)
+        print("streamed in", Seat.ThrottleFloat)
+    end,
+    Client = function()
+        if game:GetService("Players").LocalPlayer.UserId ~= 41 then return end
+        local Rig = workspace:WaitForChild("Rig")
+        local Seat = Rig:WaitForChild("Seat")
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            print(workspace:GetAttribute("Do"), Rig.Parent, Seat:IsDescendantOf(workspace), Seat.ThrottleFloat)
+            Seat.ThrottleFloat += .5
+        end)
+    end,
+}
+"##;
+    for clients in [r#"[{"identity":{"userId":41}}]"#, r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#] {
+        let summary = run_pair("seat-inputs-streamed", script, None, &["--client-profile", clients, "--streaming", "128", "--snapshot", &place.to_string_lossy()]);
+        let lines = lines(&summary);
+        for wanted in ["server print: out of range 0", "server print: streamed in 0.5"] {
+            assert!(has(&lines, wanted), "{clients}, no {wanted}: {lines:#?}");
+        }
+        for wanted in ["print: write nil false 0", "print: write again Workspace true 0"] {
+            assert!(lines.iter().any(|line| line.ends_with(wanted)), "{clients}, no {wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// A VehicleSeat whose folder left a lone client's view for the PlayerGui of a player with no client of its own is heard again, with the server's
+/// inputs, when that player leaves in the frame the folder comes back, and when it left before.
+#[test]
+fn a_vehicle_seat_that_comes_back_as_another_player_leaves_drives_again() {
+    let script = r##"
+local Storage = game:GetService("ReplicatedStorage")
+return {
+    Server = function(Context)
+        local function Made(Class, Name, Parent)
+            local New = Instance.new(Class)
+            if Class == "VehicleSeat" then New.Anchored = true end
+            New.Name, New.Parent = Name, Parent
+            return New
+        end
+        local Racks, Seats = {}, {}
+        for Index = 1, 2 do
+            Racks[Index] = Made("Folder", `Rack{Index}`, Storage)
+            Seats[Index] = Made("VehicleSeat", "Seat", Racks[Index])
+        end
+        local Guest = Context.Join({ identity = { userId = 7 } })
+        task.wait(.5)
+        Racks[1].Parent, Racks[2].Parent = Guest.PlayerGui, Guest.PlayerGui
+        task.wait(.2)
+        Racks[1]:SetAttribute("Told", true)
+        Seats[1].SteerFloat, Seats[2].SteerFloat = .5, .5
+        Racks[2].Parent = game:GetService("ServerStorage")
+        task.wait(.1)
+        Racks[1].Parent = Storage
+        Guest:Destroy()
+        task.wait(.2)
+        Racks[2].Parent = Storage
+        task.wait(.8)
+        print("driven", Seats[1].ThrottleFloat, Seats[2].ThrottleFloat)
+        Context.Join({ identity = { userId = 8 } })
+        task.wait(.1)
+        Seats[2].Parent = Storage
+        task.wait(.2)
+        print("still driven", Seats[1].ThrottleFloat, Seats[2].ThrottleFloat)
+    end,
+    Client = function()
+        local First, Second = Storage:WaitForChild("Rack1"):WaitForChild("Seat"), Storage:WaitForChild("Rack2"):WaitForChild("Seat")
+        task.wait(.65)
+        First.ThrottleFloat, Second.ThrottleFloat = .75, .75
+        task.wait(.75)
+        print("back", First.Parent and First:GetFullName(), First.ThrottleFloat, First.SteerFloat, First.Parent:GetAttribute("Told"), Second:GetFullName(), Second.ThrottleFloat, Second.SteerFloat)
+        First.ThrottleFloat, Second.ThrottleFloat = .25, .25
+        task.wait(.7)
+        print("at the end", First.ThrottleFloat, Second.ThrottleFloat, Second.Parent)
+    end,
+}
+"##;
+    let summary = run_pair("seat-inputs-guest", script, None, &["--physics", "on", "--seconds", "3"]);
+    let lines = lines(&summary);
+    for wanted in ["client print: back ReplicatedStorage.Rack1.Seat 0 0.5 true ReplicatedStorage.Rack2.Seat 0 0.5", "server print: driven 0.25 0.25",
+        "server print: still driven 0.25 0.25", "client print: at the end 0.25 0.25 ReplicatedStorage"] {
+        assert!(has(&lines, wanted), "no {wanted}: {lines:#?}");
+    }
+}
+
+/// A server's and a client's write to a VehicleSeat's input that cross on the way leave every side with the client's, which arrives at
+/// the server last. A client that keeps a copy of a seat the server took away drives nothing with it, and drives the seat again once it
+/// is back. (That crossing writes end with the client's is r-engine's own choice: Studio's isn't measured.)
+#[test]
+fn crossing_vehicle_seat_inputs_end_alike_on_every_side() {
+    let summary = run_pair(
+        "seat-inputs-cross",
+        r##"
+local Players = game:GetService("Players")
+local Heartbeat = game:GetService("RunService").Heartbeat
+return {
+    Server = function()
+        local seat = Instance.new("VehicleSeat")
+        seat.Name, seat.Anchored, seat.Position, seat.Parent = "Car", true, Vector3.new(0, 50, 0), workspace
+        task.wait(1)
+        workspace:SetAttribute("Do", "cross")
+        for _ = 1, 4 do Heartbeat:Wait() end
+        assert(seat.ThrottleFloat == 0, "the client's write is there already")
+        seat.ThrottleFloat = 1
+        task.wait(.5)
+        print("crossed", seat.ThrottleFloat, seat.Throttle)
+        seat.Parent = game:GetService("ServerStorage")
+        task.wait(.2)
+        workspace:SetAttribute("Do", "away")
+        task.wait(.5)
+        print("away", seat.ThrottleFloat, seat.Throttle)
+        seat.Parent = workspace
+        task.wait(.2)
+        workspace:SetAttribute("Do", "back")
+        task.wait(.5)
+        print("back", seat.ThrottleFloat, seat.Throttle)
+        seat.ThrottleFloat = 0.25
+        task.wait(.2)
+        workspace:SetAttribute("Do", "say")
+    end,
+    Client = function()
+        local seat = workspace:WaitForChild("Car")
+        local first = Players.LocalPlayer.UserId == 41
+        local heard = {}
+        seat:GetPropertyChangedSignal("ThrottleFloat"):Connect(function() table.insert(heard, seat.ThrottleFloat) end)
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            local what = workspace:GetAttribute("Do")
+            if first and what == "cross" then seat.ThrottleFloat = -1
+            elseif first and what == "away" then seat.ThrottleFloat = 0.75
+            elseif first and what == "back" then seat.ThrottleFloat = 0.5
+            elseif what == "say" then print(Players.LocalPlayer.UserId, seat.ThrottleFloat, seat.Throttle, "heard", table.concat(heard, " ")) end
+        end)
+    end,
+}
+"##,
+        None,
+        &["--physics", "on", "--seconds", "5", "--latency", "4", "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#],
+    );
+    let lines = lines(&summary);
+    for wanted in ["server print: crossed -1 -1", "server print: away -1 -1", "server print: back 0.5 1"] {
+        assert!(has(&lines, wanted), "{wanted:?} in {lines:#?}");
+    }
+    for wanted in ["print: 41 0.25 0 heard -1 0.75 -1 0.5 0.25", "print: 93 0.25 0 heard 1 -1 0.5 0.25"] {
+        assert!(lines.iter().any(|line| line.ends_with(wanted)), "{wanted:?} in {lines:#?}");
+    }
+}
+
+/// What a client writes to its copy of a VehicleSeat the server has put away never counts, though the seat (or the folder it was in) is
+/// back by the time it could arrive, and the seat that is back has the server's inputs on both sides, also when nobody ever wrote them
+/// there. What the client wrote before it heard that the seat left counts on both sides, whether the seat is back when it arrives or not,
+/// whatever the client wrote to the copy after that (Studio 0.751: tools/parity/probes/loopback/studio_vehicle_seat_input.luau). While that
+/// one is still on its way as the seat comes back, the copy has the server's inputs all the same, and a call right after the return that
+/// writes what the copy had while it was away counts as any other write.
+#[test]
+fn a_vehicle_seat_that_was_away_has_the_servers_inputs() {
+    let script = r##"
+local Heartbeat = game:GetService("RunService").Heartbeat
+local Away = game:GetService("ServerStorage")
+local function Frames(Count) for _ = 1, Count do Heartbeat:Wait() end end
+local function Say(Title, Seat, Log) print(`{Title}: {Seat.ThrottleFloat} {Seat.Throttle} {Seat.SteerFloat}{if Log then `, heard {table.concat(Log, " ")}` else ""}`) end
+return {
+    Server = function()
+        local Moved = {}
+        local Call = Instance.new("RemoteFunction")
+        Call.Name, Call.Parent = "Ask", workspace
+        for _, Name in { "Short", "Folder", "Long", "Before", "Call", "Late" } do
+            local Seat = Instance.new("VehicleSeat")
+            Seat.Name, Seat.Anchored, Seat.Position = "Seat", true, Vector3.new(0, 50, 0)
+            if Name == "Folder" then
+                Moved[Name] = Instance.new("Folder")
+                Seat.Parent = Moved[Name]
+            else
+                Moved[Name] = Seat
+            end
+            Moved[Name].Name, Moved[Name].Parent = Name, workspace
+        end
+        local function Seat(Name) return if Name == "Folder" then Moved[Name].Seat else Moved[Name] end
+        local Log = {}
+        for Name in Moved do
+            Log[Name] = {}
+            Seat(Name):GetPropertyChangedSignal("ThrottleFloat"):Connect(function() table.insert(Log[Name], Seat(Name).ThrottleFloat) end)
+        end
+        workspace:SetAttribute("Ready", true)
+        task.wait(1)
+        -- (four frames each way: the client hears of the move as the seat has been away for four frames, and writes; that would arrive four
+        -- frames later, two after the seat came back)
+        Moved.Short.Parent, Moved.Folder.Parent, Moved.Long.Parent = Away, Away, Away
+        Frames(6)
+        Moved.Short.Parent, Moved.Folder.Parent = workspace, workspace
+        Frames(24)
+        assert(Seat("Long").ThrottleFloat == 0, "a write to the copy of a seat that is away arrived")
+        Moved.Long.Parent = workspace
+        -- (the client writes as it hears this, before it hears of the move)
+        workspace:SetAttribute("Do", "write")
+        Frames(2)
+        Moved.Before.Parent, Moved.Call.Parent, Moved.Late.Parent = Away, Away, Away
+        Frames(4)
+        assert(#Log.Before == 0 and #Log.Call == 0, "the write is there already")
+        Moved.Before.Parent, Moved.Call.Parent = workspace, workspace
+        task.spawn(function() print("the call read", Call:InvokeClient(game:GetService("Players"):GetPlayers()[1])) end)
+        Frames(8)
+        assert(Moved.Late.ThrottleFloat == 0.5, "a write on its way as the seat left is lost")
+        Moved.Late.Parent = workspace
+        Frames(20)
+        for _, Name in { "Short", "Folder", "Long", "Before", "Call", "Late" } do Say(`{Name} back`, Seat(Name), Log[Name]) end
+        workspace:SetAttribute("Do", "say")
+        Frames(20)
+        workspace:SetAttribute("Do", "again")
+        Frames(20)
+        for _, Name in { "Short", "Folder", "Long", "Before", "Call", "Late" } do Say(`{Name} again`, Seat(Name)) end
+    end,
+    Client = function()
+        while not workspace:GetAttribute("Ready") do task.wait() end
+        local Seats, Log = {}, {}
+        workspace.Ask.OnClientInvoke = function()
+            local Seat = Seats.Call
+            local Had = Seat.ThrottleFloat
+            Seat.ThrottleFloat = .75
+            return Had, Seat.SteerFloat
+        end
+        for _, Name in { "Short", "Folder", "Long", "Before", "Call", "Late" } do
+            local Seat = workspace[Name]
+            local Top = Seat
+            if Name == "Folder" then Seat = Seat.Seat end
+            Seats[Name], Log[Name] = Seat, {}
+            Seat:GetPropertyChangedSignal("ThrottleFloat"):Connect(function() table.insert(Log[Name], Seat.ThrottleFloat) end)
+            Top.AncestryChanged:Connect(function()
+                if not Top.Parent then Seat.ThrottleFloat, Seat.SteerFloat = .75, -.75 end
+            end)
+        end
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            local Do = workspace:GetAttribute("Do")
+            if Do == "write" then
+                Seats.Before.ThrottleFloat, Seats.Call.ThrottleFloat, Seats.Late.ThrottleFloat = .5, .5, .5
+            elseif Do == "say" then
+                for _, Name in { "Short", "Folder", "Long", "Before", "Call", "Late" } do Say(`{Name} back`, Seats[Name], Log[Name]) end
+            else
+                for _, Seat in Seats do Seat.Throttle = -1 end
+            end
+        end)
+    end,
+}
+"##;
+    let summary = run_pair("seat-inputs-away", script, None, &["--physics", "on", "--seconds", "4", "--latency", "4"]);
+    let lines = lines(&summary);
+    for name in ["Short", "Folder", "Long"] {
+        for wanted in [format!("server print: {name} back: 0 0 0, heard "), format!("client print: {name} back: 0 0 0, heard 0.75 0")] {
+            assert!(has(&lines, &wanted), "no {wanted}: {lines:#?}");
+        }
+    }
+    for wanted in [
+        "server print: Before back: 0.5 1 0, heard 0.5", "client print: Before back: 0.5 1 0, heard 0.5 0.75 0 0.5",
+        "server print: Late back: 0.5 1 0, heard 0.5", "client print: Late back: 0.5 1 0, heard 0.5 0.75 0.5",
+        "server print: the call read 0 0", "server print: Call back: 0.75 1 0, heard 0.5 0.75", "client print: Call back: 0.75 1 0, heard 0.5 0.75 0.75 0.75",
+    ] {
+        assert!(has(&lines, wanted), "no {wanted}: {lines:#?}");
+    }
+    for name in ["Short", "Folder", "Long", "Before", "Call", "Late"] {
+        assert!(has(&lines, &format!("server print: {name} again: -1 -1 0")), "{name}: {lines:#?}");
+    }
+}
+
+/// What a client writes to many VehicleSeats in one call: of those the server takes out right after it, one by one, nothing goes out; the others'
+/// go in the order they were written, and one that is back in that same frame and written in a second call goes after them.
+#[test]
+fn a_clients_writes_in_a_call_go_out_without_those_of_the_seats_that_leave_after_it() {
+    let script = r##"
+local Away = game:GetService("ServerStorage")
+return {
+    Server = function()
+        local Player = game:GetService("Players"):GetPlayers()[1] or game:GetService("Players").PlayerAdded:Wait()
+        local Call = Instance.new("RemoteFunction")
+        Call.Name, Call.Parent = "Call", workspace
+        local Seats, Log = {}, {}
+        for Index = 1, 12 do
+            local Seat = Instance.new("VehicleSeat")
+            Seat.Name, Seat.Anchored, Seat.Position, Seat.Parent = `Seat{Index}`, true, Vector3.new(Index * 8, 50, 0), workspace
+            Seat:GetPropertyChangedSignal("ThrottleFloat"):Connect(function() table.insert(Log, Index) end)
+            Seats[Index] = Seat
+        end
+        workspace:SetAttribute("Ready", true)
+        task.wait(1)
+        task.spawn(function() Call:InvokeClient(Player, 0.5) end)
+        for Index = 2, 12, 2 do Seats[Index].Parent = Away end
+        Seats[4].Parent, Seats[2].Parent = workspace, workspace
+        task.spawn(function() Call:InvokeClient(Player, 0.25, 4, 2, 6) end)
+        task.wait(0.5)
+        print("heard", table.concat(Log, " "))
+        for _, Seat in Seats do Seat.Parent = workspace end
+        task.wait(0.3)
+        local Values = {}
+        for Index, Seat in Seats do Values[Index] = Seat.ThrottleFloat end
+        print("has", table.concat(Values, " "))
+        workspace:SetAttribute("Do", "say")
+        task.wait(0.2)
+    end,
+    Client = function()
+        while not workspace:GetAttribute("Ready") do task.wait() end
+        local Seats = {}
+        for Index = 1, 12 do Seats[Index] = workspace[`Seat{Index}`] end
+        workspace.Call.OnClientInvoke = function(Value, ...)
+            if ... then
+                for _, Index in { ... } do Seats[Index].ThrottleFloat = Value end
+            else
+                for _, Seat in Seats do Seat.ThrottleFloat = Value end
+            end
+        end
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            local Values = {}
+            for Index, Seat in Seats do Values[Index] = Seat.ThrottleFloat end
+            print("has", table.concat(Values, " "))
+        end)
+    end,
+}
+"##;
+    for ahead in [None, Some("2")] {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead)]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let lines = lines(&run_pair("seat-inputs-in-a-call", script, None, &["--physics", "on", "--seconds", "3"]));
+        let has_all = "has 0.5 0.25 0.5 0.25 0.5 0 0.5 0 0.5 0 0.5 0";
+        for wanted in ["server print: heard 1 3 5 7 9 11 4 2".to_string(), format!("server print: {has_all}"), format!("client print: {has_all}")] {
+            assert!(has(&lines, &wanted), "ahead {ahead:?}, no {wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// Where the client has a VehicleSeat as it hears that the server took a folder out decides whether its writes still count, not where it
+/// puts the seat after that: one in its copy of the folder counts for nothing until the server puts the seat back, also if the client moves
+/// it out of there in that same moment. One the client had taken out of the folder before still drives the server's, though that one is away;
+/// one the client had put into the folder doesn't drive any more, though the server's never left; and one it puts in there after that, or
+/// that only the client removed, drives as ever. All of it whether the folder is back by the time a write arrives (6 frames) or not (14) (Studio 0.751:
+/// tools/parity/probes/loopback/studio_vehicle_seat_input.luau).
+#[test]
+fn where_the_client_has_a_vehicle_seat_as_its_folder_leaves_decides_whether_it_drives() {
+    let script = r##"
+local Heartbeat = game:GetService("RunService").Heartbeat
+local function Frames(Count) for _ = 1, Count do Heartbeat:Wait() end end
+local NAMES = { "Stays", "Writes, then out", "Out, then writes", "Writes, then to the Workspace", "Out before", "Out to nil before", "In before", "In after", "Only the client's" }
+return {
+    Server = function()
+        local Folders, Seats, Logs = {}, {}, {}
+        for _, Name in NAMES do
+            local Folder, Seat, Log = Instance.new("Folder"), Instance.new("VehicleSeat"), {}
+            Folder.Name, Seat.Name, Seat.Anchored = Name, Name .. ", the seat", true
+            Folder.Parent = workspace
+            Seat.Parent = if Name == "In before" or Name == "In after" then workspace else Folder
+            Seat:GetPropertyChangedSignal("ThrottleFloat"):Connect(function() table.insert(Log, Seat.ThrottleFloat) end)
+            Folders[Name], Seats[Name], Logs[Name] = Folder, Seat, Log
+        end
+        local function Say(When) for _, Name in NAMES do print(`{Name}, {When}: {Seats[Name].ThrottleFloat} {Seats[Name].SteerFloat}, heard {table.concat(Logs[Name], " ")}`) end end
+        workspace:SetAttribute("Do", "early")
+        task.wait(1)
+        for Name, Folder in Folders do if Name ~= "Only the client's" then Folder.Parent = game:GetService("ServerStorage") end end
+        -- (four frames each way: the client hears of it after four frames, and what it writes then would arrive four frames later)
+        Frames(AWAY)
+        Say("away")
+        for _, Folder in Folders do Folder.Parent = workspace end
+        Frames(24)
+        Say("back")
+        workspace:SetAttribute("Do", "again")
+        Frames(24)
+        Say("again")
+    end,
+    Client = function()
+        while not workspace:GetAttribute("Do") do task.wait() end
+        local Seats = {}
+        for _, Name in NAMES do
+            local Folder = workspace[Name]
+            local Seat = Folder:FindFirstChildOfClass("VehicleSeat") or workspace[Name .. ", the seat"]
+            local function Write() Seat.ThrottleFloat, Seat.SteerFloat = .75, -.75 end
+            Seats[Name] = Seat
+            if Name == "Out before" then
+                Seat.Parent = workspace
+            elseif Name == "Out to nil before" then
+                Seat.Parent = nil
+            elseif Name == "In before" then
+                Seat.Parent = Folder
+            elseif Name == "Only the client's" then
+                Seat.Parent = nil
+                Write()
+            end
+            Folder.AncestryChanged:Connect(function()
+                if Folder.Parent then return end
+                if Name == "Out, then writes" then Seat.Parent = nil elseif Name == "In after" then Seat.Parent = Folder end
+                Write()
+                if Name == "Writes, then out" then Seat.Parent = nil elseif Name == "Writes, then to the Workspace" then Seat.Parent = workspace end
+            end)
+        end
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            for _, Name in NAMES do print(`{Name}, back: {Seats[Name].ThrottleFloat} {Seats[Name].SteerFloat}`) end
+            Seats["In before"].Parent = workspace
+            for _, Seat in Seats do Seat.Throttle = -1 end
+        end)
+    end,
+}
+"##;
+    for away in ["6", "14"] {
+        let summary = run_pair(&format!("seat-inputs-moved-{away}"), &script.replace("AWAY", away), None, &["--physics", "on", "--seconds", "4", "--latency", "4"]);
+        let lines = lines(&summary);
+        for (name, drives, after) in [("Stays", false, true), ("Writes, then out", false, true), ("Out, then writes", false, true), ("Writes, then to the Workspace", false, true),
+            ("Out before", true, true), ("Out to nil before", true, true), ("In before", false, false), ("In after", true, true), ("Only the client's", true, true)] {
+            let (values, heard) = if drives { ("0.75 -0.75", "0.75") } else { ("0 0", "") };
+            let again = if after { format!("-1 {}, heard {}", if drives { "-0.75" } else { "0" }, format!("{heard} -1").trim_start()) } else { "0 0, heard ".into() };
+            for wanted in [format!("server print: {name}, back: {values}, heard {heard}"), format!("server print: {name}, again: {again}")] {
+                assert!(has(&lines, &wanted), "away for {away} frames, no {wanted}: {lines:#?}");
+            }
+            // (a write arrives eight frames after the folder left; the one to the seat only the client removed long before)
+            if away == "14" || name == "Only the client's" {
+                assert!(has(&lines, &format!("server print: {name}, away: {values}, heard {heard}")), "away for {away} frames, {name}: {lines:#?}");
+            }
+            // (nothing puts back the copy whose seat never left on the server)
+            let own = if name == "In before" { "0.75 -0.75" } else { values };
+            assert!(has(&lines, &format!("client print: {name}, back: {own}")), "away for {away} frames, {name}: {lines:#?}");
+        }
+    }
+}
+
+/// What a client writes in a call the server makes right before it takes the seat's folder out doesn't count, as it has not gone out yet
+/// when the client hears that the folder left; nor what it writes then. A server's move within the Workspace leaves a seat as heard as it
+/// was: one that goes into a folder the client has destroyed its copy of still drives, and one the client had put into the folder that left
+/// drives no more, also when it goes into a model that enters with it or comes back so (Studio 0.751: studio_vehicle_seat_input.luau). Here
+/// it drives again once the server has taken it out and put it back, also with such a model, in the very frame that entered or came back.
+#[test]
+fn a_vehicle_seats_writes_count_by_the_removals_the_client_heard_of_not_by_moves() {
+    let script = r##"
+local Heartbeat = game:GetService("RunService").Heartbeat
+local Away = game:GetService("ServerStorage")
+local function Frames(Count) for _ = 1, Count do Heartbeat:Wait() end end
+local function New(Class, Name, Parent)
+    local Made = Instance.new(Class)
+    if Class == "VehicleSeat" then Made.Anchored = true end
+    Made.Name, Made.Parent = Name, Parent
+    return Made
+end
+return {
+    Server = function()
+        local Player = game:GetService("Players").PlayerAdded:Wait()
+        local Folder, Gone, Other = New("Folder", "Folder", workspace), New("Folder", "Gone", workspace), New("Folder", "Other", workspace)
+        local Called, Moved, Put = New("VehicleSeat", "Called", Folder), New("VehicleSeat", "Moved", workspace), New("VehicleSeat", "Put", workspace)
+        local Call = New("RemoteFunction", "Call", workspace)
+        local Heard = {}
+        Called:GetPropertyChangedSignal("ThrottleFloat"):Connect(function() table.insert(Heard, Called.ThrottleFloat) end)
+        local function Do(What) workspace:SetAttribute("Do", What) Frames(24) end
+        Do("get ready")
+        local Answer
+        task.spawn(function() Answer = Call:InvokeClient(Player) end)
+        Folder.Parent, Moved.Parent = Away, Gone
+        Frames(24)
+        Do("write 0.75")
+        print("away", Answer, Called.ThrottleFloat, Moved.ThrottleFloat, Put.ThrottleFloat)
+        Folder.Parent, Moved.Parent, Put.Parent = workspace, workspace, Other
+        Frames(24)
+        Do("write 0.5")
+        print("back", Called.ThrottleFloat, Moved.ThrottleFloat, Put.ThrottleFloat, "heard", table.concat(Heard, " "))
+        local Map = New("Folder", "Map", nil)
+        local Inner, Rig = New("Model", "Inner", Map), New("Model", "Rig", Folder)
+        Map.Parent = workspace
+        Put.Parent = Inner
+        Inner.Parent = workspace
+        Frames(24)
+        Do("write 0.75")
+        print("in a new model", Put.ThrottleFloat)
+        Folder.Parent = Away
+        Frames(24)
+        Folder.Parent, Put.Parent = workspace, Rig
+        Rig.Parent = workspace
+        Frames(24)
+        Do("write 0.5")
+        print("in one that came back", Put.ThrottleFloat)
+        Put.Parent = Away
+        Frames(2)
+        Put.Parent = workspace
+        Frames(24)
+        Do("write 0.25")
+        print("put back", Put.ThrottleFloat)
+        local Other = New("Folder", "Other map", nil)
+        local Within = New("Model", "Within", Other)
+        Other.Parent, Put.Parent = workspace, Within
+        Within.Parent = workspace
+        Within.Parent = Away
+        Within.Parent = workspace
+        Frames(24)
+        Do("write 0.75")
+        print("left with a new model", Put.ThrottleFloat)
+        Put.Parent, Rig.Parent = workspace, Folder
+        Frames(2)
+        Folder.Parent = Away
+        Frames(24)
+        Folder.Parent, Put.Parent = workspace, Rig
+        Rig.Parent = workspace
+        Rig.Parent = Away
+        Rig.Parent = workspace
+        Frames(24)
+        Do("write 0.5")
+        print("left with one that came back", Put.ThrottleFloat)
+    end,
+    Client = function()
+        while not workspace:GetAttribute("Do") do task.wait() end
+        local Folder = workspace.Folder
+        local Called, Seats = Folder.Called, { Folder.Called, workspace.Moved, workspace.Put }
+        workspace.Gone:Destroy()
+        workspace.Put.Parent = Folder
+        workspace.Call.OnClientInvoke = function()
+            Called.ThrottleFloat = 0.4
+            return Folder.Parent == workspace
+        end
+        Folder.AncestryChanged:Once(function() Called.ThrottleFloat = 0.9 end)
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            local Value = tonumber(string.match(workspace:GetAttribute("Do"), "^write (.*)$"))
+            if Value then for _, Seat in Seats do Seat.ThrottleFloat = Value end end
+        end)
+    end,
+}
+"##;
+    let summary = run_pair("seat-inputs-heard", script, None, &["--physics", "on", "--seconds", "10", "--latency", "4"]);
+    let lines = lines(&summary);
+    for wanted in ["away true 0 0.75 0", "back 0.5 0.5 0 heard 0.5", "in a new model 0", "in one that came back 0", "put back 0.25", "left with a new model 0.75", "left with one that came back 0.5"] {
+        assert!(has(&lines, &format!("server print: {wanted}")), "no {wanted}: {lines:#?}");
+    }
+}
+
+/// A VehicleSeat that comes back brings its client the server's inputs as the frame ended, once: what the server wrote after the return is in
+/// them, changes them once (a NaN too, which no comparison would call the same), and doesn't come again after a call in which the client
+/// wrote its own, which then counts on both sides. A second return in the frame brings them again, also to a seat that leaves its folder right after
+/// it. (All in Studio 0.751: tools/parity/probes/loopback/studio_vehicle_seat_input.luau, but for the seat that leaves after the second
+/// return.) One that only moved into what comes back never left: it keeps what its client writes in such a call, and the server has that.
+#[test]
+fn a_returning_vehicle_seat_brings_the_servers_inputs_once() {
+    let script = r##"
+local Heartbeat = game:GetService("RunService").Heartbeat
+local Away = game:GetService("ServerStorage")
+local WAYS = { "Written", "No number", "Called", "No number, called", "Twice", "Twice, then out", "Never left" }
+local function Frames(Count) for _ = 1, Count do Heartbeat:Wait() end end
+local function New(Class, Name, Parent)
+    local Made = Instance.new(Class)
+    if Class == "VehicleSeat" then Made.Anchored = true end
+    Made.Name, Made.Parent = Name, Parent
+    return Made
+end
+local function Hear(Seat, Log)
+    Seat:GetPropertyChangedSignal("ThrottleFloat"):Connect(function() table.insert(Log, `{Seat.ThrottleFloat}`) end)
+end
+return {
+    Server = function()
+        local Player = game:GetService("Players").PlayerAdded:Wait()
+        local Call = New("RemoteFunction", "Call", workspace)
+        local Folders, Seats, Logs = {}, {}, {}
+        for _, Way in WAYS do
+            Folders[Way] = New("Folder", Way, workspace)
+            Seats[Way], Logs[Way] = New("VehicleSeat", `{Way}, the seat`, if Way == "Never left" then workspace else Folders[Way]), {}
+            Hear(Seats[Way], Logs[Way])
+        end
+        workspace:SetAttribute("Do", "get ready")
+        Frames(24)
+        for _, Folder in Folders do Folder.Parent = Away end
+        Frames(24)
+        for _, Way in WAYS do
+            local Folder, Seat = Folders[Way], Seats[Way]
+            Folder.Parent = workspace
+            if Way == "Never left" then
+                Seat.Parent = Folder
+            elseif string.find(Way, "Twice") then
+                Folder.Parent = Away
+            end
+            if string.find(Way, "alled") or string.find(Way, "Twice") or Way == "Never left" then
+                task.spawn(function() print(`{Way}, in the call`, Call:InvokeClient(Player, Way)) end)
+            end
+            if string.find(Way, "Twice") then
+                Folder.Parent = workspace
+                if Way == "Twice, then out" then Seat.Parent = workspace end
+            elseif Way ~= "Never left" then
+                Seat.ThrottleFloat = if string.find(Way, "No number") then 0 / 0 else 0.75
+            end
+        end
+        Frames(24)
+        for _, Way in WAYS do print(`{Way}: {Seats[Way].ThrottleFloat}, heard {table.concat(Logs[Way], " ")}`) end
+        workspace:SetAttribute("Do", "say")
+        Frames(24)
+    end,
+    Client = function()
+        while not workspace:GetAttribute("Do") do task.wait() end
+        local Seats, Logs = {}, {}
+        for _, Way in WAYS do
+            local Seat = workspace:FindFirstChild(`{Way}, the seat`, true)
+            Seats[Way], Logs[Way] = Seat, {}
+            Hear(Seat, Logs[Way])
+            if Way ~= "Never left" then
+                workspace[Way].AncestryChanged:Once(function() Seat.ThrottleFloat = 1 end)
+            end
+        end
+        workspace.Call.OnClientInvoke = function(Way)
+            local Had = Seats[Way].ThrottleFloat
+            Seats[Way].ThrottleFloat = 0.5
+            return Had
+        end
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            for _, Way in WAYS do print(`{Way}: {Seats[Way].ThrottleFloat}, heard {table.concat(Logs[Way], " ")}`) end
+        end)
+    end,
+}
+"##;
+    for link in [&[][..], &["--latency", "4"]] {
+        let summary = run_pair(&format!("seat-inputs-once-{}", link.len()), script, None, &[&["--physics", "on", "--seconds", "4"][..], link].concat());
+        // (a NaN's sign is the platform's)
+        let lines: Vec<String> = lines(&summary).iter().map(|line| line.replace("-nan", "nan").replace("nan(ind)", "nan")).collect();
+        for wanted in ["server print: Written: 0.75, heard 0.75", "client print: Written: 0.75, heard 1 0.75",
+            "server print: No number: nan, heard nan", "client print: No number: nan, heard 1 nan",
+            "server print: Called, in the call 0.75", "server print: Called: 0.5, heard 0.75 0.5", "client print: Called: 0.5, heard 1 0.5 0.5",
+            "server print: No number, called, in the call nan", "server print: No number, called: 0.5, heard nan 0.5", "client print: No number, called: 0.5, heard 1 0.5 0.5",
+            "server print: Twice, in the call 0", "server print: Twice: 0, heard ", "client print: Twice: 0, heard 1 0 0 0",
+            "server print: Twice, then out: 0, heard ", "client print: Twice, then out: 0, heard 1 0 0 0",
+            "server print: Never left, in the call 0", "server print: Never left: 0.5, heard 0.5", "client print: Never left: 0.5, heard 0.5"] {
+            assert!(has(&lines, wanted), "{link:?}, no {wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// A VehicleSeat that comes out of another player's PlayerGui, by itself or in a folder, one that the client had a copy of or not, brings that client the
+/// server's inputs as the frame ended, once, as one from outside the containers does (that is measured for those: the test above): what the server
+/// writes after the return doesn't come again after a call in which the client wrote its own, which then counts on both sides. If it goes out and
+/// back once more in the frame, there or to ServerStorage, the inputs come once more. It is the same with one of the place's Studio hierarchy that
+/// the server first looked at while it was there, and with streaming.
+#[test]
+fn a_vehicle_seat_back_from_another_players_gui_brings_the_servers_inputs_once() {
+    let (_project, root) = studio_project("seat-inputs-gui");
+    let dir = scratch("seat-inputs-gui-run");
+    let harness = dir.join("Gui.luau");
+    std::fs::write(&harness, r##"
+local Heartbeat = game:GetService("RunService").Heartbeat
+local Players = game:GetService("Players")
+-- (a seat the client had or not, in a folder or alone. "Before": written before it comes back too. "Twice": it goes out and back once more, there or to ServerStorage.
+-- "Looked at": one of the place's Studio hierarchy. "Kept": the server writes nothing)
+local WAYS = { "Known", "Alone", "New", "New alone", "Before", "Twice", "Twice, by the storage", "New, twice by the storage", "Looked at", "Kept" }
+local function Frames(Count) for _ = 1, Count do Heartbeat:Wait() end end
+local function New(Class, Name, Parent)
+    local Made = Instance.new(Class)
+    if Class == "VehicleSeat" then Made.Anchored = true end
+    Made.Name, Made.Parent = Name, Parent
+    return Made
+end
+local function Hear(Seat, Log)
+    Seat:GetPropertyChangedSignal("ThrottleFloat"):Connect(function() table.insert(Log, `{Seat.ThrottleFloat}`) end)
+end
+return {
+    Server = function()
+        repeat task.wait() until #Players:GetPlayers() == 2
+        local One, Two = Players:GetPlayerByUserId(41), Players:GetPlayerByUserId(42)
+        local Call = New("RemoteFunction", "Call", workspace)
+        local Home = New("Part", "Home", workspace)
+        Home.Anchored, One.ReplicationFocus, Two.ReplicationFocus = true, Home, Home
+        local Roots, Seats, Logs = {}, {}, {}
+        Frames(12)
+        local Gui = One:WaitForChild("PlayerGui")
+        for _, Way in WAYS do
+            local First = if string.find(Way, "New") then Gui else workspace
+            local Alone = Way == "Alone" or Way == "New alone"
+            local Name = `{Way}, the seat`
+            if Way == "Looked at" then
+                Roots[Way] = game:GetService("ReplicatedStorage"):FindFirstChild("Props")
+                continue
+            end
+            Roots[Way] = if Alone then New("VehicleSeat", Name, First) else New("Folder", Way, First)
+            Seats[Way] = if Alone then Roots[Way] else New("VehicleSeat", Name, Roots[Way])
+        end
+        workspace:SetAttribute("Do", "get ready")
+        Frames(24)
+        for _, Root in Roots do Root.Parent = Gui end
+        Frames(24)
+        if Roots["Looked at"] then Seats["Looked at"] = Roots["Looked at"].Kart end
+        for Way, Seat in Seats do Logs[Way] = {} Hear(Seat, Logs[Way]) end
+        Frames(4)
+        for _, Way in WAYS do
+            local Root, Seat = Roots[Way], Seats[Way]
+            if not Seat then continue end
+            local function Ask() task.spawn(function() print(`{Way}, in the call`, Call:InvokeClient(Two, Way, Seat)) end) end
+            if Way == "Before" then Seat.ThrottleFloat = 0.25 end
+            Root.Parent = workspace
+            Ask()
+            if string.find(Way, "wice") then
+                Root.Parent = if string.find(Way, "storage") then game:GetService("ServerStorage") else Gui
+                Root.Parent = workspace
+                Ask()
+            end
+            if Way ~= "Kept" then Seat.ThrottleFloat = 0.75 end
+        end
+        Frames(24)
+        for _, Way in WAYS do if Seats[Way] then print(`{Way}: {Seats[Way].ThrottleFloat}, heard {table.concat(Logs[Way], " ")}`) end end
+        workspace:SetAttribute("Do", "say")
+        Frames(24)
+    end,
+    Client = function()
+        local Id = Players.LocalPlayer.UserId
+        while not workspace:GetAttribute("Do") do task.wait() end
+        local Seats, Logs = {}, {}
+        workspace.Call.OnClientInvoke = function(Way, Seat)
+            Seats[Way] = Seat
+            local Had = Seat.ThrottleFloat
+            if not Logs[Way] then Logs[Way] = {} Hear(Seat, Logs[Way]) end
+            Seat.ThrottleFloat = 0.5
+            return Had
+        end
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            for _, Way in WAYS do
+                local Seat = Seats[Way] or workspace:FindFirstChild(`{Way}, the seat`, true) or Way == "Looked at" and workspace:FindFirstChild("Kart", true)
+                if Seat then print(`{Id} {Way}: {Seat.ThrottleFloat}, heard {table.concat(Logs[Way] or {}, " ")}`) end
+            end
+        end)
+    end,
+}
+"##).unwrap();
+    for more in [&[][..], &["--latency", "4"], &["--streaming", "128"]] {
+        let words: Vec<String> = [&["--harness", &*harness.to_string_lossy(), "--roots", &*root.to_string_lossy(), "--run-context", "loopback", "--physics", "on", "--seconds", "3",
+            "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":42}}]"#], more].concat().iter().map(|word| word.to_string()).collect();
+        let (done, _) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        let lines = lines(&done.summary);
+        assert!(!lines.iter().any(|line| line.contains("in the call 0.5")), "{more:?}, a return without the server's inputs: {lines:#?}");
+        for wanted in ["print: Kept, in the call 0", "print: Kept: 0.5, heard 0.5", "print: 42 Kept: 0.5, heard 0.5"] {
+            assert!(lines.iter().any(|line| line.ends_with(wanted)), "{more:?}, no {wanted}: {lines:#?}");
+        }
+        for way in ["Known", "Alone", "New", "New alone", "Before", "Twice", "Twice, by the storage", "New, twice by the storage", "Looked at"] {
+            // (the server's own two writes, each heard once the frame has both; the client's write after each return and the return between them)
+            let (server, client) = (if way == "Before" { "0.75 0.75 0.5" } else { "0.75 0.5" }, if way.contains("wice") { "0.5 0.5 0.5" } else { "0.5" });
+            for wanted in [format!("print: {way}, in the call 0.75"), format!("print: {way}: 0.5, heard {server}"), format!("print: 41 {way}: 0.5, heard "), format!("print: 42 {way}: 0.5, heard {client}")] {
+                assert!(lines.iter().any(|line| line.ends_with(&wanted)), "{more:?}, no {wanted}: {lines:#?}");
+            }
+        }
+    }
+}
+
+/// With streaming, what holds the VehicleSeats that come back is looked at once a frame for being out of a client's range, however many come back in it
+#[test]
+fn what_holds_the_vehicle_seats_that_come_back_is_looked_at_once_a_frame() {
+    let script = r##"
+return {
+    Server = function(Context)
+        local function New(Class, Name, Parent)
+            local Made = Instance.new(Class)
+            if Class ~= "Folder" then Made.Anchored = true end
+            Made.Name, Made.Parent = Name, Parent
+            return Made
+        end
+        Context.Player.ReplicationFocus = New("Part", "Home", workspace)
+        local Top = New("Folder", "Top", nil)
+        local Inner = Top
+        for Depth = 2, 60 do Inner = New("Folder", `Depth{Depth}`, Inner) end
+        local Seats = {}
+        for Index = 1, 40 do Seats[Index] = New("VehicleSeat", "Seat", Inner) end
+        Top.Parent = workspace
+        task.wait(.2)
+        for _ = 1, 3 do
+            Top.Parent = game:GetService("ServerStorage")
+            task.wait(.1)
+            Top.Parent = workspace
+            task.wait(.1)
+        end
+        workspace:SetAttribute("Do", "write")
+        task.wait(.2)
+        local Driven = 0
+        for _, Seat in Seats do if Seat.ThrottleFloat == 0.5 then Driven += 1 end end
+        print("driven", Driven)
+    end,
+    Client = function()
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            for _, Seat in workspace.Top:GetDescendants() do if Seat:IsA("VehicleSeat") then Seat.ThrottleFloat = 0.5 end end
+        end)
+    end,
+}
+"##;
+    let before = crate::loopback::replicate::LOOKED_ABOVE.with(|looked| looked.get());
+    let summary = run_pair("seat-inputs-deep", script, None, &["--physics", "on", "--streaming", "128", "--seconds", "2"]);
+    let looked = crate::loopback::replicate::LOOKED_ABOVE.with(|looked| looked.get()) - before;
+    let lines = lines(&summary);
+    assert!(has(&lines, "server print: driven 40"), "{lines:?}");
+    // (three times 40 seats with four messages each, in 60 folders, the Workspace and the DataModel)
+    assert!((3 * 40..=3 * (40 + 60 + 2)).contains(&looked), "{looked} looks");
+}
+
+/// A seat that came back into the containers with its folder and left it in the same frame is back: the client has the server's inputs and
+/// the server hears its next write, by the seat's own move, by that of the folder between, and by a move out of it and in again
+/// (Studio 0.751: tools/parity/probes/loopback/studio_vehicle_seat_input.luau). So is one whose folder leaves and comes back once more in that
+/// frame, one that came back before with something else in it, and one made in that frame. A seat moved into a folder that leaves in that same
+/// frame is away with it, also for the values it has when it is back; if the folder comes back in that frame too, its client's next write counts.
+/// A seat made and taken out within a frame has the server's inputs when it is back, and nothing of what the client wrote to it. And the next
+/// ordinary return of the seats that left their folder is one as any other.
+#[test]
+fn a_vehicle_seat_moved_out_of_its_folder_as_that_comes_back_drives_again() {
+    let script = r##"
+local Heartbeat = game:GetService("RunService").Heartbeat
+local Away = game:GetService("ServerStorage")
+local function Frames(Count) for _ = 1, Count do Heartbeat:Wait() end end
+local function New(Class, Name, Parent)
+    local Made = Instance.new(Class)
+    if Class == "VehicleSeat" then Made.Anchored = true end
+    Made.Name, Made.Parent = Name, Parent
+    return Made
+end
+return {
+    Server = function()
+        game:GetService("Players").PlayerAdded:Wait()
+        local Folder = New("Folder", "Folder", workspace)
+        local Mid = New("Folder", "Mid", Folder)
+        local Seats = { New("VehicleSeat", "Alone", Folder), New("VehicleSeat", "Within", Mid), New("VehicleSeat", "Again", Folder), New("VehicleSeat", "Stayed", Folder),
+            New("VehicleSeat", "Carried", workspace), New("VehicleSeat", "Briefly", workspace) }
+        local Crate, Box = New("Folder", "Crate", workspace), New("Folder", "Box", workspace)
+        local Twice, Shell = New("Folder", "Twice", workspace), New("Folder", "Shell", workspace)
+        table.insert(Seats, New("VehicleSeat", "Out twice", Twice))
+        table.insert(Seats, New("VehicleSeat", "Old", workspace))
+        local function Say(When)
+            local Values = {}
+            for Index, Seat in Seats do Values[Index] = Seat.ThrottleFloat end
+            print(When, table.concat(Values, " "))
+        end
+        local function Do(What) workspace:SetAttribute("Do", What) Frames(24) end
+        Do("get ready")
+        Folder.Parent, Twice.Parent, Seats[8].Parent = Away, Away, Away
+        local Flash = New("VehicleSeat", "Flash", workspace)
+        Flash.Parent = Away
+        Seats[5].Parent, Seats[6].Parent = Crate, Box
+        Crate.Parent, Box.Parent = Away, Away
+        Box.Parent = workspace
+        Frames(24)
+        Do("write 0.75")
+        Say("away")
+        Folder.Parent, Crate.Parent = workspace, workspace
+        Seats[1].Parent, Mid.Parent, Seats[3].Parent = workspace, workspace, workspace
+        Seats[3].Parent = Folder
+        Twice.Parent = workspace
+        Seats[7].Parent = workspace
+        Seats[7].Parent = Twice
+        Twice.Parent = Away
+        Twice.Parent = workspace
+        Seats[7].Parent = workspace
+        table.insert(Seats, New("VehicleSeat", "New", Shell))
+        Seats[8].Parent = Shell
+        Shell.Parent = Away
+        Shell.Parent = workspace
+        Seats[8].Parent, Seats[9].Parent = workspace, workspace
+        Flash.ThrottleFloat = -.5
+        Flash.Parent = workspace
+        Frames(24)
+        Do("read")
+        Do("write 0.5")
+        Say("back")
+        Seats[1].Parent, Mid.Parent, Seats[3].Parent = Away, Away, Away
+        Frames(24)
+        Do("write -0.75")
+        Say("away once more")
+        Seats[1].Parent, Mid.Parent, Seats[3].Parent = workspace, workspace, workspace
+        Frames(24)
+        Do("read")
+        Do("write -0.25")
+        Say("back once more")
+    end,
+    Client = function()
+        while not workspace:GetAttribute("Do") do task.wait() end
+        local Folder = workspace.Folder
+        local Seats = { Folder.Alone, Folder.Mid.Within, Folder.Again, Folder.Stayed, workspace.Carried, workspace.Briefly, workspace.Twice["Out twice"], workspace.Old }
+        local Flash
+        workspace.ChildAdded:Connect(function(Child)
+            if Child.Name == "New" and not table.find(Seats, Child) then table.insert(Seats, Child) end
+            if Child.Name == "Flash" and not Flash then
+                Flash = Child
+                Child.SteerFloat = .75
+            end
+        end)
+        workspace:GetAttributeChangedSignal("Do"):Connect(function()
+            local What = workspace:GetAttribute("Do")
+            local Value, Values = tonumber(string.match(What, "^write (.*)$")), {}
+            for Index, Seat in Seats do
+                if Value then Seat.ThrottleFloat = Value end
+                Values[Index] = `{Seat.ThrottleFloat} in {Seat.Parent and Seat.Parent.Name}`
+            end
+            if What == "read" then
+                print("back", table.concat(Values, ", "))
+                print("Flash", Flash.ThrottleFloat, Flash.SteerFloat, Flash.Parent)
+            end
+        end)
+    end,
+}
+"##;
+    let summary = run_pair("seat-inputs-left", script, None, &["--physics", "on", "--seconds", "6", "--latency", "4"]);
+    let lines = lines(&summary);
+    for wanted in ["server print: away 0 0 0 0 0 0.75 0 0",
+        "client print: back 0 in Workspace, 0 in Mid, 0 in Folder, 0 in Folder, 0 in Crate, 0.75 in Box, 0 in Workspace, 0 in Workspace, 0 in Workspace",
+        "client print: Flash -0.5 0 Workspace", "server print: back 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5",
+        "server print: away once more 0.5 0.5 0.5 -0.75 -0.75 -0.75 -0.75 -0.75 -0.75",
+        "client print: back 0.5 in Workspace, 0.5 in Mid, 0.5 in Workspace, -0.75 in Folder, -0.75 in Crate, -0.75 in Box, -0.75 in Workspace, -0.75 in Workspace, -0.75 in Workspace",
+        "server print: back once more -0.25 -0.25 -0.25 -0.25 -0.25 -0.25 -0.25 -0.25 -0.25"] {
+        assert!(has(&lines, wanted), "no {wanted}: {lines:#?}");
+    }
 }

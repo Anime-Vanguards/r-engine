@@ -35,8 +35,9 @@
 //!   the latest batch first ([`push_joined`]).
 //!
 //! The client applies them at its receive point through the engine's setters, so its events fire, deferred, as for a
-//! script's change; a physics move arrives without Changed. Of what the client does, only its own tools' moves and grips reach the
-//! server (services/tools.rs), and the server sends such a move to its other clients only.
+//! script's change; a physics move arrives without Changed. Of what the client does, only its own tools' moves and grips
+//! (services/tools.rs) and a VehicleSeat's inputs (world/ownership.rs) reach the server, and the server sends them to its other
+//! clients only.
 
 use std::rc::Rc;
 
@@ -442,6 +443,9 @@ pub struct JoinByCopy(bool);
 
 thread_local! {
     static JOIN_BY_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// (tests) How many instances [`outside_with`] has looked at
+    #[doc(hidden)]
+    pub static LOOKED_ABOVE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 impl JoinByCopy {
@@ -1250,6 +1254,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
 /// The server's hooks: a moved, written, attributed or tagged instance that replicates is logged for the frame's flush
 /// ([`flush`]); each tests the instance's flag first, so a change elsewhere costs one test.
 fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
+    crate::session::world::ownership::name_inputs(server);
     for bridge in bridges {
         *bridge.filter.borrow_mut() = Some(filter.clone());
     }
@@ -1339,10 +1344,12 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
 
 /// The client's hook: a copy it frees forgets its server instance
 pub fn install_client(client: &Rc<Engine>, bridge: &Rc<Bridge>) {
+    crate::session::world::ownership::watch_inputs(client);
     let ids = bridge.clone();
     client.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
         ids.ids.borrow_mut().forget_client(id);
         state.unresolved.freed(id);
+        state.ownership.unheard.remove(&id);
         #[cfg(feature = "bundles")]
         state.project.model_assets.set_remote(id, None);
     }));
@@ -1423,7 +1430,8 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
         return (false, None);
     };
     // (a lone client while the game holds another player, one a harness let in with no client of its own: its frame is routed by
-    // view as a session's is, so that player's PlayerGui stays out of its view; one look at Players a frame otherwise)
+    // view as a session's is, so that player's PlayerGui stays out of its view, and so is each frame until what is hidden there has
+    // come back; one look at Players a frame otherwise)
     let mut visibility = Vec::new();
     if let (Some(stream), Some(links)) = (&filter.streaming, &links) {
         let mut stream = stream.borrow_mut();
@@ -1433,7 +1441,10 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
             }
         }
     }
-    let routed = filter.streaming.is_some() || several || filter.players.and_then(|players| state.dom.get(players)).is_some_and(|players| players.children.len() > 1);
+    let routed = filter.streaming.is_some()
+        || several
+        || filter.players.and_then(|players| state.dom.get(players)).is_some_and(|players| players.children.len() > 1)
+        || endpoint.is_some_and(|endpoint| endpoint.hidden.borrow().hides_any());
     // (how many of each instance's moves this batch still holds: its last one, when it was destroyed, is its destroy)
     let mut moves_left: FxHashMap<InstanceId, u32> = FxHashMap::default();
     for change in log.iter() {
@@ -1485,6 +1496,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
     // (the parts to say where they stand, and the roots of the assemblies they are from)
     let mut stands: Vec<InstanceId> = Vec::new();
     let mut standing: FxHashSet<InstanceId> = FxHashSet::default();
+    let made = log.take_made();
     {
         let mut lone_views = views_guard.as_mut().and_then(|guard| guard.as_deref_mut());
         let mut iter = log.drain();
@@ -1589,6 +1601,20 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                             out.push(Msg::Prop { id: holder, name, value: late_value(state, reflection, holder, name), told });
                             false
                         });
+                    }
+                }
+                // (its inputs as they are now, with nothing after them for what the server wrote since: Studio 0.751,
+                // tools/parity/probes/loopback/studio_vehicle_seat_input.luau)
+                Change::Back(id) => {
+                    let (mut next, mut under) = (Some(id), Vec::new());
+                    while let Some(id) = next {
+                        if sent_and_replicated(state, id) {
+                            seats_back(state, reflection, id, &mut out);
+                            let inputs = state.ownership.inputs.filter(|inputs| state.dom.at(id).class == inputs.class);
+                            written.extend(inputs.iter().flat_map(|inputs| inputs.names.as_flattened()).map(|&name| (id, name)));
+                        }
+                        under.extend(made.get(&id).into_iter().flatten().rev());
+                        next = under.pop();
                     }
                 }
                 Change::Prop(id, name, quiet) => {
@@ -1737,6 +1763,13 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
     let mut hidden = endpoint.hidden.borrow_mut();
     let streaming = filter.streaming.as_ref().map(|stream| stream.borrow());
     let outside = |id| streaming.as_ref().map_or(0, |stream| stream.mask(id));
+    // (the clients that `id` is away from with something above it too: a whole Model out of their streaming range. Nothing moves or streams while
+    // the messages are routed: each instance above is looked at once)
+    let (mut within, mut path) = (FxHashMap::default(), Vec::new());
+    let mut away = |hidden: &HiddenTable, id| hidden.any_bits(id) | if streaming.is_some() { outside_with(state, &outside, &mut within, &mut path, id) } else { 0 };
+    // (the clients that a VehicleSeat came into the view of, with its inputs as they are now: what the server wrote to them since is in that)
+    let inputs = state.ownership.inputs.as_ref();
+    let mut brought: FxHashMap<InstanceId, u64> = FxHashMap::default();
     let mut shared: super::bridge::Shared = Vec::with_capacity(out.len());
     let mut all_count = 0usize;
     let mut all_created = 0u64;
@@ -1882,6 +1915,14 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
                 let stayed = live & !hid & after;
                 let leaving = live & !hid & !after;
                 let entering = live & hid & after;
+                if parent.is_some() && hidden.tells_any() {
+                    let far = away(&hidden, id);
+                    still_back(state, reflection, &mut hidden, id, stayed & !far, |to, told| {
+                        if let Msg::Prop { id, .. } = told { *brought.entry(id).or_insert(0) |= to; }
+                        push(&mut shared, &mut views.per, to, told);
+                    });
+                    hidden.waits_there(state, id, stayed & far, &outside);
+                }
                 push(&mut shared, &mut views.per, stayed, message);
                 if leaving != 0 {
                     // (out of its view: its copy leaves its DataModel, as for a move out of the containers)
@@ -1898,8 +1939,21 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
                         let bit = 1u64 << slot;
                         bits &= bits - 1;
                         messages.clear();
+                        let far = away(&hidden, parent) & bit;
                         reveal(server, state, reflection, filter, &mut hidden, &outside, bit, id, parent, &mut messages);
                         for revealed in messages.drain(..) {
+                            // (what holds it is away from the client itself: it hears that this is back as it comes to hear of that)
+                            if let &(Msg::Prop { id, told: Told::Back, .. } | Msg::SeatsBack { id, .. }) = &revealed && far != 0 {
+                                hidden.untold_there(state, id, bit, &outside);
+                                continue;
+                            }
+                            match &revealed {
+                                Msg::Prop { id, told: Told::Back, .. } => *brought.entry(*id).or_insert(0) |= bit,
+                                Msg::Tree { nodes, .. } => for node in nodes.iter().filter(|node| inputs.is_some_and(|inputs| inputs.class == node.class)) {
+                                    *brought.entry(node.id).or_insert(0) |= bit;
+                                },
+                                _ => {}
+                            }
                             push(&mut shared, &mut views.per, bit, revealed);
                         }
                     }
@@ -1910,8 +1964,15 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
                 let mask = views.mask(state, id);
                 if moves { mask & !hidden.any_bits(id) } else { mask }
             }
-            Msg::Prop { id, .. } | Msg::Mesh { id, .. } | Msg::Attr { id, .. } | Msg::Attributes { id, .. } | Msg::Tag { id, .. } | Msg::WorldGroups { id, .. } | Msg::Fire { id, .. } | Msg::Import { id, .. } => {
-                let mask = views.mask(state, *id);
+            // (a VehicleSeat back out of a client's streaming range stays away from it, and gets its inputs as it streams in: reveal)
+            &(Msg::Prop { id, told: Told::Back, .. } | Msg::SeatsBack { id, .. }) if streaming.is_some() => {
+                views.mask(state, id) & !away(&hidden, id)
+            }
+            Msg::Prop { id, .. } | Msg::SeatsBack { id, .. } | Msg::Mesh { id, .. } | Msg::Attr { id, .. } | Msg::Attributes { id, .. } | Msg::Tag { id, .. } | Msg::WorldGroups { id, .. } | Msg::Fire { id, .. } | Msg::Import { id, .. } => {
+                let mut mask = views.mask(state, *id);
+                if let Msg::Prop { name, told, .. } = &message && *told != Told::Back && !brought.is_empty() && inputs.is_some_and(|inputs| inputs.names.as_flattened().contains(name)) {
+                    mask &= !brought.get(id).copied().unwrap_or(0);
+                }
                 if moves { mask & !hidden.any_bits(*id) } else { mask }
             }
             &Msg::Destroy { id } => {
@@ -1926,6 +1987,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
             }
             Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => live,
         };
+        if let &(Msg::Prop { id, told: Told::Back, .. } | Msg::SeatsBack { id, .. }) = &message { hidden.take_untold(id, mask); }
         push(&mut shared, &mut views.per, mask & !(all & !live), message);
     }
     drop(hidden);
@@ -1946,6 +2008,26 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
         }
         link.seal_shared(&shared, count);
     }
+}
+
+/// The clients that `id` isn't streamed to, by itself or with something above it (`outside`: those that an instance isn't streamed to itself).
+/// `known`: what was worked out before in the same tree; `path`: scratch, empty again.
+fn outside_with(state: &State, outside: &dyn Fn(InstanceId) -> u64, known: &mut FxHashMap<InstanceId, u64>, path: &mut Vec<InstanceId>, id: InstanceId) -> u64 {
+    let (mut next, mut mask) = (Some(id), 0);
+    while let Some(at) = next {
+        if let Some(&found) = known.get(&at) {
+            mask = found;
+            break;
+        }
+        if crate::session::testing::on() { LOOKED_ABOVE.with(|looked| looked.set(looked.get() + 1)); }
+        path.push(at);
+        next = state.dom.at(at).parent;
+    }
+    while let Some(at) = path.pop() {
+        mask |= outside(at);
+        known.insert(at, mask);
+    }
+    mask
 }
 
 /// A [`Msg::Tree`] under `parent` of `nodes` without those in `from..to` (a subtree: [`Views::gui_in_player_tree`]), the indices
@@ -1986,6 +2068,7 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
                     continue;
                 }
                 hidden.take_for(node, bit);
+                hidden.take_untold(node, bit);
                 let index = nodes.len() as u32;
                 nodes.push(node_of(state, reflection, filter, node, at));
                 stack.extend(instance.children.iter().rev().map(|&child| (child, Some(index))));
@@ -1997,13 +2080,17 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
             }
         }
         Hidden::Stale => {
+            seats_back(state, reflection, id, out);
             out.push(Msg::Detach { id });
             whole_state(state, reflection, filter, id, out);
             out.push(Msg::Parent { id, parent: Some(parent) });
             let children: Vec<InstanceId> = state.dom.at(id).children.iter().copied().filter(|&child| state.dom.at(child).flags & flags::REPLICATED != 0).collect();
             for child in children {
-                if hidden.is_hidden_for(child, bit) && outside(child) & bit == 0 {
+                if outside(child) & bit != 0 { continue }
+                if hidden.is_hidden_for(child, bit) {
                     reveal(server, state, reflection, filter, hidden, outside, bit, child, id, out);
+                } else {
+                    still_back(state, reflection, hidden, child, bit, |_, told| out.push(told));
                 }
             }
         }
@@ -2018,9 +2105,12 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
 fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId, out: &mut Vec<Msg>) {
     if let Some(binding) = crate::session::meshes_collision::binding(state, id) { out.push(Msg::Mesh { id, binding, count: 1 }); }
     let class = state.dom.at(id).class;
+    let inputs = state.ownership.inputs.filter(|inputs| inputs.class == class).map(|inputs| inputs.names);
     for (name, value) in state.dom.at(id).props().iter() {
         let way = filter.way(reflection, class, name);
+        // (a VehicleSeat's inputs came before this: seats_back)
         if way != Way::Never
+            && !inputs.is_some_and(|inputs| inputs.as_flattened().contains(&name))
             && let Some(value) = super::wire::portable_property(reflection, class, name, value)
         {
             let silent = way == (Way::Whole { changed: false }) || state.cameras.is_view(name);
@@ -2035,6 +2125,46 @@ fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
     }
     let attributes: Vec<(Str, Value)> = state.dom.at(id).cold().attributes.iter().filter_map(|(name, value)| super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect();
     out.push(Msg::Attributes { id, attributes });
+}
+
+/// What a client hears first of a VehicleSeat that comes back into the containers: its inputs, those nobody wrote on the server too, as the
+/// client may have written its copy's meanwhile. Steer comes before Throttle and a float before its whole number (Studio 0.751:
+/// tools/parity/probes/loopback/studio_vehicle_seat_input.luau). Of those of the place's Studio hierarchy below `id` that no script of the server
+/// has looked at yet it hears that they are back.
+fn seats_back(state: &State, reflection: &Reflection, id: InstanceId, out: &mut Vec<Msg>) {
+    let instance = state.dom.at(id);
+    if let Some(inputs) = state.ownership.inputs.filter(|inputs| instance.class == inputs.class) {
+        out.extend(inputs.names.into_iter().rev().flatten().map(|name| Msg::Prop { id, name, value: late_value(state, reflection, id, name), told: Told::Back }));
+    }
+    if instance.flags & flags::MATERIALIZED == 0 && let Some(node) = state.ownership.studio_seats.node_of(state, id) {
+        out.push(Msg::SeatsBack { id, node });
+    }
+}
+
+/// What a script of the server first looked at while `id` was out of the view of some of the clients in `bits`, `id` itself or below it: as it comes
+/// into their view they hear that its VehicleSeats are back ([`seats_back`]), each message as `tell` takes it, with the clients it is for.
+fn still_back(state: &State, reflection: &Reflection, hidden: &mut HiddenTable, id: InstanceId, bits: u64, mut tell: impl FnMut(u64, Msg)) {
+    if !hidden.tells_any() { return }
+    let (mut under, mut told) = (vec![id], Vec::new());
+    while let Some(id) = under.pop() {
+        let to = hidden.take_untold(id, bits);
+        if to == 0 { continue }
+        if sent_and_replicated(state, id) { seats_back(state, reflection, id, &mut told) }
+        told.drain(..).for_each(|message| tell(to, message));
+        under.extend(state.dom.at(id).children.iter().rev());
+    }
+}
+
+/// [`Msg::SeatsBack`] on the client: its own VehicleSeats there are as the server's are when a script first looks at them.
+fn take_seats_back(client: &Engine, endpoint: &Endpoint, copy: InstanceId, node: u32) {
+    let hooks = client.hooks.borrow();
+    let mut state = client.state.borrow_mut();
+    let Some(inputs) = state.ownership.inputs else { return };
+    for seat in crate::session::world::ownership::came_back(&mut state, &endpoint.lazy.borrow(), copy, node) {
+        for name in inputs.names.into_iter().rev().flatten() {
+            apply_property(client, &mut state, &hooks, seat, name, (Value::Number(0.0), None), Told::Back);
+        }
+    }
 }
 
 /// A property's value as it goes out now (flush_and_seal's writes held back for the instance they name)
@@ -2380,17 +2510,25 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
         }
         Msg::Parent { id, parent } => {
             let Some(copy) = live(id) else { return Ok(()) };
+            let left = parent.is_none();
             let parent = parent.and_then(live);
             // (a copy the server took out of the containers stays the server's instance: kept while it is out)
             {
                 let mut state = client.state.borrow_mut();
                 if parent.is_none() {
+                    if left {
+                        crate::session::world::ownership::taken_out(&mut state, &bridge.ids.borrow(), &endpoint.lazy.borrow(), copy);
+                    }
                     bridge.hold(&mut state.dom, copy);
                 } else {
                     bridge.release(&mut state.dom, copy);
                 }
             }
             let _ = crate::session::lua::instance::set_parent(client, copy, parent);
+        }
+        // (a copy the client has destroyed meanwhile still leads to the seats it took out before)
+        Msg::SeatsBack { id, node } => {
+            if let Some(copy) = map(id) { take_seats_back(client, endpoint, copy, node) }
         }
         Msg::Attr { id, name, value } => {
             let Some(copy) = live(id) else { return Ok(()) };
@@ -2719,10 +2857,14 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
         }
         &Msg::Parent { id, parent } => {
             let Some(copy) = live(id) else { return Ok(()) };
+            let left = parent.is_none();
             let parent = parent.and_then(live);
             {
                 let mut state = client.state.borrow_mut();
                 if parent.is_none() {
+                    if left {
+                        crate::session::world::ownership::taken_out(&mut state, &bridge.ids.borrow(), &endpoint.lazy.borrow(), copy);
+                    }
                     bridge.hold(&mut state.dom, copy);
                 } else {
                     bridge.release(&mut state.dom, copy);
@@ -2736,6 +2878,9 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             let hooks = client.hooks.borrow();
             let mut state = client.state.borrow_mut();
             apply_property(client, &mut state, &hooks, copy, *name, value, *told);
+        }
+        &Msg::SeatsBack { id, node } => {
+            if let Some(copy) = map(id) { take_seats_back(client, endpoint, copy, node) }
         }
         Msg::Attr { id, name, value } => {
             let Some(copy) = live(*id) else { return Ok(()) };

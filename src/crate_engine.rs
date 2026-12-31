@@ -888,6 +888,8 @@ pub mod world {
         pub use r_engine_kinds::world::ownership::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Buffered;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Grant;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Input;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Inputs;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Motion;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Packet;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::SERVER_WRITE_HOLD;

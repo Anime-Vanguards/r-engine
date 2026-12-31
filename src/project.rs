@@ -548,7 +548,19 @@ impl StudioIndex {
     #[inline]
     #[doc(hidden)]
     pub fn class_name(&self, node: u32) -> &str {
-        let cls = self.bytes.u32_slice(self.node_classes_off, self.node_count as usize)[node as usize - 1] as usize;
+        self.class_at(self.bytes.u32_slice(self.node_classes_off, self.node_count as usize)[node as usize - 1] as usize)
+    }
+
+    /// The nodes of class `name`, in their order (none, by a look at its class names alone, where it has no such class)
+    #[doc(hidden)]
+    pub fn nodes_of(&self, name: &str) -> impl Iterator<Item = u32> {
+        let class = (0..self.class_count).find(|&cls| self.class_at(cls as usize) == name);
+        let nodes = if class.is_some() { self.bytes.u32_slice(self.node_classes_off, self.node_count as usize) } else { &[] };
+        nodes.iter().zip(1..).filter(move |&(&cls, _)| Some(cls) == class).map(|(_, node)| node)
+    }
+
+    #[inline]
+    fn class_at(&self, cls: usize) -> &str {
         let ends = self.bytes.u32_slice(self.class_ends_off, self.class_count as usize);
         let end = ends[cls] as usize;
         let start = if cls > 0 { ends[cls - 1] as usize } else { 0 };
