@@ -84,7 +84,6 @@ pub mod world {
         #[doc(hidden)]
         pub mod in_solver;
         pub mod island;
-        pub mod ldl;
         pub mod parallel;
         #[doc(hidden)]
         pub mod rate;

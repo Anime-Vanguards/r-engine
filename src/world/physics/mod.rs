@@ -235,8 +235,6 @@ pub mod humanoid {
 #[doc(hidden)]
 pub use r_engine_solver::world::physics::island;
 #[doc(hidden)]
-pub use r_engine_solver::world::physics::ldl;
-#[doc(hidden)]
 pub mod movers;
 #[doc(hidden)]
 pub use r_engine_solver::world::physics::parallel;

@@ -65,11 +65,6 @@ mod world {
             pub(crate) use r_engine_solver::world::physics::contact::*;
             mod tests;
         }
-        mod ldl {
-            use glam::Quat;
-            use r_engine_solver::world::physics::{ldl::*, solver::ExternalEquation};
-            mod tests;
-        }
         mod parallel {
             use std::panic::{AssertUnwindSafe, catch_unwind};
             use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

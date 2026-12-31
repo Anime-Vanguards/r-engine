@@ -775,7 +775,6 @@ pub mod world {
         pub mod in_kinds;
         pub use r_engine_solver::world::physics::in_solver;
         pub use r_engine_solver::world::physics::island;
-        pub use r_engine_solver::world::physics::ldl;
         pub mod movers {
             pub mod activity {
                 #[doc(hidden)]

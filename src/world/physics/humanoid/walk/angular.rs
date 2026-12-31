@@ -1,7 +1,7 @@
 //! The same angular rows and pose update for four independent bodies.
 //! Each Vec4 holds one scalar from each body. Lanes never interact.
 use glam::{Mat3, Quat, Vec3, Vec4};
-use super::{H, TRAPEZOID, correct, EQUALITY_SWEEPS};
+use super::{H, TRAPEZOID, solver};
 
 #[doc(hidden)]
 pub type Lane = Vec4;
@@ -47,6 +47,11 @@ impl Vector {
         let next = *old + error * mass;
         let delta = next - *old;
         *old = next;
+        self.apply(axis, delta)
+    }
+
+    #[inline]
+    fn apply(&mut self, axis: Self, delta: Lane) -> bool {
         let changed = delta.cmpne(Lane::ZERO);
         if !changed.any() { return false; }
         let v = self.add(axis.scale(delta));
@@ -87,17 +92,15 @@ impl Matrix {
     pub fn solve(self, mut spin: Vector, target: Vector) -> Vector {
         let mass = Vector { x: self.x.x.recip(), y: self.y.y.recip(), z: self.z.z.recip() };
         let mut impulses = [Lane::ZERO; 3];
-        for _ in 0..EQUALITY_SWEEPS {
+        for _ in 1..solver::SWEEPS {
             let mut active = spin.project(self.x, target.x - spin.x, mass.x, &mut impulses[0]);
             active |= spin.project(self.z, target.z - spin.z, mass.z, &mut impulses[2]);
             active |= spin.project(self.y, target.y - spin.y, mass.y, &mut impulses[1]);
             if !active { break; }
         }
-        // A zero residual needs no equality solve. Use the same f64 correction
-        // as a single rig for the remaining lanes.
-        if (spin.x != target.x) || (spin.y != target.y) || (spin.z != target.z) {
-            spin = Vector::pack(std::array::from_fn(|i| correct(spin.at(i), self.at(i), target.at(i))));
-        }
+        spin.apply(self.x, (target.x - spin.x) * mass.x);
+        spin.apply(self.z, (target.z - spin.z) * mass.z);
+        spin.apply(self.y, (target.y - spin.y) * mass.y);
         spin
     }
 }

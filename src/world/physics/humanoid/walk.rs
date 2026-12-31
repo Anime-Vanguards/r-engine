@@ -57,10 +57,6 @@ pub use in_engine::Batch;
 use in_services::{eligible_body, sensor_radius};
 use crate::world::physics::humanoid::walk::in_services::RunnerInServices as _;
 
-// solver::sweep_scalar_packed skips bilateral rows on the final sweep.
-// Their last update is the direct solve, even if they have not converged.
-const EQUALITY_SWEEPS: usize = solver::SWEEPS - 1;
-
 // The impulses on the three linear axes are independent on an anchored floor.
 // Still accumulate each impulse before subtracting the old one: the solver rounds
 // twice, so directly applying the velocity error changes the settling tail.
@@ -68,7 +64,7 @@ const EQUALITY_SWEEPS: usize = solver::SWEEPS - 1;
 fn axis(mut speed: f32, target: f32, inverse: f32, cap: f32) -> f32 {
     let mass = inverse.recip();
     let mut old = 0.0;
-    let sweeps = if cap.is_infinite() { EQUALITY_SWEEPS } else { solver::SWEEPS };
+    let sweeps = if cap.is_infinite() { solver::SWEEPS - 1 } else { solver::SWEEPS };
     for _ in 0..sweeps {
         let next = (old + (target - speed) * mass).clamp(-cap, cap);
         if next == old { break; }
@@ -78,19 +74,11 @@ fn axis(mut speed: f32, target: f32, inverse: f32, cap: f32) -> f32 {
     speed
 }
 
-// ldl::Factor::numeric regularizes an equality by one float32 epsilon.
-// Retain the f64 factorization and f32 application to round like Factor::solve.
-#[inline]
-fn pivot(value: f32) -> f64 {
-    let d = f64::from(value);
-    d + d * f64::from(f32::EPSILON)
-}
-
 #[inline(always)]
 fn suspension(speed: f32, goal: f32, inverse: f32) -> f32 {
-    let projected = axis(speed, goal, inverse, f32::INFINITY);
-    let delta = (f64::from(goal) - f64::from(projected)) * pivot(inverse).recip();
-    projected + inverse * delta as f32
+    let speed = axis(speed, goal, inverse, f32::INFINITY);
+    let delta = (goal - speed) * inverse.recip();
+    if delta == 0.0 { speed } else { speed + inverse * delta }
 }
 
 // ExternalEquation::apply_response_packed adds the support row's zero
@@ -105,38 +93,6 @@ pub fn supported_spin(spin: Vec3, speed: f32, goal: f32, inverse: f32) -> Option
     (impulse.is_finite() && impulse > 0.0).then_some(spin + Vec3::ZERO)
 }
 
-// The angular rows form a dense 3×3 block in X, Z, yaw order. The support
-// equality is independent. Use the same lower triangle as ldl::coupling:
-// the other triangle can differ by one ulp in the rotated inertia tensor.
-#[inline]
-fn correct(spin: Vec3, a: Mat3, target: Vec3) -> Vec3 {
-    if spin == target { return spin; }
-    let x = a.x_axis;
-    let z = a.z_axis;
-    let y = a.y_axis;
-    let dx = pivot(x.x);
-    let ix = dx.recip();
-    let zx = f64::from(x.z) * ix;
-    let yx = f64::from(x.y) * ix;
-    let dz = pivot(z.z) - zx * (zx * dx);
-    let iz = dz.recip();
-    let yz = (f64::from(z.y) - yx * (zx * dx)) * iz;
-    let dy = pivot(y.y) - yx * (yx * dx) - yz * (yz * dz);
-    let iy = dy.recip();
-    let rx = f64::from(target.x) - f64::from(spin.x);
-    let rz = f64::from(target.z) - f64::from(spin.z) - rx * zx;
-    let ry = f64::from(target.y) - f64::from(spin.y) - rx * yx - rz * yz;
-    let cy = ry * iy;
-    let cz = rz * iz - cy * yz;
-    let cx = rx * ix - cz * zx - cy * yx;
-    let mut result = spin;
-    // Factor::solve applies the rounded corrections in reverse elimination order.
-    if cy as f32 != 0.0 { result += y * cy as f32; }
-    if cz as f32 != 0.0 { result += z * cz as f32; }
-    if cx as f32 != 0.0 { result += x * cx as f32; }
-    result
-}
-
 // The same projected Gauss-Seidel sweeps as solver::step, in motor row order.
 // Each angular impulse changes all three axes. Keep the accumulated impulse
 // subtraction for exactly the same rounding as the general rows.
@@ -145,7 +101,7 @@ fn correct(spin: Vec3, a: Mat3, target: Vec3) -> Vec3 {
 pub fn torque(mut spin: Vec3, inverse: Mat3, target: Vec3) -> Vec3 {
     let mut impulse = Vec3::ZERO;
     let mass = Vec3::new(inverse.x_axis.x, inverse.y_axis.y, inverse.z_axis.z).recip();
-    for _ in 0..EQUALITY_SWEEPS {
+    for _ in 1..solver::SWEEPS {
         let old = impulse;
         impulse.x += (target.x - spin.x) * mass.x;
         if impulse.x != old.x { spin += inverse.x_axis * (impulse.x - old.x); }
@@ -155,7 +111,15 @@ pub fn torque(mut spin: Vec3, inverse: Mat3, target: Vec3) -> Vec3 {
         if impulse.y != old.y { spin += inverse.y_axis * (impulse.y - old.y); }
         if old == impulse { break; }
     }
-    correct(spin, inverse, target)
+    // Finish unbounded rows with their incremental impulse, even when
+    // adding it to the accumulated impulse would round it away.
+    let delta = (target.x - spin.x) * mass.x;
+    if delta != 0.0 { spin += inverse.x_axis * delta; }
+    let delta = (target.z - spin.z) * mass.z;
+    if delta != 0.0 { spin += inverse.z_axis * delta; }
+    let delta = (target.y - spin.y) * mass.y;
+    if delta != 0.0 { spin += inverse.y_axis * delta; }
+    spin
 }
 
 // A pass holds the DOM and bodies immutably. The shape and material

@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
 use glam::{Mat3, Vec3, Vec4};
-use super::ldl::{Direct, SymbolPool};
+mod bilateral;
+use bilateral::Bilateral;
 use super::{Substep, body::{Bodies, Velocities}, broad::Pair, collide::{Manifold, Shape, collide}, contact::{Cache, Contacts, Impulse}, island::Islands, parallel, rows::{Jacobian, Row}};
 
 // Changing contact math:
@@ -137,7 +138,6 @@ pub struct ExternalEquation {
     #[doc(hidden)]
     pub softness: f32,
     pub(super) mobile: [bool; 2],
-    pub(super) root: crate::InstanceId,
     pub(super) dt: f32,
     #[doc(hidden)]
     pub position_impulse: f32,
@@ -183,11 +183,9 @@ impl ExternalEquation {
         let mass = if denominator > 0.0 { denominator.recip() } else { 0.0 };
         let (mass, softness) = softened_mass(mass, row.compliance);
         let mobile = row.bodies.map(|id| bodies.inv_mass[id] > 0.0);
-        let [first, second] = row.bodies.map(|id| bodies.meta[id].root);
-        let root = match mobile { [true, true] => first.min(second), [false, true] => second, _ => first };
         let scales = row.bodies.map(|id| bodies.meta[id].joint_pose_scale);
-        let mut equation = Self { row, response, mass, flags, softness, mobile, root, dt, position_impulse: 0.0, position_response: PositionResponse::Physical(scales) };
-        // A bilateral row takes the joint's pose mass with the rest of its equality block ([`super::ldl`]); a stop is solved alone.
+        let mut equation = Self { row, response, mass, flags, softness, mobile, dt, position_impulse: 0.0, position_response: PositionResponse::Physical(scales) };
+        // A bilateral row takes the joint's pose mass with the other rows on connected bodies; a stop is solved alone.
         if !equation.bilateral() && equation.needs_joint_pose_mass() { equation.use_joint_pose_mass(); }
         equation
     }
@@ -421,8 +419,8 @@ fn invalidate_ends(equation: &ExternalEquation, versions: &mut Option<(&mut [u32
     }
 }
 
-/// The last sweep leaves equality rows to the direct block. A change to a joint's
-/// velocity or pose correction also invalidates contact gates at its dynamic ends.
+/// On the last sweep, visit bilateral rows after contacts so the final contact
+/// impulse can propagate through the joint. Earlier writes invalidate contact gates.
 #[inline]
 fn sweep_scalar_packed<const POSE: bool>(
     rows: &mut [(usize, ExternalEquation)],
@@ -2751,7 +2749,7 @@ pub struct Equations {
     pub external: Vec<(usize, ExternalEquation)>,
     #[doc(hidden)]
     pub impulse_blocks: Vec<ImpulseBlock>,
-    direct: Direct,
+    bilateral: Bilateral,
     #[doc(hidden)]
     pub gates: Vec<PairGate>,
     #[doc(hidden)]
@@ -2848,7 +2846,6 @@ pub struct Solver {
     body_stamp: Vec<u32>,
     stamp: u32,
     single_eqs: Vec<SingleEq>,
-    symbols: SymbolPool,
     stiffness: super::stiffness::PointStiffness,
 }
 
@@ -3439,7 +3436,7 @@ impl Solver {
 
     #[doc(hidden)]
     pub fn step_ordered(&mut self, bodies: &mut Bodies, contacts: &mut Contacts, islands: &mut Islands,
-        (rows, point_starts): (&mut [Row], &[usize]), tick: Substep, serial: &dyn Fn(crate::InstanceId) -> u32) {
+        (rows, point_starts): (&mut [Row], &[usize]), tick: Substep, _serial: &dyn Fn(crate::InstanceId) -> u32) {
         if point_starts.is_empty() && contacts.current.is_empty() && !rows.is_empty() && self.solve_uncoupled_external(bodies, rows, tick) {
             return;
         }
@@ -3497,16 +3494,13 @@ impl Solver {
             &mut self.equations,
             contacts,
             rows,
-            (&mut self.symbols, serial),
         ) {
-            self.equations.acquire_symbols(&mut self.symbols, serial);
             self.equations.solve(
                 &mut bodies.velocity,
                 &mut bodies.correction,
                 #[cfg(target_arch = "x86_64")]
                 step.simd,
             );
-            self.equations.release_symbols(&mut self.symbols);
             self.equations.save(contacts, rows);
         }
         if !point_starts.is_empty() { self.stiffness.restore_inertia(bodies); }
@@ -3841,12 +3835,6 @@ pub fn sweep_external<const POSE: bool>(rows: &mut [(usize, ExternalEquation)], 
 }
 
 impl Equations {
-    fn acquire_symbols(&mut self, pool: &mut SymbolPool, serial: &dyn Fn(crate::InstanceId) -> u32) {
-        self.direct.acquire_ordered(pool, &self.external, serial);
-    }
-
-    fn release_symbols(&mut self, pool: &mut SymbolPool) { self.direct.release(pool); }
-
     fn clear(&mut self) {
         self.pairs.clear();
         self.pair_save.clear();
@@ -3906,6 +3894,7 @@ impl Equations {
         vel: &mut [BodyVel],
         #[cfg(target_arch = "x86_64")] simd: simd_isa::Avx2Support,
     ) {
+        self.bilateral.prepare(&mut self.external, vel.len());
         for (_, equation) in &self.external { equation.apply_packed(equation.row.impulse, vel); }
 
         let use_vel_gate = if self.pairs.len() >= PAIR_GATE_THRESHOLD {
@@ -3948,6 +3937,7 @@ impl Equations {
                 #[cfg(not(target_arch = "x86_64"))]
                 solve_vel_scalar(&mut self.external, &self.impulse_blocks, &self.pairs, &mut self.points, vel, gate_arg)
             };
+            self.bilateral.iterate::<false>(&mut self.external, vel);
             if use_vel_gate && !kept_gate {
                 self.vel_skip_gate = 3;
             }
@@ -3958,6 +3948,7 @@ impl Equations {
     fn solve_packed_pos(
         &mut self,
         corr: &mut [BodyVel],
+        vel: &[BodyVel],
         #[cfg(target_arch = "x86_64")] simd: simd_isa::Avx2Support,
     ) {
         let use_pos_gate = if self.pos_pairs.len() >= PAIR_GATE_THRESHOLD {
@@ -4002,6 +3993,8 @@ impl Equations {
                 #[cfg(not(target_arch = "x86_64"))]
                 solve_pos_scalar(&mut self.external, &self.pos_pairs, &mut self.pos_points, corr, gate_arg)
             };
+            self.bilateral.iterate::<true>(&mut self.external, corr);
+            self.bilateral.pivots(&self.external, vel, corr);
             if use_pos_gate && !kept_gate {
                 self.pos_skip_gate = 3;
             }
@@ -4019,7 +4012,6 @@ impl Equations {
             return;
         }
         prepare_impulse_blocks(&self.external, &mut self.impulse_blocks);
-        self.direct.factor(&mut self.external);
         let n_vel = velocity.linear.len();
         let n_corr = correction.linear.len();
         if self.vel_scratch.len() < n_vel {
@@ -4076,8 +4068,6 @@ impl Equations {
                 velocity.spin[i] = vel_buf[i].spin.truncate();
             }
         }
-        self.vel_scratch = vel_buf;
-        self.direct.solve(&mut self.external, velocity, false);
 
         let has_ext_pos = self.external.iter().any(|(_, equation)| equation.row.position_target.is_some());
         let has_pos = !self.pos_pairs.is_empty() || has_ext_pos;
@@ -4126,6 +4116,7 @@ impl Equations {
             let mut corr_buf = std::mem::take(&mut self.corr_scratch);
             self.solve_packed_pos(
                 &mut corr_buf[..n_corr],
+                &vel_buf[..n_vel],
                 #[cfg(target_arch = "x86_64")]
                 simd,
             );
@@ -4143,8 +4134,7 @@ impl Equations {
             }
             self.corr_scratch = corr_buf;
         }
-        self.direct.solve(&mut self.external, correction, true);
-        self.direct.finish_pose(&self.external, velocity, correction);
+        self.vel_scratch = vel_buf;
     }
 }
 
@@ -4159,8 +4149,6 @@ struct Batch {
     stamp: u32,
     vel: Vec<BodyVel>,
     corr: Vec<BodyVel>,
-    direct_vel: Velocities,
-    direct_corr: Velocities,
 }
 
 impl Batch {
@@ -4209,46 +4197,17 @@ impl Batch {
 
     fn solve(&mut self, #[cfg(target_arch = "x86_64")] simd: simd_isa::Avx2Support) {
         prepare_impulse_blocks(&self.equations.external, &mut self.equations.impulse_blocks);
-        self.equations.direct.factor(&mut self.equations.external);
         self.equations.solve_packed_vel(
             &mut self.vel,
             #[cfg(target_arch = "x86_64")]
             simd,
         );
-        if !self.equations.external.is_empty() {
-            self.direct_vel.linear.clear();
-            self.direct_vel.spin.clear();
-            self.direct_vel.linear.reserve(self.vel.len());
-            self.direct_vel.spin.reserve(self.vel.len());
-            for v in &self.vel {
-                self.direct_vel.linear.push(v.lin.truncate());
-                self.direct_vel.spin.push(v.spin.truncate());
-            }
-            self.equations.direct.solve(&mut self.equations.external, &mut self.direct_vel, false);
-            for (dst, (l, s)) in self.vel.iter_mut().zip(self.direct_vel.linear.iter().zip(&self.direct_vel.spin)) {
-                *dst = BodyVel::from_vecs(*l, *s);
-            }
-        }
         self.equations.solve_packed_pos(
             &mut self.corr,
+            &self.vel,
             #[cfg(target_arch = "x86_64")]
             simd,
         );
-        if !self.equations.external.is_empty() {
-            self.direct_corr.linear.clear();
-            self.direct_corr.spin.clear();
-            self.direct_corr.linear.reserve(self.corr.len());
-            self.direct_corr.spin.reserve(self.corr.len());
-            for v in &self.corr {
-                self.direct_corr.linear.push(v.lin.truncate());
-                self.direct_corr.spin.push(v.spin.truncate());
-            }
-            self.equations.direct.solve(&mut self.equations.external, &mut self.direct_corr, true);
-            self.equations.direct.finish_pose(&self.equations.external, &self.direct_vel, &mut self.direct_corr);
-            for (dst, (l, s)) in self.corr.iter_mut().zip(self.direct_corr.linear.iter().zip(&self.direct_corr.spin)) {
-                *dst = BodyVel::from_vecs(*l, *s);
-            }
-        }
     }
 
     fn scatter(&self, bodies: &mut Bodies) {
@@ -4274,11 +4233,10 @@ pub struct Parallel {
     pub last_batches: usize,
 }
 
-// A direct pass visits each equality in forward and backward substitution.
-// Count those traversals for each solve alongside the projected sweeps.
+// Estimate ordinary sweeps plus the common short joint pass. Additional iterations
+// depend on how quickly the connected rows settle.
 const fn external_work(bilateral: bool, pose: bool) -> usize {
-    let substitutions = 2 * bilateral as usize * (1 + pose as usize);
-    parallel::SOLVER_EXT_ROW_WORK + POSITION_SWEEPS * pose as usize + substitutions
+    parallel::SOLVER_EXT_ROW_WORK + POSITION_SWEEPS * pose as usize + bilateral as usize * SWEEPS * (1 + pose as usize)
 }
 
 impl Parallel {
@@ -4290,7 +4248,6 @@ impl Parallel {
         equations: &mut Equations,
         contacts: &mut Contacts,
         rows: &mut [Row],
-        (symbols, serial): (&mut SymbolPool, &dyn Fn(crate::InstanceId) -> u32),
     ) -> bool {
         self.last_batches = 0;
         let upper_work = equations.points.len() * parallel::SOLVER_CONTACT_ROW_WORK
@@ -4375,8 +4332,6 @@ impl Parallel {
             let batch = self.assigned[root(entry.1.row.bodies)];
             batches[batch].equations.external.push(entry);
         }
-        // Lease each mechanism on the caller before workers remap body indices.
-        for batch in &mut *batches { batch.equations.acquire_symbols(symbols, serial); }
         let bodies_ref: &Bodies = bodies;
         #[cfg(target_arch = "x86_64")]
         let simd = simd_isa::Avx2Support::detect();
@@ -4388,7 +4343,6 @@ impl Parallel {
             );
         });
         for batch in batches {
-            batch.equations.release_symbols(symbols);
             batch.scatter(bodies);
             batch.equations.save(contacts, rows);
         }
