@@ -183,6 +183,16 @@ test("a probe recorded in a Studio play test's client or server steps 240 frames
 	assert.ok(!bare(rEngineRun("docs_moon_direction", os.tmpdir(), true).args) && !bare(rEngineRun("docs_text_channel", os.tmpdir()).args), "no other probe's");
 });
 
+test("an online, signed-out capture runs with a guest and an empty account directory", () => {
+	const scratch = os.tmpdir();
+	const profiles = name => {
+		const { args } = rEngineRunLoopback(name, scratch);
+		return args.flatMap((arg, i) => arg === "--client-profile" ? [JSON.parse(args[i + 1])] : []);
+	};
+	assert.deepEqual(profiles("player_friends"), [{ identity: { userId: 0 }, web: { users: {} } }]);
+	assert.ok(profiles("player_friends_refused").every(profile => !profile.web));
+});
+
 test("the paired character spawn probe stands on the captured floor", t => {
 	const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-floor-"));
 	t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));

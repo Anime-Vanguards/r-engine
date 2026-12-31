@@ -394,12 +394,22 @@ for Name, Answer in { IsInGroup = true, IsInGroupAsync = true, GetRankInGroup = 
 	end)
 end
 -- Friends: the stub casts the argument, checks the side and waits as a client does for the web's answer (services.luau's
--- friends methods); the profile's friends are the answer for its player
+-- friends methods). A guest session with a supplied but empty account directory
+-- reaches the web signed out, including when it asks about another player.
+local function FriendsFor(Player, Refusal)
+	local Friends = Field(ProfileOf(Player), "social", "friends")
+	local Users = Field(R.Profile, "web", "users")
+	if not Friends and Users and R.Profile.UserId == 0 and next(Users) == nil then
+		error(Refusal, 0)
+	end
+	return Friends
+end
 for _, Name in { "IsFriendsWith", "IsFriendsWithAsync" } do
 	Wrap("Player", Name, function(Stub, Self, UserId, ...)
 		local Stubbed = Stub(Self, UserId, ...)
-		if Field(ProfileOf(Self), "social", "friends") then
-			return Friend(R.FriendUser(UserId), ProfileOf(Self)) ~= nil
+		local Id = R.FriendUser(UserId)
+		if Id >= 0 and FriendsFor(Self, "HTTP 403") then
+			return Friend(Id, ProfileOf(Self)) ~= nil
 		end
 		return Stubbed
 	end)
@@ -409,7 +419,7 @@ end
 for _, Name in { "GetFriendsOnline", "GetFriendsOnlineAsync" } do
 	Wrap("Player", Name, function(Stub, Self, MaxFriends, ...)
 		local Stubbed = Stub(Self, MaxFriends, ...)
-		local Friends = Field(ProfileOf(Self), "social", "friends")
+		local Friends = FriendsFor(Self, "HTTP 401")
 		if not Friends then
 			return Stubbed
 		end
@@ -434,7 +444,7 @@ end
 -- (the Players in the server who are the player's friends, in GetPlayers' order, without the player: Roblox's documentation)
 Wrap("Player", "GetFriendsInServerAsync", function(Stub, Self, ...)
 	local Stubbed = Stub(Self, ...)
-	if not Field(ProfileOf(Self), "social", "friends") then
+	if not FriendsFor(Self, "HTTP 403") then
 		return Stubbed
 	end
 	local InServer = {}
@@ -450,7 +460,7 @@ end)
 -- game's GameId)
 Wrap("Player", "GetFriendsInUniverseAsync", function(Stub, Self, ...)
 	local Stubbed = Stub(Self, ...)
-	local Friends = Field(ProfileOf(Self), "social", "friends")
+	local Friends = FriendsFor(Self, "HTTP 401")
 	if not Friends then
 		return Stubbed
 	end

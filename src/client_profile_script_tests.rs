@@ -259,6 +259,54 @@ end"#;
     );
 }
 
+/// Studio 0.751, loopback/player_friends. A reachable service with no
+/// signed-in account rejects the request after the usual validation and wait.
+#[test]
+fn a_guest_with_an_empty_web_directory_has_no_friend_session() {
+    let calls = r#"return function(Context)
+    local Player = game:GetService("Players").LocalPlayer
+    local Other = Context.Join({ identity = { userId = 51 } })
+    local function Try(Method, ...)
+        local Later = false
+        task.defer(function() Later = true end)
+        local Ok, Answer = pcall(Method, ...)
+        print(Ok, if type(Answer) == "table" then #Answer else Answer, Later)
+    end
+    Try(Player.IsFriendsWithAsync, Player, -1)
+    Try(Player.IsFriendsWithAsync, Player, 51)
+    Try(Player.GetFriendsInServerAsync, Player)
+    Try(Player.GetFriendsOnlineAsync, Player, 1)
+    Try(Player.GetFriendsInUniverseAsync, Player)
+    Try(Other.IsFriendsWith, Other, 5)
+end"#;
+    let profile = r#"{"identity":{"userId":0},"web":{"users":{}}}"#;
+    let summary = run_harness("web-guest", calls, &["--client-profile", profile]);
+    assert_eq!(summary["status"], "ok", "{summary}");
+    assert_lines(&printed(&summary), &[
+        "true false false",
+        "false HTTP 403 true",
+        "false HTTP 403 false",
+        "false HTTP 401 true",
+        "false HTTP 401 false",
+        "false HTTP 403 true",
+    ]);
+    // An empty directory does not turn a positive player id into a guest.
+    // Offline behavior and explicit social data have their own answers.
+    let check = r#"return function()
+        local Player = game:GetService("Players").LocalPlayer
+        print(Player:IsFriendsWith(51), #Player:GetFriendsOnlineAsync(), Player:IsFriendsWith(-1))
+    end"#;
+    for (profile, answer) in [
+        (r#"{"identity":{"userId":0}}"#, "false 0 false"),
+        (r#"{"identity":{"userId":5},"web":{"users":{}}}"#, "false 0 false"),
+        (r#"{"identity":{"userId":0},"web":{"users":{}},"social":{"friends":[{"userId":51,"name":"Bo","online":true},{"userId":-1,"name":"Local"}]}}"#, "true 1 false"),
+    ] {
+        let summary = run_harness("guest-control", check, &["--client-profile", profile]);
+        assert_eq!(summary["status"], "ok", "{summary}");
+        assert_lines(&printed(&summary), &[answer]);
+    }
+}
+
 /// The friends methods answer from the profile's friends for its player: IsFriendsWithAsync as IsFriendsWith (the id cast as a
 /// client casts it), GetFriendsOnlineAsync as GetFriendsOnline (at most maxFriends entries), GetFriendsInServerAsync the
 /// friends among the server's players (not the player), GetFriendsInUniverseAsync the online friends whose universeId is the

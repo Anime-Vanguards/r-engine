@@ -5,16 +5,6 @@
 			"why": "Studio 0.751 logs a third Played in this scene, of a track named as a copy from the other side is, with the id of the Animation that was replaced; the same change in a scene of its own (three play sessions, twice in each) gives the new one's two and no third, so what brings it here is the scenes before it, not the change"
 		}
 	],
-	"player_friends": [
-		{
-			"line": "server: web ",
-			"why": "the real engine's player is signed in to no account, so the web refuses each question about its friends (HTTP 401 or 403); r-engine answers as for a player with no friends (false, empty lists), or from the client profile's friends"
-		},
-		{
-			"line": "client: web ",
-			"why": "the real engine's player is signed in to no account, so the web refuses each question about its friends (HTTP 401 or 403); r-engine answers as for a player with no friends (false, empty lists), or from the client profile's friends"
-		}
-	],
 	"player_chatted_legacy": [
 		{
 			"line": "client: send ok sent",

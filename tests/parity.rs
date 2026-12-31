@@ -508,6 +508,14 @@ fn probe_headers_keep_the_first_scale_and_match_the_recorded_side() {
     assert_eq!(args(&job("# engine: a Studio play test's client", false), "--scale").as_deref(), Some("1.5"));
     assert!(undrawn_clients("# engine: a server and 2 clients our own automation tool ran"));
     assert!(!undrawn_clients("a server and 2 clients our own automation tool ran"));
+
+    let paired = |header: &str, probe: &str| loopback_probe_job(&scratch, &empty, "pair", probe, "", "", header);
+    let guest = "# engine: Studio (script identity 2; online and signed out), two sessions agree";
+    let profile = args(&paired(guest, "-- parity: loopback"), "--client-profile").unwrap();
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&profile).unwrap(), serde_json::json!({"identity":{"userId":0},"web":{"users":{}}}));
+    assert_eq!(args(&paired("server: online and signed out", ""), "--client-profile"), None);
+    assert_eq!(args(&paired("# engine: (offline and signed out)", ""), "--client-profile"), None);
+    assert!(args(&paired(guest, "-- parity: loopback web"), "--client-profile").unwrap().ends_with("web-profile.json"));
 }
 
 /// The same synthetic player, place and already loaded clips as run.mjs.
@@ -753,6 +761,9 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     // ("web": made-up answers of Roblox's web, run.mjs WEB_PROFILE)
     if probe.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|word| word == "web")) {
         args.extend(["--client-profile".to_string(), parity_dir().join("web-profile.json").to_string_lossy().into_owned()]);
+    } else if clients == 1 && engine_headers(capture).any(|line| line.split([';', '(', ')', ',']).any(|s| s.trim() == "online and signed out")) {
+        // A reachable service without a signed-in account (run.mjs signedOutOnline).
+        args.extend(["--client-profile".into(), r#"{"identity":{"userId":0},"web":{"users":{}}}"#.into()]);
     }
     let has = |option: &str| parity_words(probe).any(|word| word == option);
     let named = |option: &str| parity_words(probe).find_map(|word| word.strip_prefix(option));

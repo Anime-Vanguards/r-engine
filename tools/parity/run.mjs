@@ -447,6 +447,13 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	return { harness, text, seconds: 300, args: [...place, "--seconds", "300", ...context] };
 }
 
+// Only the session metadata describes the account. A printed refusal can also
+// be an ordinary game error, even in a signed-in session.
+function signedOutOnline(name) {
+	return readExpected(name, false, true)?.header.some(line => line.startsWith("# engine:")
+		&& line.split(/[;(),]/).some(part => part.trim() === "online and signed out"));
+}
+
 // A paired probe's `r-engine run --run-context loopback`: the harness's Server and Client run the probe's two sides; the client
 // prints both sides' lines (loopback.luau), then `@done`.
 export function rEngineRunLoopback(name, scratch) {
@@ -461,6 +468,7 @@ export function rEngineRunLoopback(name, scratch) {
 	const roster = [];
 	if (clients > 1) roster.push("--client-profile", loopbackRoster(clients, undrawn));
 	else if (loopbackWeb(name)) roster.push("--client-profile", WEB_PROFILE);
+	else if (signedOutOnline(name)) roster.push("--client-profile", JSON.stringify({ identity: { userId: 0 }, web: { users: {} } }));
 	if (undrawn && clients === 1) roster.push("--client-profile", UNDRAWN_PROFILE);
 	if (keys) roster.push("--client-profile", JSON.stringify({ playerScripts: true }));
 	const physics = keys || loopbackPhysics(name) ? ["--physics", "on"] : [];
