@@ -161,7 +161,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                 return raise(format!("Unable to assign property {}. Property is read only", key_text(key)));
             }
             let coerced = convert::coerce(lua, engine, &info, value)?;
-            if info.passes_over(&coerced) {
+            if passes_over(engine, id, &info, &coerced) {
                 write_passed_over(engine, id, name, &write_plan(engine, class, name));
                 return Ok(());
             }
@@ -170,6 +170,24 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
         }
         _ => Err(not_a_member(engine, id, key)),
     }
+}
+
+/// A manager holds a direction that a script writes nearly unchanged. For a short movement
+/// the distance matters, for two unit directions the angle does. Compare in float32, after
+/// coercion and before storing the vector or scheduling a signal. Studio 0.751, both roles:
+/// api_controller_write, api_controller_write_size, api_controller_write_moving and api_controller_write_band.
+pub(crate) fn passes_over(engine: &Engine, id: InstanceId, info: &crate::startup::reflection::PropertyInfo, value: &Value) -> bool {
+    use crate::startup::reflection::{Limits, class_flags};
+    if info.passes_over(value) { return true; }
+    let Value::Vector3(given) = value else { return false };
+    if !matches!(info.limits, Limits::Short | Limits::Unit(_)) || engine.reflection.class(info.owner).flags & class_flags::CONTROLLER_MANAGER == 0 {
+        return false;
+    }
+    let state = engine.state.borrow();
+    let Some(Value::Vector3(old)) = state.dom.raw_get(id, info.name) else { return false };
+    let dot = old.x * given.x + old.y * given.y + old.z * given.z;
+    let (x, y, z) = (given.x - old.x, given.y - old.y, given.z - old.z);
+    1.0 - dot < 1e-6 || x * x + y * y + z * z <= 1e-12
 }
 
 /// A script's property write: [`set_property`], charged to the work clock by what Studio spends on it

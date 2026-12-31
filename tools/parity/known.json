@@ -513,24 +513,6 @@
 			"why": "as the line above, at 1 to 4 studs/s"
 		}
 	],
-	"studio_physics_controller_turn_limit": [
-		{
-			"line": "from -165: -1",
-			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
-		},
-		{
-			"line": "from -170: -1",
-			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
-		},
-		{
-			"line": "from -175: -1",
-			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
-		},
-		{
-			"line": "from -179: -1",
-			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
-		}
-	],
 	"studio_stepping_adaptive": [
 		{
 			"line": "from rest falling slower than 50 60 Hz",

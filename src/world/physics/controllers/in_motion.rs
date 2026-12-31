@@ -5,6 +5,8 @@ use glam::Vec3;
 
 /// Methods of `Drive` that need what only this crate and those above it have
 pub(crate) trait DriveInMotion: ::core::marker::Sized {
+    /// Index of the air turn, when the drive emitted one. A limiting torque of zero,
+    /// maintained angular momentum or no facing must never warm a neighbouring row.
     fn emit(
         &self,
         step: &Step<'_>,
@@ -12,7 +14,7 @@ pub(crate) trait DriveInMotion: ::core::marker::Sized {
         body: &Body,
         links: &mut Vec<(BodyId, BodyId)>,
         rising: &mut Vec<BodyId>,
-    );
+    ) -> Option<usize>;
     /// Keeps the root's top along UpDirection and turns it to FacingDirection; with none, stops its turning unless it `spins` on.
     #[allow(clippy::too_many_arguments)]
     fn upright(
@@ -25,18 +27,18 @@ pub(crate) trait DriveInMotion: ::core::marker::Sized {
         turn: Turn,
         turns: Pace,
         spins: bool,
-    );
+    ) -> Option<usize>;
 }
 
 impl DriveInMotion for Drive {
-    fn emit(&self, step: &Step<'_>, rows: &mut Vec<Row>, body: &Body, links: &mut Vec<(BodyId, BodyId)>, rising: &mut Vec<BodyId>) {
+    fn emit(&self, step: &Step<'_>, rows: &mut Vec<Row>, body: &Body, links: &mut Vec<(BodyId, BodyId)>, rising: &mut Vec<BodyId>) -> Option<usize> {
         let (root_up, look) = (body.rot.y_axis, -body.rot.z_axis);
         let up = self.up;
         match self.control {
             Control::Ground { surface, offset, half, gain, loss, friction, gravity, balance, turn } => {
-                let Some((point, normal, carried, floor)) = surface.now(step) else { return };
+                let (point, normal, carried, floor) = surface.now(step)?;
                 let slope = normal.dot(up);
-                if slope <= 0.0 { return; }
+                if slope <= 0.0 { return None; }
                 // "If the root part is below this offset from the ground, a force is applied to raise up to this height. If it's
                 // above, nothing happens": one that falls goes past the offset within the step, is stopped there and raised again
                 // (Studio 0.751, the sessions of [`RISE`]).
@@ -72,7 +74,7 @@ impl DriveInMotion for Drive {
                 let side = normal.any_orthonormal_vector();
                 let grip = if self.velocity == Vec3::ZERO { friction } else { friction * friction } * body.mass * gravity * normal.y.max(0.0);
                 body.push_along(step, rows, &[side, normal.cross(side)], next + carried, grip);
-                self.upright(step, rows, body, balance, GROUND_BALANCE, Turn { speed: turn, torque: f32::INFINITY }, GROUND_TURN, false);
+                let _ = self.upright(step, rows, body, balance, GROUND_BALANCE, Turn { speed: turn, torque: f32::INFINITY }, GROUND_TURN, false);
             }
             Control::Air { force, coast, balance, turn, spin } => {
                 let wanted = self.velocity.reject_from_normalized(up);
@@ -87,11 +89,11 @@ impl DriveInMotion for Drive {
                 if spin && self.velocity == Vec3::ZERO {
                     body.align(step, rows, body.rot.y_axis, up, balance, AIR_BALANCE);
                 } else {
-                    self.upright(step, rows, body, balance, AIR_BALANCE, turn, AIR_TURN, spin);
+                    return self.upright(step, rows, body, balance, AIR_BALANCE, turn, AIR_TURN, spin);
                 }
             }
             Control::Climb { surface, force, balance } => {
-                let Some((_, normal, carried, _)) = surface.now(step) else { return };
+                let (_, normal, carried, _) = surface.now(step)?;
                 // Moving level the way the root faces climbs, and the other way climbs down, as fast as MovingDirection is long with
                 // its own height; across that goes sideways, and straight up or down goes nowhere (Studio 0.751, recording
                 // physics-probes/eng-phys/climb_directions/2026-12-17-060246-cfac6b). It is the root's facing and not the surface's
@@ -129,15 +131,19 @@ impl DriveInMotion for Drive {
                 }
             }
         }
+        None
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn upright(&self, step: &Step<'_>, rows: &mut Vec<Row>, body: &Body, balance: Turn, balances: Pace, turn: Turn, turns: Pace, spins: bool) {
+    fn upright(&self, step: &Step<'_>, rows: &mut Vec<Row>, body: &Body, balance: Turn, balances: Pace, turn: Turn, turns: Pace, spins: bool) -> Option<usize> {
+        let first = rows.len();
         body.align(step, rows, body.rot.y_axis, self.up, balance, balances);
         match self.facing {
-            Some(facing) => body.turn(rows, self.up, -body.rot.z_axis, facing, turn, turns),
-            None if !spins => body.push(rows, angular(body, self.up, 0.0, turn.torque)),
-            None => {}
+            Some(facing) => body.turn(step, rows, first, self, facing, turn, turns),
+            None => {
+                if !spins { body.push(rows, angular(body, self.up, 0.0, turn.torque)); }
+                None
+            }
         }
     }
 }

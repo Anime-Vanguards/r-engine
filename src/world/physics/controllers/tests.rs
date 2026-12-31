@@ -258,6 +258,195 @@ fn an_air_controller_that_keeps_its_momentum_turns_nothing_without_a_moving_dire
         "#);
 }
 
+/// Studio 0.751, api_air_ground_fast_late, api_air_opposed and api_air_opposed_limits. A fresh
+/// direction on an active root, measured at the end of one 60 Hz step. The sign is about UpDirection.
+#[test]
+fn an_air_controller_uses_the_side_of_the_goal_and_obeys_both_limits() {
+    check(r#"
+            workspace.Gravity = 0
+            local cases = {}
+            local function change(goal, wanted, torque)
+                local root, manager, control = rig("AirController", Vector3.new(#cases * 10, 300, 0))
+                manager.MovingDirection = Vector3.new(0, 0.01, 0)
+                manager.BaseTurnSpeed = 1000
+                control.TurnMaxTorque = torque or 100000
+                control.MaintainAngularMomentum = false
+                table.insert(cases, {root, manager, goal, wanted})
+            end
+            change(CFrame.Angles(0, math.rad(45), 0).LookVector, 4.033)
+            change(CFrame.Angles(0, math.rad(120), 0).LookVector, 5.377)
+            change(CFrame.Angles(0, math.rad(-120), 0).LookVector, -5.377)
+            change(CFrame.Angles(0, math.rad(170), 0).LookVector, -8.071)
+            change(CFrame.Angles(0, math.rad(-170), 0).LookVector, -8.061)
+            change(Vector3.zAxis, 0)
+            change(Vector3.new(0.0001, 0, 1), -4.033)
+            change(Vector3.new(-0.00005, 0, 1), 8.066)
+            change(Vector3.new(-0.0001, 0, 1), 31.25, 10000)
+            change(Vector3.new(-0.0003, 0, 1), -12.099)
+            step(42)
+            for _, item in cases do item[2].FacingDirection = item[3] end
+            step(1)
+            for _, item in cases do near(item[1].AssemblyAngularVelocity.Y, item[4], 0.002) end
+        "#);
+}
+
+/// Both directions nearly opposite use the same sign in the air. On the floor the root
+/// takes the shorter turn. Studio 0.751, api_air_turn_width, api_air_turn_detail and api_turn_band_free.
+#[test]
+fn an_air_controller_turns_the_long_way_only_in_the_back_arc() {
+    for side in [RunContext::Client, RunContext::Server] {
+        check_on(side, r#"
+            workspace.Gravity = 0
+            block(Vector3.new(0, 99, 0), Vector3.new(500, 2, 100), true)
+            local rigs = {}
+            local function turn(kind, angle, offset, sign, speed)
+                local air = kind == "AirController"
+                local root, manager, control = rig(kind, Vector3.new(#rigs * 12, air and 180 or 103, 0))
+                root.CanCollide = false
+                root.CFrame *= CFrame.Angles(0, math.rad(angle + offset), 0)
+                manager.MovingDirection = Vector3.new(0, 0.01, 0)
+                manager.BaseTurnSpeed = speed
+                manager.FacingDirection = CFrame.Angles(0, math.rad(offset), 0).LookVector
+                if air then
+                    control.TurnMaxTorque = 100000
+                    control.MaintainAngularMomentum = false
+                else
+                    control.GroundOffset = 1
+                end
+                table.insert(rigs, {root, sign * speed})
+            end
+            turn("AirController", -162.54, 0, 1, 1)
+            turn("AirController", -162.55, 0, -1, 1)
+            turn("AirController", -170, 90, -1, 2)
+            turn("AirController", 170, -30, -1, 2)
+            turn("AirController", -15, 0, 1, 1)
+            turn("GroundController", -170, 0, 1, 1)
+            step(5)
+            for _, item in rigs do near(item[1].AssemblyAngularVelocity.Y, item[2], 0.05) end
+        "#);
+    }
+}
+
+/// A sideways turn against balance rolls the body. As the root rises it briefly turns around
+/// the vertical, on either side. Swapping the air controller between steps on that same root
+/// keeps this, a step without a turn drops it (Studio 0.751, api_air_roll_lifecycle).
+#[test]
+fn an_air_turn_against_balance_leaves_a_load_on_its_root() {
+    for side in [RunContext::Client, RunContext::Server] {
+        check_on(side, r#"
+            workspace.Gravity = 0
+            local cases = {}
+            for _, mode in {"normal", "switch", "idle", "no torque"} do
+                for _, sign in {-1, 1} do
+                    local root, manager, air = rig("AirController", Vector3.new(20 * #cases, 120, 0))
+                    root.CanCollide = false
+                    air.TurnMaxTorque, air.MaintainAngularMomentum = 100000, false
+                    manager.BaseTurnSpeed, manager.MovingDirection = 1, Vector3.new(0, 0.01, 0)
+                    table.insert(cases, {root = root, manager = manager, air = air, sign = sign, mode = mode})
+                end
+            end
+            step(30)
+            for _, c in cases do c.manager.UpDirection = Vector3.new(0.01, 1, 0) end
+            step(30)
+            for _, c in cases do c.manager.FacingDirection = Vector3.xAxis * c.sign end
+            step(120)
+            for _, c in cases do
+                near(c.root.CFrame.UpVector.X, 1, 0.001)
+                near(c.root.CFrame.LookVector.Z, -1, 0.001)
+                c.manager.FacingDirection = -Vector3.zAxis
+                if c.mode == "switch" then
+                    local nextAir = c.air:Clone()
+                    nextAir.Parent = c.manager
+                    c.manager.ActiveController = nextAir
+                elseif c.mode == "idle" then
+                    c.air.MaintainAngularMomentum = true
+                    c.manager.MovingDirection = Vector3.zero
+                elseif c.mode == "no torque" then
+                    c.air.TurnMaxTorque = 0
+                end
+            end
+            step(1)
+            for _, c in cases do
+                near(c.root.AssemblyAngularVelocity.Y, 0, 0.01)
+                if c.mode == "idle" then c.manager.MovingDirection = Vector3.new(0, 0.01, 0) end
+                if c.mode == "no torque" then c.air.TurnMaxTorque = 100000 end
+            end
+            step(1)
+            for _, c in cases do
+                local turns = c.mode == "normal" or c.mode == "switch"
+                near(c.root.AssemblyAngularVelocity.Y, if turns then -0.967 * c.sign else 0, if turns then 0.15 else 0.01)
+            end
+        "#);
+    }
+}
+
+/// Studio 0.751, api_air_roll_torque. At 89 degrees with the goal raised 0.3, a strong enough
+/// balance holds the top upright. Otherwise it spends its torque on the roll and cannot stop it.
+#[test]
+fn the_turn_and_the_balance_each_have_a_torque_limit() {
+    check(r#"
+        workspace.Gravity = 0
+        local cases = {{100, 0.4, 6.55}, {10000, 2.19, 6.45}, {50000, 9.44, 6.03}, {100000, 18.15, 0}}
+        for i, t in cases do
+            local root, manager, air = rig("AirController", Vector3.new(20 * i, 120, 0))
+            air.MaintainAngularMomentum, air.TurnMaxTorque, air.BalanceMaxTorque = false, 100000, t[1]
+            manager.BaseTurnSpeed = 1000
+            t[4], t[5] = root, manager
+        end
+        local edge, turner, control = rig("AirController", Vector3.new(120, 120, 0))
+        control.MaintainAngularMomentum, control.TurnMaxTorque, control.BalanceMaxTorque = false, 100000, 150000
+        turner.BaseTurnSpeed = 1000
+        step(42)
+        turner.FacingDirection = (CFrame.Angles(0, math.rad(90.01), 0).LookVector + Vector3.new(0, 0.3, 0)).Unit
+        local goal = CFrame.Angles(0, math.rad(89), 0).LookVector + Vector3.new(0, 0.3, 0)
+        for _, t in cases do t[5].FacingDirection = goal.Unit end
+        step(1)
+        for _, t in cases do
+            local w = t[4].AssemblyAngularVelocity
+            near(w.Y, t[2], 0.02)
+            near(w.Z, t[3], 0.02)
+        end
+        near(edge.AssemblyAngularVelocity.Y, 0.182, 0.01)
+        step(2)
+        assert(math.abs(edge.AssemblyAngularVelocity.Y) < 0.25 and edge.AssemblyAngularVelocity.Z > 0)
+    "#);
+}
+
+/// A manager ignores small changes of direction before firing a signal. A short movement
+/// keeps its length, even when the change in angle alone would leave a unit vector alone.
+/// Studio 0.751, api_controller_write, api_controller_write_size and api_controller_write_band.
+#[test]
+fn a_controller_keeps_its_direction_on_a_small_write() {
+    check(r#"
+        for _, name in {"MovingDirection", "FacingDirection", "UpDirection"} do
+            local m = Instance.new("ControllerManager")
+            m[name] = Vector3.yAxis
+            local n = 0
+            m:GetPropertyChangedSignal(name):Connect(function() n += 1 end)
+            m[name] = Vector3.new(0.0014, 1, 0)
+            assert(m[name] == Vector3.yAxis, name)
+            m[name] = Vector3.new(0.0015, 1, 0)
+            assert(m[name].X > 0.0014, name)
+            step(2)
+            assert(n == 1, name .. " " .. n)
+        end
+        local m = Instance.new("ControllerManager")
+        m.MovingDirection = Vector3.new(0, 0.5, 0)
+        m.MovingDirection = Vector3.new(0.0000009, 0.5, 0)
+        assert(m.MovingDirection.X == 0)
+        m.MovingDirection = Vector3.new(0.0000011, 0.5, 0)
+        assert(m.MovingDirection.X > 0)
+        m.MovingDirection = Vector3.new(0.99998, 0, 0)
+        assert(m.MovingDirection.X < 1)
+        m.MovingDirection = Vector3.new(0.99999, 0, 0)
+        assert(m.MovingDirection == Vector3.xAxis)
+        local sensor = Instance.new("ControllerPartSensor")
+        sensor.HitNormal = Vector3.yAxis
+        sensor.HitNormal = Vector3.new(0.001, 1, 0)
+        assert(sensor.HitNormal.X > 0)
+    "#);
+}
+
 /// Studio 0.751 (tools/parity/probes/studio_physics_controller_turn_limit.luau): an active
 /// AirController turns as fast as BaseTurnSpeed was when it became active. A change of its TurnMaxTorque takes the limit off, also one
 /// undone at once, until it is made active again; an anchored root doesn't end that, and MoveMaxForce changes nothing

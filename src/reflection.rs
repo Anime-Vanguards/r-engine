@@ -344,7 +344,7 @@ pub enum Limits {
     Pointed,
     /// As Pointed, but one whose square is less than this is (1, 0), and not-a-number stays
     PointedFrom(f32),
-    /// A Vector3 kept one long at most
+    /// A ControllerManager's movement, kept one long above 0.99998 (api_controller_write_band)
     Short,
     /// A Vector3 whose axes are 0 where they are not finite
     Finite,
@@ -595,7 +595,7 @@ impl Limits {
             // length would leave it a float step short (studio_property_corners.luau).
             Limits::PointedFrom(_) if square.is_finite() && (x == 0.0 || y == 0.0) => given.map(|axis| axis / square.sqrt()),
             Limits::PointedFrom(_) => unit(given),
-            Limits::Short if square > 1.0 => unit(given),
+            Limits::Short if square.sqrt() > 0.99998 => unit(given),
             _ => given,
         }
     }
@@ -781,6 +781,7 @@ pub mod class_flags {
     pub const TOOL: u32 = 1 << 17;
     /// PlayerGui or Workspace: changed text below it can incur the client lookup.
     pub const TEXT_ROOT: u32 = 1 << 18;
+    pub const CONTROLLER_MANAGER: u32 = 1 << 19;
 }
 
 /// Precomputed per-class parent-rule tags (`ClassInfo::parent_rule`) checked by `instance::parent_rule`.
@@ -2370,6 +2371,7 @@ impl Reflection {
             let mut flags = 0u32;
             if is(base_part) { flags |= class_flags::BASE_PART; }
             if &*class.name == "Camera" { flags |= class_flags::CAMERA; }
+            if &*class.name == "ControllerManager" { flags |= class_flags::CONTROLLER_MANAGER; }
             if is(attachment) { flags |= class_flags::ATTACHMENT; }
             if is(gui_object) { flags |= class_flags::GUI_OBJECT; }
             if matches!(&*class.name, "TextLabel" | "TextButton" | "TextBox") { flags |= class_flags::TEXT_OBJECT; }

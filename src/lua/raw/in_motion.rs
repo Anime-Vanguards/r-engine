@@ -345,7 +345,7 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                     // Datatypes, strings for numbers / enums, ...: Coerce on the value as the binding
                     // sees it (its errors are left to the fallback)
                     _ => match coerce_slot(state, api, engine, info, 3) {
-                        Some(value) if info.passes_over(&value) => {
+                        Some(value) if linstance::in_motion::passes_over(engine, id, info, &value) => {
                             linstance::write_passed_over(engine, id, member.name, &member.write_plan);
                             return Out::Ret(0);
                         }

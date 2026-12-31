@@ -68,6 +68,24 @@ struct Controllers {
     links: Vec<(BodyId, BodyId)>,
     /// The roots still being raised to their GroundOffset
     rising: Vec<BodyId>,
+    /// A change of active controller between steps on the same manager and body keeps
+    /// the load. Idle momentum and zero turn torque drop it (api_air_roll_lifecycle).
+    last: rustc_hash::FxHashMap<(InstanceId, InstanceId), LastTurn>,
+    feedback: Vec<TurnRow>,
+}
+
+struct LastTurn {
+    axis: Vec3,
+    torque: f32,
+    delayed: f32,
+    between_slices: bool,
+}
+
+struct TurnRow {
+    owner: (InstanceId, InstanceId),
+    index: usize,
+    dt: f32,
+    delayed: f32,
 }
 
 /// The controller `manager` activates and the root it drives. "It does not guarantee that the specified ControllerBase is, in fact,
@@ -232,6 +250,20 @@ fn approach(angle: f32, now: f32, turn: Turn, pace: Pace, dt: f32) -> f32 {
     speed.clamp(-turn.speed, turn.speed)
 }
 
+/// Studio 0.751, api_air_ground_fast_late and api_air_opposed, on a client and a server. An air controller
+/// asks for the same initial speed at 120 degrees as at 60. Facing nearly straight back, it asks for a
+/// turn of almost -90 degrees on either side. The quarter turns below fit the measured speeds, including
+/// the sign changes close to dead centre (sine -0.0001, 0, 0.00005 and 0.0003 give -45, 0, 90 and -135 degrees).
+fn air_angle(sine: f32, cosine: f32) -> Option<f32> {
+    if cosine >= 0.0 || sine.abs() >= 0.3 { return Some(sine.atan2(cosine.abs())); }
+    const OFFSET: f32 = 0.0001;
+    // At the pole only the speed and torque limits apply (api_air_opposed_limits, 0.25 to 1000 rad/s).
+    if sine == OFFSET { return None; }
+    let quarters = (sine / (OFFSET - sine)) % 4.0;
+    let shortest = if quarters > 2.0 { quarters - 4.0 } else if quarters <= -2.0 { quarters + 4.0 } else { quarters };
+    Some(shortest * std::f32::consts::FRAC_PI_2)
+}
+
 fn angular(body: &Body, axis: Vec3, speed: f32, torque: f32) -> Row {
     let cap = torque * body.dt;
     Row::single(body.id, Jacobian { linear: Vec3::ZERO, angular: axis }, speed, [-cap, cap])
@@ -256,11 +288,69 @@ impl Body {
         if turn.torque.is_finite() && rows.len() - first == 2 { step.limit_magnitude(rows, first, turn.torque * self.dt); }
     }
 
-    /// Turns the root about `axis` so that `from` comes to face as `to` does.
-    fn turn(&self, rows: &mut Vec<Row>, axis: Vec3, from: Vec3, to: Vec3, turn: Turn, pace: Pace) {
-        let (Some(from), Some(to)) = (from.reject_from_normalized(axis).try_normalize(), to.reject_from_normalized(axis).try_normalize()) else { return };
-        let angle = axis.dot(from.cross(to)).atan2(from.dot(to));
-        self.push(rows, angular(self, axis, approach(angle, self.spin.dot(axis), turn, pace, self.dt), turn.torque));
+    /// An air controller turns about the normal to the root's right and its goal. With an upright
+    /// root and a level goal that's UpDirection. A goal with some height on the right or left
+    /// can roll the root instead (Studio 0.751, api_air_free_turn, with and without balance).
+    #[allow(clippy::too_many_arguments)]
+    fn turn(&self, step: &Step<'_>, rows: &mut Vec<Row>, first: usize, drive: &Drive, to: Vec3, turn: Turn, pace: Pace) -> Option<usize> {
+        let (axis, angle) = match drive.control {
+            Control::Air { .. } => {
+                let right = self.rot.x_axis;
+                let cross = right.cross(to);
+                let behind = self.rot.z_axis.dot(to) > 0.0;
+                let length = cross.length();
+                // Below this length the goal lies along the right or left. The root yaws
+                // instead of rolling about a nearly zero cross product (api_air_direction_input).
+                let axis = if length < 1e-4 { self.rot.y_axis } else if behind { -cross / length } else { cross / length };
+                let cosine = if behind { -length } else { length };
+                (axis, air_angle(-right.dot(to), cosine))
+            }
+            _ => {
+                let axis = drive.up;
+                let from = (-self.rot.z_axis).reject_from_normalized(axis).try_normalize()?;
+                let to = to.reject_from_normalized(axis).try_normalize()?;
+                (axis, Some(axis.dot(from.cross(to)).atan2(from.dot(to))))
+            }
+        };
+        let speed = match angle {
+            Some(angle) => approach(angle, self.spin.dot(axis), turn, pace, self.dt),
+            None if turn.speed < f32::MAX => turn.speed,
+            None => approach(std::f32::consts::PI, self.spin.dot(axis), turn, pace, self.dt),
+        };
+        let index = rows.len();
+        let mut row = angular(self, axis, speed, turn.torque);
+        if matches!(drive.control, Control::Air { .. }) { self.balance_turn(step, &mut row, drive.up, &rows[first..]); }
+        self.push(rows, row);
+        (rows.len() > index).then_some(index)
+    }
+
+    /// With balance and turning on nearly the same axis the two motors oppose each other.
+    /// Start the turn at the impulse that leaves the balance target intact. If that would
+    /// take more balance torque than the motor has, it can only oppose up to its limit.
+    /// Studio 0.751, api_air_roll_torque (balance 100 to 1,000,000) and api_air_free_turn.
+    fn balance_turn(&self, step: &Step<'_>, row: &mut Row, up: Vec3, balance: &[Row]) {
+        let [one, two] = balance else { return };
+        let axis = row.jacobian[0].angular;
+        let along = axis.dot(up);
+        let cap = one.max_impulse;
+        if !cap.is_finite() || along == 0.0 || along.abs() >= 1.0 { return; }
+        let wanted = one.jacobian[0].angular * one.target + two.jacobian[0].angular * two.target;
+        let free = row.target - axis.dot(wanted);
+        let counter = if along.abs() > f32::EPSILON {
+            let needed = step.angular_impulse(self.id, wanted + up * (free / along) - self.spin);
+            let impulse = needed.dot(up) / along;
+            let counter = needed - impulse * axis;
+            if counter.length() <= cap {
+                row.impulse = impulse.clamp(row.min_impulse, row.max_impulse);
+                return;
+            }
+            counter.normalize_or_zero() * cap
+        } else if free != 0.0 {
+            -free.signum() * axis * cap
+        } else { return };
+        let inertia = step.inverse_inertia(self.id);
+        let impulse = (row.target - axis.dot(self.spin + inertia * counter)) / axis.dot(inertia * axis);
+        if impulse.is_finite() { row.impulse = impulse.clamp(row.min_impulse, row.max_impulse); }
     }
 
     /// Drives the centre's velocity along `axes` to `target`, with at most `force` in all.
@@ -274,8 +364,38 @@ impl Body {
     }
 }
 
+/// A turn in the plane that balance drives can spend the whole interval opposing it, even
+/// with the root almost still. When its axis changes, some of the torque is felt as yaw as
+/// the root comes upright. Fit to Studio 0.751, api_air_roll_handoff and api_air_roll_sizes:
+/// the free component first shows above 0.02, and the carry falls off with the squared
+/// projection on the balance plane. Only a fresh torque can be delayed, for one interval.
+fn resume_turn(row: &mut Row, last: &LastTurn, up: Vec3, dt: f32) -> f32 {
+    let axis = row.jacobian[0].angular;
+    let along = axis.dot(up).abs();
+    let retained = (1.0 - along * along).max(0.0).powi(64);
+    let parallel = last.axis.dot(axis).clamp(-1.0, 1.0);
+    if along == 0.0 {
+        // With no free component, keep only the previous load along this axis.
+        row.impulse = (last.torque * parallel * dt).clamp(row.min_impulse, row.max_impulse);
+        return 0.0;
+    }
+    let changing = last.torque * retained * (1.0 - parallel.abs());
+    const BAND: f32 = 0.02;
+    let delayed = changing * (BAND / along).min(1.0);
+    let load = changing - delayed + last.delayed * retained;
+    // The part of the last turn already opposed by balance does not start a fresh turn
+    // about UpDirection. Project it out again when the next axis still lies in that plane.
+    let supported = parallel.abs() * retained;
+    let sustained = last.torque.abs() / (last.torque.abs() + last.delayed.abs());
+    let held = axis.dot(up).clamp(-BAND, BAND) * supported * sustained;
+    row.jacobian[0].angular = (axis - up * held).try_normalize().unwrap_or(axis);
+    let impulse = (1.0 - supported) * row.impulse + load * dt;
+    if impulse.is_finite() { row.impulse = impulse.clamp(row.min_impulse, row.max_impulse); }
+    (delayed * dt).clamp(row.min_impulse, row.max_impulse) / dt
+}
+
 impl Source for Controllers {
-    fn active(&self) -> bool { !self.registry.borrow().drives.is_empty() }
+    fn active(&self) -> bool { !self.last.is_empty() || !self.registry.borrow().drives.is_empty() }
 
     fn connections(&mut self, step: &Step<'_>, out: &mut Vec<Connection>) {
         out.extend(self.registry.borrow().drives.iter().filter_map(|drive| {
@@ -289,18 +409,44 @@ impl Source for Controllers {
     }
 
     fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>) {
-        let Self { registry, links, rising } = self;
+        let Self { registry, links, rising, feedback, last } = self;
+        let start = rows.len();
+        feedback.clear();
         links.clear();
         for drive in registry.borrow().drives.iter() {
             let Some(id) = step.body(drive.root).filter(|&id| step.awake(id) && step.inverse_mass(id) > 0.0) else { continue };
+            let owner = (drive.manager, drive.root);
             let cadence = step.cadence(id);
-            if !cadence.first_slice { continue; }
+            if !cadence.first_slice {
+                if let Some(turn) = last.get_mut(&owner) { turn.between_slices = true; }
+                continue;
+            }
             let Some(pose) = step.part_pose(drive.root) else { continue };
             let (linear, spin) = step.velocities(id);
             let body = Body { id, rot: pose.rot, position: pose.pos, linear, spin, mass: step.inverse_mass(id).recip(), dt: cadence.dt };
             let first = rows.len();
-            drive.emit(step, rows, &body, links, rising);
+            if let Some(index) = drive.emit(step, rows, &body, links, rising)
+                && let Control::Air { balance, .. } = drive.control
+                && balance.torque > 0.0 && rows[index].jacobian[0].angular.dot(drive.up).abs() < 1.0
+            {
+                let row = &mut rows[index];
+                let delayed = last.get(&owner).map_or(0.0, |previous| resume_turn(row, previous, drive.up, body.dt));
+                feedback.push(TurnRow { owner, index: index - start, dt: body.dt, delayed });
+            }
             for row in &mut rows[first..] { row.mechanism = Some(drive.manager); }
+        }
+        // Only the bodies between their own intervals still need the old load.
+        last.retain(|_, turn| std::mem::take(&mut turn.between_slices));
+    }
+
+    fn solved(&mut self, rows: &[Row]) {
+        if rows.is_empty() { return; }
+        for TurnRow { owner, index, dt, delayed } in self.feedback.drain(..) {
+            let row = &rows[index];
+            let torque = row.impulse / dt;
+            if torque.is_finite() && delayed.is_finite() && (torque != 0.0 || delayed != 0.0) {
+                self.last.insert(owner, LastTurn { axis: row.jacobian[0].angular, torque, delayed, between_slices: false });
+            }
         }
     }
 
@@ -354,5 +500,5 @@ pub(super) fn install(engine: &Rc<Engine>, sensor: Rc<part_sensor::Names>) {
             }));
         }
     }
-    rows::register(engine, Controllers { registry: shared, links: Vec::new(), rising: Vec::new() });
+    rows::register(engine, Controllers { registry: shared, links: Vec::new(), rising: Vec::new(), last: Default::default(), feedback: Vec::new() });
 }
