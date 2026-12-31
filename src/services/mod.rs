@@ -752,7 +752,7 @@ impl RenderSteps {
     }
 }
 
-/// The thread the last call of a RunService binding returned on, which the next call of any binding takes: BindToRenderStep's,
+/// The thread the last serial RunService binding returned on, which the next serial binding takes: BindToRenderStep's,
 /// BindToSimulation's and BindToAnimation's share it ([`binding_thread`])
 #[doc(hidden)]
 pub type IdleThread = Rc<RefCell<Option<LuaThread>>>;
@@ -840,7 +840,7 @@ pub fn steps_due(now: f64) -> u64 {
 
 #[doc(hidden)]
 pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>, animation: bool) -> LuaResult<()> {
-    let (snapshot, steps, idle) = {
+    let (snapshot, split, steps, idle) = {
         let mut guard = bindings.borrow_mut();
         let all = &mut *guard;
         let steps = all.steps;
@@ -861,22 +861,49 @@ pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
         if snap.is_empty() {
             return Ok(());
         }
-        (snap.clone(), steps, all.idle.clone())
+        let split = snap.partition_point(|step| !state.signals.is_parallel(step.connection));
+        (snap.clone(), split, steps, all.idle.clone())
+    };
+    let (serial, parallel) = snapshot.split_at(split);
+    let prepare = |binding: &StepBinding, idle: &RefCell<Option<LuaThread>>| -> LuaResult<_> {
+        let delta = f64::from(binding.every) / 60.0;
+        let thread = binding_thread(lua, idle, &binding.callback, binding.binder.as_ref())?;
+        super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::dispatch::cost::RENDER_STEP_DISPATCH, 0);
+        Ok((thread, LuaMultiValue::from_iter([LuaValue::Number(delta)])))
     };
     let mut ran_any = false;
-    for binding in snapshot.iter() {
+    for binding in serial {
         if steps % u64::from(binding.every) != 0 {
             continue;
         }
         ran_any = true;
-        let delta = f64::from(binding.every) / 60.0;
-        let thread = binding_thread(lua, &idle, &binding.callback, binding.binder.as_ref())?;
-        super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::dispatch::cost::RENDER_STEP_DISPATCH, 0);
+        let (thread, args) = prepare(binding, &idle)?;
         {
             let _scope = crate::runtime::lua::simulation::enter(engine);
-            super::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Number(delta)]));
+            super::scheduler::resume(lua, engine, &thread, args);
         }
         binding_ran(&idle, thread);
+    }
+    // A serial binding can disconnect an Actor binding before its turn. Give each due callback its own
+    // thread with the binder's globals and owner, never the idle thread of another VM. Finish all switches
+    // between parallel and serial execution here, before deferred work and before the next fixed phase.
+    let mut threads = Vec::new();
+    for binding in parallel {
+        if steps % u64::from(binding.every) != 0 {
+            continue;
+        }
+        {
+            let mut state = engine.state.borrow_mut();
+            if !state.signals.is_connected(binding.connection) || !crate::dispatch::scripts::handler_may_run(&mut state, binding.connection) {
+                continue;
+            }
+        }
+        threads.push(prepare(binding, &RefCell::default())?);
+    }
+    if !threads.is_empty() {
+        let _scope = crate::runtime::lua::simulation::enter(engine);
+        crate::dispatch::lua::actors::parallel_phase(lua, engine, threads);
+        ran_any = true;
     }
     if ran_any {
         super::scheduler::flush_deferred(lua, engine)?;

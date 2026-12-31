@@ -187,12 +187,17 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // BindToSimulation / BindToAnimation(callback, frequency = Hz60, priority = 2000): a connection; the arguments cast from the
         // last ("Unable to cast string to StepFrequency", "Unable to cast double to Function", "Argument 1 missing or nil"); the
         // Parallel ones refuse outside an Actor as ConnectParallel does, in its words ("Function RunService:BindToSimulationParallel
-        // can only be used inside scripts" where no script calls; inside an Actor not emulated)
+        // can only be used inside scripts" where no script calls)
         let step_bindings: Rc<RefCell<StepBindings>> = Rc::new(RefCell::new(StepBindings { idle: steps.borrow().idle.clone(), ..StepBindings::default() }));
         if !server && !mode_edit {
             engine.extension_or_insert_with(|| ClientStepBindings(Rc::downgrade(&step_bindings)));
         }
-        for (member, animation) in [("BindToSimulation", false), ("BindToAnimation", true)] {
+        for (member, animation, parallel) in [
+            ("BindToSimulation", false, false),
+            ("BindToAnimation", true, false),
+            ("BindToSimulationParallel", false, true),
+            ("BindToAnimationParallel", true, true),
+        ] {
             let Some(n) = name(reflection, member) else { continue };
             let bindings = step_bindings.clone();
             behaviors.add_method(run_service, n, method(move |lua, engine, _, args| {
@@ -223,9 +228,20 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     LuaValue::Nil => return raise("Argument 1 missing or nil"),
                     value => return raise(format!("Unable to cast {} to Function", cast_name(engine, value))),
                 };
+                if parallel && !crate::startup::lua::actors::caller_in_actor(lua) {
+                    // SAFETY: the running thread's state, valid while the callback runs
+                    return raise(if unsafe { crate::startup::lua::script_of_thread(lua.state()) }.is_some() {
+                        format!("RunService:{member}: The calling script must be rooted under an Actor.")
+                    } else {
+                        format!("Function RunService:{member} can only be used inside scripts")
+                    });
+                }
                 prediction::check(lua, engine)?;
                 let signal = crate::startup::lua::types::new_signal(engine, member);
-                let connection = engine.state.borrow_mut().signals.connect_with(signal, callback.clone(), false, false);
+                let connection = engine.state.borrow_mut().signals.connect_with(signal, callback.clone(), false, parallel);
+                if parallel {
+                    crate::startup::scripts::connected(lua, &mut engine.state.borrow_mut(), connection);
+                }
                 {
                     let mut guard = bindings.borrow_mut();
                     let all = &mut *guard;
@@ -236,28 +252,13 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                         (&mut all.simulation, &mut all.simulation_snapshot)
                     };
                     list.push(binding);
-                    // (a stable sort: equal priorities keep their bind order)
-                    crate::startup::sort::by(list, |a, b| a.priority.cmp(&b.priority));
+                    // Each phase has a serial part followed by an Actor part, each in priority order.
+                    let state = engine.state.borrow();
+                    crate::startup::sort::by_key(list, |step| (state.signals.is_parallel(step.connection), step.priority));
                     *snap = Rc::from(list.as_slice());
                 }
                 let userdata = lua.create_any_userdata(crate::startup::lua::types::LConnection(connection))?;
                 Ok(values([LuaValue::UserData(userdata)]))
-            }));
-        }
-        for member in ["BindToSimulationParallel", "BindToAnimationParallel"] {
-            let Some(n) = name(reflection, member) else { continue };
-            behaviors.add_method(run_service, n, method(move |lua, engine, _, _| {
-                if !crate::startup::lua::actors::caller_in_actor(lua) {
-                    // SAFETY: the running thread's state, valid while the callback runs
-                    return raise(if unsafe { crate::startup::lua::script_of_thread(lua.state()) }.is_some() {
-                        format!("RunService:{member}: The calling script must be rooted under an Actor.")
-                    } else {
-                        format!("Function RunService:{member} can only be used inside scripts")
-                    });
-                }
-                engine.missing(lua, "RunService", member)?;
-                let signal = crate::startup::lua::types::new_signal(engine, member);
-                Ok(values([crate::startup::lua::stand_ins::connection(lua, engine, signal)?]))
             }));
         }
         if let Some(n) = name(reflection, "IsResimulating") {

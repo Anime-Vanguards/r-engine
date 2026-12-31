@@ -20729,6 +20729,134 @@ fn step_bindings_restore_access_after_an_uncaught_error() {
     assert_eq!(lines.iter().filter(|line| line.contains("Function Instance.Destroy is not allowed for simulation callbacks")).count(), 1, "{lines:?}");
 }
 
+#[test]
+fn actor_step_bindings_validate_arguments_and_the_calling_vm() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    let output = run(&lua, &engine, r#"
+        local Home = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerScripts")
+        local Module = Instance.new("ModuleScript")
+        Module.Name = "Register"
+        __setSource(Module, [=[
+            local R = game:GetService("RunService")
+            local Result = {}
+            for _, Name in { "BindToAnimationParallel", "BindToSimulationParallel" } do
+                local function Check(Error, ...)
+                    local Ok, Message = pcall(R[Name], R, ...)
+                    assert(not Ok and Message == Error, tostring(Message))
+                end
+                Check("Argument 1 missing or nil")
+                Check("Unable to cast double to Function", 5)
+                Check("Unable to cast string to StepFrequency", 5, "invalid")
+                Check("Unable to cast Array to int", 5, "invalid", {})
+                local Ok, Value = pcall(R[Name], R, function() end)
+                if Ok then
+                    assert(Value.Connected)
+                    Value:Disconnect()
+                    assert(not Value.Connected)
+                else
+                    assert(Value == "RunService:" .. Name .. ": The calling script must be rooted under an Actor.", tostring(Value))
+                end
+                table.insert(Result, tostring(Ok))
+            end
+            return table.concat(Result, ",")
+        ]=])
+        Module.Parent = game:GetService("ReplicatedStorage")
+        local Worker = Instance.new("LocalScript")
+        __setSource(Worker, [=[
+            local Result = require(game:GetService("ReplicatedStorage").Register)
+            print((script:GetActor() and "actor " or "main ") .. Result)
+        ]=])
+        local Actor = Instance.new("Actor")
+        Worker:Clone().Parent = Actor
+        Worker.Parent = Home
+        Actor.Parent = Home
+        task.wait()
+    "#);
+    for expected in ["print: main false,false", "print: actor true,true"] {
+        assert!(output.iter().any(|line| line == expected), "{output:?}");
+    }
+    assert!(!output.iter().any(|line| line.starts_with("error") || line.starts_with("missing")), "{output:?}");
+}
+
+/// RunService's parallel bindings share the fixed phases, including when one frame covers multiple steps.
+#[test]
+fn actor_step_bindings_finish_each_parallel_phase_before_deferred_work() {
+    for (rate, frames) in [(240, 16), (30, 2)] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        run(&lua, &engine, r##"
+            local State = SharedTable.new({ Log = "", Slow = 0 })
+            game:GetService("SharedTableRegistry"):SetSharedTable("Fixed", State)
+            local Actor = Instance.new("Actor")
+            local Worker = Instance.new("LocalScript")
+            __setSource(Worker, [=[
+                local State = game:GetService("SharedTableRegistry"):GetSharedTable("Fixed")
+                local R = game:GetService("RunService")
+                local function Add(Text) State.Log ..= Text end
+                local Detached = Instance.new("Folder")
+                local function Unsafe()
+                    local Ok, Message = pcall(function() Detached.Name = "changed" end)
+                    assert(not Ok and string.find(Message, "not safe to write in parallel", 1, true), tostring(Message))
+                end
+                local Cut = R:BindToAnimationParallel(function() Add("cut") end)
+                R:BindToAnimation(function()
+                    Cut:Disconnect()
+                    Add("A")
+                    task.defer(Add, "d")
+                end, nil, 4000)
+                R:BindToAnimationParallel(function() Add("z") end, nil, 2001)
+                R:BindToAnimationParallel(function(...)
+                    assert(select("#", ...) == 1 and math.abs(... - 1/60) < 1e-6)
+                    Unsafe()
+                    Add("a")
+                    task.synchronize()
+                    Detached.Name = "changed"
+                    local Ok, Message = pcall(function() game:GetService("RunService") end)
+                    assert(not Ok and Message == "Function ServiceProvider.GetService is not allowed for simulation callbacks", tostring(Message))
+                    Add("b")
+                    task.desynchronize()
+                    Unsafe()
+                    Add("c")
+                end)
+                R:BindToAnimationParallel(function() Add("x") end, nil, -1)
+                R:BindToSimulation(function() Add("S") end, nil, 4000)
+                local Once
+                Once = R:BindToSimulationParallel(function()
+                    local Ok, Message = pcall(function() Once:Disconnect() end)
+                    assert(not Ok and Message == "Function Connection.Disconnect is not safe to call in parallel", tostring(Message))
+                    assert(Once.Connected)
+                    Add("1")
+                    task.synchronize()
+                    Once:Disconnect()
+                    assert(not Once.Connected)
+                    Add("2")
+                end, nil, 1)
+                assert(typeof(Once) == "RBXScriptConnection" and Once.Connected)
+                R:BindToSimulationParallel(function() Unsafe() Add("s") end)
+                R:BindToSimulationParallel(function(Delta)
+                    assert(math.abs(Delta - 1/30) < 1e-6)
+                    State.Slow += 1
+                end, Enum.StepFrequency.Hz30)
+            ]=])
+            Worker.Parent = Actor
+            Actor.Parent = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerScripts")
+            shared.Worker = Worker
+        "##);
+        for _ in 0..frames {
+            scheduler::step(&lua, &engine, Some(1.0 / f64::from(rate))).unwrap();
+        }
+        run(&lua, &engine, "shared.Worker.Enabled = false");
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        let output = run(&lua, &engine, r#"
+            local State = game:GetService("SharedTableRegistry"):GetSharedTable("Fixed")
+            print(State.Log .. "/" .. State.Slow)
+        "#);
+        assert!(output.contains(&"print: AxazbcdS1s2AxazbcdSsAxazbcdSsAxazbcdSs/2".to_string()), "{rate} Hz: {output:?}");
+        assert!(!output.iter().any(|line| line.starts_with("error") || line.starts_with("missing")), "{output:?}");
+    }
+}
+
 /// RunService's bindings run on the simulation's 60 steps a second whatever the frame rate ("at a fixed frequency which is
 /// independent of the frame rate": Roblox's reference): one frame in four at 240 frames a second, as in a Studio 0.751 play test
 /// (tools/parity/probes/engine_data_methods.luau), and twice in a frame of 1/30 s, each step's animation binding before its

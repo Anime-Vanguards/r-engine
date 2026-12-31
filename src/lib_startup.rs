@@ -265,7 +265,6 @@ pub mod lua {
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_unit;
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_val2;
     pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_void;
-    pub(crate) use r_engine_luacore::lua::in_luacore::create_boxed_void_val;
     pub use r_engine_engine::dispatch::lua::cfunction::over_rust as named;
     pub use r_engine_engine::dispatch::lua::in_services::wrapped;
 }

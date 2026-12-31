@@ -308,8 +308,13 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     })?;
 
     let connection_members = lua.create_table()?;
-    let disconnect = named(lua, "Disconnect", Library, super::super::create_boxed_void_val(lua, Box::new(|lua, this| {
+    let refusal = Some(Rc::from("Function Connection.Disconnect is not safe to call in parallel"));
+    let disconnect = named(lua, "Disconnect", Library, super::super::create_boxed_fn(lua, Box::new(move |lua, mut args| {
         let engine = engine_of(lua);
+        if let Err(flow) = super::super::thread_safety::check(lua, &engine, &refusal) {
+            return super::super::encode(lua, Err(flow));
+        }
+        let this = args.pop_front().unwrap_or(LuaValue::Nil);
         if let LuaValue::UserData(ud) = this && let Ok(connection) = ud.borrow::<LConnection>() {
             let mut state = engine.state.borrow_mut();
             state.sched.charge(crate::startup::cost::DISCONNECT);
@@ -322,7 +327,7 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             state.signals.disconnect(connection.0);
             if let Some(signal) = touch { crate::startup::world::physics::events::disconnected(&engine, &mut state, signal); }
         }
-        Ok(())
+        Ok(LuaMultiValue::new())
     }))?)?;
     connection_members.set("Disconnect", disconnect.clone())?;
     connection_members.set("disconnect", disconnect.clone())?;
