@@ -38,15 +38,5 @@
 			"line": "client: disabled state: fires once, a frame 0.1",
 			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
 		}
-	],
-	"textbox_caret": [
-		{
-			"line": "client: cursor 3 start -5: \"abc\" 3 1 unfocused | Left \"abc\" 3 1 unfocused",
-			"why": "The screen resets on respawn. The two arrow presses still arrive before that reset here. In the recordings the box was already unfocused."
-		},
-		{
-			"line": "client: cursor 3 start -5: \"abc\" 3 1 unfocused | Right \"abc\" 3 1 unfocused",
-			"why": "The screen resets on respawn. The two arrow presses still arrive before that reset here. In the recordings the box was already unfocused."
-		}
 	]
 }
