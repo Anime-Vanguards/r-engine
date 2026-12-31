@@ -102,6 +102,20 @@ fn simulation_event_delta(remainder: &Cell<f64>, length: f64, delta: f64) -> f64
     f64::from(ticks.floor() as f32 * (1.0 / 240.0))
 }
 
+pub(super) fn post_simulation(lua: &Lua, engine: &Rc<Engine>, event_delta: f64) -> LuaResult<()> {
+    // (the flush the hook's caller would run next, here so it shares PostSimulation's resumption point)
+    let _point = super::super::scheduler::resumption_point(engine);
+    if event_delta > 0.0 {
+        fire_frame_event(lua, engine, K::PostSimulation as NameId, &[Value::Number(event_delta)])?;
+    }
+    let parallel = super::super::lua::actors::parallel_waiting(engine);
+    super::super::scheduler::flush_deferred(lua, engine)?;
+    if parallel {
+        super::super::lua::actors::parallel_point(lua, engine)?;
+    }
+    Ok(())
+}
+
 // Snap both sides of a whole tick after summing frame lengths such as three frames at 144 Hz.
 fn snap_ticks(ticks: f64) -> f64 {
     let nearest = ticks.round();
@@ -459,7 +473,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     all.steps = due;
                 } else {
                     drop(all);
-                    let mut next = engine.state.borrow().sched.fixed_ticks.map(|ticks| ticks.div_ceil(4) * 4);
+                    // Render frames can already have consumed part of a predicted step. Both peers
+                    // must read its start tick, including when a client reaches it over several frames.
+                    let mut next = engine.state.borrow().sched.fixed_ticks.map(|ticks| {
+                        if active && !server { sim_bindings.borrow().steps * 4 } else { ticks.div_ceil(4) * 4 }
+                    });
                     while sim_bindings.borrow().steps < due {
                         if let (Some(tick), Some(end)) = (&mut next, end) {
                             engine.state.borrow_mut().sched.fixed_ticks = Some((*tick).min(end));
@@ -507,17 +525,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             if !active {
                 set_game_time(engine, engine.world().workspace, now, server);
             }
-            // (the flush the hook's caller would run next, here so it shares PostSimulation's resumption point)
-            let _point = super::super::scheduler::resumption_point(engine);
-            if event_delta > 0.0 {
-                fire_frame_event(lua, engine, K::PostSimulation as NameId, &[Value::Number(event_delta)])?;
-            }
-            let parallel = super::super::lua::actors::parallel_waiting(engine);
-            super::super::scheduler::flush_deferred(lua, engine)?;
-            if parallel {
-                super::super::lua::actors::parallel_point(lua, engine)?;
-            }
-            Ok(())
+            post_simulation(lua, engine, event_delta)
         }), simulation_hook_idle);
         let heartbeat_idle = IdleHook { idle: Rc::new(|engine| !engine.options.physics && frame_events_idle(engine, &[K::Heartbeat as NameId])), skipped: None };
         state.sched.add_idle_hook(Phase::Heartbeat, Rc::new(|lua, engine, delta| {

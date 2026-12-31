@@ -474,9 +474,17 @@ use ordinary replication and stay untouched during rollback. Examples include th
 `StringValue.Value`, `ObjectValue.Value`, `InputAction.DisplayName` and the `IKControl` references `ChainRoot`, `EndEffector` and `Target`.
 
 After the link's delay the client compares the corresponding step. On a mismatch it restores the authoritative
-attributes and tracked values together, fires `Rollback` with that step's time in seconds and
-repeats the later animation and simulation bindings before advancing. During replay `IsResimulating()` returns true. Frame events
-and the server run only once. The engine uses its own fixed-step schedule and the original client clock readings.
+attributes and tracked values together, runs their change handlers and fires `Rollback` with that step's start
+time in seconds. Use this event to restore your own script state. For a history indexed by the 60 Hz step,
+use `math.round(t * 60)` for both the event argument and the binding's `time()`. The two timestamps can differ
+slightly in precision. The client and server bindings read the same step start even at higher frame rates.
+
+With fixed simulation and the required `Deferred` signal behavior, the client repeats `BindToAnimation`,
+`BindToSimulation` and `PostSimulation` in that order for each later step. The bindings read the original
+step start and `PostSimulation` reads its end. `DistributedGameTime` stays on the receiving frame.
+`IsResimulating()` is false in `Rollback`, true throughout each replayed step and false again for the live
+frame. Guard one-time effects with this check. Neither `Heartbeat` nor the server repeats. With immediate
+signals the engine replays only the bindings and restores their earlier `DistributedGameTime` readings.
 Each replayed step starts with the local `InputAction:GetState()` values from before its original bindings.
 The live action values return after replay. Restoring those values fires no input events.
 

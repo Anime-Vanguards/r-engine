@@ -2,7 +2,7 @@
 //! https://create.roblox.com/docs/projects/server-authority describes the comparison at the same
 //! simulation step, the attribute limits and which later steps to repeat. For individual properties
 //! the measured set and the server change that triggers comparison are in docs/engine.md. RunService.Rollback
-//! follows restoration and precedes replay. No frame events or server callbacks are repeated.
+//! follows restoration and precedes replay. Only the client repeats steps.
 
 use super::{NameId, StepBindings, fire_frame_event, run_step_bindings};
 use crate::{Engine, InstanceId, Str, Value, reflection::EnumItemId};
@@ -337,16 +337,19 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
         let mut later = std::mem::take(&mut *history);
         drop(history);
         restore(engine, confirmation.values);
+        // The restored attributes' handlers see the corrected state before the script rewinds.
+        crate::scheduler::flush_deferred(lua, engine)?;
         if let Some(event) = engine.reflection.name_id("Rollback") {
-            let target = predicted.fixed_ticks.map_or(predicted.time, |ticks| f64::from(ticks as f32 * (1.0 / 240.0)));
+            let target = predicted.fixed_ticks.map_or(predicted.time, |ticks| ticks as f64 * f64::from(1.0_f32 / 240.0));
             fire_frame_event(lua, engine, event, &[Value::Number(target)])?;
         }
         crate::scheduler::flush_deferred(lua, engine)?;
-        // Restore the original clock and binding cadence on an error too. Only script simulation
-        // is repeated. The scheduler, frame events and server stay on the receiving frame.
-        let clocks = {
+        // The documented Deferred setup has a PostSimulation resumption point per replayed
+        // step. Only time() rewinds there. Keep the receiving frame's DistributedGameTime.
+        let (clocks, deferred) = {
             let state = engine.state.borrow();
-            (state.sched.time_behind, state.sched.fixed_ticks, state.sched.game_time)
+            let sched = &state.sched;
+            ((sched.time_behind, sched.fixed_ticks, sched.game_time), sched.signal_mode == super::super::scheduler::SignalMode::Deferred)
         };
         prediction.replay.set(true);
         let result = later.iter_mut().try_for_each(|frame| {
@@ -355,11 +358,16 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
                 let mut state = engine.state.borrow_mut();
                 state.sched.time_behind = Some(frame.time);
                 state.sched.fixed_ticks = frame.fixed_ticks;
-                state.sched.game_time = frame.game_time;
+                state.sched.game_time = if deferred { clocks.2 } else { frame.game_time };
             }
-            frame.inputs.replay(engine, || {
+            frame.inputs.replay(engine, || -> LuaResult<()> {
                 run_step_bindings(lua, engine, bindings, true)?;
-                run_step_bindings(lua, engine, bindings, false)
+                run_step_bindings(lua, engine, bindings, false)?;
+                if deferred && let Some(start) = frame.fixed_ticks {
+                    engine.state.borrow_mut().sched.fixed_ticks = Some(start + 4);
+                    super::in_motion::post_simulation(lua, engine, f64::from(1.0_f32 / 60.0))?;
+                }
+                Ok(())
             })?;
             frame.values = sample(engine, prediction);
             Ok::<_, LuaError>(())

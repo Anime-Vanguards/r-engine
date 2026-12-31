@@ -573,6 +573,148 @@ return {
 }
 
 #[test]
+fn server_authority_rewinds_script_state_and_replays_each_deferred_post_at_240_fps() {
+    let dir = scratch("authority-sustained");
+    let place = input_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	local Server = Run:IsServer()
+	if Server then
+		Context.HoldJoin() Context.Join()
+		local Meter = Instance.new("Part")
+		Meter.Name = "Meter"
+		Meter.Anchored = true
+		Meter:SetAttribute("Count", 0)
+		Meter:SetAttribute("Step", 0)
+		Meter.Parent = workspace
+	end
+	local Meter = workspace.Meter
+	assert(Meter.Anchored)
+	local Live, Corrections, Replays, Posts, Beats = 0, 0, 0, 0, 0
+	local LocalSum, History, LastChange = 0, {}, 0
+	local Phase, Pending, GameTime = "", 0, 0
+	local function Float(n) return (string.unpack("f", string.pack("f", n))) end
+	local StepTime = Float(1/60)
+	if not Server then
+		Run:SetPredictionMode(Meter, Enum.PredictionMode.On)
+		assert(Run:GetPredictionStatus(Meter) == Enum.PredictionStatus.Predicted)
+		Meter:GetAttributeChangedSignal("Step"):Connect(function()
+			LastChange = Meter:GetAttribute("Step")
+		end)
+		Run.Rollback:Connect(function(t)
+			local Step = Meter:GetAttribute("Step")
+			assert(not Run:IsResimulating() and Phase == "pre" and LastChange == Step)
+			assert(t == (Step - 1) * StepTime and Step == Live - 3)
+			assert(Step == 35 or Step % 10 == 0 and Step <= 100)
+			assert(Meter:GetAttribute("Count") == Step + 10 * math.floor(Step/10))
+			assert(Meter:GetAttribute("Extra") == nil)
+			LocalSum = History[math.round(t * 60) + 1]
+			Pending, GameTime = Live - Step, workspace.DistributedGameTime
+			Corrections += 1
+			task.defer(function() Phase = "restored" end)
+		end)
+	end
+	Run.PreSimulation:Connect(function()
+		assert(not Run:IsResimulating() and Phase == "")
+		Phase = "pre"
+	end)
+	Run:BindToAnimation(function()
+		local Replay = Run:IsResimulating()
+		assert(Replay == (Pending > 0) and Phase == (if Replay then "restored" else "pre"))
+		assert(time() == Float((Live - Pending) * StepTime))
+		Phase = "animation"
+	end)
+	Run:BindToSimulation(function(dt)
+		local Replay = Run:IsResimulating()
+		assert(Phase == "animation" and Replay == (Pending > 0) and math.abs(dt - 1/60) < 1e-6)
+		local Step = Live - Pending + 1
+		assert(time() == Float((Step - 1) * StepTime) and Meter:GetAttribute("Step") == Step - 1)
+		if Replay then
+			assert(workspace.DistributedGameTime == GameTime)
+			Replays += 1
+		else
+			Live += 1
+		end
+		local Bonus = if Server and Step % 10 == 0 and Step <= 100 then 10 else 0
+		if not Server and Step == 35 then Meter:SetAttribute("Extra", true) end
+		Meter:SetAttribute("Count", Meter:GetAttribute("Count") + 1 + Bonus)
+		Meter:SetAttribute("Step", Step)
+		LocalSum += Step
+		History[Step] = LocalSum
+		Phase = "simulation"
+	end)
+	Run.PostSimulation:Connect(function(dt)
+		if Run:IsResimulating() then
+			assert(not Server and Phase == "simulation" and Pending > 0 and dt == StepTime)
+			assert(workspace.DistributedGameTime == GameTime and time() == Float((Live - Pending + 1) * StepTime))
+			Pending -= 1
+			Phase = if Pending > 0 then "restored" else "pre"
+		else
+			assert(Pending == 0 and Phase == (if Server or (Beats + 1) % 4 == 0 then "simulation" else "pre"))
+			assert(time() == Float((Beats + 1) * Float(1/240)))
+			Posts += 1
+			Phase = ""
+		end
+	end)
+	Run.Heartbeat:Connect(function()
+		Beats += 1
+		assert(not Run:IsResimulating() and Phase == "" and Live == math.floor(Beats/4))
+		if Beats == 480 then
+			print("result", Live, Corrections, Replays, Posts, LocalSum, Meter:GetAttribute("Count"))
+		end
+	end)
+end
+return { Server = Check, Client = Check }
+"#;
+    // Confirm between steps and just before a live step. Each correction has three later steps.
+    for delay in ["14", "16"] {
+        let summary = run_pair("sustained", harness, None, &[
+            "--snapshot", &place.to_string_lossy(), "--fps", "240", "--latency", delay, "--studio", "true", "--seconds", "2.1",
+        ]);
+        let output = lines(&summary);
+        assert!(!output.iter().any(|line| line.contains(" error: ")), "{delay}: {:#?}", &output[..output.len().min(12)]);
+        assert!(has(&output, "server print: result 120 0 0 120 7260 220"), "{delay}: {output:#?}");
+        assert!(has(&output, "client print: result 120 11 33 480 7260 220"), "{delay}: {output:#?}");
+    }
+}
+
+#[test]
+fn server_authority_matching_clocks_avoid_corrections_between_fixed_steps() {
+    let dir = scratch("authority-clock");
+    let place = input_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	if Run:IsServer() then
+		Context.HoldJoin() Context.Join()
+		local State = Instance.new("Folder", workspace)
+		State.Name = "State"
+	else
+		Run:SetPredictionMode(workspace.State, Enum.PredictionMode.On)
+		Run.Rollback:Connect(function() error("matched clocks must agree") end)
+	end
+	local N = 0
+	Run:BindToSimulation(function()
+		assert(not Run:IsResimulating() and math.round(time()*240) == 4*N)
+		workspace.State:SetAttribute("Tick", time())
+		N += 1
+		if N == 60 then print("matched") end
+	end)
+end
+return { Server = Check, Client = Check }
+"#;
+    for fps in ["75", "144", "240"] {
+        let summary = run_pair("matched", harness, None, &[
+            "--snapshot", &place.to_string_lossy(), "--fps", fps, "--latency", "14", "--studio", "true", "--seconds", "1.2",
+        ]);
+        let output = lines(&summary);
+        assert!(!output.iter().any(|line| line.contains(" error: ")), "{fps}: {:#?}", &output[..output.len().min(12)]);
+        assert!(has(&output, "server print: matched") && has(&output, "client print: matched"), "{fps}: {output:#?}");
+    }
+}
+
+#[test]
 fn server_authority_replays_only_unconfirmed_client_steps_after_an_attribute_mismatch() {
     let dir = scratch("authority-replay");
     let place = authority_place(&dir);
