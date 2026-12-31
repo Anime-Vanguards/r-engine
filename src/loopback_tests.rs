@@ -191,6 +191,10 @@ local function Check(Context)
 	local Count = 0
 	local Ok, Result = pcall(function() return Run:BindToSimulation(function() Count += 1 end) end)
 	local Read, Replay = pcall(function() return Run:IsResimulating() end)
+	local Unsupported = Instance.new("ObjectValue", workspace)
+	local Set, Why = pcall(function() Run:SetPredictionMode(Unsupported, Enum.PredictionMode.On) end)
+	assert(Set == Ok)
+	if not Set then assert(string.find(Why, "Workspace.AuthorityMode", 1, true)) end
 	print(workspace.AuthorityMode.Name, Ok, Read, Replay == false)
 	if not Ok then
 		assert(string.find(Result, "Workspace.AuthorityMode", 1, true))
@@ -383,6 +387,184 @@ return {
     assert!(!output.iter().any(|line| line.contains("missing: RunService.Rollback")), "{output:#?}");
     assert!(has(&output, "server print: server forward true") && has(&output, "client print: correction 1 2 true true true"), "{output:#?}");
     assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+}
+
+#[test]
+fn server_authority_separates_matching_and_mismatched_player_predictions() {
+    let dir = scratch("authority-two");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Players = game:GetService("Players")
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		local Score = Instance.new("NumberValue", workspace)
+		local Still = Instance.new("IntValue", workspace)
+		Score.Name, Still.Name = "NumberValue", "IntValue"
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			Score.Value += if N == 2 then 10.5 else 1
+		end)
+		task.wait(0.25)
+		print("server", Score.Value == N + 9.5, Still.Value)
+	end,
+	Client = function()
+		local Id = Players.LocalPlayer.UserId
+		local Score, Still = workspace.NumberValue, workspace.IntValue
+		Run:SetPredictionMode(Score, Enum.PredictionMode.On)
+		Run:SetPredictionMode(Still, Enum.PredictionMode.On)
+		assert(Run:GetPredictionStatus(Score) == Enum.PredictionStatus.Predicted)
+		local N, Order, Times, Pending = 0, "", {}, 0
+		Score.Changed:Connect(function(V)
+			if V == 11.5 then Order ..= "C" end
+		end)
+		Run.Rollback:Connect(function(T)
+			assert(not Run:IsResimulating() and T == Times[2])
+			assert(Score.Value == 11.5 and Still.Value == 0 and Order == "C")
+			Pending = N - 2
+			assert(Pending > 0 and Id == 41)
+			Order ..= "R"
+		end)
+		Run:BindToSimulation(function()
+			if Run:IsResimulating() then
+				Order ..= "S"
+				assert(time() == Times[#Order])
+				Score.Value += 1
+			else
+				N += 1
+				Times[N] = time()
+				if N == 1 then Still.Value = 7 end
+				Score.Value += if N == 2 and Id == 93 then 10.5 else 1
+			end
+		end)
+		task.wait(0.3)
+		local Expected = if Id == 41 then "CR" .. string.rep("S", Pending) else "C"
+		print("result", Id, Order == Expected, Score.Value == N + 9.5, Still.Value)
+		print("@done")
+	end,
+}
+"#;
+    let summary = run_pair("values-two", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--latency", "3", "--fps", "60", "--studio", "true", "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#,
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert!(has(&output, "server print: server true 0"), "{output:#?}");
+    assert!(has(&output, "client print: result 41 true true 0"), "{output:#?}");
+    assert!(has(&output, "client print: result 93 true true 7"), "{output:#?}");
+}
+
+#[test]
+fn server_authority_restores_each_measured_plain_value_before_replay() {
+    let dir = scratch("authority-types");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Cases = {
+	{"NumberValue", 4.25},
+	{"IntValue", -7},
+	{"BoolValue", true},
+	{"Vector3Value", Vector3.new(1, 2, 3)},
+	{"CFrameValue", CFrame.new(5, 6, 7)},
+	{"Color3Value", Color3.new(0, 1, 0)},
+	{"BrickColorValue", BrickColor.new("Bright blue")},
+	{"RayValue", Ray.new(Vector3.one, Vector3.yAxis)},
+}
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		local Values = {}
+		for I, Case in Cases do
+			local V = Instance.new(Case[1], workspace)
+			V.Name = Case[1]
+			Values[I] = V
+		end
+		local Text = Instance.new("StringValue", workspace)
+		Text.Name = "Text"
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 1 then Text.Value = "ordinary" end
+			if N % 5 == 0 and Values[N/5] then Values[N/5].Value = Cases[N/5][2] end
+		end)
+	end,
+	Client = function()
+		local Rollbacks, Replays = 0, 0
+		for _, Case in Cases do
+			Run:SetPredictionMode(workspace[Case[1]], Enum.PredictionMode.On)
+		end
+		Run:SetPredictionMode(workspace.Text, Enum.PredictionMode.On)
+		Run.Rollback:Connect(function()
+			Rollbacks += 1
+			assert(workspace.Text.Value == "ordinary")
+			local Case = Cases[Rollbacks]
+			assert(workspace[Case[1]].Value == Case[2], Case[1])
+		end)
+		Run:BindToSimulation(function()
+			if Run:IsResimulating() then Replays += 1 end
+		end)
+		task.wait(0.85)
+		print("types", Rollbacks, Replays)
+		print("@done")
+	end,
+}
+"#;
+    let summary = run_pair("values-types", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--latency", "3", "--fps", "60", "--studio", "true",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert!(has(&output, "client print: types 8 16"), "{output:#?}");
+}
+
+#[test]
+fn server_authority_drops_stale_value_confirmations() {
+    let dir = scratch("authority-stale");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		local A = Instance.new("NumberValue", workspace)
+		local B = Instance.new("IntValue", workspace)
+		local C = Instance.new("BoolValue", workspace)
+		local D = Instance.new("NumberValue", game:GetService("ReplicatedStorage"))
+		A.Name, B.Name, C.Name, D.Name = "A", "B", "C", "D"
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 2 then A.Value, B.Value, C.Value, D.Value = 11, 12, true, 14 end
+		end)
+	end,
+	Client = function()
+		local A, B, C = workspace.A, workspace.B, workspace.C
+		local D = game:GetService("ReplicatedStorage").D
+		local Rollbacks = 0
+		local function On(V) Run:SetPredictionMode(V, Enum.PredictionMode.On) end
+		for _, V in {A,B,C,D} do On(V) end
+		assert(Run:GetPredictionStatus(D) == Enum.PredictionStatus.None)
+		Run.Rollback:Connect(function() Rollbacks += 1 end)
+		for _ = 1, 3 do Run.Heartbeat:Wait() end
+		A:Destroy()
+		local Replacement = Instance.new("NumberValue", workspace)
+		Replacement.Name, Replacement.Value = "A", 44
+		Run:SetPredictionMode(B, Enum.PredictionMode.Off)
+		C.Parent = nil
+		task.wait(0.2)
+		print("stale", Rollbacks, workspace.A.Value, B.Value, C.Value, D.Value)
+		print("@done")
+	end,
+}
+"#;
+    let summary = run_pair("values-stale", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--latency", "3", "--fps", "60", "--studio", "true",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert!(has(&output, "client print: stale 0 44 12 true 14"), "{output:#?}");
 }
 
 #[test]

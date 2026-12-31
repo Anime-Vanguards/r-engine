@@ -1,9 +1,10 @@
 //! Script-side prediction for an explicitly predicted copy in a loopback pair.
 //! https://create.roblox.com/docs/projects/server-authority describes the comparison at the same
-//! simulation step, the attribute limits and which later steps to repeat. RunService.Rollback
+//! simulation step, the attribute limits and which later steps to repeat. For Value properties
+//! the measured set and the server change that triggers comparison are in docs/engine.md. RunService.Rollback
 //! follows restoration and precedes replay. No frame events or server callbacks are repeated.
 
-use super::{StepBindings, fire_frame_event, run_step_bindings};
+use super::{K, NameId, StepBindings, fire_frame_event, run_step_bindings};
 use crate::{Engine, InstanceId, Str, Value, reflection::EnumItemId};
 use crate::loopback::{Side, replicate, wire};
 use mlua::prelude::*;
@@ -19,7 +20,7 @@ pub(super) fn check(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
         return Ok(false);
     }
     let limit = if engine.loopback().is_some_and(|end| !end.bridge.split()) {
-        "AuthorityMode (Server automatic prediction, property, physics and animation replay, and input delivery to the server)"
+        "AuthorityMode (Server automatic prediction, replay of other properties, physics and animations, and input delivery to the server)"
     } else {
         "AuthorityMode (Server prediction and rollback replay)"
     };
@@ -37,7 +38,31 @@ pub(crate) fn rollback_producer(lua: &Lua, engine: &Engine) -> crate::ScriptResu
 }
 
 type Attributes = Vec<(Str, Value)>;
-type Snapshot = Vec<(InstanceId, Attributes)>;
+type Snapshot = Vec<(InstanceId, Sample)>;
+
+struct Sample {
+    attributes: Attributes,
+    value: Option<Value>,
+    changed: bool,
+}
+
+struct Tracked {
+    id: InstanceId,
+    // A changed server value can trigger rollback. An unchanged one still participates
+    // in restoration if another predicted value differs (docs/engine.md, Server authority).
+    last_value: Option<Value>,
+}
+
+const VALUE: NameId = K::Value as NameId;
+
+fn plain_value(class: &str) -> bool {
+    matches!(class, "NumberValue" | "IntValue" | "BoolValue" | "Vector3Value" | "CFrameValue"
+        | "Color3Value" | "BrickColorValue" | "RayValue")
+}
+
+pub(crate) fn predicts_value(engine: &Engine, id: InstanceId) -> bool {
+    engine.extension::<Prediction>().is_some_and(|p| p.copies.borrow().iter().any(|copy| copy.id == id && copy.last_value.is_some()))
+}
 
 struct Confirmation {
     due: u64,
@@ -56,7 +81,7 @@ struct Frame {
 
 #[derive(Default)]
 struct Prediction {
-    copies: RefCell<Vec<InstanceId>>,
+    copies: RefCell<Vec<Tracked>>,
     incoming: RefCell<VecDeque<Confirmation>>,
     history: RefCell<VecDeque<Frame>>,
     replay: Cell<bool>,
@@ -65,7 +90,7 @@ struct Prediction {
 impl crate::Extension for Prediction {}
 
 pub(crate) fn predicts(engine: &Engine, id: InstanceId) -> bool {
-    engine.extension::<Prediction>().is_some_and(|p| p.copies.borrow().contains(&id))
+    engine.extension::<Prediction>().is_some_and(|p| p.copies.borrow().iter().any(|copy| copy.id == id))
 }
 
 pub(super) fn replaying(engine: &Engine) -> bool {
@@ -84,10 +109,20 @@ pub(super) fn set_mode(engine: &Engine, id: InstanceId, mode: EnumItemId) {
     if let Some(name) = engine.reflection.name_id("PredictionMode") {
         crate::instance::raw_set(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), id, name, Value::EnumItem(mode));
     }
-    if on && !copies.contains(&id) {
-        copies.push(id);
+    if on && !copies.iter().any(|copy| copy.id == id) {
+        let state = engine.state.borrow();
+        let Some(instance) = state.dom.get(id) else { return };
+        let last_value = if plain_value(&engine.reflection.class(instance.class).name) {
+            if !state.dom.is_descendant_of(id, engine.world().workspace) {
+                return;
+            }
+            state.dom.raw_get_of(instance, VALUE).and_then(|v| wire::portable_property(&engine.reflection, instance.class, VALUE, v))
+        } else {
+            None
+        };
+        copies.push(Tracked { id, last_value });
     } else if !on {
-        copies.retain(|&copy| copy != id);
+        copies.retain(|copy| copy.id != id);
         for confirmation in prediction.incoming.borrow_mut().iter_mut() {
             confirmation.values.retain(|(copy, _)| *copy != id);
         }
@@ -112,9 +147,11 @@ fn attributes(instance: &crate::dom::Instance, map: impl Fn(InstanceId) -> Optio
 
 fn sample(engine: &Engine, prediction: &Prediction) -> Snapshot {
     let state = engine.state.borrow();
-    prediction.copies.borrow().iter().filter_map(|&id| {
-        let instance = state.dom.get(id)?;
-        Some((id, attributes(instance, Some)))
+    prediction.copies.borrow().iter().filter_map(|copy| {
+        let instance = state.dom.get(copy.id)?;
+        let value = copy.last_value.as_ref().and_then(|_| state.dom.raw_get_of(instance, VALUE))
+            .and_then(|v| wire::portable_property(&engine.reflection, instance.class, VALUE, v));
+        Some((copy.id, Sample { attributes: attributes(instance, Some), value, changed: false }))
     }).collect()
 }
 
@@ -132,7 +169,7 @@ fn confirm(server: &Engine, step: u64) {
         }
         let Some(client) = bridge.client.borrow().upgrade() else { continue };
         let Some(prediction) = client.extension::<Prediction>() else { continue };
-        let copies = prediction.copies.borrow();
+        let mut copies = prediction.copies.borrow_mut();
         if copies.is_empty() {
             continue;
         }
@@ -143,14 +180,25 @@ fn confirm(server: &Engine, step: u64) {
         let views = guard.get_or_insert_with(Default::default);
         views.prepare(&state, filter, &links, live);
         let bit = bridge.bit.get();
-        let values: Snapshot = copies.iter().filter_map(|&copy| {
-            let id = ids.to_server.get(copy)?;
+        let values: Snapshot = copies.iter_mut().filter_map(|copy| {
+            let id = ids.to_server.get(copy.id)?;
             if !replicate::sent_and_replicated(&state, id) || hidden.is_hidden_for(id, bit) || views.mask(&state, id) & bit == 0
                 || filter.streaming.as_ref().is_some_and(|stream| stream.borrow().mask(id) & bit != 0)
             {
                 return None;
             }
-            Some((copy, attributes(state.dom.at(id), |target| ids.to_client.get(target))))
+            let instance = state.dom.at(id);
+            let mut changed = false;
+            if let Some(last) = &mut copy.last_value {
+                if !state.dom.is_descendant_of(id, server.world().workspace) {
+                    return None;
+                }
+                let value = wire::portable_property(&server.reflection, instance.class, VALUE, state.dom.raw_get_of(instance, VALUE)?)?;
+                changed = !last.same(&value);
+                *last = value;
+            }
+            let attributes = attributes(instance, |target| ids.to_client.get(target));
+            Some((copy.id, Sample { attributes, value: copy.last_value.clone(), changed }))
         }).collect();
         let due = bridge.frames[Side::Client.index()].get() + u64::from(bridge.latency);
         prediction.incoming.borrow_mut().push_back(Confirmation { due, step, values });
@@ -189,15 +237,22 @@ pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
     Ok(())
 }
 
-fn same(a: &[(Str, Value)], b: &[(Str, Value)]) -> bool {
+fn agrees(old: &Sample, server: &Sample) -> bool {
+    if server.changed && let (Some(a), Some(b)) = (&old.value, &server.value) && !a.same(b) {
+        return false;
+    }
+    let (a, b) = (&old.attributes, &server.attributes);
     a.len() == b.len() && a.iter().all(|(name, value)| b.iter().any(|(n, v)| n == name && v.same(value)))
 }
 
 fn restore(engine: &Engine, snapshot: Snapshot) {
     let mut state = engine.state.borrow_mut();
-    for (id, values) in snapshot {
+    for (id, Sample { attributes: values, value, .. }) in snapshot {
         let Some(instance) = state.dom.get(id) else { continue };
         let old = attributes(instance, Some);
+        if let Some(value) = value {
+            crate::instance::raw_set(&mut state, &engine.reflection, &engine.hooks.borrow(), id, VALUE, value);
+        }
         for (name, _) in old {
             if !values.iter().any(|(n, _)| *n == name) {
                 crate::instance::set_attribute(&mut state, &engine.reflection, id, name, Value::Nil);
@@ -213,8 +268,13 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
     let Some(prediction) = engine.extension::<Prediction>() else { return Ok(()) };
     let Some(end) = engine.loopback() else { return Ok(()) };
     let bridge = &end.bridge;
-    prediction.copies.borrow_mut().retain(|&id| !bridge.cut.get() && bridge.ids.borrow().to_server.get(id).is_some()
-        && engine.state.borrow().dom.get(id).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED)));
+    {
+        let state = engine.state.borrow();
+        let ids = bridge.ids.borrow();
+        prediction.copies.borrow_mut().retain(|copy| !bridge.cut.get() && ids.to_server.get(copy.id).is_some()
+            && state.dom.get(copy.id).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED))
+            && (copy.last_value.is_none() || state.dom.is_descendant_of(copy.id, engine.world().workspace)));
+    }
     if prediction.copies.borrow().is_empty() {
         prediction.history.borrow_mut().clear();
         prediction.incoming.borrow_mut().clear();
@@ -233,7 +293,7 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
         }
         let predicted = history.pop_front().unwrap();
         confirmation.values.retain(|(id, _)| predicts(engine, *id));
-        if confirmation.values.iter().all(|(id, values)| predicted.values.iter().find(|(copy, _)| copy == id).is_none_or(|(_, old)| same(old, values))) {
+        if confirmation.values.iter().all(|(id, values)| predicted.values.iter().find(|(copy, _)| copy == id).is_none_or(|(_, old)| agrees(old, values))) {
             continue;
         }
         let mut later = std::mem::take(&mut *history);

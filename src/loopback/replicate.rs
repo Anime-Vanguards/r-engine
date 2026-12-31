@@ -2468,10 +2468,21 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
     Ok(())
 }
 
+// A predicted Value uses its dated confirmation. Applying the same write again at
+// frame delivery would overwrite later predictions, including after a matching step.
+#[inline]
+fn apply_property(client: &Engine, state: &mut State, hooks: &crate::session::Hooks, copy: InstanceId, name: NameId, value: (Value, Option<InstanceId>), told: Told) {
+    if name == K::Value as NameId && crate::startup::services::prediction::predicts_value(client, copy)
+        && state.dom.is_descendant_of(copy, client.world().workspace)
+    {
+        return;
+    }
+    write_prop(state, &client.reflection, hooks, copy, name, value, told);
+}
+
 /// Applies a contiguous run of owned `Msg::Prop` messages from a slice while holding `bridge.ids`, `client.hooks` and `client.state` once
 pub(super) fn apply_props_owned_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoint>, messages: &mut [Msg], mut i: usize) -> usize {
     let bridge = &endpoint.bridge;
-    let reflection = &client.reflection;
     let mut ids = bridge.ids.borrow();
     let mut hooks = client.hooks.borrow();
     let mut state = client.state.borrow_mut();
@@ -2480,7 +2491,7 @@ pub(super) fn apply_props_owned_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoin
         let (id, name, told) = (*id, *name, *told);
         let value = std::mem::replace(value, Value::Nil);
         i += 1;
-        if let Some((found_copy, value)) = try_apply_prop_owned(reflection, &ids, &hooks, &mut state, id, name, value, told) {
+        if let Some((found_copy, value)) = try_apply_prop_owned(client, &ids, &hooks, &mut state, id, name, value, told) {
             drop((state, hooks, ids));
             let copy = found_copy.or_else(|| super::lazy::to_client(client, endpoint, id));
             let value = received(client, endpoint, value);
@@ -2490,7 +2501,7 @@ pub(super) fn apply_props_owned_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoin
             if let Some(copy) = copy
                 && state.dom.get(copy).is_some_and(|instance| instance.flags & flags::DESTROYED == 0)
             {
-                write_prop(&mut state, reflection, &hooks, copy, name, value, told);
+                apply_property(client, &mut state, &hooks, copy, name, value, told);
             }
         }
     }
@@ -2500,7 +2511,6 @@ pub(super) fn apply_props_owned_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoin
 /// Applies a contiguous run of owned `Msg::Prop` messages for `bit` from a shared slice while holding `bridge.ids`, `client.hooks` and `client.state` once
 pub(super) fn apply_props_shared_owned_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoint>, list: &mut [(u64, Msg)], bit: u64, mut i: usize) -> usize {
     let bridge = &endpoint.bridge;
-    let reflection = &client.reflection;
     let mut ids = bridge.ids.borrow();
     let mut hooks = client.hooks.borrow();
     let mut state = client.state.borrow_mut();
@@ -2513,7 +2523,7 @@ pub(super) fn apply_props_shared_owned_slice(client: &Rc<Engine>, endpoint: &Rc<
         let (id, name, told) = (*id, *name, *told);
         let value = std::mem::replace(value, Value::Nil);
         i += 1;
-        if let Some((found_copy, value)) = try_apply_prop_owned(reflection, &ids, &hooks, &mut state, id, name, value, told) {
+        if let Some((found_copy, value)) = try_apply_prop_owned(client, &ids, &hooks, &mut state, id, name, value, told) {
             drop((state, hooks, ids));
             let copy = found_copy.or_else(|| super::lazy::to_client(client, endpoint, id));
             let value = received(client, endpoint, value);
@@ -2523,7 +2533,7 @@ pub(super) fn apply_props_shared_owned_slice(client: &Rc<Engine>, endpoint: &Rc<
             if let Some(copy) = copy
                 && state.dom.get(copy).is_some_and(|instance| instance.flags & flags::DESTROYED == 0)
             {
-                write_prop(&mut state, reflection, &hooks, copy, name, value, told);
+                apply_property(client, &mut state, &hooks, copy, name, value, told);
             }
         }
     }
@@ -2533,7 +2543,7 @@ pub(super) fn apply_props_shared_owned_slice(client: &Rc<Engine>, endpoint: &Rc<
 #[inline]
 #[allow(clippy::too_many_arguments)]
 fn try_apply_prop_owned(
-    reflection: &Reflection,
+    client: &Engine,
     ids: &super::bridge::Ids,
     hooks: &crate::session::Hooks,
     state: &mut State,
@@ -2555,14 +2565,13 @@ fn try_apply_prop_owned(
         },
         other => other,
     };
-    write_prop(state, reflection, hooks, copy, name, (value, None), told);
+    apply_property(client, state, hooks, copy, name, (value, None), told);
     None
 }
 
 /// Applies a contiguous run of shared `&Msg::Prop` messages for `bit` from a slice while holding `bridge.ids`, `client.hooks` and `client.state` once
 pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoint>, list: &[(u64, Msg)], bit: u64, mut i: usize) -> usize {
     let bridge = &endpoint.bridge;
-    let reflection = &client.reflection;
     let mut ids = bridge.ids.borrow();
     let mut hooks = client.hooks.borrow();
     let mut state = client.state.borrow_mut();
@@ -2586,7 +2595,7 @@ pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<En
                 if let Some(copy) = found
                     && state.dom.get(copy).is_some_and(|instance| instance.flags & flags::DESTROYED == 0)
                 {
-                    write_prop(&mut state, reflection, &hooks, copy, name, value, told);
+                    apply_property(client, &mut state, &hooks, copy, name, value, told);
                 }
                 continue;
             }
@@ -2611,7 +2620,7 @@ pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<En
             },
             other => (other.clone(), None),
         };
-        write_prop(&mut state, reflection, &hooks, copy, name, value, told);
+        apply_property(client, &mut state, &hooks, copy, name, value, told);
     }
     i
 }
@@ -2719,7 +2728,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             let value = received(client, endpoint, value.clone());
             let hooks = client.hooks.borrow();
             let mut state = client.state.borrow_mut();
-            write_prop(&mut state, &client.reflection, &hooks, copy, *name, value, *told);
+            apply_property(client, &mut state, &hooks, copy, *name, value, *told);
         }
         Msg::Attr { id, name, value } => {
             let Some(copy) = live(*id) else { return Ok(()) };

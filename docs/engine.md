@@ -454,8 +454,14 @@ before it registers a binding. In report mode an ordinary loopback client can ca
 
 Following Roblox's [server authority model](https://create.roblox.com/docs/projects/server-authority) and
 [RunService reference](https://create.roblox.com/docs/reference/engine/classes/RunService), each server step confirms
-the eligible attributes even if only the client wrote them. After the link's delay the client compares the corresponding
-step. On a mismatch it restores the authoritative attributes, fires `Rollback` with that step's time in seconds and
+the eligible attributes even if only the client wrote them. For explicitly predicted copies in `Workspace`, the engine
+also tracks `Value` on `NumberValue`, `IntValue`, `BoolValue`, `Vector3Value`, `CFrameValue`, `Color3Value`, `BrickColorValue`
+and `RayValue`. Only a change in the server value triggers a comparison of that property. A client edit alone can persist
+until another correction. `StringValue.Value` uses ordinary replication. An instance reporting `Predicted` does not mean
+every writable property can trigger a rollback.
+
+After the link's delay the client compares the corresponding step. On a mismatch it restores the authoritative
+attributes and tracked values together, fires `Rollback` with that step's time in seconds and
 repeats the later animation and simulation bindings before advancing. During replay `IsResimulating()` returns true. Frame events
 and the server run only once. The engine uses its own fixed-step schedule and the original client clock readings.
 Each replayed step starts with the local `InputAction:GetState()` values from before its original bindings.
