@@ -4959,16 +4959,22 @@ fn play_client_prices_setup_before_the_first_heartbeat() {
     let code = r#"
         local function measure(ctx)
             local frame = time()
+            local elapsed = elapsedTime()
+            local wall = tick()
             local start = os.clock()
             local work = ctx.WorkSeconds()
             local total = 0
             for i = 1, 4000000 do total += i % 7 end
+            for i = 1, 512 do os.clock() end
             local cost = ctx.WorkSeconds() - work
             local stop = os.clock()
             assert(total > 0 and cost > 1/60 and math.abs(stop - start - cost) < 0.00001)
-            assert(time() == frame)
-            local waited = task.wait(0.01)
-            assert(os.clock() >= stop + 0.01 and waited >= 0.01)
+            assert(time() == frame and elapsedTime() == elapsed and tick() == wall)
+            local delayed
+            task.delay(0.05, function() delayed = time() end)
+            local waited = task.wait(0.05)
+            assert(os.clock() >= stop + 0.05 and math.abs(waited - 0.05) < 1e-6)
+            assert(math.abs(delayed - frame - 0.05) < 1e-6)
             print("priced")
         end
     "#;

@@ -765,7 +765,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     shared.raw_put("utf8", exports.lookup("Utf8")?)?;
     shared.raw_put("debug", exports.lookup("Debug")?)?;
 
-    // Virtual clocks (scheduler.rs): os.clock() and elapsedTime() include charged work.
+    // Virtual clocks (scheduler.rs): only os.clock() includes pre-frame client setup.
     // time() and DistributedGameTime are 0 in edit mode; tick() is Unix time plus the
     // standard zone offset; the wall clock starts at the current whole hour.
     let os: LuaTable = exports.read("Os")?;
@@ -776,7 +776,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         named(lua, "clock", Library, super::create_boxed_unit(lua, Box::new(move |lua| {
             let clock = {
                 let mut state = e.state.borrow_mut();
-                let clock = state.sched.clock();
+                let clock = state.sched.os_clock();
                 state.sched.charge(crate::rigs::cost::OS_CLOCK);
                 clock
             };

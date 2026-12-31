@@ -4705,9 +4705,10 @@ return {{
 			Frames += 1
 		end)
 		task.defer(function()
-			print("deferred before frame", Frames + 1, os.clock() == Context.StartedAt)
+			print("deferred before frame", Frames + 1, time() == Context.StartedAt, os.clock() > Context.StartClock)
 		end)
-		Context.StartedAt = os.clock()
+		Context.StartedAt = time()
+		Context.StartClock = os.clock()
 		local Part = Instance.new("Part")
 		Part.Name = "Made"
 		Part.Anchored = true
@@ -4730,7 +4731,7 @@ return {{
     };
     for (name, hold) in [("held-at-once", ""), ("held-for-frames", "Context.HoldJoin() for _ = 1, 3 do RunService.Heartbeat:Wait() end Context.Join()")] {
         let events = run(name, hold);
-        assert!(events.contains("deferred before frame 1 true"), "{name}: {events}");
+        assert!(events.contains("deferred before frame 1 true true"), "{name}: {events}");
     }
 }
 

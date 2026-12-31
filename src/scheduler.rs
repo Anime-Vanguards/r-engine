@@ -182,7 +182,9 @@ pub struct Scheduler {
     /// What the Heartbeat handlers get for their dt where it is not the frame's length (run_timers to heartbeat_handlers)
     #[doc(hidden)]
     pub beat: Option<f64>,
-    /// Whether work is charged: from play harness entry on a client, otherwise from the first frame on
+    /// Work from play client harness entry to the first frame, kept as an offset on Luau's os.clock alone.
+    client_setup: Option<f64>,
+    /// Whether work advances the frame and timer clocks: from the first frame on
     charging: bool,
     /// R_ENGINE_FROZEN_CLOCK=1: os.clock and elapsedTime follow the frames only, as in an untimed build. Work moves no clock reading,
     /// so a code change that is faster or slower leaves what a script writes from the time it reads as it was. Nor do the reads:
@@ -392,6 +394,7 @@ impl Scheduler {
             over: 0.0,
             late: [0.0; 3],
             beat: None,
+            client_setup: None,
             charging: false,
             frozen_clock: crate::env_track::var(crate::env_track::Key::R_ENGINE_FROZEN_CLOCK).as_deref() == Some("1"),
             timeout: None,
@@ -758,28 +761,29 @@ impl Scheduler {
             work += total - self.vm_charged;
             self.vm_charged = total;
         }
-        let work = work * self.price_scale;
-        self.taped(work)
+        let work = self.taped(work * self.price_scale);
+        if !self.charging && let Some(setup) = &mut self.client_setup {
+            *setup += work;
+        }
+        work
     }
 
     /// A playing client's harness is already running live script work before its first Heartbeat.
-    /// Discard mount work from elapsed time only. Seed cpu here so the first read includes work
-    /// since entry, and the next frame and timer deadlines use the same timeline.
+    /// Leave mounting out of os.clock, and keep setup off timer deadlines and the first frame's overrun.
     #[doc(hidden)]
     pub fn start_client_work(&mut self) {
-        if self.charging || self.edit_mode || self.frozen_clock || self.build_clock || self.recorded.is_some() {
+        if self.charging || self.client_setup.is_some() || self.edit_mode || self.frozen_clock || self.build_clock || self.recorded.is_some() {
             return;
         }
-        self.begin_frame_work();
-        self.cpu = self.now + self.stretch;
+        self.take_work();
+        self.client_setup = Some(0.0);
     }
 
     /// A frame begins: its first read starts from its own time, unless the work before it ran past
     /// that; then the clock is stretched by as much from there on (Studio's frame would have lasted
     /// that long; the frames themselves stay at their fixed or replayed times), so it never runs
     /// backwards. A running game's frame takes it in at its start ([`Self::open_frame`]), an edit-mode one at its first read.
-    /// Work before charging starts (a story's build or the mount) is not charged: Studio's build
-    /// takes time r-engine does not model (a recorded clock's build placement does).
+    /// The first frame drains any remaining client setup into os.clock without carrying it into the frame.
     #[doc(hidden)]
     pub fn begin_frame_work(&mut self) {
         self.settle_drift();
@@ -954,15 +958,26 @@ impl Scheduler {
         self.game_ahead + self.beside.map_or(0.0, |beside| beside.origin) + self.run.map_or(0.0, |run| run.origin)
     }
 
-    /// os.clock() at the frame's time, before the work charged in the frame, without taking a reading (a reading moves the clock's
+    /// The engine clock at the frame's time, before the work charged in the frame, without taking a reading (a reading moves the clock's
     /// work into it and counts against the busy-loop allowance)
     pub fn frame_clock(&self) -> f64 {
         self.clock_base + self.now + self.stretch
     }
 
-    /// os.clock()
+    /// The engine clock used by audio and legacy timers.
     pub fn clock(&mut self) -> f64 {
         self.clock_base + self.elapsed()
+    }
+
+    /// Each Luau os.clock call itself costs work. During setup it advances independently of
+    /// the stationary frame clock, so its reads must not trigger that clock's busy-loop drift.
+    pub fn os_clock(&mut self) -> f64 {
+        let clock = if !self.charging && self.client_setup.is_some() {
+            self.clock_base + self.work_clock() + self.clock_drift
+        } else {
+            self.clock()
+        };
+        clock + self.client_setup.unwrap_or_default()
     }
 
     /// elapsedTime()
