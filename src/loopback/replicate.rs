@@ -2359,6 +2359,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             // the tree enters at once: its DescendantAdded, ChildAdded, the tagged instances' added signals
             if let Some(&root) = made.first() {
                 crate::session::services::audio::copied(&mut client.state.borrow_mut(), &made);
+                crate::session::world::sound::copied(&mut client.state.borrow_mut(), &made);
                 let _ = crate::session::lua::instance::set_parent(client, root, Some(parent));
             }
             resolve(client, nodes.iter().map(|node| node.id).zip(made.iter().copied()));
@@ -2697,6 +2698,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             }
             if let Some(&root) = made.first() {
                 crate::session::services::audio::copied(&mut client.state.borrow_mut(), &made);
+                crate::session::world::sound::copied(&mut client.state.borrow_mut(), &made);
                 let _ = crate::session::lua::instance::set_parent(client, root, Some(parent));
             }
             resolve(client, nodes.iter().map(|node| node.id).zip(made.iter().copied()));

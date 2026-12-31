@@ -1421,6 +1421,8 @@ fn receive_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let client = endpoint.side == Side::Client;
     if client {
         crate::session::world::joints::unread::receiving(engine, true);
+        let sounds = &mut engine.state.borrow_mut().sounds;
+        sounds.delivery = sounds.delivery.wrapping_add(1);
     }
     let applied = apply_due(lua, engine, &endpoint, &bridge, due);
     if client {
@@ -1429,6 +1431,7 @@ fn receive_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     bridge.receiving.set(false);
     if endpoint.side == Side::Client {
         crate::session::services::tools::received(engine);
+        crate::session::world::sound::hear_called(engine);
     }
     applied?;
     // (a server of several clients: each remaining client's messages, in roster order)

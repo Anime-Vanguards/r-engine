@@ -52,7 +52,7 @@
 //!   does not; NaN either way a quiet one ([`script_write`], cost.rs SOUND_TIME_POSITION_WRITE).
 //! - **Natural end and loops** (the sound step: at a frame's start, before PreAnimation; a client's after its PreRender handlers).
 //!   Not looped, a playhead at the end clears Playing and moves TimePosition to 0 without Changed, then fires Ended(SoundId) once.
-//!   Looped, it goes round to the loop's start, the time past the end kept, and fires DidLoop(SoundId, loops since Play), once a
+//!   Looped, it goes round to the loop's start, the time past the end kept, and fires DidLoop(SoundId, loops since Play or Stop), once a
 //!   step however many times it went round; one started past its loop's end goes round as [`wrap_of`] says.
 //! - **Regions.** With PlaybackRegionsEnabled, PlaybackRegion (when its Max is above its Min) is the part played, held to the
 //!   sound, and LoopRegion within it the part looped. TimeLength stays the whole asset's.
@@ -102,7 +102,7 @@ pub use in_engine::{Observer, Sounds};
 
 #[doc(hidden)]
 pub mod playback;
-pub use playback::{play, resume};
+pub use playback::{hear_called, play, resume};
 
 /// Which of Sound's default getters `lua/raw.rs` can answer directly in C without falling back through the binding.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -772,6 +772,9 @@ fn unload(state: &mut State, names: &Names, id: InstanceId, reflection: &Reflect
         set_advancing(kept, &mut sounds.advancing_count, false);
     }
     (kept.exact, kept.quiet) = (false, false);
+    // (its next start is the new asset's or its return's: no start of a loopback server's Play, whoever wrote the SoundId or moved it, unless
+    // that one's Stop ended the voice)
+    kept.replayed &= kept.anew;
     kept.load = Load::None;
     kept.window_valid = false;
     let held = kept.position;
@@ -815,9 +818,10 @@ pub fn start_advancing(state: &mut State, names: &Names, id: InstanceId) {
         let sounds = &mut state.sounds;
         let Some(kept) = sounds.kept.get_mut(&id) else { return };
         (kept.position, kept.at, kept.speed, kept.exact, kept.fresh) = (held, now, spd, false, true);
-        kept.began = now;
+        (kept.began, kept.delivery) = (now, sounds.delivery);
         set_advancing(kept, &mut sounds.advancing_count, true);
-        let play = std::mem::take(&mut kept.pending_play);
+        let play = std::mem::take(&mut kept.pending_play) | std::mem::take(&mut kept.replayed);
+        (kept.anew, kept.sought) = (false, false);
         if !kept.listed {
             kept.listed = true;
             sounds.stepped.push(id);
@@ -833,7 +837,7 @@ fn stop_advancing(engine: &Engine, state: &mut State, names: &Names, id: Instanc
         let now = state.sched.time();
         let sounds = &mut state.sounds;
         let Some(kept) = sounds.kept.get_mut(&id) else { return false };
-        kept.pending_play = false;
+        (kept.pending_play, kept.to_play, kept.anew, kept.sought, kept.replayed) = (false, false, false, false, false);
         if !kept.advancing {
             return false;
         }
@@ -927,7 +931,9 @@ pub fn stop(engine: &Rc<Engine>, id: InstanceId) -> Option<super::WorldEvent> {
     stop_advancing(engine, state, &names, id);
     set_playing(engine, state, &names, id, false);
     move_time_position(engine, state, &names, id, 0.0);
-    kept(state, id).start = 0.0;
+    // (a write of Playing starts it again without a Play: its loops count from here)
+    let entry = kept(state, id);
+    (entry.start, entry.loops) = (0.0, 0);
     Some(super::WorldEvent::SoundStopped { sound: id })
 }
 
@@ -953,13 +959,26 @@ pub fn property_changed(engine: &Engine, state: &mut State, names: &Names, id: I
     } else if name == names.time_position {
         let to = stored_time_position(state, names.time_position, id);
         let now = state.sched.time();
+        // (a recorded loopback client's copy takes its server's TimePosition: a script's own write is only ever a seek)
+        let told = state.ownership.writing_replica_property && state.sounds.observer.is_some();
+        let delivery = state.sounds.delivery;
         let entry = kept(state, id);
         entry.start = to;
         if entry.advancing {
             // (read as written until the next step, which holds a place before the region at its start from now: step_loaded)
             (entry.position, entry.at, entry.window_valid, entry.fresh) = (to, now, false, true);
         }
-        report(state, id, Change::Set);
+        // (a loopback server's Pause and Play in one frame: its client's copy, Playing all along, plays anew from here)
+        let told = told && entry.advancing;
+        let play = told && std::mem::take(&mut entry.replayed);
+        entry.anew &= !play;
+        entry.sought = told && !play;
+        if play {
+            entry.delivery = delivery;
+        } else if entry.sought {
+            state.sounds.called.push(id);
+        }
+        report(state, id, if play { Change::Play } else { Change::Set });
     } else if name == names.playback_speed {
         if let Some(entry) = state.sounds.kept.get_mut(&id) {
             let to = match state.dom.at(id).stored(names.playback_speed) {
@@ -1269,12 +1288,72 @@ pub fn removed(weak: &Weak<Engine>, state: &mut State, names: &Names, id: Instan
     }
 }
 
+/// A loopback client's copy is about to take its server's TimePosition `to`: its playhead has moved on from what it holds, which may
+/// be the very value the server went back to ([`store_read`]). One that is where the copy's playhead is, to the bit or as it reads,
+/// moves nothing, though a playing copy's own next Play starts there. (A held one given the place it has takes no start from it, as after a
+/// script's own write: not measured.)
+#[doc(hidden)]
+pub fn replicated_seek(state: &mut State, reflection: &Reflection, copy: InstanceId, to: &Value) {
+    if store_read(state, reflection, copy)
+        && let Value::Number(to) = to
+        && let Some(kept) = state.sounds.kept.get_mut(&copy)
+    {
+        kept.start = *to;
+        if kept.position_at(state.sched.time()) == *to {
+            let name = state.sounds.time_position_name;
+            core::raw_set_silent(state, reflection, copy, name, Value::Number(*to));
+        }
+    }
+}
+
+/// A loopback client's copy is about to take its server's Playing (`on`), for its recording: a frame's is as the server's calls of that
+/// frame leave it. On, it starts a copy at rest as the Played before it. Off, no Played of that frame starts it: what does among the messages
+/// is its own scripts', also where the Played comes after they have.
+#[doc(hidden)]
+pub fn replicated_playing(sounds: &mut Sounds, copy: InstanceId, on: bool) {
+    if sounds.observer.is_none() {
+        return;
+    }
+    if !on {
+        sounds.rested.insert(copy);
+        return;
+    }
+    sounds.rested.remove(&copy);
+    if let Some(kept) = sounds.kept.get_mut(&copy) {
+        kept.pending_play |= std::mem::take(&mut kept.to_play) && !kept.advancing;
+    }
+}
+
+/// Copies a loopback client is about to take in, for its recording: a Sound's comes with its server's Playing, and no message of its own
+/// tells that it is at rest ([`replicated_playing`]).
+#[doc(hidden)]
+pub fn copied(state: &mut State, copies: &[InstanceId]) {
+    if state.sounds.observer.is_none() {
+        return;
+    }
+    let Some(names) = names(state) else { return };
+    for &copy in copies {
+        if is_sound(state, &names, copy) && !playing(state, &names, copy) {
+            state.sounds.rested.insert(copy);
+        }
+    }
+}
+
 /// A loopback server's Played, Paused or Stopped (`event`) reaching a client's copy (loopback/replicate.rs), before the changes
-/// that follow it: what the copy's playback does next is heard as that call's (a start after Played as a Play, a Stopped closes the
-/// playback). Only a recorded client asks.
+/// that follow it. A Played and a Stopped start the copy's count of loops again (DidLoop), a Paused and a Resumed don't
+/// (tools/parity/probes/loopback/studio_sound_seeks.luau).
+/// On a recorded client, what the copy's playback does next is heard as that call's (a start after Played as a Play, a Stopped
+/// closes the playback). One that is Playing all along starts nothing: it is heard anew once the frame's messages are in
+/// ([`playback::hear_called`]).
 #[doc(hidden)]
 pub fn replicated_event(engine: &Engine, state: &mut State, copy: InstanceId, event: NameId) {
-    if state.sounds.observer.is_none() {
+    let sounds = &mut state.sounds;
+    if let Some(kept) = sounds.kept.get_mut(&copy)
+        && sounds.names.as_ref().is_some_and(|names| event == names.played || event == names.stopped)
+    {
+        kept.loops = 0;
+    }
+    if sounds.observer.is_none() {
         return;
     }
     let Some(names) = names(state) else { return };
@@ -1286,14 +1365,42 @@ pub fn replicated_event(engine: &Engine, state: &mut State, copy: InstanceId, ev
         if !state.sounds.kept.contains_key(&copy) {
             refresh_load(state, &engine.reflection, &names, engine.world().game, copy, Look::Asked);
         }
-        kept(state, copy).pending_play = true;
+        // (one that is playing plays anew where its server's TimePosition of this frame has moved it already, or moves it next; not one
+        // heard starting among the same messages, the server's or its own scripts' Play, unless a Stopped ended that voice)
+        // (one at rest, or whose server ends this frame at rest, starts with its server's Playing, which follows if the server's goes on: until
+        // then a start is its own scripts')
+        let (delivery, at_rest) = (state.sounds.delivery, !playing(state, &names, copy) || state.sounds.rested.contains(&copy));
+        let entry = kept(state, copy);
+        if at_rest {
+            entry.to_play = true;
+            state.sounds.called.push(copy);
+        } else if !entry.advancing {
+            entry.pending_play = true;
+            state.sounds.called.push(copy);
+        } else if entry.anew || entry.delivery != delivery {
+            if std::mem::take(&mut entry.sought) && !entry.anew {
+                entry.delivery = delivery;
+                report(state, copy, Change::Play);
+            } else {
+                entry.replayed = true;
+                state.sounds.called.push(copy);
+            }
+        }
     } else if event == names.paused {
+        // (a Play that waits for its asset is a script's own where the server is at rest: its call isn't that one's end)
+        let own = state.sounds.rested.contains(&copy);
         if let Some(kept) = state.sounds.kept.get_mut(&copy) {
-            kept.pending_play = false;
+            (kept.pending_play, kept.to_play, kept.replayed) = (own && kept.pending_play, false, false);
         }
     } else if event == names.stopped {
+        let own = state.sounds.rested.contains(&copy);
         if let Some(kept) = state.sounds.kept.get_mut(&copy) {
-            kept.pending_play = false;
+            (kept.pending_play, kept.to_play, kept.replayed) = (own && kept.pending_play, false, false);
+            // (Playing all along, it goes on where nothing stops it)
+            kept.anew = kept.advancing;
+            if kept.advancing {
+                state.sounds.called.push(copy);
+            }
         }
         report(state, copy, Change::Stop);
     }

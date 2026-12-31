@@ -102,14 +102,34 @@ pub struct Playback {
     pub advancing: bool,
     /// Where Play starts: the last TimePosition written (0 at first and after a Stop)
     pub start: f64,
-    /// DidLoop's count since the last Play
+    /// DidLoop's count since the last Play or Stop
     pub loops: u32,
     /// Listed for the step ([`Sounds::stepped`])
     #[doc(hidden)]
     pub listed: bool,
-    /// A Play() (or a loopback server's, on a client's copy) not heard yet: the playhead's next start is a [`Change::Play`]
+    /// A Play() (or a loopback server's, on a client's copy that is Playing) not heard yet: the playhead's next start is a [`Change::Play`]
     #[doc(hidden)]
     pub pending_play: bool,
+    /// A recorded loopback client's copy at rest that its server's Played reached, among the messages being taken: the server's Playing that
+    /// follows starts it as that Play, a start of its own scripts' in between is theirs ([`super::replicated_playing`])
+    #[doc(hidden)]
+    pub to_play: bool,
+    /// A loopback client's copy that plays on, whose voice its server's calls ended (a Stop and a Resume in one frame) or started over:
+    /// heard anew once the frame's messages are in ([`super::Sounds::called`])
+    #[doc(hidden)]
+    pub anew: bool,
+    /// A recorded loopback client's copy whose playhead its server's TimePosition moved, among the messages being taken: a Played after
+    /// it starts the copy over from there. Not one that got the place it read, nor one its own scripts moved since
+    #[doc(hidden)]
+    pub sought: bool,
+    /// A recorded loopback client's copy that its server's Played found playing, among the messages being taken: heard as a Play where one of
+    /// them starts it over, not for what its own scripts do in between ([`Playback::pending_play`] is of one that starts yet)
+    #[doc(hidden)]
+    pub replayed: bool,
+    /// Which of a loopback client's deliveries ([`super::Sounds::delivery`]) had begun last when its playhead started, or when its
+    /// server's Played was heard starting it over: a copy starts once among the messages of one, and a TimePosition after that moves it
+    #[doc(hidden)]
+    pub delivery: u32,
     /// Its load completes without Changed or Loaded: a Sound in the DataModel since before anything asked of it (a mount's, a
     /// loopback client's join copy) was loaded before any script could listen ([`refresh_load`])
     #[doc(hidden)]
@@ -154,6 +174,11 @@ impl Default for Playback {
             loops: 0,
             listed: false,
             pending_play: false,
+            to_play: false,
+            anew: false,
+            sought: false,
+            replayed: false,
+            delivery: 0,
             quiet: false,
             exact: false,
             fresh: false,
