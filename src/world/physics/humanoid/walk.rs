@@ -643,6 +643,16 @@ pub(in crate::world::physics) fn rider_body(state: &State, id: BodyId) -> bool {
     state.humanoids.control.as_ref().is_some_and(|handle| handle.borrow().activity.only_rider(id).is_some())
 }
 
+/// Whether body `id` is one character's that brakes any spin it has in this frame ([`super::motion::braked_spin`]): standing, walking or
+/// falling, and facing nowhere.
+#[doc(hidden)]
+pub fn brakes_its_spin(state: &State, id: BodyId) -> bool {
+    state.humanoids.control.as_ref().is_some_and(|handle| {
+        let controls = handle.borrow();
+        controls.activity.only_rider(id).and_then(|rider| controls.index(rider)).is_some_and(|rig| controls.rigs[rig].braked == Some(state.sched.frame))
+    })
+}
+
 pub(in crate::world::physics) fn posed_rigs(state: &State, placed: &[BodyId]) -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if !crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_POSES, &ON, |v| v != Some("0")) { return false; }

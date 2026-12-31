@@ -71,6 +71,9 @@ pub struct Rig {
     pub weightless: Option<usize>,
     #[doc(hidden)]
     pub turning: motion::Turning,
+    /// The frame it last faced nowhere in, so that it brakes any spin it has ([`motion::braked_spin`])
+    #[doc(hidden)]
+    pub braked: Option<u64>,
     #[doc(hidden)]
     pub settings_dirty: bool,
     #[doc(hidden)]

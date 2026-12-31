@@ -23,7 +23,7 @@ pub mod motion {
     pub use crate::movement::world::physics::humanoid::motion::in_services;
     pub use crate::world::physics::humanoid::motion::in_motion::{clearance, touchdown_speed, drive_speed, pushed_change, AIR_ACCELERATION, walk_velocity, launch_speed, launch_falls_short};
     #[allow(unused_imports)]
-    pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, drive_change, pulls_down, upright_speed, PAIRED_SAG};
+    pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, braked_spin, LEAST_SPIN, lowering_speed, drive_change, pulls_down, upright_speed, PAIRED_SAG};
     #[allow(unused_imports)]
     pub(crate) use crate::movement::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED};
 }
@@ -636,14 +636,16 @@ impl rows::Source for Motors {
                 let paired = !sharing && walk_pairs.unwrap_or(drive.state == RUNNING && level && r.relative.y.abs() <= motion::REST_SPEED && !r.onset);
                 let target = r.turning.speed(step.state.sched.frame, angle, drive_spin.y, step.dt, paired, decay);
                 (Some(target), angle == 0.0 && r.turning.can_skip_straight())
-            } else if held || sharing {
-                // (a rider that faces nowhere brakes a mover's turn as it does its own last one, by 100 of its speed a second: 10,000
-                // of torque turns this one at 9.63 rad/s, and an AngularVelocity of 7 rad/s with as much reaches it; the same probe)
-                r.turning.reset();
-                (Some(decay[0] * drive_spin.y - 100.0 * drive_spin.y * step.dt), false)
             } else {
+                // One that faces nowhere brakes its spin by 100 of it a second, on the ground and in the air: each tick leaves 0.583 of it
+                // (Studio 0.751, loopback/studio_humanoid_spin.luau). A rider brakes a mover's turn so too: 10,000 of torque turns this one
+                // at 9.63 rad/s, and an AngularVelocity of 7 rad/s with as much reaches it (the same probe as above).
                 r.turning.reset();
-                ((drive_spin.y != 0.0).then_some(0.0), drive_spin.y == 0.0)
+                r.braked = Some(step.state.sched.frame);
+                let left = motion::braked_spin(drive_spin.y, step.dt, decay[0]);
+                // (one of several in an assembly never ends it whole: each would take all of it away, one after the other)
+                if held || sharing { (Some(left), false) }
+                else { ((drive_spin.y != 0.0).then_some(if drive_spin.y.abs() < motion::LEAST_SPIN { 0.0 } else { left }), drive_spin.y == 0.0) }
             };
             // (of several in one assembly each turns it as it would alone, one that faces nowhere against its spin: studio_humanoids_in_one_assembly)
             if contact || fixed || sharing {

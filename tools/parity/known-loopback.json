@@ -4,5 +4,119 @@
 			"line": "client: Animation replaced, after: stopped, destroyed, played New 666, played New 666, played Animation 676; playing 1 New 666",
 			"why": "Studio 0.751 logs a third Played in this scene, of a track named as a copy from the other side is, with the id of the Animation that was replaced; the same change in a scene of its own (three play sessions, twice in each) gives the new one's two and no third, so what brings it here is the scenes before it, not the change"
 		}
+	],
+	"studio_humanoid_leftover_spin": [
+		{
+			"line": "server: one leg longer: that turn goes to the right",
+			"why": "r-engine's rig turns to the left as it hits the floor, where Studio's, with one leg longer, turns to the right in every session. The rigs with legs alike and of the usual length turn to the left in both. The spin is about 0.001 rad/s or less, what is left of a bounce, so it probably hangs on how the floor's contacts are solved"
+		},
+		{
+			"line": "server: both legs longer: that turn goes to the right",
+			"why": "r-engine's rig turns to the left as it hits the floor, where Studio's, with both legs longer, turns to the right in every session. The rigs with legs alike and of the usual length turn to the left in both. The spin is about 0.001 rad/s or less, what is left of a bounce, so it probably hangs on how the floor's contacts are solved"
+		},
+		{
+			"line": "server: one leg longer, other heights, right after the write of height 0.75 at frame 6: the write has moved its legs by less than 0.000001: true",
+			"why": "Studio's write moves no part of the rig (0 in all 36 readings of three more sessions that printed how far). r-engine puts the legs onto their joints once more as the height is written, 0.000002 to 0.000032 studs from where they were"
+		},
+		{
+			"line": "server: one leg longer, other heights, height 1 from frame 18 on: bounces, and in the air a tick leaves 0.583 of its turn",
+			"why": "r-engine's rig comes out of this bounce with 3e-6 rad/s, Studio's with 2e-5 to 1e-4 (three sessions). r-engine ends a character's spin below 1e-6 rad/s (LEAST_SPIN in world/physics/humanoid/motion), so a frame later nothing is left to see it die out by"
+		},
+		{
+			"line": "server: one leg longer, other heights: still turns a little as it rests on the floor: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "server: wrong original values, other heights, right after the write of height 0.75 at frame 27: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "server: wrong original values, other heights, right after the write of height 1 at frame 41: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "server: wrong original values, other heights, frame 40: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "server: wrong original values, other heights, frame 41: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "server: wrong original values, other heights, frame 42: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "server: wrong original values, other heights, frame 43: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "server: wrong original values, other heights, frame 49: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "server: wrong original values, other heights, frame 49: its root is 0.97 to 1.01 high: true",
+			"why": "after its last height this rig's root stands 0.950 above the floor in r-engine, on main too, and 0.997 to 1.002 in Studio (twelve sessions)"
+		},
+		{
+			"line": "server: wrong original values, other heights: still turns a little as it rests on the floor: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: one leg longer: that turn goes to the right",
+			"why": "r-engine's rig turns to the left as it hits the floor, where Studio's, with one leg longer, turns to the right in every session. The rigs with legs alike and of the usual length turn to the left in both. The spin is about 0.001 rad/s or less, what is left of a bounce, so it probably hangs on how the floor's contacts are solved"
+		},
+		{
+			"line": "client: both legs longer: that turn goes to the right",
+			"why": "r-engine's rig turns to the left as it hits the floor, where Studio's, with both legs longer, turns to the right in every session. The rigs with legs alike and of the usual length turn to the left in both. The spin is about 0.001 rad/s or less, what is left of a bounce, so it probably hangs on how the floor's contacts are solved"
+		},
+		{
+			"line": "client: one leg longer, other heights, right after the write of height 0.75 at frame 6: the write has moved its legs by less than 0.000001: true",
+			"why": "Studio's write moves no part of the rig (0 in all 36 readings of three more sessions that printed how far). r-engine puts the legs onto their joints once more as the height is written, 0.000002 to 0.000032 studs from where they were"
+		},
+		{
+			"line": "client: one leg longer, other heights, height 1 from frame 18 on: bounces, and in the air a tick leaves 0.583 of its turn",
+			"why": "r-engine's rig comes out of this bounce with 3e-6 rad/s, Studio's with 2e-5 to 1e-4 (three sessions). r-engine ends a character's spin below 1e-6 rad/s (LEAST_SPIN in world/physics/humanoid/motion), so a frame later nothing is left to see it die out by"
+		},
+		{
+			"line": "client: one leg longer, other heights: still turns a little as it rests on the floor: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: wrong original values, other heights, right after the write of height 0.75 at frame 27: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: wrong original values, other heights, right after the write of height 1 at frame 41: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: wrong original values, other heights, frame 40: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: wrong original values, other heights, frame 41: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: wrong original values, other heights, frame 42: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: wrong original values, other heights, frame 43: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: wrong original values, other heights, frame 49: it turns by more than 3e-8 rad/s: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		},
+		{
+			"line": "client: wrong original values, other heights, frame 49: its root is 0.97 to 1.01 high: true",
+			"why": "after its last height this rig's root stands 0.950 above the floor in r-engine, on main too, and 0.997 to 1.002 in Studio (twelve sessions)"
+		},
+		{
+			"line": "client: wrong original values, other heights: still turns a little as it rests on the floor: true",
+			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
+		}
 	]
 }

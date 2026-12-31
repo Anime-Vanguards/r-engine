@@ -21,6 +21,17 @@ pub(crate) fn turn_decay(dt: f32) -> [f32; 2] {
     [dt, 2.0 * dt].map(crate::world::gravity::physical_spin_damping)
 }
 
+/// Below this the spin of a character on its own ends, in rad/s, so that one that stands is at rest (Studio's goes on, by less than 1e-8 rad
+/// of turn). One held by a mover or a constraint, or in one assembly with
+/// another that stands or walks too, keeps braking.
+pub(crate) const LEAST_SPIN: f32 = 1e-6;
+
+/// What a tick leaves of the spin about the vertical of a character that faces nowhere: it brakes by 100 of it a second, whatever it is
+/// (measured from 0.001 to 100 rad/s).
+pub(crate) fn braked_spin(spin: f32, dt: f32, decay: f32) -> f32 {
+    decay * spin - 100.0 * spin * dt
+}
+
 #[doc(hidden)]
 pub fn touchdown_speed(error: f32, relative: f32, dt: f32) -> f32 {
     relative + spring_acceleration(error, relative).max(-150.0 * relative) * dt

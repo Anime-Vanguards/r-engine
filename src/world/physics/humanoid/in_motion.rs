@@ -75,7 +75,7 @@ impl ControllersInMotion for Controllers {
                     parts_frame: None,
                     floor_dipped: false,
                     written_speed: None,
-                    support_speed: None, impulse_lift: None, lowering: None, onset: false, pair_speed: None, pushed_pair: None, weightless: None, turning: motion::Turning::default(),
+                    support_speed: None, impulse_lift: None, lowering: None, onset: false, pair_speed: None, pushed_pair: None, weightless: None, turning: motion::Turning::default(), braked: None,
                     settings_dirty: false, input_frame: state.sched.frame,
                 });
                 self.translation.added(self.rigs.len());

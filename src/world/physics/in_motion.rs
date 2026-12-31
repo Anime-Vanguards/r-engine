@@ -1598,6 +1598,9 @@ impl PhysicsInMotion for Physics {
                     };
                 }
                 publication.publish(state, &engine.reflection, &hooks, setup, (m.root, parts), motion);
+                if motion.turn != Quat::IDENTITY && parts.len() > 1 && humanoid::walk::brakes_its_spin(state, id) {
+                    joints::place_turned(state, &engine.reflection, &hooks, m.root);
+                }
             }
             if let Some(height) = below
                 && (m.invalid_rotation || !super::super::ownership::client_fall(engine, state, m.root, height)) {

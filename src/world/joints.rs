@@ -1095,6 +1095,28 @@ pub fn publish_rotation(state: &mut State, reflection: &Reflection, hooks: &Hook
     settle_with_skip(&mut placing, reflection, hooks, &setup, assembly, Settling { tolerant: true, skip_place_memo: false, stepped: true });
 }
 
+thread_local! {
+    /// How often this thread has placed a character's limbs that way (tests)
+    #[doc(hidden)]
+    pub static PLACED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A step has turned the character of `root`, which faces nowhere and is alone in its assembly: its limbs and what is welded to it stand
+/// where their joints put them from the root, as they do once it is at rest. Carried by the same turn each would drift by a float step, and
+/// a resize would then move it (Studio 0.751, loopback/studio_humanoid_leftover_spin.luau).
+#[doc(hidden)]
+pub fn place_turned(state: &mut State, reflection: &Reflection, hooks: &Hooks, root: InstanceId) {
+    if crate::testing::on() {
+        PLACED.with(|placed| placed.set(placed.get() + 1));
+    }
+    let Some((setup, tree)) = tree_for_frames(state, reflection, root) else { return };
+    let Some((assembly, _, 0)) = tree.of(root) else { return };
+    if assembly.nodes.iter().any(|node| state.joints.unread.is_late(node.part)) {
+        return;
+    }
+    settle_with_skip(state, reflection, hooks, &setup, assembly, Settling { tolerant: true, skip_place_memo: false, stepped: true });
+}
+
 /// How [`settle_with_skip`] places an assembly's parts.
 #[derive(Clone, Copy)]
 struct Settling {
