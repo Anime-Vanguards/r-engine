@@ -3,7 +3,7 @@
 -- The ways a Humanoid shows its name and health (HumanoidDisplayDistanceType: Viewer, Subject, None; HumanoidHealthDisplayType:
 -- DisplayWhenDamaged, AlwaysOn, AlwaysOff) say what is drawn over its head and nothing else: what a new Humanoid starts with; for each
 -- item a server writes, which properties its Humanoid says changed, that its display distances, health and state stay, and what a client
--- gets; and that six rigs, each with an item of its own, walk alike.
+-- gets; and how six rigs, each with an item of its own, walk on a clear floor and with one lane obstructed.
 local Displays = {
 	{ "DisplayDistanceType", Enum.HumanoidDisplayDistanceType.Subject },
 	{ "DisplayDistanceType", Enum.HumanoidDisplayDistanceType.None },
@@ -25,13 +25,13 @@ Floor.Anchored = true
 Floor.Size = Vector3.new(200, 2, 200)
 Floor.CFrame = CFrame.new(500, 99, 500)
 Floor.Parent = workspace
-local function Rig(Name, Z)
+local function Rig(Name, X, Z)
 	local Model = Instance.new("Model")
 	Model.Name = Name
 	local Root = Instance.new("Part")
 	Root.Name = "HumanoidRootPart"
 	Root.Size = Vector3.new(2, 2, 1)
-	Root.CFrame = CFrame.new(500, 103, Z)
+	Root.CFrame = CFrame.new(X, 103, Z)
 	Root.Parent = Model
 	local Head = Instance.new("Part")
 	Head.Name = "Head"
@@ -51,7 +51,7 @@ local function Rig(Name, Z)
 	Root:SetNetworkOwner(nil)
 	return Humanoid, Root
 end
-local One = Rig("Shown", 480)
+local One = Rig("Shown", 500, 480)
 P.player()
 P.meet("there")
 task.wait(1)
@@ -72,25 +72,41 @@ for Index, Display in Displays do
 	P.meet("got" .. Index)
 end
 print("after all", Rest(One))
--- six walkers, one an item, on a flat floor until the first is 12 studs on (a busy computer steps less than the clock says: 20 s at most)
-local Walkers = {}
-for Index, Display in Displays do
-	local Humanoid, Root = Rig("Walker" .. Index, 480 + Index * 8);
-	(Humanoid :: any)[Display[1]] = Display[2]
-	Walkers[Index] = { Humanoid, Root }
+-- A joining player can spawn at (512, 512), directly in the fourth walker's path.
+-- Use a stationary character in that lane, then give all six a clear run.
+-- This keeps a positive check that the distance comparison detects an obstruction.
+local function Lane(Index)
+	return 480 + Index * 8
 end
-task.wait(1)
-for _, Walker in Walkers do
-	Walker[1]:Move(Vector3.xAxis)
+local function Walk(X, Blocked)
+	local Prefix = if Blocked then "" else "clear "
+	local Walkers = {}
+	if Blocked then
+		local _, Root = Rig("Stationary", X + 12, Lane(4))
+		Root.Anchored = true
+	end
+	for Index, Display in Displays do
+		local Humanoid, Root = Rig(Prefix .. "Walker" .. Index, X, Lane(Index));
+		(Humanoid :: any)[Display[1]] = Display[2]
+		Walkers[Index] = { Humanoid, Root }
+	end
+	task.wait(1)
+	for _, Walker in Walkers do
+		Walker[1]:Move(Vector3.xAxis)
+	end
+	-- A busy computer steps less than the clock says. Stop after 20 seconds at most.
+	local From = os.clock()
+	while Walkers[1][2].Position.X < X + 12 and os.clock() - From < 20 do
+		game:GetService("RunService").PostSimulation:Wait()
+	end
+	local First = Walkers[1][2].Position.X
+	for Index, Walker in Walkers do
+		print(Prefix .. Displays[Index][2].Name, "walks", Walker[2].Position.X > X + 10, "as far as the first", math.abs(Walker[2].Position.X - First) < 0.01, "state", Walker[1]:GetState().Name)
+		Walker[1]:Move(Vector3.zero)
+	end
 end
-local From = os.clock()
-while Walkers[1][2].Position.X < 512 and os.clock() - From < 20 do
-	game:GetService("RunService").PostSimulation:Wait()
-end
-local First = Walkers[1][2].Position.X
-for Index, Walker in Walkers do
-	print(Displays[Index][2].Name, "walks", Walker[2].Position.X > 510, "as far as the first", math.abs(Walker[2].Position.X - First) < 0.01, "state", Walker[1]:GetState().Name)
-end
+Walk(540, true)
+Walk(440, false)
 P.meet("done")
 --- client
 local One = workspace:WaitForChild("Shown"):WaitForChild("Humanoid")

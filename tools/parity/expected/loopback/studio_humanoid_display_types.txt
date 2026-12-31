@@ -1,6 +1,6 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/studio_humanoid_display_types/20261228T022043Z-328c
-# captured: 2026-12-28
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 28 of 28 lines all 3 sessions print alike; recording automation/paired/studio_humanoid_display_types/2026-12-31-113821-97e0d3
+# captured: 2026-12-31
 server: a new Humanoid Viewer DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
 server: DisplayDistanceType Subject - shows Subject DisplayWhenDamaged Changed DisplayDistanceType state kept true
 server: DisplayDistanceType None - shows None DisplayWhenDamaged Changed DisplayDistanceType state kept true
@@ -15,6 +15,12 @@ server: Viewer walks true as far as the first true state Running
 server: AlwaysOn walks true as far as the first false state Running
 server: AlwaysOff walks true as far as the first true state Running
 server: DisplayWhenDamaged walks true as far as the first true state Running
+server: clear Subject walks true as far as the first true state Running
+server: clear None walks true as far as the first true state Running
+server: clear Viewer walks true as far as the first true state Running
+server: clear AlwaysOn walks true as far as the first true state Running
+server: clear AlwaysOff walks true as far as the first true state Running
+server: clear DisplayWhenDamaged walks true as far as the first true state Running
 client: a new Humanoid Viewer DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
 client: joined Viewer DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
 client: gets Subject - shows Subject DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll

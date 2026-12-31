@@ -4,11 +4,5 @@
 			"line": "client: Animation replaced, after: stopped, destroyed, played New 666, played New 666, played Animation 676; playing 1 New 666",
 			"why": "Studio 0.751 logs a third Played in this scene, of a track named as a copy from the other side is, with the id of the Animation that was replaced; the same change in a scene of its own (three play sessions, twice in each) gives the new one's two and no third, so what brings it here is the scenes before it, not the change"
 		}
-	],
-	"studio_humanoid_display_types": [
-		{
-			"line": "server: AlwaysOn walks true as far as the first false state Running",
-			"why": "Roblox's AlwaysOn walker ends more than 0.01 studs from the first of six; cause not worked out (recorded 2026-12-28)"
-		}
 	]
 }
