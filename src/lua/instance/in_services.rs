@@ -1,6 +1,7 @@
 //! The `lua::instance` operations compiled in `r-engine-engine`.
 
 use super::*;
+use crate::dispatch::instance::in_services::{Move, Removal};
 use crate::runtime::lua::simulation;
 use crate::dispatch::lua::arguments::in_anim::SignatureInAnim as _;
 use crate::dispatch::lua::stand_ins::in_anim::StandInInAnim as _;
@@ -704,6 +705,34 @@ fn client_leaf_emitter(engine: &Engine, instance: &crate::dispatch::dom::Instanc
         && !engine.options.server() && !engine.options.edit_mode()
 }
 
+/// Release the State and hook borrows to run Immediate handlers against the intact tree.
+/// Lock the moving instance against recursive Parent writes until the callbacks return.
+fn move_with_events<T>(
+    engine: &Engine,
+    id: InstanceId,
+    removal: Removal,
+    step: impl Fn(&mut State, Removal) -> crate::dispatch::in_base::ScriptResult<Move<T>>,
+) -> Result<T, Flow> {
+    let mut state = engine.state.borrow_mut();
+    if let Move::Complete(result) = step(&mut state, removal)? {
+        return Ok(result);
+    }
+    let instance = state.dom.at_mut(id);
+    let locked = instance.has(flags::PARENT_LOCKED);
+    instance.set_flag(flags::PARENT_LOCKED, true);
+    drop(state);
+    if let Some(api) = raw::api(engine) {
+        raw::in_services::events_at_once(&api);
+    }
+    let mut state = engine.state.borrow_mut();
+    let instance = state.dom.at_mut(id);
+    if !instance.has(flags::DESTROYED) {
+        instance.set_flag(flags::PARENT_LOCKED, locked);
+    }
+    let Move::Complete(result) = step(&mut state, Removal::Delivered)? else { unreachable!() };
+    Ok(result)
+}
+
 /// An explicit Parent assignment. Engine moves (including cloned starter screens) use set_parent.
 #[doc(hidden)]
 pub fn write_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -> Result<(), Flow> {
@@ -724,8 +753,7 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
     }
     let leaves = parent.is_none_or(|parent| !crate::dispatch::services::in_data_model(&engine.state.borrow(), parent));
     let leaving = if leaves { super::super::stubs::leaving_events(engine, id) } else { Vec::new() };
-    let hooks = engine.hooks.borrow();
-    let mut state = engine.state.borrow_mut();
+    let state = engine.state.borrow();
     let (part_move, mount, write) = state.dom.get(id).map_or((false, 0.0, None), |instance| {
         use crate::dispatch::in_base::RunContext;
         use crate::dispatch::instance::in_services::ParentWrite;
@@ -756,7 +784,12 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
         };
         (instance.parent != parent && flags & BASE_PART != 0, mount, write)
     });
-    core::in_services::set_parent_for(&mut state, &engine.reflection, &hooks, id, parent, write).map_err(Flow::Error)?;
+    drop(state);
+    let removal = if script { Removal::BeforeMove } else { Removal::Batch };
+    move_with_events(engine, id, removal, |state, removal| {
+        core::in_services::set_parent_for(state, &engine.reflection, &engine.hooks.borrow(), id, parent, write, removal)
+    })?;
+    let state = engine.state.borrow();
     if mount > 0.0 {
         state.sched.charge(mount);
         crate::dispatch::boundary::add_cost(mount);
@@ -769,7 +802,6 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
         }
     }
     drop(state);
-    drop(hooks);
     super::super::stubs::events_leave(engine, leaving);
     crate::dispatch::world::physics::humanoid::scale::in_services::resize_asked(engine);
     Ok(())
@@ -962,11 +994,9 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
             // unparented; each instance's are queued just before its own removal events, a child's after its parent's.
             core::fire(&mut engine.state.borrow_mut(), signal, Vec::new());
         }
-        let children = {
-            let hooks = engine.hooks.borrow();
-            let mut state = engine.state.borrow_mut();
-            core::begin_destroy(&mut state, &engine.reflection, &hooks, id)?
-        };
+        let children = move_with_events(engine, id, Removal::BeforeMove, |state, removal| {
+            core::in_services::begin_destroy_for(state, &engine.reflection, &engine.hooks.borrow(), id, removal)
+        })?;
         // (the first child on top: each child's subtree is destroyed in turn, then the instance finishes)
         steps.push(Step::Finish(id, extra));
         steps.extend(children.into_iter().rev().filter(|child| later.is_none_or(|later| !later.contains(child))).map(|child| Step::Destroy(child, placed)));

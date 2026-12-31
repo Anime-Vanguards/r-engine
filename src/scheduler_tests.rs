@@ -56,6 +56,77 @@ fn number(engine: &Engine, name: &str) -> f64 {
     }
 }
 
+/// Studio 0.751, a Folder moved between siblings. Only Immediate sees the old parent
+/// during DescendantRemoving. All the signals after it see the new one.
+#[test]
+fn parent_visibility_and_signal_order_across_signal_modes() {
+    use scheduler::in_base::SignalMode::*;
+    for (mode, first, before, after) in [
+        (Immediate, "old", "", ",back"),
+        (AncestryDeferred, "new", "", ",back"),
+        (Deferred, "new", "back,", ""),
+    ] {
+        let (lua, engine) = start();
+        engine.state.borrow_mut().sched.signal_mode = mode;
+        run(&lua, &engine, r#"
+            local root = Instance.new("Folder")
+            local a, b = Instance.new("Folder", root), Instance.new("Folder", root)
+            local c = Instance.new("Folder", a)
+            local log = {}
+            local function watch(signal, name)
+                signal:Connect(function()
+                    local where = if c.Parent == a then "old" elseif c.Parent == b then "new" else "nil"
+                    table.insert(log, name .. where)
+                end)
+            end
+            watch(root.DescendantRemoving, "shared")
+            watch(a.DescendantRemoving, "leave")
+            watch(a.ChildRemoved, "remove")
+            watch(b.DescendantAdded, "join")
+            watch(b.ChildAdded, "add")
+            watch(c.AncestryChanged, "ancestry")
+            watch(c.Changed, "changed")
+            watch(c:GetPropertyChangedSignal("Parent"), "prop")
+            c.Parent = b
+            table.insert(log, "back")
+            _G.Log = log
+        "#);
+        let LuaValue::Table(log) = global(&engine, "Log") else { panic!("no log") };
+        let entries: Vec<String> = log.sequence::<String>().map(Result::unwrap).collect();
+        assert_eq!(entries.join(","), format!("{before}leave{first},removenew,joinnew,addnew,ancestrynew,changednew,propnew{after}"), "{mode:?}");
+    }
+}
+
+#[test]
+fn immediate_descendant_removing_runs_on_the_intact_tree_for_detach_and_destroy() {
+    let (lua, engine) = start();
+    engine.state.borrow_mut().sched.signal_mode = scheduler::in_base::SignalMode::Immediate;
+    run(&lua, &engine, r#"
+        for _, action in {"detach", "remove", "destroy"} do
+            local destroy = action == "destroy"
+            local a = Instance.new("Folder")
+            local c = Instance.new("Folder", a)
+            local d = Instance.new("Folder", c)
+            local log = {}
+            local function add(s) table.insert(log, s) end
+            c.Destroying:Connect(function() add("destroy") end)
+            a.DescendantRemoving:Connect(function(child)
+                add(if child == c then "root" else "leaf")
+                if c.Parent == a and a:GetChildren()[1] == c and d:IsDescendantOf(a) then add("old") end
+                if child == c then a.ChildRemoved:Once(function() if c.Parent == nil then add("gone") end end) end
+            end)
+            assert(not pcall(function() c.Parent = d end))
+            c.Parent = a
+            assert(#log == 0)
+            task.spawn(function() a.DescendantRemoving:Wait() if c.Parent == a then add("awake") end end)
+            if destroy then c:Destroy() elseif action == "remove" then c:Remove() else c.Parent = nil end
+            local expected = (if destroy then "destroy," else "") .. "awake,root,old,leaf,old,gone"
+            assert(table.concat(log, ",") == expected, table.concat(log, ","))
+            if not destroy then c.Parent = a end
+        end
+    "#);
+}
+
 /// A client with AncestryDeferred delivers the move's waiting threads, then its connections and what those fire, all
 /// before the move returns. Outside a move one event runs inside the other.
 #[test]

@@ -1243,7 +1243,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     behaviors.add_method(base, K::Destroy as NameId, destroy_method.clone());
     behaviors.add_method(base, K::destroy as NameId, destroy_method);
     let remove = method(|_, engine, id, _| {
-        set_parent(engine, id, None)?;
+        in_services::write_parent(engine, id, None)?;
         Ok(none())
     });
     behaviors.add_method(base, K::Remove as NameId, remove.clone());

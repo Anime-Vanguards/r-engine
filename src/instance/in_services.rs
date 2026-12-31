@@ -71,13 +71,26 @@ pub fn set_parent(
     id: InstanceId,
     new_parent: Option<InstanceId>,
 ) -> ScriptResult<()> {
-    set_parent_for(state, reflection, hooks, id, new_parent, None)
+    set_parent_for(state, reflection, hooks, id, new_parent, None, Removal::Batch).map(|_| ())
 }
 
 #[derive(Clone, Copy)]
 pub(crate) enum ParentWrite {
     ClientLayer(InstanceId),
     ServerTree,
+}
+
+/// Only a caller that can release the State borrow and run Luau can pause a move.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Removal {
+    Batch,
+    BeforeMove,
+    Delivered,
+}
+
+pub(crate) enum Move<T = ()> {
+    Complete(T),
+    Removing,
 }
 
 pub(crate) fn set_parent_for(
@@ -87,7 +100,8 @@ pub(crate) fn set_parent_for(
     id: InstanceId,
     new_parent: Option<InstanceId>,
     write: Option<ParentWrite>,
-) -> ScriptResult<()> {
+    removal: Removal,
+) -> ScriptResult<Move> {
     // A Parent write meets three checks in turn (measured in a playing client and a server, Studio 0.747, every service a game
     // script gets and every locked instance the engine makes: tools/parity/probes/parent_locks.luau; a 0.748 client reads the
     // same). What is locked by class refuses every write, the parent it has and itself too: "Cannot change Parent of type
@@ -103,7 +117,7 @@ pub(crate) fn set_parent_for(
         return Err(ScriptError::plain(format!("Cannot change Parent of type {}", reflection.class(state.dom.at(id).class).name)));
     }
     if state.dom.at(id).parent == new_parent {
-        return Ok(());
+        return Ok(Move::Complete(()));
     }
     let name_of = |parent: Option<InstanceId>| parent.map_or_else(|| "NULL".to_string(), |parent| state.dom.at(parent).name.to_string());
     match lock {
@@ -138,13 +152,13 @@ pub(crate) fn set_parent_for(
         let class = &reflection.class(state.dom.at(id).class).name;
         return Err(ScriptError::plain(format!("Invalid parent for Service. {class} cannot be parented to {} .", state.dom.at(parent).name)));
     }
-    reparent(state, reflection, hooks, id, new_parent, write)
+    reparent(state, reflection, hooks, id, new_parent, write, removal)
 }
 
 /// [`set_parent`] without the instance's own locks: the engine's own move of what refuses a script's
 #[doc(hidden)]
 pub fn set_parent_unlocked(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, new_parent: Option<InstanceId>) -> ScriptResult<()> {
-    reparent(state, reflection, hooks, id, new_parent, None)
+    reparent(state, reflection, hooks, id, new_parent, None, Removal::Batch).map(|_| ())
 }
 
 /// Direct client mounts measured from nil or a detached Folder. The two chains run parent first.
@@ -179,10 +193,11 @@ fn reparent(
     id: InstanceId,
     new_parent: Option<InstanceId>,
     write: Option<ParentWrite>,
-) -> ScriptResult<()> {
+    removal: Removal,
+) -> ScriptResult<Move> {
     let old_parent = state.dom.at(id).parent;
     if old_parent == new_parent {
-        return Ok(());
+        return Ok(Move::Complete(()));
     }
     if let Some(parent) = new_parent {
         // nothing goes under a settings root or one of its services (services/settings.rs; measured: "Not allowed to add that
@@ -230,6 +245,18 @@ fn reparent(
     let old_chain = ancestry(state, old_parent);
     let new_chain = ancestry(state, new_parent);
     let kept = old_chain.iter().rev().zip(new_chain.iter().rev()).take_while(|(old, new)| old == new).count();
+    // Studio 0.751 Immediate: DescendantRemoving sees the intact tree. Pause before pricing or
+    // caching the subtree. A handler can change it, so the caller rechecks the move on return.
+    let leaving = old_parent.is_some_and(|old| super::super::services::players::leaving(state, id, old));
+    let early = removal == Removal::BeforeMove && !leaving
+        && state.sched.signal_mode == crate::dispatch::scheduler::in_base::SignalMode::Immediate;
+    if early && old_chain.len() > kept {
+        let before = state.sched.at_once.len();
+        fire_descendant_events(state, &old_chain[..old_chain.len() - kept], id, K::DescendantRemoving as NameId);
+        if state.sched.at_once.len() > before {
+            return Ok(Move::Removing);
+        }
+    }
     let in_data_model = |chain: &[InstanceId]| state.collection.game.is_some_and(|game| chain.last() == Some(&game));
     let (inside_before, inside_after) = (in_data_model(&old_chain), in_data_model(&new_chain));
     // CollectionService: tagged instances entering or leaving the DataModel (services/mod.rs
@@ -324,10 +351,9 @@ fn reparent(
     if let Some(old) = old_parent {
         // (a player leaving Players: its character's step and PlayerRemoving come in among its removal events, where a server
         // and a client put them: services/players.rs)
-        let leaving = super::super::services::players::leaving(state, id, old);
         if leaving {
             leaving_descendant_events(state, reflection, hooks, &old_chain[..old_chain.len() - kept], id);
-        } else {
+        } else if !early && removal != Removal::Delivered {
             fire_descendant_events(state, &old_chain[..old_chain.len() - kept], id, K::DescendantRemoving as NameId);
         }
         if was_inside && !now_inside {
@@ -476,7 +502,7 @@ fn reparent(
     if !state.joints.grid_links.is_empty() || state.spatial.has_pending() {
         super::super::world::broadphase::settle(state, reflection);
     }
-    Ok(())
+    Ok(Move::Complete(()))
 }
 
 // Attributes and tags
@@ -540,14 +566,7 @@ pub fn remove_tag(state: &mut State, id: InstanceId, tag: &Str) {
     log_tag(state, id, tag);
 }
 
-/// The first half of Destroy (after its Destroying handlers were queued): marks the instance destroyed,
-/// unparents it and locks its parent. Returns the children to destroy next.
-pub fn begin_destroy(
-    state: &mut State,
-    reflection: &Reflection,
-    hooks: &Hooks,
-    id: InstanceId,
-) -> ScriptResult<Vec<InstanceId>> {
+fn check_destroy(state: &State, reflection: &Reflection, id: InstanceId) -> ScriptResult<()> {
     // a service stays as it was: "The Parent property of Lighting is locked" (measured, tools/parity/probes/hierarchy.luau); a
     // settings root too, naming its first service (settings(): "The Parent property of Game Options is locked", measured)
     if state.dom.at(id).has(flags::PARENT_LOCKED) {
@@ -581,9 +600,34 @@ pub fn begin_destroy(
             _ => {}
         }
     }
-    state.dom.at_mut(id).set_flag(flags::DESTROYED, true);
-    if state.dom.at(id).parent.is_some() {
-        reparent(state, reflection, hooks, id, None, None)?;
+    Ok(())
+}
+
+/// The first half of Destroy (after its Destroying handlers were queued): marks the instance destroyed,
+/// unparents it and locks its parent. Returns the children to destroy next.
+pub fn begin_destroy(
+    state: &mut State,
+    reflection: &Reflection,
+    hooks: &Hooks,
+    id: InstanceId,
+) -> ScriptResult<Vec<InstanceId>> {
+    let Move::Complete(children) = begin_destroy_for(state, reflection, hooks, id, Removal::Batch)? else { unreachable!() };
+    Ok(children)
+}
+
+pub(crate) fn begin_destroy_for(
+    state: &mut State,
+    reflection: &Reflection,
+    hooks: &Hooks,
+    id: InstanceId,
+    removal: Removal,
+) -> ScriptResult<Move<Vec<InstanceId>>> {
+    if removal != Removal::Delivered {
+        check_destroy(state, reflection, id)?;
+        state.dom.at_mut(id).set_flag(flags::DESTROYED, true);
+    }
+    if state.dom.at(id).parent.is_some() && matches!(reparent(state, reflection, hooks, id, None, None, removal)?, Move::Removing) {
+        return Ok(Move::Removing);
     }
     // A destroyed Model lets go of its PrimaryPart (measured in Studio, 5 of 5; unparenting keeps it): the
     // part it named stays collectable once the Model is the last thing that referenced it
@@ -594,7 +638,7 @@ pub fn begin_destroy(
         raw_set(state, reflection, hooks, id, primary, Value::Nil);
     }
     state.dom.at_mut(id).set_flag(flags::PARENT_LOCKED, true);
-    Ok(state.dom.at(id).children.to_vec())
+    Ok(Move::Complete(state.dom.at(id).children.to_vec()))
 }
 
 /// The rest of Destroy: its signals' connections read disconnected at once and no later fire reaches them, while the handlers
