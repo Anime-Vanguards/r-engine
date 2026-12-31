@@ -1607,12 +1607,15 @@ fn met_ground(engine: &Engine, world: InstanceId, filter: &Filter, find: impl Fn
     Some(Ground { hit, admitted, walk })
 }
 
-/// The first of a cast's hits on a part and on the Terrain, if its filter admits that (in Studio a part's top level with the ground
-/// gives way to it for a ray, a sphere and most boxes, a turned one too, whose float32 steps to the part can end a last bit short of
-/// the ground: so a part counts as nearer by more than such roundings)
+/// A cast can reach a part level with the Terrain a float step early. Allow for rounding in both distances.
+/// Two relative epsilons are an approximation. At 33 studs a lid raised by 0.00002 wins even for a turned box
+/// (0.751, measured with our automation tool). Which hit wins at the same height still varies with the shape and the cast.
 fn nearer(part: Option<Hit>, ground: Option<Ground>) -> Option<Hit> {
     match (part, ground.filter(|ground| ground.admitted).map(|ground| ground.hit)) {
-        (Some(part), Some(ground)) => Some(if part.distance * (1.0 + 1e-6) < ground.distance { part } else { ground }),
+        (Some(part), Some(ground)) => {
+            let rounding = 2.0 * f32::EPSILON * part.distance;
+            Some(if ground.distance - part.distance > rounding { part } else { ground })
+        }
         (part, ground) => part.or(ground),
     }
 }

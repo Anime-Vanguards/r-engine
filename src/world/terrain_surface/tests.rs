@@ -307,6 +307,20 @@ fn cast_shapes_stop_on_the_ground() {
             local lid = Instance.new("Part")
             lid.Anchored, lid.Size, lid.Position, lid.Parent = true, V(8, 2, 8), V(33, 5.5, 32), workspace
             assert(workspace:Spherecast(over, 1.5, down).Instance == lid, "the part above")
+            -- A part just above the grass wins the cast. With the same separation below, the grass wins.
+            lid.Position = V(33, 5.00002, 32)
+            local function on_lid(hit, floor_distance)
+                assert(hit and hit.Instance == lid and hit.Material == M.Plastic and hit.Distance < floor_distance, tostring(hit))
+            end
+            on_lid(workspace:Blockcast(CFrame.new(over), size, down), 33.5)
+            on_lid(workspace:Blockcast(turn + over, size, down), 32.506931)
+            on_lid(workspace:Spherecast(over, 1.5, down), 32.5)
+            on_lid(workspace:Shapecast(wedge, down, nil, CFrame.new(over)), 33)
+            lid.Position = V(33, 4.99998, 32)
+            met(workspace:Blockcast(CFrame.new(over), size, down), 33.5, up)
+            met(workspace:Blockcast(turn + over, size, down), 32.50693, up)
+            met(workspace:Spherecast(over, 1.5, down), 32.5, up)
+            met(workspace:Shapecast(wedge, down, nil, CFrame.new(over)), 33, up)
             lid.Position = V(33, 5, 32)
             met(workspace:Spherecast(over, 1.5, down), 32.5, up)
             met(workspace:Blockcast(turn + over, size, down), 32.50693, up, V(33.94757, 6, 32.62271))
