@@ -7,6 +7,7 @@
     python -I tools/cost-parity/parity.py schedule request.json warmup.json
     python -I tools/cost-parity/parity.py caller request.json controls.json
     python -I tools/cost-parity/parity.py replay estimates.json recordings.json [--by-case]
+    python -I tools/cost-parity/parity.py rehearse target.json smaller.json
     python -I tools/cost-parity/parity.py --selftest
 
 Corpus.luau holds the workloads (engine calls by family, GC and memory) and Language.luau the language-level ones, which
@@ -449,14 +450,108 @@ def forecast(request, history):
                 samples=sum(map(len, ratios.values())), pairs=output)
 
 
-def load_replay(path):
+def load_samples(path):
     def unique(items):
         row = dict(items)
         if len(row) != len(items):
-            raise ValueError("duplicate field in replay sample")
+            raise ValueError("duplicate field in sample")
         return row
 
     return json.loads(Path(path).read_text(encoding="utf-8"), parse_float=Decimal, object_pairs_hook=unique)
+
+
+def rehearse(target, smaller):
+    """Scale both sides of a synchronous estimate from one earlier, smaller run."""
+    def vector(v):
+        if not isinstance(v, list) or not v:
+            raise ValueError("expected a nonempty array of measurements")
+        for x in v:
+            if type(x) not in (int, float, Decimal) or not math.isfinite(x) or (x and not float(x)):
+                raise ValueError("expected finite measurements")
+        return v
+
+    def times(v):
+        if len(vector(v)) != 2 or min(v) < 0:
+            raise ValueError("expected nonnegative [before, after] times in microseconds")
+        # Match the client arithmetic without silently merging distinct input times.
+        if any(Decimal(str(float(x))) != Decimal(str(x)) for x in v):
+            raise ValueError("timings must round-trip through a double")
+        return tuple(map(float, v))
+
+    def batch(doc, event):
+        source = event == "available"
+        if not isinstance(doc, dict) or set(doc) != {"session", "profile", event, "size", "pairs"}:
+            raise ValueError(f"expected session, profile, {event}, size and pairs")
+        label(doc["session"])
+        label(doc["profile"])
+        if any(type(doc[k]) is not int or doc[k] <= 0 for k in (event, "size")):
+            raise ValueError(f"{event} and size must be positive integers")
+        if not isinstance(doc["pairs"], list) or not doc["pairs"]:
+            raise ValueError("expected a nonempty list of paired estimates")
+        fields = {"case", "rawUs", "synchronous"}
+        if source:
+            fields.update(("measuredUs", "expected", "recorded"))
+        rows = {}
+        for row in doc["pairs"]:
+            if not isinstance(row, dict) or set(row) != fields or type(row["synchronous"]) is not bool:
+                raise ValueError("expected " + ", ".join(sorted(fields)) + " with a boolean synchronous flag")
+            key = label(row["case"])
+            if key in rows:
+                raise ValueError(f"duplicate case {key}")
+            times(row["rawUs"])
+            if source:
+                times(row["measuredUs"])
+                for k in ("expected", "recorded"):
+                    if not isinstance(row[k], list) or len(row[k]) != 2:
+                        raise ValueError("expected one measurement vector for each side")
+                    for side in row[k]:
+                        vector(side)
+            rows[key] = row
+        return rows
+
+    targets = batch(target, "start")
+    donors, reason = {}, "no rehearsal"
+    if smaller is not None:
+        donors = batch(smaller, "available")
+        if any(target[k] != smaller[k] for k in ("session", "profile")):
+            reason = "different session or profile"
+        elif smaller["available"] >= target["start"]:
+            reason = "rehearsal unavailable before the target"
+        elif smaller["size"] >= target["size"]:
+            reason = "rehearsal must be smaller"
+        else:
+            reason = None
+
+    result = []
+    for key, row in targets.items():
+        raw = times(row["rawUs"])
+        donor = donors.get(key)
+        factor, fallback = 1.0, reason
+        if not fallback:
+            if donor is None:
+                fallback = "no matching case"
+            elif not row["synchronous"] or not donor["synchronous"]:
+                fallback = "work includes a wait"
+            elif donor["expected"] != donor["recorded"]:
+                fallback = "work or controls differ"
+            else:
+                estimate, observed = times(donor["rawUs"]), times(donor["measuredUs"])
+                if min(*raw, *estimate, *observed) <= 0:
+                    fallback = "nonpositive timing"
+                else:
+                    factor = number(number(sum(observed)) / number(sum(estimate)))
+                    if not factor:
+                        raise ValueError("rehearsal ratio underflow")
+        forecast = [number(t * factor) for t in raw]
+        if not fallback and not min(forecast):
+            raise ValueError("forecast underflow")
+        if raw[0] != raw[1] and forecast[0] == forecast[1]:
+            fallback = "rounding would erase the change"
+            forecast, factor = list(raw), 1.0
+        result.append(dict(case=key, factor=factor, rawUs=list(raw), forecastUs=forecast, fallback=fallback,
+                           rawChangeUs=raw[1] - raw[0], forecastChangeUs=forecast[1] - forecast[0]))
+    return dict(session=target["session"], profile=target["profile"], start=target["start"],
+                size=target["size"], pairs=result)
 
 
 def replay(estimates, recordings, details=False):
@@ -638,6 +733,28 @@ def selftest():
             pass
         else:
             raise AssertionError("invalid paired recording accepted")
+    arm = dict(case="move", synchronous=True, rawUs=[40, 30])
+    target = dict(session="batch", profile="desktop", start=3, size=32, pairs=[arm])
+    earlier = dict(arm, rawUs=[10, 5], measuredUs=[16, 14], expected=[[2], [1]], recorded=[[2], [1]])
+    source = dict(session="batch", profile="desktop", available=2, size=8, pairs=[earlier])
+    quote = rehearse(target, source)["pairs"][0]
+    assert quote["forecastUs"] == [80, 60] and quote["forecastChangeUs"] == -20 and not quote["fallback"]
+    rounded = dict(target, pairs=[dict(arm, rawUs=[0.7, 0.7000000000000001])])
+    control = dict(earlier, rawUs=[50, 50], measuredUs=[36, 36])
+    quote = rehearse(rounded, dict(source, pairs=[control]))["pairs"][0]
+    assert quote["fallback"] and quote["rawUs"] == quote["forecastUs"] and quote["forecastChangeUs"] > 0
+    for bad in ([1, Decimal("1.00000000000000001")], [2**54, 2**54 + 1], [1e308, 1], [1, Decimal("1e-330")]):
+        try:
+            rehearse(dict(target, pairs=[dict(arm, rawUs=bad)]), source)
+        except (ValueError, OverflowError):
+            pass
+        else:
+            raise AssertionError("unrepresentable timing accepted")
+    for bad in (None, dict(source, available=3), dict(source, size=32), dict(source, profile="mobile"),
+                dict(source, pairs=[dict(earlier, synchronous=False)]),
+                dict(source, pairs=[dict(earlier, recorded=[[2], [2]])])):
+        quote = rehearse(target, bad)["pairs"][0]
+        assert quote["fallback"] and quote["forecastUs"] == quote["rawUs"] == [40, 30]
     print("parity selftest ok")
     return 0
 
@@ -650,6 +767,9 @@ def main():
     replay_parser.add_argument("estimates")
     replay_parser.add_argument("recordings")
     replay_parser.add_argument("--by-case", action="store_true")
+    h = sub.add_parser("rehearse", help="forecast from an earlier smaller run of the same workload")
+    h.add_argument("target")
+    h.add_argument("smaller")
     f = sub.add_parser("forecast", help="estimate paired timings using earlier independent desktop recordings")
     f.add_argument("request")
     f.add_argument("history")
@@ -680,12 +800,15 @@ def main():
     args = parser.parse_args()
     if args.selftest:
         return selftest()
-    if args.command == "replay":
+    if args.command in ("replay", "rehearse"):
         try:
-            result = replay(load_replay(args.estimates), load_replay(args.recordings), args.by_case)
+            if args.command == "rehearse":
+                result = rehearse(load_samples(args.target), load_samples(args.smaller))
+            else:
+                result = replay(load_samples(args.estimates), load_samples(args.recordings), args.by_case)
             print(json.dumps(result, indent=1, allow_nan=False))
         except (TypeError, ValueError, OSError, OverflowError, InvalidOperation) as error:
-            parser.error(f"replay input: {error}")
+            parser.error(f"{args.command} input: {error}")
         return 0
     if args.command in ("forecast", "schedule", "caller"):
         try:

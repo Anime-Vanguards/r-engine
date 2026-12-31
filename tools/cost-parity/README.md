@@ -177,6 +177,59 @@ Use the change as a diagnostic. Width changes can also change the work per item,
 can coincide with a pass. These rates are specific to the measured caller. An improvement
 in absolute times can still make a change estimate worse or reverse its sign.
 
+## Rehearse a smaller workload
+
+Use `python -I tools/cost-parity/parity.py rehearse target.json smaller.json` when you can
+measure a smaller version of the same operation before predicting a larger one. Both
+measurements must share a client session, machine profile and ordered pair of revisions.
+This optional forecast leaves the work clock unchanged.
+
+The target file holds only inputs available before the larger operation starts.
+
+```json
+{
+  "session":"run-17", "profile":"desktop", "size":32, "start":13,
+  "pairs":[{"case":"edit-4/move", "synchronous":true, "rawUs":[40,30]}]
+}
+```
+
+The smaller file includes the observed times and two checks, one for each side.
+
+```json
+{
+  "session":"run-17", "profile":"desktop", "size":8, "available":12,
+  "pairs":[{"case":"edit-4/move", "synchronous":true, "rawUs":[10,5],
+            "measuredUs":[16,14], "expected":[[8,1],[8,0]], "recorded":[[8,1],[8,0]]}]
+}
+```
+
+Give each real session a unique ID. Use positive integer event positions on one session
+timeline for `available` (when the result was ready) and `start` (the first target event).
+Use the same unit of work for both positive integer sizes. Identify each case by the
+ordered revisions, operation, phase and metric. Include each case once per file. Keep
+the same ordering within every before-and-after pair. Use microseconds throughout.
+
+Supply a nonempty vector of work counts and control readings per side. Compare the
+simulated values for the smaller work (`expected`) with the corresponding measurements
+(`recorded`), in the same order. Include checks from both the separate count pass and
+the timed pass. Mark `synchronous` false for waits or frame crossings. Choose the smaller
+run before observing the larger one. The tool checks the supplied identities and event
+order. It cannot verify how you collected the data.
+
+The example divides 30 measured microseconds by 15 estimated microseconds. The factor
+of two gives `forecastUs` of [80,60] and a change of −20 µs. A shared factor preserves
+the direction of the estimate. It can miss when setup costs or execution paths change
+with size. Record the forecast before starting the target and use `replay` to check it
+afterwards. Retain the raw timings as the reference.
+
+A null smaller file (JSON `null`), a missing case, a different session or profile, a late
+or oversized rehearsal, waits, unequal checks or zero times leave the estimate unchanged.
+The `fallback` field explains why. Malformed files, negative times and duplicate cases
+are errors. This command reproduces the client’s double-precision arithmetic. Use times
+that round-trip through a double. It rejects inputs that would lose digits and results
+outside the finite range. If rounding would turn a real change into zero, the forecast
+falls back to the original pair.
+
 ## Replay paired timings
 
 Run `python -I tools/cost-parity/parity.py replay estimates.json recordings.json --by-case`
