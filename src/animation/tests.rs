@@ -2239,6 +2239,31 @@ fn first_registered_provider_copies_return_before_animation_and_repeats_are_imme
 }
 
 #[test]
+fn automatic_playback_and_fades_share_pre_animation_ticks() {
+    let (lua, engine) = start("play");
+    run(&lua, &engine, r#"
+        local _, Animator, Joint = Rig()
+        local Track = Animator:LoadAnimation(Sequence({ {0, 0}, {0.5, 1} }))
+        _G.Start = function()
+            assert(Track.Length == 0.5)
+            Track:Play(0.1)
+            _G.Check = function(Ticks)
+                local Seconds = Ticks / 240
+                assert(near(Track.TimePosition, Seconds, 1e-6), Track.TimePosition)
+                assert(near(Track.WeightCurrent, Seconds / 0.1, 1e-6), Track.WeightCurrent)
+                assert(near(angle(Joint.Transform), 2 * Seconds * Track.WeightCurrent))
+            end
+        end
+    "#, 0.0);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    run(&lua, &engine, "_G.Start()", 0.0);
+    for (duration, ticks) in [(1.0 / 480.0, 0), (1.0 / 60.0, 4), (1.0 / 480.0, 5), (1.0 / 144.0, 6), (1.0 / 144.0, 8)] {
+        crate::scheduler::step(&lua, &engine, Some(duration)).unwrap();
+        run(&lua, &engine, &format!("_G.Check({ticks})"), 0.0);
+    }
+}
+
+#[test]
 fn only_the_first_script_track_pays_to_prepare_a_registered_sequence() {
     check(
         r#"
@@ -2259,7 +2284,12 @@ fn only_the_first_script_track_pays_to_prepare_a_registered_sequence() {
             local B = A:Clone()
             local First, Track = Load(A)
             local Again, Other = Load(B)
-            assert((First > 350) == (Kind == "fresh" or Kind == "sequence"), Kind .. " " .. First)
+            if Kind == "fresh" or Kind == "sequence" then
+                -- Two keys with three poses each take about 408 us before the ordinary call cost.
+                assert(First > 405 and First < 430, Kind .. " " .. First)
+            else
+                assert(First < 20, Kind .. " " .. First)
+            end
             assert(Again < 20 and Track ~= Other)
             task.wait(0.06)
             assert(Track.Length == i and Other.Length == i and Load(B) < 20)

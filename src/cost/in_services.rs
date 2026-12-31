@@ -84,18 +84,21 @@ pub const PRELOAD_MESH: f64 = 20.0e-6;
 pub const PRELOAD_SOUND: f64 = 111.0e-6;
 pub const PRELOAD_FIRST_SOUND: f64 = 54.0e-6;
 
-/// First PreloadAsync of an Animation with a locally registered KeyframeSequence.
-/// Studio 0.751 clients, measured inside task.spawn before the preload yields.
+/// Studio 0.751 clients, first minus repeated PreloadAsync inside task.spawn. Splitting
+/// the same keys and poses across one, three and six fresh sequences separates the
+/// shared setup from the cost of each registered snapshot.
+pub const PREPARE_SEQUENCE_BATCH: f64 = 258.681e-6;
+
 #[doc(hidden)]
 pub fn prepare_sequence(keys: usize, poses: usize) -> f64 {
-    (144.483072 + 2.846875 * keys as f64 + 1.362778 * poses as f64) * 1e-6
+    (113.8 + 2.664583 * keys as f64 + 1.282677 * poses as f64) * 1e-6
 }
 
 /// Caller time for a client's first LoadAnimation of an unprepared registered sequence.
 /// Studio 0.751, 2 to 224 keyframes. This does not include waiting for a positive Length.
 #[doc(hidden)]
 pub fn first_sequence_track(keys: usize, poses: usize) -> f64 {
-    (359.873 + 1.80 * keys as f64 + 1.8234 * poses as f64) * 1e-6
+    (396.611 + 1.098607 * keys as f64 + 1.596104 * poses as f64) * 1e-6
 }
 
 /// A GUI object's changed write by where it is, as shares of [`write`](super::write)'s price (a client's under a layer collector in the DataModel,

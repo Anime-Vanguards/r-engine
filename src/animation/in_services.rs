@@ -164,6 +164,7 @@ pub fn poll_preload(
     });
     let mut registered = playing;
     let mut has_ready = false;
+    let mut setup = crate::behaviors::cost::PREPARE_SEQUENCE_BATCH;
     let mut reports = Vec::with_capacity(uris.len());
     let mut files = rustc_hash::FxHashMap::default();
     for held in uris {
@@ -310,7 +311,9 @@ pub fn poll_preload(
                 }
             } else if loads && !server && !engine.options.edit_mode() && matches!(item, Asset::Animation(_)) {
                 if first_clip {
-                    charge_sequence(engine, uri, crate::behaviors::cost::prepare_sequence);
+                    charge_sequence(engine, uri, |keys, poses| {
+                        std::mem::take(&mut setup) + crate::behaviors::cost::prepare_sequence(keys, poses)
+                    });
                     if source::pending_preload(engine, uri) {
                         if let Some(later) = after_ready.as_deref_mut().filter(|_| has_ready && registered) {
                             later.push(uri.to_owned());
@@ -339,7 +342,7 @@ pub fn poll_preload(
 
 // Use the registered snapshot. The instance may have changed or been destroyed, and
 // a second registration of the same content can share the first registration's ID.
-fn charge_sequence(engine: &Engine, uri: &str, price: fn(usize, usize) -> f64) {
+fn charge_sequence(engine: &Engine, uri: &str, price: impl FnOnce(usize, usize) -> f64) {
     let clips = source::loader(engine).borrow();
     let Some((_, tree)) = clips.kept.get(uri.trim()) else { return };
     let Some((root, nodes)) = tree.nodes().split_first() else { return };

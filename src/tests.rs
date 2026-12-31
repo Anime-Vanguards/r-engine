@@ -12371,6 +12371,9 @@ fn preload_prepares_the_registered_sequence_once_per_id() {
             local Animation = Instance.new("Animation", workspace)
             Animation.AnimationId = game:GetService("KeyframeSequenceProvider"):RegisterKeyframeSequence(Sequence)
             Instance.new("Keyframe", Sequence)
+            local Other = Instance.new("Animation", workspace)
+            Other.Name = "Other"
+            Other.AnimationId = game:GetService("KeyframeSequenceProvider"):RegisterKeyframeSequence(Sequence)
             Sequence:Destroy()
             local Twin = Animation:Clone()
             Twin.Name = "Twin"
@@ -12378,17 +12381,18 @@ fn preload_prepares_the_registered_sequence_once_per_id() {
             "#,
         );
         let item = |name| PreloadItem::Instance(engine.state.borrow().dom.find_child(engine.world().workspace, name).unwrap());
-        let ids = [item(b"Animation"), item(b"Twin")];
+        let ids = [item(b"Animation"), item(b"Twin"), item(b"Other")];
         let _ = preload_items(&engine, &[], true, None);
         let ask = || {
             let before = engine.state.borrow().sched.work_total();
             let (_, reports, _, _) = preload_items(&engine, &ids, true, None);
-            assert_eq!(reports.into_iter().flatten().flatten().filter(|(_, ok)| *ok).count(), 2);
+            assert_eq!(reports.into_iter().flatten().flatten().filter(|(_, ok)| *ok).count(), 3);
             engine.state.borrow().sched.work_total() - before
         };
         let first = ask();
         let repeat = ask();
-        let expected = if context == Client { crate::cost::prepare_sequence(3, 6) } else { 0.0 };
+        // One setup, two distinct snapshots. The twin shares the first, which still has three keys.
+        let expected = if context == Client { (258.681 + 2.0 * 113.8 + 7.0 * 2.664583 + 12.0 * 1.282677) * 1e-6 } else { 0.0 };
         assert!((first - repeat - expected).abs() < 1e-10, "{first} {repeat} {expected}");
     }
 }

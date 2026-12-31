@@ -450,8 +450,12 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             if event_delta > 0.0 {
                 fire_frame_event(lua, engine, K::PreAnimation as NameId, &[Value::Number(event_delta)])?;
             }
-            // The Animator step: AnimationTracks pose their rigs' joints (crate::startup::animation)
-            crate::startup::luau_profile::engine_step("animation", || crate::startup::animation::step(engine, delta));
+            // In ordinary play the tracks advance and fade by the same whole ticks as
+            // PreAnimation. Keep the separate Server Authority simulation clock.
+            let animation_delta = if active { delta } else { event_delta };
+            if animation_delta > 0.0 {
+                crate::startup::luau_profile::engine_step("animation", || crate::startup::animation::step(engine, animation_delta));
+            }
             // (the Humanoids' state machines, their events in the same flush: crate::startup::world::humanoid)
             crate::startup::luau_profile::engine_step("humanoids", || crate::startup::world::humanoid::step(lua, engine, delta))?;
             // (a client's character sounds take the states it changed, before their handlers run: world/character_sounds.rs)
