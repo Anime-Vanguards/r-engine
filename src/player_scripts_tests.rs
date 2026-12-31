@@ -241,6 +241,42 @@ fn broken_project_does_not_start_the_keyboard_fallback() {
     assert!(has(&output, "server print: wait1 AProbe") && has(&output, "client print: ps AProbe"), "{output:?}");
 }
 
+/// An install can have an Animate but no readable player script projects. Keep the two independent.
+#[test]
+fn no_player_script_projects_leave_chat_and_controls_to_the_place() {
+    let roots = place("place-no-player-projects", &[]);
+    for (name, unreadable) in [("empty", false), ("unreadable", true)] {
+        let root = scratch(name);
+        let scripts = root.join("ExtraContent/scripts/PlayerScripts");
+        std::fs::create_dir_all(&scripts).unwrap();
+        if unreadable {
+            std::fs::write(scripts.join("OldPlayerScripts.rbxp"), [0xff]).unwrap();
+            write(&root, "content/avatar/scripts/humanoidAnimateR15.lua", "print('standalone animate')");
+        }
+        let output = boot(&roots, Some(&root), &["--client-profile", r#"{"playerScripts":true}"#]);
+        assert!(has(&output, "server print: chat request false"), "{name}: {output:?}");
+        assert!(has(&output, "server print: wait1 AProbe") && has(&output, "client print: ps AProbe"), "{name}: {output:?}");
+        assert_eq!(has(&output, "client print: standalone animate"), unreadable, "{name}: {output:?}");
+    }
+}
+
+/// Each project is optional. A readable one still loads when the other two are absent.
+#[test]
+fn one_installed_player_script_project_still_loads() {
+    let root = scratch("one-player-project");
+    let scripts = root.join("ExtraContent/scripts/PlayerScripts");
+    write(
+        &scripts,
+        "OldPlayerScripts.rbxp",
+        r#"{"instanceHierarchy":{"tree":{"StarterPlayer":{"StarterPlayerScripts":{"PlayerModule":{"$path":"module.lua"}}}}}}"#,
+    );
+    write(&scripts, "module.lua", "return {}");
+    let roots = place("place-one-player-project", &[]);
+    let output = boot(&roots, Some(&root), &[]);
+    assert!(has(&output, "server print: chat request true"), "{output:?}");
+    assert!(has(&output, "server print: wait1 AProbe,PlayerModule") && has(&output, "client print: ps AProbe,PlayerModule"), "{output:?}");
+}
+
 /// A touch-only client still gets the module but its place remains in control of the character.
 #[test]
 fn no_keyboard_leaves_the_character_alone() {

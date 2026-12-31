@@ -3,7 +3,7 @@
 //! gets. They are Roblox's code: r-engine holds none of it. It reads them at run time from the user's own Roblox Studio install
 //! (found as r-interface finds Studio's fonts: [`install`]). Without an install the run warns once. Only an explicit
 //! playerScripts request then runs r-engine's keyboard controls, with no Roblox source.
-//! The legacy chat request event is independent of the installed scripts.
+//! The legacy chat request event accompanies the player scripts, including the offline pair.
 //!
 //! Measured on a 0.747 playing client and its server (Roblox, headless and phone clients, R15 and R6 places, two
 //! sessions each, 2026-12-03; docs/engine.md "Default player scripts"):
@@ -246,6 +246,10 @@ fn keyboard_defaults() -> Arc<Defaults> {
 /// Return whether deferred events need flushing.
 pub fn insert(engine: &Rc<Engine>) -> bool {
     let Some(defaults) = engine.player_animate.borrow().clone() else { return false };
+    // An install can supply a character's Animate alone, with no player script projects.
+    if defaults.roots.is_empty() {
+        return false;
+    }
     let chat = legacy_chat(engine).is_some();
     let game = engine.world().game;
     let Some(starter) = crate::behaviors::services::find_service(engine, game, "StarterPlayer") else { return true };
