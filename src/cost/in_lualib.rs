@@ -104,6 +104,9 @@ pub const LISTED_ALONE: f64 = 0.06e-6;
 /// GetDescendants pays more for results below the immediate children in a Studio play client (Studio 0.751,
 /// lists856 and lists860, flat and nested trees with the same result counts).
 pub const INDIRECT_DESCENDANT: f64 = 4.54e-9;
+/// Studio 0.751, first minus retained second GetDescendants on fresh clones. About 140 ns
+/// per result under load, scaled by the same flat-list ratio as the clone storage prices.
+pub const DESCENDANT_WRAPPER: f64 = 80e-9;
 /// The extra cost of a nested list beyond [`super::LISTED`]. Broad trees step up just after a power of two, then
 /// fall back towards the cost per indirect result (Studio 0.751, lists863 and lists871). Use empty slots as
 /// a measure of that step. This models the call, independently of the VM's own table allocations.

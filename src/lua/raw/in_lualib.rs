@@ -156,7 +156,8 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 if let Some(hidden) = crate::services::studio_view::hidden_from(engine, state) {
                     let dom_state = engine.state.borrow();
                     let children: Vec<InstanceId> = dom_state.dom.at(id).children.iter().copied().filter(|child| !hidden.contains(child)).collect();
-                    return push_instance_list(state, api, &dom_state, &children);
+                    push_instance_list(state, api, &dom_state, &children);
+                    return Out::Ret(1);
                 }
                 let dom_state = engine.state.borrow();
                 let instance = dom_state.dom.at(id);
@@ -201,7 +202,9 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     api.charge(first);
                     crate::boundary::add_cost(first);
                 }
-                push_instance_list(state, api, &dom_state, &descendants)
+                let misses = push_instance_list(state, api, &dom_state, &descendants);
+                read_extra(api, misses as f64 * linstance::descendant_wrapper_price(engine));
+                Out::Ret(1)
             }
             Base::FindFirstChildOfClass => {
                 let wanted = match param_text(state) {

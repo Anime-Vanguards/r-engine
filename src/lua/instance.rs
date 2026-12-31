@@ -64,6 +64,10 @@ pub fn descendant_of(engine: &Engine, id: InstanceId, ancestor: InstanceId) -> b
     result
 }
 
+pub(super) fn descendant_wrapper_price(engine: &Engine) -> f64 {
+    if engine.options.studio && !engine.options.edit_mode() && !engine.options.server() { crate::cost::DESCENDANT_WRAPPER } else { 0.0 }
+}
+
 /// The list both ways of calling GetDescendants return. With a filtered DataModel, count only the children that remain.
 pub(super) fn descendant_list(engine: &Engine, id: InstanceId, hidden: Option<Vec<InstanceId>>) -> Vec<InstanceId> {
     let mut list = engine.state.borrow().dom.descendants(id);
@@ -779,10 +783,16 @@ fn optional_instance(lua: &Lua, engine: &Engine, id: Option<InstanceId>) -> Ret 
     }]))
 }
 
-fn instance_list(lua: &Lua, engine: &Engine, ids: &[InstanceId]) -> Ret {
+fn instance_list(lua: &Lua, engine: &Engine, ids: &[InstanceId], wrapper_price: f64) -> Ret {
     let table = lua.create_table_with_capacity(ids.len(), 0)?;
+    let mut misses = 0;
     for &id in ids {
-        table.raw_push(&instance_value(lua, engine, id)?)?;
+        let (value, miss) = raw::instance_value_with_miss(lua, engine, id)?;
+        misses += miss as usize;
+        table.raw_push(&value)?;
+    }
+    if misses > 0 && wrapper_price > 0.0 {
+        charge_work(engine, misses as f64 * wrapper_price);
     }
     Ok(values([LuaValue::Table(table)]))
 }
@@ -1067,7 +1077,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             children.retain(|child| !hidden.contains(child));
         }
         charge_work(engine, children.len() as f64 * crate::cost::LISTED);
-        instance_list(lua, engine, &children)
+        instance_list(lua, engine, &children, 0.0)
     });
     behaviors.add_method(base, K::GetChildren as NameId, get_children.clone());
     behaviors.add_method(base, K::children as NameId, get_children.clone());
@@ -1086,7 +1096,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             charge_work(engine, first);
         }
         charge_work(engine, descendants.len() as f64 * crate::cost::LISTED);
-        instance_list(lua, engine, &descendants)
+        instance_list(lua, engine, &descendants, descendant_wrapper_price(engine))
     }));
     // A missing name raises (measured in a playing client, Studio 0.744, tools/parity/probes/instances.luau; no position):
     // FindFirstChild(nil) is a script's bug in Roblox, not a miss

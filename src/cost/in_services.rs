@@ -44,6 +44,12 @@ pub const ANCESTOR_WHICH: f64 = ANCESTOR_CLASS + 1.5e-9;
 /// key in Studio, across first and repeated copies. Count the keys on the resulting instances.
 pub const CLONE_ATTRIBUTE: f64 = 0.60e-6;
 
+/// Extra storage on a playing client's script copies. Studio 0.751, equal-size trees with
+/// independent property, attribute and tag changes. Scale the loaded contrasts by the ratio
+/// of flat warm list times (14.05 / 24.35). The existing per-key rate is within 6%.
+pub const CLONE_PROPERTY: f64 = 42e-9;
+pub const CLONE_TAG: f64 = 0.62e-6;
+
 /// One Folder in a playing client's script clone. On 0.751, reading all 217 names just before
 /// the copy changed its time by +3.7 and -3.1 us across two clients. Include the read here.
 pub const CLONE_FOLDER: f64 = 1.13e-6;

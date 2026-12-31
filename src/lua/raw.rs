@@ -435,11 +435,17 @@ pub fn engine_lua(engine: &Engine) -> Option<Lua> {
 }
 
 pub fn instance_value(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<LuaValue> {
+    instance_value_with_miss(lua, engine, id).map(|(value, _)| value)
+}
+
+/// The userdata and whether this lookup had to make it.
+#[doc(hidden)]
+pub fn instance_value_with_miss(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<(LuaValue, bool)> {
     let api = api(engine).expect("raw Instance API not installed");
     let (page_idx, slot) = slot_page_and_offset(id.index);
     if let Some(ud) = api.lookup_instance(lua, page_idx, slot, id)? {
         crate::profiler::caches::hit(crate::profiler::caches::Cache::Wrappers);
-        return Ok(LuaValue::UserData(ud));
+        return Ok((LuaValue::UserData(ud), false));
     }
     crate::profiler::caches::miss(crate::profiler::caches::Cache::Wrappers);
     // (a freed instance never gets a userdata: every use of one would be an engine error)
@@ -448,7 +454,7 @@ pub fn instance_value(lua: &Lua, engine: &Engine, id: InstanceId) -> LuaResult<L
     }
     crate::profiler::caches::instance_touched(id.index, id.generation);
     let create = api.create.borrow().clone().expect("instance factory");
-    create.call_one(&[id.index.into(), id.generation.into()])
+    Ok((create.call_one(&[id.index.into(), id.generation.into()])?, true))
 }
 
 /// The userdata of an enum item (nil: none yet); `None` without the raw API.
@@ -656,18 +662,19 @@ pub unsafe fn push_instance(state: *mut ffi::lua_State, api: &Api, dom_state: Op
     }
 }
 
-/// Pushes the userdata of an instance using its page table already at stack index `page`.
+/// Pushes the userdata using its page table at stack index `page`. Returns true on a cache miss.
 #[inline]
-unsafe fn push_instance_in_page(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId, page: c_int, slot: c_int) {
+unsafe fn push_instance_in_page(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId, page: c_int, slot: c_int) -> bool {
     unsafe {
         if ffi::lua_rawgeti(state, page, slot) == ffi::LUA_TUSERDATA {
             let payload = ffi::lua_touserdatatagged(state, -1, INSTANCE_TAG) as *const Payload;
             if !payload.is_null() && (*payload).generation == id.generation {
                 crate::profiler::caches::hit(crate::profiler::caches::Cache::Wrappers);
-                return;
+                return false;
             }
         }
         push_instance_miss(state, api, dom_state, id, page, slot);
+        true
     }
 }
 
@@ -822,13 +829,15 @@ pub unsafe fn push_optional_instance(state: *mut ffi::lua_State, api: &Api, engi
     }
 }
 
+/// Pushes one table and returns the number of new instance wrappers in it.
 #[doc(hidden)]
-pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &State, ids: &[InstanceId]) -> Out {
+pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &State, ids: &[InstanceId]) -> usize {
     unsafe {
         api.charge(ids.len() as f64 * crate::cost::LISTED);
         crate::boundary::add_cost(ids.len() as f64 * crate::cost::LISTED);
         ffi::lua_createtable(state, ids.len() as c_int, 0);
-        let Some(&first) = ids.first() else { return Out::Ret(1) };
+        let Some(&first) = ids.first() else { return 0 };
+        let mut misses = 0;
         ffi::lua_rawcheckstack(state, 5);
         let list = ffi::lua_gettop(state);
         let mut active_page_idx = (first.index >> SLOT_PAGE_SHIFT) as usize;
@@ -841,11 +850,11 @@ pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_stat
                 ffi::lua_replace(state, active_page);
                 active_page_idx = page_idx;
             }
-            push_instance_in_page(state, api, Some(dom_state), child, active_page, slot);
+            misses += push_instance_in_page(state, api, Some(dom_state), child, active_page, slot) as usize;
             ffi::lua_rawseti(state, list, index as c_int + 1);
         }
         ffi::lua_pop(state, 1);
-        Out::Ret(1)
+        misses
     }
 }
 

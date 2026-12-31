@@ -12864,6 +12864,86 @@ fn clone_prices_widgets_only_in_client_script_copies() {
 }
 
 #[test]
+fn clone_prices_stored_members_and_tags_on_surviving_client_copies() {
+    use super::RunContext::{Client, Edit, Server};
+    for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local Root = Instance.new("Folder")
+            local Child = Instance.new("Frame", Root)
+            local Skip = Instance.new("Folder", Root)
+            Skip.Archivable = false
+            local Below = Instance.new("Folder", Skip)
+            local function Copy()
+                Root:Clone()
+                local T = os.clock()
+                local Result = Root:Clone()
+                return (os.clock() - T) * 1e6, Result
+            end
+            Copy()
+            local Empty = Copy()
+            Root.Name = "Tree"
+            Child.LayoutOrder = 7
+            Child.LayoutOrder = 8
+            Below.Name = "Skipped"
+            local Properties = Copy()
+            Root:AddTag("First")
+            Child:AddTag("Second")
+            Child:AddTag("Second")
+            Skip:AddTag("Ignored")
+            local Tagged = Copy()
+            Child:SetAttribute("Flag", false)
+            local Full, Result = Copy()
+            assert(Result.Name == "Tree" and #Result:GetChildren() == 1 and Result.Frame.LayoutOrder == 8)
+            assert(Result:HasTag("First") and Result.Frame:HasTag("Second") and Result.Frame:GetAttribute("Flag") == false)
+            assert(math.abs(Properties - Empty - (if @CLIENT@ then 0.084 else 0)) < 0.01, Properties - Empty)
+            assert(math.abs(Tagged - Properties - (if @CLIENT@ then 1.24 else 0)) < 0.01, Tagged - Properties)
+            assert(math.abs(Full - Tagged - (if @PLAY@ then 0.60 else 0)) < 0.01, Full - Tagged)
+        "#.replace("@CLIENT@", if run_context == Client { "true" } else { "false" }).replace("@PLAY@", if mode == "play" { "true" } else { "false" }));
+    }
+}
+
+#[test]
+fn descendant_wrapper_price_counts_only_new_userdata_in_client_play() {
+    use super::RunContext::{Client, Edit, Server};
+    for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, studio: true, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local Root = Instance.new("Folder")
+            for _ = 1, 32 do
+                local Branch = Instance.new("Folder", Root)
+                Instance.new("Folder", Branch)
+            end
+            local Saved = Root.GetDescendants
+            local function Measure(Copy, Direct)
+                local T = os.clock()
+                local List = if Direct then Copy:GetDescendants() else Saved(Copy)
+                return (os.clock() - T) * 1e6, List
+            end
+            for _, Direct in {true, false} do
+                Measure(Root, Direct)
+                for _, Mixed in {false, true} do
+                    local Copy = Root:Clone()
+                    local Held = if Mixed then Copy:GetChildren() else {}
+                    local First, A = Measure(Copy, Direct)
+                    local Second, B = Measure(Copy, Direct)
+                    local Third, C = Measure(Copy, Direct)
+                    assert(#A == 64 and A ~= B and B ~= C and A[64] == B[64] and A[1] == C[1])
+                    if Mixed then assert(A[1] == Held[1]) end
+                    local Expected = if @CLIENT@ then (64 - #Held) * 0.08 else 0
+                    -- The saved method also runs the userdata factory through the VM.
+                    assert(math.abs(First - Second - Expected) < 0.25, First - Second)
+                    assert(math.abs(Second - Third) < 0.05, Second - Third)
+                end
+            end
+        "#.replace("@CLIENT@", if run_context == Client { "true" } else { "false" }));
+    }
+}
+
+
+#[test]
 fn clone_prices_only_attributes_present_on_copied_nodes() {
     for run_context in [super::RunContext::Client, super::RunContext::Server] {
         let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });

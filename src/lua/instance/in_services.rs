@@ -1090,11 +1090,18 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             let client_clone = script_clone && !engine.options.server();
             let folder = if client_clone { engine.reflection.class_id("Folder") } else { None };
             let mut keys = 0;
+            let mut properties = 0;
+            let mut tags = 0;
             for &(_, node) in pairs {
                 let instance = state.dom.at(node);
                 let class = instance.class;
                 if script_clone {
-                    keys += instance.cold().attributes.len();
+                    let cold = instance.cold();
+                    keys += cold.attributes.len();
+                    if client_clone {
+                        properties += instance.props().len();
+                        tags += cold.tags.len();
+                    }
                 }
                 let mut price = if Some(class) == folder { crate::dispatch::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
                 if client_clone && matches!(&*engine.reflection.class(class).name, "Frame" | "CanvasGroup" | "ImageLabel" | "TextLabel" | "TextButton") {
@@ -1105,6 +1112,7 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
                 touched.book_kinds_with(price, || crate::dispatch::cost::cloned_kinds(&engine.reflection, class));
             }
             work += keys as f64 * crate::dispatch::cost::CLONE_ATTRIBUTE;
+            work += properties as f64 * crate::dispatch::cost::CLONE_PROPERTY + tags as f64 * crate::dispatch::cost::CLONE_TAG;
             // (the frame's first clone, and of each class it holds, runs the engine's code for it cold; a template no code touched this
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
             work += touched.first_path(crate::dispatch::cost::Path::Clone);
