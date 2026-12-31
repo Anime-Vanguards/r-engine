@@ -2288,7 +2288,12 @@ void luaC_coldfreed(lua_State* L, Proto* p)
 LUA_API void lua_workgetter(lua_State* L, int tag, int field)
 {
     global_State* g = L->global;
-    if (!g->coldon || unsigned(tag) >= LUA_UTAG_LIMIT || unsigned(field) >= 256 || !luaE_scriptwork(L))
+    if (!g->coldon || unsigned(tag) >= LUA_UTAG_LIMIT || unsigned(field) >= 256)
+        return;
+    // Direct getters bypass the old per-type lookup table. Touch the tag's metatable in its place.
+    if (LuaTable* mt = g->udatamt[tag])
+        luaC_touch(L, mt);
+    if (!luaE_scriptwork(L))
         return;
     uint64_t& word = coldstates[g->coldslot]->getters[tag][field >> 6];
     uint64_t bit = uint64_t(1) << (field & 63);

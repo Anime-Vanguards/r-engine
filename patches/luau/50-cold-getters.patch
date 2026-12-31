@@ -1,8 +1,8 @@
 # Topic: a value's property is a function of the engine's, cold at a frame's first read
 #
 # What it does: direct host getters identify each field by userdata tag and descriptor index.
-# A script pays one cold host call for its first read each frame or step, never a rare call.
-# Setters and reads by the engine's own Luau leave it cold. Both dispatch paths use the same key.
+# Each frame or step the first read touches the type's dispatch table. Each field costs a script
+# one cold host call, never a rare call. Setters and engine reads leave the field cold.
 #
 # Why upstream lacks it: it has no cold touches (13).
 
@@ -30,14 +30,19 @@ diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
      GCObject** touched = nullptr;
      size_t touchedcount = 0;
      size_t touchedcapacity = 0;
-@@ -2283,6 +2285,23 @@
+@@ -2283,6 +2285,28 @@
      p->coldslot = 0;
  }
  
 +LUA_API void lua_workgetter(lua_State* L, int tag, int field)
 +{
 +    global_State* g = L->global;
-+    if (!g->coldon || unsigned(tag) >= LUA_UTAG_LIMIT || unsigned(field) >= 256 || !luaE_scriptwork(L))
++    if (!g->coldon || unsigned(tag) >= LUA_UTAG_LIMIT || unsigned(field) >= 256)
++        return;
++    // Direct getters bypass the old per-type lookup table. Touch the tag's metatable in its place.
++    if (LuaTable* mt = g->udatamt[tag])
++        luaC_touch(L, mt);
++    if (!luaE_scriptwork(L))
 +        return;
 +    uint64_t& word = coldstates[g->coldslot]->getters[tag][field >> 6];
 +    uint64_t bit = uint64_t(1) << (field & 63);
@@ -54,7 +59,7 @@ diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
  void luaC_coldfreedcall(lua_State* L, Closure* cl)
  {
      if (!L->global->coldslot)
-@@ -2439,6 +2458,7 @@
+@@ -2439,6 +2463,7 @@
  // clears the marks of the objects marked since the last frame and returns the pages freed since then to the allocator
  static void coldclear(lua_State* L, ColdState* c)
  {

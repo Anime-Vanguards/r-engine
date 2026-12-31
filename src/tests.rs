@@ -13797,6 +13797,35 @@ fn a_frames_first_read_of_a_datatypes_property_costs_its_code_running_cold() {
     }
 }
 
+/// The first getter of each datatype touches its dispatch table. At game prices that adds 218 ns and
+/// makes up to 32 instructions' data new at 1.6 ns each. Run enough instructions to see the full price.
+#[test]
+fn datatype_getters_touch_one_table_per_type_each_frame_and_step() {
+    use crate::cost::{self, PLACE_SLOT};
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    run(&lua, &engine, "_G.Size, _G.Point = UDim2.new(1, 2, 3, 4), Vector2.new(5, 6)");
+    let read = |source: &str, tables: u64, expected_ns: f64| {
+        let before = vm_counts(&engine).coldtables;
+        run(&lua, &engine, source);
+        let mut after = vm_counts(&engine);
+        assert_eq!(after.coldtables - before, tables, "{source}");
+        after.hostops[PLACE_SLOT] = cost::place_of(5_000, false);
+        let total = cost::luau(&after);
+        after.coldtables = before;
+        let ns = (total - cost::luau(&after)) * 1e9;
+        assert!((ns - expected_ns).abs() < 0.001, "{source}: {ns} ns");
+    };
+    for reset in [cost::cold_frame, cost::cold_step] {
+        reset(&lua);
+        run(&lua, &engine, "for i = 1, 1000 do local _ = _G.Size, _G.Point end");
+        read("local _ = _G.Size.X.Scale", 2, 538.4);
+        read("local _ = _G.Size.Y.Offset", 0, 0.0);
+        read("local _ = _G.Point.X", 1, 269.2);
+        read("local _, _ = _G.Point.X, _G.Point.Y", 0, 0.0);
+    }
+}
+
 /// Vector3 members and methods on the work clock (the op_cost probe's `datatype` rows in a lobby playtest's client, the
 /// medians of its runs): Magnitude 10.4 ns, Unit 12.3, Dot 9.4, Cross 9.6,
 /// Max 12.2, Lerp 13.3, FuzzyEq 13.5.
