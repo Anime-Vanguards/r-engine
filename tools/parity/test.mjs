@@ -3,7 +3,7 @@
 //
 //   R_ENGINE_TEST_BINARY=<r-engine> node --test tools/parity/test.mjs     (tests/standalone.rs runs it with the build's r-engine)
 
-import { RENDERED_NO_TOPBAR_PROFILE, RENDERED_PROFILE } from "./run.mjs";
+import { RENDERED_NO_TOPBAR_PROFILE, RENDERED_PROFILE, recordedWorldPhase, runEnvironment } from "./run.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -488,12 +488,55 @@ function checkPreloadFixtures(scratch) {
 	}
 }
 
+test("a physics recording specifies at most one clock, separate from a free body's measured first impulse", () => {
+	assert.equal(recordedWorldPhase([]), undefined);
+	for (const phase of ["0", "1", "2", "3"]) {
+		const header = "# physics world phase: " + phase;
+		assert.equal(recordedWorldPhase([header]), phase);
+		assert.throws(() => recordedWorldPhase([header, header]), /physics world phase/);
+	}
+	for (const value of ["", "4", "-1", "03", "1.5"]) {
+		assert.throws(() => recordedWorldPhase(["# physics world phase: " + value]), /physics world phase/);
+	}
+	const env = { R_ENGINE_PHYSICS_WORLD_PHASE: "2", R_ENGINE_PHYSICS_BIRTH_TICKS: "7" };
+	const replay = runEnvironment(env, "0");
+	assert.equal(replay.R_ENGINE_PHYSICS_WORLD_PHASE, "0");
+	assert.ok(!("R_ENGINE_PHYSICS_BIRTH_TICKS" in replay));
+	assert.equal(runEnvironment(env).R_ENGINE_PHYSICS_WORLD_PHASE, "2");
+	assert.equal(env.R_ENGINE_PHYSICS_BIRTH_TICKS, "7");
+});
+
 test("probes read from one batch as from a process each, and the batch writes no file", { skip: rEngine ? false : "R_ENGINE_TEST_BINARY names no r-engine" }, () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-test-"));
 	const [batchScratch, aloneScratch] = [path.join(root, "batch"), path.join(root, "alone")];
 	for (const folder of [batchScratch, aloneScratch]) fs.mkdirSync(folder);
 	const restoreState = redirectState(root);
 	try {
+		const fall = rEngineRun("studio_stepping_adaptive", batchScratch);
+		assert.equal(fall.worldPhase, "3");
+		assert.equal(rEngineRun("studio_stepping_default", batchScratch).worldPhase, "3");
+		assert.equal(rEngineRun("studio_stepping_fixed", batchScratch).worldPhase, undefined);
+		assert.equal(rEngineRun("studio_stepping_default", batchScratch, true).worldPhase, undefined);
+		const clocks = ["3", "0", "1", "2", "3", "0", "2", "1"];
+		const jobs = clocks.map(worldPhase => ({
+			...fall, worldPhase,
+			text: "return function(Context) print(math.round(workspace.DistributedGameTime * 240) % 4) print('@done') end",
+		}));
+		const batchedClocks = runBatch(rEngine, jobs);
+		assert.deepEqual(batchedClocks.map(result => result.lines), clocks.map(phase => [phase]));
+		// api_stepping_series_adaptive and _default, with four slots in the first frame.
+		const slow = ["240 Hz and 60 Hz", "another and 60 Hz", "another and 60 Hz", "60 Hz"];
+		const falls = clocks.map(worldPhase => ({
+			...(worldPhase === "1" ? rEngineRun("studio_stepping_default", batchScratch) : fall),
+			worldPhase,
+		}));
+		const resultsByPhase = runBatch(rEngine, falls);
+		for (const [i, result] of resultsByPhase.entries()) {
+			for (const kind of ["from rest", "hinged pair"]) {
+				assert.ok(result.lines.includes(`${kind} falling slower than 50 ${slow[clocks[i]]}`));
+			}
+		}
+		assert.deepEqual(runBatch(rEngine, [{ ...jobs[0], harness: path.join(aloneScratch, "clock.luau") }])[0].lines, ["3"]);
 		checkPreloadFixtures(root);
 		// The first probe with each option that changes a run's arguments, and three with none. (Not the script timeout's:
 		// its probe spends 17 s in timeouts, and tests/parity.rs holds it, as a batch's job, to what a client printed.)
@@ -530,9 +573,9 @@ test("probes read from one batch as from a process each, and the batch writes no
 		const empty = path.join(batchScratch, "empty");
 		const loudRun = {
 			harness: path.join(batchScratch, "loud.luau"),
-			text: "return function() for i = 1, 20 do print(string.rep('x', 1024)) end print('@done') end\n",
+			text: "return function() for i = 1, 20 do print(string.rep('x', 1024)) end print(math.round(workspace.DistributedGameTime * 240) % 4) print('@done') end\n",
 			seconds: 5,
-			args: ["--roots", empty, "--seconds", "5", "--max-output-bytes", "4096"],
+			args: ["--roots", empty, "--physics", "on", "--seconds", "5", "--max-output-bytes", "4096"],
 		};
 		const quietRun = {
 			harness: path.join(batchScratch, "quiet.luau"),
@@ -540,10 +583,11 @@ test("probes read from one batch as from a process each, and the batch writes no
 			seconds: 5,
 			args: ["--roots", empty, "--seconds", "5"],
 		};
-		const capped = runBatch(rEngine, [loudRun, quietRun]);
+		const capped = runBatch(rEngine, [{ ...loudRun, worldPhase: "3" }, { ...quietRun, worldPhase: "3" }]);
 		assert.equal(capped.length, 2);
 		assert.deepEqual(capped[1].lines, ["ok"]);
-		assert.equal(capped[0].lines.length, 20, "capped batch job fell back to one-shot runAlone");
+		assert.equal(capped[0].lines.length, 21, "capped batch job fell back to one-shot runAlone");
+		assert.equal(capped[0].lines.at(-1), "3", "the recorded clock survived the output cap");
 
 		// An independent per-probe wall-clock deadline fires even with `--script-timeout 0` (so one stuck probe cannot
 		// hang the batch and sibling probes still return from the batch).

@@ -216,6 +216,53 @@ pub fn wake(state: &mut State, part: InstanceId) {
     }
 }
 
+/// First-frame limits for an island of equal falling cubes. Count both ends of all
+/// connections and active rows so a spring, drive or support anywhere in the
+/// island disqualifies the whole group, regardless of iteration order.
+#[derive(Default)]
+#[doc(hidden)]
+pub struct FallingHinges {
+    links: usize,
+    endpoints: usize,
+    spacing_squared: f32,
+    edge: f32,
+}
+
+impl FallingHinges {
+    pub fn link(&mut self, edge: f32, spacing_squared: f32) {
+        self.links += 1;
+        self.edge = edge;
+        self.spacing_squared = self.spacing_squared.max(spacing_squared);
+    }
+
+    pub fn endpoint(&mut self) {
+        self.endpoints += 1;
+    }
+
+    pub fn stride(&self) -> usize {
+        if self.endpoints != 2 * self.links || self.edge < 0.5 { return 1; }
+        // Studio 0.751, api_hinge_extent and api_hinge_extent_edges. With centre
+        // spacing 2d and edge a, the transverse inertia per unit mass is a²/6 + d².
+        // Rates changed near 50 and 100 times the smaller of a²/6 and one stud².
+        let local = self.edge * self.edge / 6.0;
+        if self.links == 1 {
+            // The cutoffs are approximate. api_hinge_extent_cutoffs resolved a
+            // margin of about 3 ppm on d² and 6 ppm of the pair on the local term.
+            const MARGIN: f32 = 3.25e-6;
+            let pair = local + (self.spacing_squared / 4.0) * (1.0 - MARGIN);
+            let scale = (local + (2.0 * MARGIN) * pair).min(1.0);
+            if pair <= 50.0 * scale { 4 } else if pair <= 100.0 * scale { 2 } else { 1 }
+        } else {
+            // A straight, evenly spaced row gives the largest spread for this
+            // many links with this maximum spacing. Only use the compact range
+            // that followed the free body throughout api_hinge_train_lengths.
+            let n = self.links as f32;
+            let spread = self.spacing_squared * n * (n + 2.0) / 12.0;
+            if local + spread <= 32.0 * local.min(1.0) { 4 } else { 1 }
+        }
+    }
+}
+
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Sources {
@@ -231,6 +278,8 @@ pub struct Sources {
     pub point_starts: Vec<usize>,
     #[doc(hidden)]
     pub connections: Vec<Connection>,
+    #[doc(hidden)]
+    pub falling_hinges: rustc_hash::FxHashMap<BodyId, FallingHinges>,
     #[doc(hidden)]
     pub invalid_rotations: RefCell<Vec<BodyId>>,
 }

@@ -241,6 +241,14 @@ fn rim(shape: &query::Shape, half: Vec3) -> f32 {
     }
 }
 
+fn join_birth_grid(change: &mut Option<rows::RateChange>, first: usize, stride: usize) {
+    if let Some(change) = change
+        && let Some(left @ 1..=4) = change.tick.checked_sub(first)
+    {
+        change.tick = first + 1 + ((left - 1) & (stride - 1));
+    }
+}
+
 #[doc(hidden)]
 pub fn angular_stride(m: &mut body::Assembly, spin2: f32, torsion: bool, first: usize) -> usize {
     let rim2 = spin2 * (m.radius * m.radius);
@@ -1176,6 +1184,8 @@ impl PhysicsInMotion for Physics {
         }
         let b = &mut self.bodies;
         let islands = &mut self.islands;
+        let falling = &mut self.sources.falling_hinges;
+        falling.clear();
         for connection in &self.sources.connections {
             let Some(obj) = state.dom.get(connection.owner) else { continue };
             let [body, partner] = connection.bodies;
@@ -1188,6 +1198,18 @@ impl PhysicsInMotion for Physics {
             // In both moving-jump captures the active humanoid controller updated every fine tick.
             let stride = if frame.fixed || Some(obj.class) == self.names.humanoid { 1 } else if Some(obj.class) == self.names.spring || self.names.align_position.is_some_and(|(class, name)|
                 class == obj.class && state.dom.number(connection.owner, name).is_some_and(|r| r >= 100.0)) { 2 } else { 4 };
+            // Keep the fine start for supported, mixed or already moving mechanisms.
+            let hinge = body != partner && Some(obj.class) == self.names.hinge;
+            let falling_pair = hinge && !frame.fixed && connection.bodies.iter().all(|&id| {
+                b.live(id) && b.meta[id].prepared && b.meta[id].first && b.inv_mass[id] > 0.0
+                    && matches!(b.meta[id].flight_shape, FlightShape::Cube { .. })
+                    && !b.shapes[b.meta[id].shapes.clone()].iter().any(|c| c.collidable)
+            }) && b.meta[body].world == b.meta[partner].world
+                && b.meta[body].min_edge == b.meta[partner].min_edge && b.inv_mass[body] == b.inv_mass[partner];
+            if falling_pair {
+                falling.entry(islands.root(body)).or_default()
+                    .link(b.meta[body].min_edge, b.pos[body].distance_squared(b.pos[partner]));
+            }
             let single_turn = !frame.fixed && body == partner && self.names.align_orientation.as_ref()
                 .is_some_and(|turn| turn.soft(state, frame.reflection, connection.owner, obj.class));
             for id in connection.bodies {
@@ -1196,18 +1218,12 @@ impl PhysicsInMotion for Physics {
                 let turns_in_place = single_turn && matches!(m.flight_shape, FlightShape::Cube { .. });
                 m.rest.turning = turns_in_place && (!m.rest.jointed || m.rest.turning);
                 m.rest.jointed = true;
-                // The articulated tip took four fine birth intervals alongside a free witness
-                // advancing six or seven. Both single and multi-link hinged controls share this start.
-                let hinge_birth = m.first && body != partner && Some(obj.class) == self.names.hinge;
-                let mut limit = if hinge_birth { 1 } else { stride };
+                let mut limit = if m.first && hinge && !falling_pair { 1 } else { stride };
                 let stride = m.stride.min(limit);
                 // The spring joins its own half-step grid at birth. In springs-and-lengths it
                 // starts [1,2] beside a three-tick free body and [1,1,2] beside a six-tick body.
-                if m.first && stride == 2 && Some(obj.class) == self.names.spring
-                    && let Some(change) = &mut m.rate_change
-                    && let Some(left @ 1..=4) = change.tick.checked_sub(frame.schedule.first)
-                {
-                    change.tick = frame.schedule.first + 1 + ((left - 1) & (stride - 1));
+                if m.first && stride == 2 && Some(obj.class) == self.names.spring {
+                    join_birth_grid(&mut m.rate_change, frame.schedule.first, stride);
                 }
                 let torsion = Some(obj.class) == self.names.torsion;
                 // Studio 0.751, api_align_clock: a cube turning toward a new orientation at 27 to
@@ -1233,6 +1249,14 @@ impl PhysicsInMotion for Physics {
                 let root = islands.root(id);
                 islands.stride[root] = islands.stride[root].min(b.meta[id].stride);
                 islands.rate_change[root] = islands.rate_change[root].max(b.meta[id].rate_change);
+                if !falling.is_empty() && let Some(group) = falling.get_mut(&root) { group.endpoint(); }
+            }
+        }
+        for (&root, group) in falling.iter() {
+            let limit = group.stride();
+            if limit < islands.stride[root] {
+                islands.stride[root] = limit;
+                if limit == 2 { join_birth_grid(&mut islands.rate_change[root], frame.schedule.first, limit); }
             }
         }
         for id in members() {

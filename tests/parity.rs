@@ -264,9 +264,22 @@ fn a_batch_starts_its_probes_with_a_script_timeout_first() {
 /// The results of `jobs` run one after another, in a `r-engine run --batch` process of their own
 #[cfg(feature = "cli")]
 fn run_alone(probes: &Probes, scratch: &Path, jobs: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    // --batch has one clock per process. Keep a capped job's measured clock on retry,
+    // preserving the order of the jobs even when their clocks are interleaved.
+    jobs.chunk_by(|a, b| a.get("envOverrides") == b.get("envOverrides"))
+        .flat_map(|group| retry_group(probes, scratch, group))
+        .collect()
+}
+
+#[cfg(feature = "cli")]
+fn retry_group(probes: &Probes, scratch: &Path, jobs: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    let mut command = r_engine(&probes.state, probes.stand_ins);
+    if let Some(phase) = jobs[0]["envOverrides"]["R_ENGINE_PHYSICS_WORLD_PHASE"].as_str() {
+        command.env("R_ENGINE_PHYSICS_WORLD_PHASE", phase).env_remove("R_ENGINE_PHYSICS_BIRTH_TICKS");
+    }
     let batch_file = scratch.join("batch.json");
     std::fs::write(&batch_file, serde_json::to_string(&serde_json::json!({ "workers": 1, "jobs": jobs })).unwrap()).unwrap();
-    let done = r_engine(&probes.state, probes.stand_ins).args(["run", "--batch"]).arg(&batch_file).output().unwrap();
+    let done = command.args(["run", "--batch"]).arg(&batch_file).output().unwrap();
     let stdout = String::from_utf8_lossy(&done.stdout);
     let report: serde_json::Value = serde_json::from_str(stdout.trim().lines().last().unwrap_or("{}"))
         .unwrap_or_else(|_| panic!("batch produced no JSON report (exit {:?}): {}", done.status.code(), String::from_utf8_lossy(&done.stderr)));
@@ -541,6 +554,13 @@ fn engine_headers(capture: &str) -> impl Iterator<Item = &str> {
     capture.lines().filter(|line| line.starts_with("# engine:"))
 }
 
+fn recorded_world_phase(capture: &str) -> Option<&str> {
+    let mut entries = capture.lines().filter_map(|line| line.strip_prefix("# physics world phase:"));
+    let value = entries.next()?;
+    assert!(matches!(value, " 0" | " 1" | " 2" | " 3") && entries.next().is_none(), "expected one recorded physics world phase (0 to 3)");
+    Some(&value[1..])
+}
+
 /// A client that shows no frames (run.mjs UNDRAWN_PROFILE)
 const UNDRAWN_PROFILE: &str = r#"{"device":{"draws":false}}"#;
 
@@ -671,6 +691,34 @@ fn the_play_players_id_is_aliased_only_on_print() {
 
 #[cfg(feature = "cli")]
 #[test]
+fn a_physics_probe_keeps_its_recorded_clock_in_the_stream_and_on_retry() {
+    let scratch = scratch_dir("world_phase");
+    let empty = scratch.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let source = "-- parity: physics=on\nprint(math.round(workspace.DistributedGameTime * 240) % 4)";
+    let job = |id: &str, phase: &str| probe_job(&scratch, &empty, id, source, phase, false, true);
+    assert!(job("ordinary", "").get("envOverrides").is_none());
+    let probes = Probes::shared(true);
+    let control = probes.run(&[job("unmarked", "")]);
+    let ambient = printed_lines(&control[0]["summary"], None);
+    assert_eq!(ambient.len(), 1);
+    let phases = [Some("3"), None, Some("0"), Some("1"), Some("1"), None, Some("2")];
+    let jobs: Vec<_> = phases.iter().enumerate().map(|(i, phase)| {
+        let header = phase.map(|p| format!("# physics world phase: {p}")).unwrap_or_default();
+        job(&format!("fall{i}"), &header)
+    }).collect();
+    for results in [probes.run(&jobs), run_alone(&probes, &scratch, &jobs)] {
+        assert_eq!(results.len(), jobs.len());
+        for ((job, result), phase) in jobs.iter().zip(&results).zip(phases) {
+            assert_eq!(job["id"], result["id"]);
+            assert_eq!(result["summary"]["done"], true, "{result}");
+            assert_eq!(printed_lines(&result["summary"], None), [phase.unwrap_or(&ambient[0])]);
+        }
+    }
+}
+
+#[cfg(feature = "cli")]
+#[test]
 fn the_recorded_character_and_server_services_are_separate_inputs() {
     let scratch = scratch_dir("server_start");
     let empty = scratch.join("empty");
@@ -797,7 +845,11 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &s
     if server && studio_play {
         args.extend(["--client-profile".to_owned(), session_profile(true, directive("server-services=on-demand"))]);
     }
-    serde_json::json!({ "id": name, "args": args })
+    let mut job = serde_json::json!({ "id": name, "args": args });
+    if directive("physics=on") && let Some(phase) = recorded_world_phase(capture) {
+        job["envOverrides"] = serde_json::json!({"R_ENGINE_PHYSICS_WORLD_PHASE": phase, "R_ENGINE_PHYSICS_BIRTH_TICKS": null});
+    }
+    job
 }
 
 /// Each side's print collects its lines (tools/parity/run.mjs LOOPBACK_COLLECT: the same text)

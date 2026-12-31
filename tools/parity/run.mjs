@@ -422,6 +422,16 @@ __ParityRealPrint("@done")`;
 // The lines rEngineRun writes before a probe's body
 const HARNESS_LINES = 1 + HARNESS_PRINT.split("\n").length;
 
+// The recording's clock at the start of a physics probe, before it creates any assemblies.
+// This is an input to one run. Never derive it from a fall or try other clocks on a mismatch.
+export function recordedWorldPhase(header) {
+	const entries = header.filter(line => line.startsWith("# physics world phase:"));
+	if (!entries.length) return undefined;
+	const phase = /^# physics world phase: ([0-3])$/.exec(entries[0])?.[1];
+	if (entries.length !== 1 || phase === undefined) throw new Error("expected one recorded physics world phase (0 to 3)");
+	return phase;
+}
+
 // A probe's `r-engine run`: the harness's text, the name of the file it is (the harness's module is named by it, so it is the
 // same whether the file is written or the text given with a batch's job), and the run's other arguments.
 export function rEngineRun(name, scratch, server = false, realAssets = false) {
@@ -473,7 +483,12 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	// The Studio play tests and the Edit sessions recorded with Deferred signals use the same place.
 	if (server ? studioPlayServer(name) : studioPlayClient(name) || edit?.includes("Workspace.SignalBehavior Deferred")) place.push("--snapshot", BARE_PLACE);
 	// (300 s of the run's clock, the capture's cap on one job: a probe may wait on the engine, ten seconds a translator)
-	return { harness, text, seconds: 300, args: [...place, "--seconds", "300", ...context] };
+	const run = { harness, text, seconds: 300, args: [...place, "--seconds", "300", ...context] };
+	if (options.physics === "on") {
+		const phase = recordedWorldPhase(readExpected(name, server)?.header ?? []);
+		if (phase !== undefined) run.worldPhase = phase;
+	}
+	return run;
 }
 
 // Only the session metadata describes the account. A printed refusal can also
@@ -553,8 +568,12 @@ export function aloneTimeoutMs(run, environment = process.env) {
 // by asset delivery's public route, with no credentials, and measure as themselves (src/text_measure_cloud.rs). An
 // R_ENGINE_ASSET_WORKER that is set, even to nothing, stays. And with no CPU-time backstop (watchdog.rs host_backstop): the work clock
 // alone times the scripts of a probe with a script timeout, so a slow or shared host prints what any other does.
-export function runEnvironment(environment = process.env) {
+export function runEnvironment(environment = process.env, worldPhase) {
 	environment = { ...environment, R_ENGINE_HOST_BACKSTOP: "0" };
+	if (worldPhase !== undefined) {
+		environment.R_ENGINE_PHYSICS_WORLD_PHASE = worldPhase;
+		delete environment.R_ENGINE_PHYSICS_BIRTH_TICKS;
+	}
 	if (environment.R_ENGINE_ASSET_WORKER !== undefined) return environment;
 	return { ...environment, R_ENGINE_ASSET_WORKER: process.execPath, R_ENGINE_ASSET_WORKER_ARGS: `'${path.join(HERE, "public-asset-worker.mjs")}'` };
 }
@@ -593,7 +612,7 @@ function runOnce(rEngine, run) {
 	fs.writeFileSync(run.harness, run.text);
 	const timeout = aloneTimeoutMs(run);
 	const result = spawnSync(rEngine, ["run", "--harness", run.harness, ...run.args], {
-		encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true, timeout, killSignal: "SIGKILL", env: runEnvironment(),
+		encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true, timeout, killSignal: "SIGKILL", env: runEnvironment(process.env, run.worldPhase),
 	});
 	if (result.error?.code === "ETIMEDOUT") {
 		return { lines: [], messages: [], errors: [`r-engine did not end within ${Math.round(timeout / 100) / 10} s on the clock and was stopped`] };
@@ -706,12 +725,20 @@ export function runBatch(rEngine, runs) {
 		? runs.map((run, index) => ({ id: String(index), run }))
 		: Object.keys(runs).map(name => ({ id: name, run: runs[name] }));
 	const byId = Object.create(null);
-	if (items.length > 1) {
+	// --batch shares its environment. Jobs with a recorded clock share a process only with that clock.
+	const groups = new Map();
+	for (const item of items) {
+		const phase = item.run.worldPhase;
+		if (!groups.has(phase)) groups.set(phase, []);
+		groups.get(phase).push(item);
+	}
+	for (const [phase, group] of groups) {
+		if (group.length < 2) continue;
 		// (a process's own cap, watchdog.rs: R_ENGINE_MAX_WALL_SECONDS, else ten minutes and 20 s for each of the run's seconds; 0 is none)
 		const fromEnvironment = Number(process.env.R_ENGINE_MAX_WALL_SECONDS?.trim() || NaN);
-		const workers = batchWorkers(items.length);
+		const workers = batchWorkers(group.length);
 		let maxCapSeconds = 0;
-		const jobs = items.map(({ id, run }) => {
+		const jobs = group.map(({ id, run }) => {
 			const cap = Number.isFinite(fromEnvironment) ? fromEnvironment : 600 + 20 * run.seconds;
 			if (cap > maxCapSeconds) maxCapSeconds = cap;
 			return {
@@ -735,7 +762,7 @@ export function runBatch(rEngine, runs) {
 			: Math.min(2_147_483_647, Math.max(30_000, waves * perJobMs + 30_000));
 		const result = spawnSync(rEngine, ["run", "--batch", "-"], {
 			input: JSON.stringify({ workers, jobs: longestFirst(jobs) }),
-			env: runEnvironment(),
+			env: runEnvironment(process.env, phase),
 			maxBuffer: 1024 * 1024 * 1024,
 			timeout: supervisorTimeoutMs,
 			windowsHide: true,

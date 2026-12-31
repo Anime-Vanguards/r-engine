@@ -1,6 +1,8 @@
 # recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; tools/parity/places/stepping-default.project.json), two sessions agree; recording automation/client/studio_stepping_default/20261228T012526
 # captured: 2026-12-28
+# physics world phase: 3
+# Clock control: automation/client/api_fall_times_default/2026-12-31-092114-9745db, Studio 0.751.0.7511587, identity 2. First fall of each of three sessions, at DistributedGameTime 0.779166709, 14.679167434, 3.395833510 s. All 28 lines agree. The earlier capture did not log its initial clock.
 a script's read error PhysicsSteppingMethod is not a valid member of Workspace "Workspace"
 from rest falling slower than 50 60 Hz
 from rest falling at 100 to 200 120 Hz

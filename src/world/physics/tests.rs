@@ -486,6 +486,132 @@ fn touching_mobile_bodies_keep_the_world_birth_phase() {
     }
 }
 
+/// Studio 0.751, api_stepping_joint_start and api_hinge_extent_edges.
+/// The first vertical impulse of a compact, free mechanism followed a falling cube.
+#[test]
+fn a_falling_hinge_keeps_the_free_body_clock_at_each_birth_phase() {
+    for (phase, slots, coarse, half) in [(0, 4, 4, 4), (1, 4, 7, 5), (2, 4, 6, 4), (3, 4, 5, 5), (1, 3, 3, 3), (0, 5, 8, 6), (0, 3, 3, 4)] {
+        let (engine, vm) = server_engine();
+        set_test_clock(&engine, Some(phase), None);
+        run(&vm, &engine, r#"
+            local function block(x, edge)
+                local p = Instance.new("Part")
+                p.CanCollide, p.Size, p.Position = false, Vector3.one * (edge or 2), Vector3.new(x,400,0)
+                p.Parent = workspace
+                return p
+            end
+            shared.Falls = {block(0)}
+            local cases = {
+                {1,2}, {3,2}, {1,7}, {1,10},
+                {1,5.6}, {1,5.8}, {1,8}, {1,8.25},
+                {1,6.75,4}, {1,7,4}, {1,9.75,4}, {1,10,4}, {3,7},
+                -- api_hinge_extent_cutoffs, relative moments 50.012, 50.025, 100.05 and 100.1.
+                {1,math.sqrt(49.012*2/3)}, {1,math.sqrt(49.025*2/3)},
+                {1,math.sqrt(99.05*2/3)}, {1,math.sqrt(99.1*2/3)},
+            }
+            for k,case in cases do
+                local count, reach, edge = table.unpack(case)
+                local a = block(60*k,edge)
+                for i = 1,count do
+                    local b = block(60*k + 2*reach*i,edge)
+                    local first, second = Instance.new("Attachment",a), Instance.new("Attachment",b)
+                    first.Position, second.Position = Vector3.xAxis*reach, Vector3.xAxis*-reach
+                    local hinge = Instance.new("HingeConstraint")
+                    hinge.Attachment0, hinge.Attachment1, hinge.Parent = first, second, a
+                    a = b
+                end
+                table.insert(shared.Falls, a)
+            end
+        "#);
+        crate::scheduler::step(&vm, &engine, Some(f64::from(slots) / 240.0)).unwrap();
+        run(&vm, &engine, &format!(r#"
+            local want = {{
+                {coarse}, {coarse}, {coarse}, {half}, {slots},
+                {coarse}, {half}, {half}, {slots},
+                {coarse}, {half}, {half}, {slots}, {slots},
+                {coarse}, {half}, {half}, {slots},
+            }}
+            for i,p in shared.Falls do
+                local ticks = -p.AssemblyLinearVelocity.Y * 240 / workspace.Gravity
+                assert(math.abs(ticks - want[i]) < 0.0001, i .. " gave " .. ticks .. " expected " .. want[i])
+            end
+        "#));
+    }
+}
+
+#[test]
+fn a_hinge_resting_on_a_floor_keeps_the_fine_start() {
+    let (engine, vm) = server_engine();
+    set_test_clock(&engine, Some(1), None);
+    run(&vm, &engine, r#"
+        local function cube(name, x)
+            local p = Instance.new("Part")
+            p.Name, p.Size, p.Position = name, Vector3.one * 2, Vector3.new(x,400,0)
+            p.Parent = workspace
+            return p
+        end
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position = true, Vector3.new(20,2,20), Vector3.new(0,398,0)
+        floor.Parent = workspace
+        local a, b = cube("A", -2), cube("B", 2)
+        local left, right = Instance.new("Attachment",a), Instance.new("Attachment",b)
+        left.Position, right.Position = Vector3.xAxis*2, Vector3.xAxis*-2
+        local hinge = Instance.new("HingeConstraint")
+        hinge.Attachment0, hinge.Attachment1, hinge.Parent = left, right, a
+    "#);
+    crate::scheduler::step(&vm, &engine, Some(4.0 / 240.0)).unwrap();
+    let world = engine.world().workspace;
+    let state = engine.state.borrow();
+    let b = &state.physics.as_ref().unwrap().bodies;
+    for name in [b"A", b"B"] {
+        let part = state.dom.find_child(world, name).unwrap();
+        assert_eq!(b.meta[b.find(part).unwrap()].stride, 1);
+    }
+}
+
+#[test]
+fn a_spring_between_falling_pairs_keeps_the_fine_start_in_either_order() {
+    let (engine, vm) = server_engine();
+    set_test_clock(&engine, Some(1), None);
+    run(&vm, &engine, r#"
+        local function block(x,edge)
+            local p = Instance.new("Part")
+            p.CanCollide, p.Size, p.Position = false, Vector3.one * edge, Vector3.new(x,400,0)
+            p.Parent = workspace
+            return p
+        end
+        local function join(kind, a, b)
+            local left, right = Instance.new("Attachment",a), Instance.new("Attachment",b)
+            local joint = Instance.new(kind)
+            if kind == "HingeConstraint" then
+                left.Position, right.Position = Vector3.xAxis*3, Vector3.xAxis*-3
+            else
+                joint.FreeLength = 6
+            end
+            joint.Attachment0, joint.Attachment1, joint.Parent = left, right, a
+        end
+        shared.Pairs = {}
+        for i,edge in {2,4} do
+            local x = 40*i
+            local a, b = block(x,edge), block(x+6,edge)
+            local c, d = block(x+12,6-edge), block(x+18,6-edge)
+            if i == 1 then join("SpringConstraint",b,c) end
+            join("HingeConstraint",a,b)
+            join("HingeConstraint",c,d)
+            if i == 2 then join("SpringConstraint",b,c) end
+            table.insert(shared.Pairs,a)
+            table.insert(shared.Pairs,d)
+        end
+    "#);
+    crate::scheduler::step(&vm, &engine, Some(4.0 / 240.0)).unwrap();
+    run(&vm, &engine, r#"
+        for i,p in shared.Pairs do
+            local ticks = -p.AssemblyLinearVelocity.Y * 240 / workspace.Gravity
+            assert(math.abs(ticks - 4) < 0.0001, i .. " gave " .. ticks)
+        end
+    "#);
+}
+
 #[test]
 fn rigid_physics_spring_and_free_body_join_their_own_grid_from_one_world_phase() {
     use std::cell::RefCell;
