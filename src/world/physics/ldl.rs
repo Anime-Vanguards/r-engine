@@ -122,6 +122,10 @@ impl SymbolPool {
 
 impl Direct {
     pub fn acquire(&mut self, pool: &mut SymbolPool, external: &External) {
+        self.acquire_ordered(pool, external, &|id| id.index);
+    }
+
+    pub(super) fn acquire_ordered(&mut self, pool: &mut SymbolPool, external: &External, serial: &dyn Fn(InstanceId) -> u32) {
         debug_assert!(!self.acquired);
         self.next.clear();
         self.external.clear();
@@ -140,7 +144,7 @@ impl Direct {
         // A 60 Hz mechanism skips three of the four fine slices. Remember the
         // layouts of the participating mechanisms so cadence alone never rebuilds a graph.
         if self.layouts.get(self.active).is_none_or(|layout| layout.keys != self.next) {
-            self.active = self.layouts.iter().position(|layout| layout.keys == self.next).unwrap_or_else(|| self.rebuild(pool));
+            self.active = self.layouts.iter().position(|layout| layout.keys == self.next).unwrap_or_else(|| self.rebuild(pool, serial));
         }
         self.clock = self.clock.wrapping_add(1);
         let layout = &mut self.layouts[self.active];
@@ -174,7 +178,7 @@ impl Direct {
         self.acquired = false;
     }
 
-    fn rebuild(&mut self, pool: &mut SymbolPool) -> usize {
+    fn rebuild(&mut self, pool: &mut SymbolPool, serial: &dyn Fn(InstanceId) -> u32) -> usize {
         // Four numeric slices can present at most four stable sets of active rows each frame.
         let slot = if self.layouts.len() < 4 {
             self.layouts.push(Layout::default());
@@ -210,7 +214,8 @@ impl Direct {
         for (_, mut members) in connected {
             // Number the endpoints by first occurrence in stable owner/row order.
             // Worker-local remaps and swaps in an unrelated source leave the factors reusable.
-            members.sort_unstable_by_key(|&i| (keys[i].owner, i));
+            // The full handle identifies the owner in the cache. Its reusable slot cannot order the rows.
+            members.sort_unstable_by_key(|&i| (keys[i].owner.map(serial), keys[i].owner, i));
             let mut numbers = BTreeMap::new();
             let mut endpoints = Vec::new();
             let mut pattern = Vec::with_capacity(members.len());

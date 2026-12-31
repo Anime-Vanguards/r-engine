@@ -3434,6 +3434,12 @@ fn collide_pair(
 
 impl Solver {
     pub fn step(&mut self, bodies: &mut Bodies, contacts: &mut Contacts, islands: &mut Islands, rows: &mut [Row], point_starts: &[usize], tick: Substep) {
+        self.step_ordered(bodies, contacts, islands, (rows, point_starts), tick, &|id| id.index);
+    }
+
+    #[doc(hidden)]
+    pub fn step_ordered(&mut self, bodies: &mut Bodies, contacts: &mut Contacts, islands: &mut Islands,
+        (rows, point_starts): (&mut [Row], &[usize]), tick: Substep, serial: &dyn Fn(crate::InstanceId) -> u32) {
         if point_starts.is_empty() && contacts.current.is_empty() && !rows.is_empty() && self.solve_uncoupled_external(bodies, rows, tick) {
             return;
         }
@@ -3491,9 +3497,9 @@ impl Solver {
             &mut self.equations,
             contacts,
             rows,
-            &mut self.symbols,
+            (&mut self.symbols, serial),
         ) {
-            self.equations.acquire_symbols(&mut self.symbols);
+            self.equations.acquire_symbols(&mut self.symbols, serial);
             self.equations.solve(
                 &mut bodies.velocity,
                 &mut bodies.correction,
@@ -3835,7 +3841,9 @@ pub fn sweep_external<const POSE: bool>(rows: &mut [(usize, ExternalEquation)], 
 }
 
 impl Equations {
-    fn acquire_symbols(&mut self, pool: &mut SymbolPool) { self.direct.acquire(pool, &self.external); }
+    fn acquire_symbols(&mut self, pool: &mut SymbolPool, serial: &dyn Fn(crate::InstanceId) -> u32) {
+        self.direct.acquire_ordered(pool, &self.external, serial);
+    }
 
     fn release_symbols(&mut self, pool: &mut SymbolPool) { self.direct.release(pool); }
 
@@ -4282,7 +4290,7 @@ impl Parallel {
         equations: &mut Equations,
         contacts: &mut Contacts,
         rows: &mut [Row],
-        symbols: &mut SymbolPool,
+        (symbols, serial): (&mut SymbolPool, &dyn Fn(crate::InstanceId) -> u32),
     ) -> bool {
         self.last_batches = 0;
         let upper_work = equations.points.len() * parallel::SOLVER_CONTACT_ROW_WORK
@@ -4368,7 +4376,7 @@ impl Parallel {
             batches[batch].equations.external.push(entry);
         }
         // Lease each mechanism on the caller before workers remap body indices.
-        for batch in &mut *batches { batch.equations.acquire_symbols(symbols); }
+        for batch in &mut *batches { batch.equations.acquire_symbols(symbols, serial); }
         let bodies_ref: &Bodies = bodies;
         #[cfg(target_arch = "x86_64")]
         let simd = simd_isa::Avx2Support::detect();

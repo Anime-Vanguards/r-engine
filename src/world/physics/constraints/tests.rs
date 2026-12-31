@@ -67,6 +67,94 @@ fn a_rotate_holds_its_parts_as_a_hinge_about_its_z_axis() {
 }
 
 #[test]
+fn articulated_constraints_ignore_recycled_slots() {
+    use crate::{RunContext, scheduler, world::tests::{run, scene}};
+    // The same chain enters one joint at a time or in one hierarchy edit. Its spatial order
+    // differs from creation order, and a bulk edit still visits hinges before sockets.
+    let take = |count: usize, bulk: bool, kind: &str| {
+        let (engine, vm) = scene(RunContext::Server);
+        run(&vm, &engine, r#"
+            game:GetService("Players").CharacterAutoLoads = false
+            local chain = Instance.new("Folder", workspace)
+            chain.Name = "Chain"
+            for i = 1, 6 do
+                local p = Instance.new("Part")
+                p.Name, p.Anchored, p.CanCollide = tostring(i), i == 1, false
+                p.Size, p.Position = Vector3.new(2, 1, 1), Vector3.new(2*i, 40, 0)
+                Instance.new("Attachment", p).Position = Vector3.xAxis
+                local left = Instance.new("Attachment", p)
+                left.Name, left.Position = "Left", -Vector3.xAxis
+                p.Parent = chain
+            end
+        "#);
+        run(&vm, &engine, &format!(r#"
+            local spare = {{}}
+            for i = 1, {count} do spare[i] = Instance.new("Folder") end
+            for _, f in spare do f:Destroy() end
+        "#));
+        vm.gc_collect().unwrap();
+        vm.gc_collect().unwrap();
+        let freed = crate::lua::raw::collect(&vm, &engine).unwrap();
+        assert!(freed >= count);
+        run(&vm, &engine, &format!(r#"
+            local chain = workspace.Chain
+            local holder = Instance.new("Folder")
+            if not {bulk} then holder.Parent = workspace end
+            for _, i in {{3, 1, 5, 2, 4}} do
+                local class = "{kind}"
+                if class == "mixed" then class = if i % 2 == 0 then "HingeConstraint" else "BallSocketConstraint" end
+                local j = Instance.new(class)
+                j.Name = "Joint" .. i
+                if j:IsA("LinearVelocity") then
+                    j.Attachment0 = chain["6"].Attachment
+                    j.VectorVelocity = Vector3.new(i, 2*i, -i)
+                    j.MaxForce = 10000
+                else
+                    j.Attachment0 = chain[tostring(i)].Attachment
+                    j.Attachment1 = chain[tostring(i+1)].Left
+                end
+                j.Parent = holder
+            end
+            holder.Parent = workspace
+            chain["6"].AssemblyLinearVelocity = Vector3.new(1, 3, 7)
+        "#));
+        let tip = {
+            let state = engine.state.borrow();
+            let chain = state.dom.find_child(engine.world().workspace, b"Chain").unwrap();
+            state.dom.find_child(chain, b"6").unwrap()
+        };
+        let mut order = Vec::new();
+        let mut path = Vec::new();
+        for _ in 0..60 {
+            scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
+            if path.is_empty() {
+                let state = engine.state.borrow();
+                let connections = &state.physics.as_ref().unwrap().sources.connections;
+                if count > 0 { assert!(connections.iter().any(|c| c.owner.generation > 0)); }
+                order.extend(connections.iter().map(|c| state.dom.at(c.owner).name.to_string()));
+            }
+            path.push(crate::world::world_cframe(&engine.state.borrow(), &engine, tip).translation.to_array());
+        }
+        (order, path)
+    };
+    for bulk in [false, true] {
+        for kind in ["BallSocketConstraint", "mixed", "LinearVelocity"] {
+            let (expected, reference) = take(0, bulk, kind);
+            let names = if bulk && kind == "mixed" { [2, 4, 3, 1, 5] } else { [3, 1, 5, 2, 4] };
+            assert_eq!(expected, names.map(|i| format!("Joint{i}")));
+            assert_ne!(reference.first(), reference.last());
+            for count in [0, 3, 6, 12, 12] {
+                let (order, path) = take(count, bulk, kind);
+                assert_eq!(order, expected, "{kind} bulk={bulk} folders={count}");
+                for (frame, (actual, wanted)) in path.iter().zip(&reference).enumerate() {
+                    assert_eq!(actual, wanted, "{kind} bulk={bulk} folders={count} frame={frame}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn articulated_pivots_update_the_contact_pair_before_the_next_step() {
     use crate::{RunContext, scheduler, world::tests::{run, scene}};
     let (engine, vm) = scene(RunContext::Server);

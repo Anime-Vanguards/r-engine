@@ -98,8 +98,7 @@ impl Activity {
                 BodyChangeKind::Slept => body.awake = false,
             }
         }
-        affected.sort_unstable();
-        affected.dedup();
+        super::super::rows::in_engine::sort_owners(step.state, &mut affected);
         for drive in affected.drain(..) {
             if let Some(&index) = by_id.get(&drive) {
                 let bodies = entries[index].binding.parts().map(|part| part.and_then(|p| step.body(p)));

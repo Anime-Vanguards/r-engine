@@ -1465,7 +1465,8 @@ impl PhysicsInMotion for Physics {
                     self.summaries.record(b, &self.contacts, &self.sleep, tick, time);
                 }
                 humanoid::walk::tick::solve(state, b, &mut self.sources.rows, tick, |b, rows| {
-                    self.solver.step(b, &mut self.contacts, &mut self.islands, rows, &self.sources.point_starts, tick);
+                    self.solver.step_ordered(b, &mut self.contacts, &mut self.islands, (rows, &self.sources.point_starts), tick,
+                        &|id| state.dom.get(id).map_or(id.index, |owner| owner.serial));
                 });
                 if emit || substep == 0 { self.sources.solved(); }
                 for i in 0..b.awake.len() {

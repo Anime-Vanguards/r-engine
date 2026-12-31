@@ -284,6 +284,22 @@ pub struct Sources {
     pub invalid_rotations: RefCell<Vec<BodyId>>,
 }
 
+// A body change can name the same owner through several endpoints, or one since removed.
+pub(crate) fn sort_owners(state: &State, owners: &mut Vec<InstanceId>) {
+    owners.sort_unstable_by_key(|&id| (state.dom.get(id).map(|obj| obj.serial), id));
+    owners.dedup();
+}
+
+// Hierarchy changes discover constraints one class at a time. Keep that class precedence,
+// but within each class restore creation order after the arena has reused free slots.
+pub(crate) fn queue_class<K: Copy>(state: &State, pending: &mut Vec<(InstanceId, K)>, class: crate::ClassId, kind: K,
+    include: impl Fn(InstanceId) -> bool) {
+    let Some(slots) = state.dom.tracked_slots(class) else { return };
+    let start = pending.len();
+    pending.extend(slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)).filter(|&id| include(id)).map(|id| (id, kind)));
+    pending[start..].sort_unstable_by_key(|&(id, _)| state.dom.at(id).serial);
+}
+
 impl Sources {
     pub fn active_count(&self) -> usize { self.list.iter().filter(|s| s.active()).count() }
 

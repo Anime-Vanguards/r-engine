@@ -301,9 +301,7 @@ impl Registry {
         // Only a hierarchy or attachment edit walks them. Unparented templates generate no solver work.
         let mut pending = std::mem::take(&mut self.recheck);
         for &(class, kind) in &self.layout.classes {
-            if let Some(slots) = state.dom.tracked_slots(class) {
-                pending.extend(slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)).map(|id| (id, kind)));
-            }
+            rows::in_engine::queue_class(state, &mut pending, class, kind, |_| true);
         }
         for (id, kind) in pending.drain(..) { self.sync(state, id, kind, false); }
         self.recheck = pending;

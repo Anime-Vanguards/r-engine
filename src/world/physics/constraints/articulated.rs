@@ -386,9 +386,7 @@ impl Registry {
         self.fresh = None;
         let mut pending = std::mem::take(&mut self.pending);
         for &(class, kind) in &self.classes {
-            if let Some(slots) = state.dom.tracked_slots(class) {
-                pending.extend(slots.iter().filter_map(|&slot| Some((state.dom.id_at_slot(slot)?, kind))));
-            }
+            rows::in_engine::queue_class(state, &mut pending, class, kind, |_| true);
         }
         for (id, kind) in pending.drain(..) { self.update(state, engine, id, kind); }
         self.pending = pending;
@@ -401,11 +399,10 @@ impl Registry {
         let mut pending = std::mem::take(&mut self.pending);
         for &(class, kind) in &self.classes {
             if !matches!(kind, Kind::Rotate | Kind::DrivenRotate) { continue; }
-            if let Some(slots) = state.dom.tracked_slots(class) {
-                let ends = [self.keys.rotate[0], self.keys.rotate[1]];
-                let holds = |id: InstanceId| ends.iter().any(|&end| matches!(state.dom.raw_get(id, end), Some(Value::Instance(held)) if *held == part));
-                pending.extend(slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)).filter(|&id| holds(id)).map(|id| (id, kind)));
-            }
+            let ends = [self.keys.rotate[0], self.keys.rotate[1]];
+            rows::in_engine::queue_class(state, &mut pending, class, kind, |id| {
+                ends.iter().any(|&end| matches!(state.dom.raw_get(id, end), Some(Value::Instance(held)) if *held == part))
+            });
         }
         for (id, kind) in pending.drain(..) { self.update(state, engine, id, kind); }
         self.pending = pending;
@@ -422,8 +419,7 @@ impl Registry {
         for end in rows::retained_parts_at_root(state, part) {
             if *end != part && let Some(users) = self.part_users.get(end) { affected.extend_from_slice(users); }
         }
-        affected.sort_unstable();
-        affected.dedup();
+        rows::in_engine::sort_owners(state, &mut affected);
         for id in affected.drain(..) {
             if let Some(&slot) = self.index.get(&id) { self.joints[slot].wake(state); }
         }
