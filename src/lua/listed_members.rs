@@ -95,8 +95,8 @@ pub(crate) fn read(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &[u8]) -
     }
 }
 
-/// What a Connect, Once or ConnectParallel of the signal labelled `label` (`<Class>.<Event>`) raises when it stands for an event
-/// only the reflection data lists and the calling code lacks a capability its Listen permit needs (lua/types.rs `connect_as`)
+/// What listening to the signal labelled `label` (`<Class>.<Event>`) raises when only the reflection data lists it
+/// and the calling code lacks a capability its Listen permit needs (lua/types/in_motion.rs `check_listener`).
 #[doc(hidden)]
 pub fn connect_refusal(lua: &Lua, engine: &Engine, label: &[u8]) -> Option<String> {
     let (class, event) = std::str::from_utf8(label).ok()?.split_once('.')?;

@@ -49,6 +49,23 @@ fn check_producer(lua: &Lua, engine: &Engine, label: Str) -> Result<(), Flow> {
     Ok(())
 }
 
+// Signals can cross from plugin code to a game script. Both waiting and connecting register listeners.
+fn check_listener(lua: &Lua, engine: &Engine, label: &[u8]) -> Result<(), Flow> {
+    if let Some(&(_, event, capability)) = crate::startup::reflection::CAPABILITY_EVENTS
+        .iter()
+        .find(|&&(class, event, _)| label.len() == class.len() + 1 + event.len() && label.starts_with(class.as_bytes()) && label.ends_with(event.as_bytes()))
+        && !(capability == "PluginOrOpenCloud" && engine.options.edit_mode())
+        && !(capability == "Plugin" && engine.plugin_code(lua))
+    {
+        return raise(format!("The current thread cannot connect '{event}' (lacking capability {capability})"));
+    }
+    // (an event only the reflection data lists, read by code that may not connect to it: lua/listed_members.rs)
+    if let Some(refusal) = super::super::listed_members::connect_refusal(lua, engine, label) {
+        return raise(refusal);
+    }
+    Ok(())
+}
+
 fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
     let args = Args::new(args);
     let Some((raw_id, generation)) = raw_signal_of(args.get(0)) else {
@@ -61,6 +78,9 @@ fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
         // as Connect raises there (measured, a 0.747 server's Script: tools/parity/probes/arg_checks.luau)
         if (flags & crate::startup::signal::FLAG_RENDER_STEPPED) != 0 && engine.options.server() {
             return raise("RenderStepped event can only be used from local scripts");
+        }
+        if (flags & crate::startup::signal::FLAG_CAPABILITY_RESTRICTED) != 0 {
+            check_listener(lua, engine, state.signals.get(raw_id).label.as_bytes())?;
         }
         (Some(raw_id), flags)
     } else {
@@ -135,21 +155,8 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
         if (flags & crate::startup::signal::FLAG_RENDER_STEPPED) != 0 && engine.options.server() {
             return raise("RenderStepped event can only be used from local scripts");
         }
-        // A signal can cross from a plugin to a game script. Check the subscriber, even when the signal was read by a plugin.
         if (flags & crate::startup::signal::FLAG_CAPABILITY_RESTRICTED) != 0 {
-            let label = state.signals.get(id).label.as_bytes();
-            if let Some(&(_, event, capability)) = crate::startup::reflection::CAPABILITY_EVENTS
-                .iter()
-                .find(|&&(class, event, _)| label.len() == class.len() + 1 + event.len() && label.starts_with(class.as_bytes()) && label.ends_with(event.as_bytes()))
-                && !(capability == "PluginOrOpenCloud" && engine.options.edit_mode())
-                && !(capability == "Plugin" && engine.plugin_code(lua))
-            {
-                return raise(format!("The current thread cannot connect '{event}' (lacking capability {capability})"));
-            }
-            // (an event only the reflection data lists, read by code that may not connect to it: lua/listed_members.rs)
-            if let Some(refusal) = super::super::listed_members::connect_refusal(lua, engine, label) {
-                return raise(refusal);
-            }
+            check_listener(lua, engine, state.signals.get(id).label.as_bytes())?;
         }
         // (a loopback run refuses the other side's remote event)
         if (flags & crate::startup::signal::FLAG_REMOTE_EVENT) != 0 {

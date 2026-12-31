@@ -23568,9 +23568,17 @@ fn studio_settings_check_the_subscriber() {
                 if Ok then Result:Disconnect() end
                 print(Method, if Ok then "connected" else string.match(Result, "lacking capability (%w+)"))
             end
+            local Status = "waiting"
+            local Listener = task.spawn(function()
+                local Ok, Message = pcall(function() Changed:Wait() end)
+                Status = if Ok then "resumed" else string.match(Message, "lacking capability (%w+)")
+            end)
+            if coroutine.status(Listener) == "suspended" then task.cancel(Listener) end
+            print("Wait", Status)
         "#, 0.1, &[("Changed", signal)]);
         let result = if edit { "connected" } else { "Plugin" };
-        assert_eq!(lines, [format!("print: Connect {result}"), format!("print: Once {result}")]);
+        let wait = if edit { "waiting" } else { "Plugin" };
+        assert_eq!(lines, [format!("print: Connect {result}"), format!("print: Once {result}"), format!("print: Wait {wait}")]);
     }
 }
 
@@ -23594,7 +23602,11 @@ fn studio_settings_hold_the_selected_theme() {
         assert(not Ok and string.find(Message, "Expected StudioTheme got Folder for Studio.Theme.", 1, true))
         assert(not pcall(function() Studio.Theme = "Light" end))
         assert(Studio.Theme == Current)
-        local Changes, Writes = 0, 0
+        local Changes, Writes, Waited = 0, 0, false
+        task.spawn(function()
+            assert(select('#', Studio.ThemeChanged:Wait()) == 0)
+            Waited = true
+        end)
         Studio.ThemeChanged:Connect(function() Changes += 1 end)
         Studio:GetPropertyChangedSignal("Theme"):Connect(function() Writes += 1 end)
         Studio.Theme = Current
@@ -23603,6 +23615,7 @@ fn studio_settings_hold_the_selected_theme() {
         assert(settings().Studio.Theme == Other)
         Studio.Theme = Current
         task.wait()
+        assert(Waited, "the plugin's waiter did not resume")
         assert(Studio.Theme == Current and Changes == 2 and Writes == 2, Changes .. "/" .. Writes)
         print("theme changed")
     "#);

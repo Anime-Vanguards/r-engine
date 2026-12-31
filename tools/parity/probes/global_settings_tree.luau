@@ -260,7 +260,7 @@ for _, Name in { "GameSettings", "LuaSettings", "DebugSettings", "PhysicsSetting
 	end))
 end
 
--- Studio's settings service is there; r-engine does not emulate its members
+-- Read the Studio theme, editor preferences and change signal from the settings service.
 print("studio " .. P.try(function()
 	local Studio = Root.Studio
 	return typeof(Studio.Theme), typeof(Studio["Tab Width"]), typeof(Studio.ScriptTimeoutLength)
