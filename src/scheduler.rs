@@ -693,13 +693,20 @@ impl Scheduler {
     /// script's own crossings), of the dispatch kind and the price's provenance (`kinds`: cost.rs kind bits).
     #[inline]
     pub fn charge_dispatch(&self, seconds: f64, kinds: u8) {
+        self.charge_queue(seconds, crate::cost::kind::DISPATCH | kinds);
+    }
+
+    /// The boundary report includes both queuing and resuming in dispatch. In a work profile only
+    /// resumes carry the DISPATCH bit, so the queue keeps the firer's price provenance.
+    #[inline]
+    pub(crate) fn charge_queue(&self, seconds: f64, kinds: u8) {
         if self.muted.get() == 0 {
             crate::cost::tally_charge(seconds);
             crate::boundary::dispatched(seconds);
             self.work.set(self.work.get() + seconds);
             self.watch_charge(seconds);
             if let Some(totals) = &self.kinds {
-                totals.add(crate::cost::kind::DISPATCH | kinds, seconds);
+                totals.add(kinds, seconds);
             }
         }
     }

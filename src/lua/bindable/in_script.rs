@@ -202,14 +202,18 @@ fn protected<const N: usize>(engine: &Engine, lua: &Lua, name: &str, args: [LuaV
     let mut call = LuaMultiValue::with_capacity(N + 1);
     call.push(LuaValue::Function(function));
     call.extend(args);
-    let mut results = pcall.call(&call).map_err(failed)?.into_iter();
+    let owner = crate::runtime::boundary::crossing();
+    let result = pcall.call(&call);
+    owner.restore();
+    let mut results = result.map_err(failed)?.into_iter();
     let ok = matches!(results.next(), Some(LuaValue::Boolean(true)));
     let first = results.next().unwrap_or(LuaValue::Nil);
     if ok {
         return Ok(first);
     }
-    if let Ok(state) = engine.state.try_borrow() {
+    if let Ok(state) = engine.state.try_borrow() && !state.sched.is_muted() {
         state.sched.charge(crate::runtime::cost::COPY_KEY_RAISED);
+        crate::runtime::boundary::add_cost(crate::runtime::cost::COPY_KEY_RAISED);
     }
     Err(Refused::Raised(first))
 }

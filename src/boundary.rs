@@ -271,8 +271,10 @@ struct Recorder {
     /// calls ended at each (thread, depth): a RETURN at a depth ends the call there (the next frame at that depth is another)
     returns: FxHashMap<(usize, i32), u64>,
     /// the last crossing, which a follow-up charge of the same call (a whole-call price) adds its cost to
-    last: Option<(u32, u32)>,
+    last: Option<(usize, (u32, u32))>,
     last_saved: (bool, bool),
+    /// Invoke copies its arguments and results on the caller's thread, even when its callback yields.
+    invokes: FxHashMap<(usize, i32), (u64, Crossing)>,
     accesses: Vec<Access>,
     datatype: Option<u32>,
 }
@@ -299,6 +301,7 @@ pub fn begin(config: Config) {
             returns: FxHashMap::default(),
             last: None,
             last_saved: (false, false),
+            invokes: FxHashMap::default(),
             accesses: Vec::new(),
             datatype: None,
         })
@@ -456,6 +459,49 @@ pub fn access_end(state: *mut ffi::lua_State, write: bool) {
     });
 }
 
+/// The owner of a follow-up charge, including its original phase and any repeat or unchanged savings.
+#[doc(hidden)]
+#[derive(Default, Clone, Copy)]
+pub struct Crossing {
+    last: Option<(usize, (u32, u32))>,
+    saved: (bool, bool),
+}
+
+impl Recorder {
+    fn crossing(&self) -> Crossing {
+        Crossing { last: self.last, saved: self.last_saved }
+    }
+}
+
+#[doc(hidden)]
+#[inline]
+pub fn crossing() -> Crossing {
+    let mut owner = Crossing::default();
+    with(|recorder| owner = recorder.crossing());
+    owner
+}
+
+impl Crossing {
+    #[inline]
+    pub fn restore(self) {
+        with(|recorder| (recorder.last, recorder.last_saved) = (self.last, self.saved));
+    }
+}
+
+/// Recover Invoke after the wrapper's GetActor or the callback. A nested call on the same thread
+/// has its own depth. Reusing the frame after return must not revive an earlier call.
+#[doc(hidden)]
+pub fn resume_invoke(lua: &crate::luau::Lua, results: bool) {
+    with(|recorder| {
+        let owner = recorder.site_call(lua.state()).and_then(|(_, activation)| {
+            let key = (activation.thread, activation.depth);
+            let (generation, owner) = if results { recorder.invokes.remove(&key) } else { recorder.invokes.get(&key).copied() }?;
+            (generation == activation.generation).then_some(owner)
+        }).unwrap_or_default();
+        (recorder.last, recorder.last_saved) = (owner.last, owner.saved);
+    });
+}
+
 /// Names the phase the crossings after this call belong to (luau_profile::set_phase)
 pub fn set_phase(name: &str) {
     with(|recorder| {
@@ -541,6 +587,11 @@ pub fn record(kind: Kind, class: u32, member: u32, instance: u32, version: Optio
             }
         };
         recorder.count(kind, site, member, cost, changed);
+        if kind == Kind::Method && recorder.members[member as usize].member == "Invoke"
+            && recorder.members[member as usize].class == "BindableFunction"
+        {
+            recorder.invokes.insert((activation.thread, activation.depth), (activation.generation, recorder.crossing()));
+        }
         let side = recorder.side(state);
         if kind == Kind::Set && instance != NO_INSTANCE {
             *recorder.sides[side].writes.entry(instance).or_default() += 1;
@@ -587,8 +638,8 @@ pub fn with_preserved_crossing<T>(body: impl FnOnce() -> T) -> T {
 #[inline]
 pub fn add_cost(seconds: f64) {
     with(|recorder| {
-        if let Some(key) = recorder.last {
-            let phase = &mut recorder.phases[recorder.current];
+        if let Some((phase, key)) = recorder.last {
+            let phase = &mut recorder.phases[phase];
             if let Some(stat) = phase.stats.get_mut(&key) {
                 stat.cost += seconds;
                 if recorder.last_saved.0 {
@@ -707,7 +758,7 @@ impl Recorder {
         let unchanged = kind == Kind::Set && !changed;
         // (what the VM counted up to a safepoint is no crossing: the call before it is still the one that costs more, add_cost)
         if kind != Kind::Datatype {
-            self.last = Some((site, member));
+            self.last = Some((self.current, (site, member)));
             self.last_saved = (false, unchanged);
         }
         if matches!(kind, Kind::Get | Kind::Set)

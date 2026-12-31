@@ -27939,3 +27939,267 @@ fn a_loaded_brick_colour_written_again_repaints_nothing() {
         "print: false 0.96078437566757202 0.80392163991928101 0.18823531270027161",
     ]);
 }
+
+mod teardown_accounting {
+    use super::*;
+    use crate::{boundary, cost::{self, SignalKind}, lua::bindable, scheduler::in_base::SignalMode};
+    use serde_json::Value as Json;
+
+    fn profile(lua: &Lua, body: impl FnOnce()) -> Json {
+        let temp = crate::test_temp::Temp::new("teardown-accounting");
+        let out = temp.join("data.json");
+        boundary::begin(boundary::Config { out: out.clone(), top: 20, phase: None });
+        crate::luau_profile::install(lua);
+        body();
+        boundary::finish().unwrap();
+        serde_json::from_slice(&std::fs::read(out).unwrap()).unwrap()
+    }
+
+    fn seconds(report: &Json, name: &str) -> f64 {
+        report[name].as_f64().unwrap() * 1e-3
+    }
+
+    fn member(report: &Json, name: &str) -> f64 {
+        let rows = report["by_site_count"].as_array().unwrap();
+        let row = rows.iter().find(|row| row["member"].as_str().unwrap().ends_with(name)).unwrap_or_else(|| panic!("{name} missing in {rows:?}"));
+        seconds(row, "cost_ms_per_s")
+    }
+
+    fn close(actual: f64, expected: f64) {
+        assert!((actual - expected).abs() < 1e-13, "{actual:e} != {expected:e}");
+    }
+
+    #[test]
+    fn locked_service_keeps_its_tree() {
+        let (lua, engine) = start();
+        let destroyed = || engine.state.borrow().sched.touched.borrow().ops().destroyed;
+        let before = destroyed();
+        run(&lua, &engine, r#"
+            local light = game:GetService("Lighting")
+            local a, b = Instance.new("Folder", light), Instance.new("Folder", light)
+            local ok, err = pcall(function() light:Destroy() end)
+            assert(not ok and string.find(err, "locked") and a.Parent == light and b.Parent == light)
+        "#);
+        assert_eq!(destroyed(), before);
+    }
+
+    #[test]
+    fn failed_destroy_leaves_the_live_charge_for_the_exit() {
+        let sample = |fail| {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+            run(&lua, &engine, "_G.p = Instance.new('Part', workspace)");
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+            if fail {
+                run(&lua, &engine, "assert(not pcall(function() workspace:Destroy() end))");
+            }
+            profile(&lua, || { run(&lua, &engine, "_G.p.Parent = nil"); })
+        };
+        let exit = |report: &Json| seconds(report, "instance_api_charged_ms_per_s");
+        close(exit(&sample(true)), exit(&sample(false)));
+    }
+
+    #[test]
+    fn removal_handlers_change_which_nodes_die() {
+        for clear in [false, true] {
+            for nested in [false, true] {
+                for immediate in [false, true] {
+                    let (lua, engine) = start();
+                    engine.state.borrow_mut().sched.signal_mode = if immediate { SignalMode::Immediate } else { SignalMode::Deferred };
+                    let destroyed = || engine.state.borrow().sched.touched.borrow().ops().destroyed;
+                    let before = destroyed();
+                    run(&lua, &engine, &format!(r#"
+                        local holder, safe = Instance.new("Folder"), Instance.new("Folder")
+                        local root = Instance.new("Folder", holder)
+                        local child = Instance.new("Folder", root)
+                        local done = false
+                        holder.DescendantRemoving:Connect(function(node)
+                            if node == root and not done then
+                                done = true
+                                if {nested} then child:Destroy() elseif {immediate} then child.Parent = safe end
+                            end
+                        end)
+                        if {clear} then holder:ClearAllChildren() else root:Destroy() end
+                        root:Destroy()
+                        assert(root.Parent == nil and child.Parent == (if {immediate} and not {nested} then safe else nil))
+                    "#));
+                    assert_eq!(destroyed() - before, if immediate && !nested { 1 } else { 2 }, "clear={clear}, nested={nested}, immediate={immediate}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn later_children_are_counted_on_their_own_pass() {
+        let (lua, engine) = start();
+        run(&lua, &engine, "local root = Instance.new('Folder', workspace) root.Name = 'Root' Instance.new('Folder', root)");
+        let (root, child) = {
+            let state = engine.state.borrow();
+            let root = state.dom.find_child(engine.world().workspace, b"Root").unwrap();
+            (root, *state.dom.at(root).children.first().unwrap())
+        };
+        let destroyed = || engine.state.borrow().sched.touched.borrow().ops().destroyed;
+        let before = destroyed();
+        let later = [child].into_iter().collect();
+        assert!(engine_lua::instance::destroy_leaving(&lua, &engine, root, Some(&later)).is_ok());
+        assert_eq!(destroyed() - before, 1);
+        assert!(engine_lua::instance::destroy(&lua, &engine, child).is_ok());
+        assert_eq!(destroyed() - before, 2);
+    }
+
+    #[test]
+    fn queues_and_resumes_are_dispatch() {
+        for (kind, signal, fire) in [
+            (SignalKind::Bindable, "e.Event", "_G.e:Fire()"),
+            (SignalKind::Attribute, "e:GetAttributeChangedSignal('a')", "_G.e:SetAttribute('a', 2)"),
+            (SignalKind::ChildRemoved, "e.ChildRemoved", "_G.c.Parent = nil"),
+        ] {
+            let (queue, resume) = cost::signal_costs(kind);
+            let mut base = 0.0;
+            for n in [0, 1, 4] {
+                for flush in [false, true] {
+                    let (lua, engine) = start();
+                    engine.state.borrow_mut().sched.signal_mode = SignalMode::Deferred;
+                    run(&lua, &engine, &format!(r#"
+                        local e = Instance.new("BindableEvent")
+                        _G.e, _G.c, _G.calls = e, Instance.new("Folder", e), 0
+                        e:Fire()
+                        e:SetAttribute("a", 1)
+                        for i = 1, {n} do {signal}:Connect(function() _G.calls += 1 end) end
+                    "#));
+                    let report = profile(&lua, || {
+                        let function = test_script::compile(&lua, fire, test_script::environment(&lua, &engine));
+                        engine_lua::globals::call_then(&lua, &engine, function, LuaMultiValue::new(), || flush).unwrap().finish(&lua, &engine).unwrap();
+                    });
+                    let api = seconds(&report, "instance_api_charged_ms_per_s");
+                    if n == 0 { base = api; }
+                    let extra = (n - 1) as f64;
+                    let queued = if n == 0 { 0.0 } else { queue + extra * cost::EXTRA_HANDLER_QUEUED };
+                    let resumed = if n == 0 || !flush { 0.0 } else { resume + extra * cost::EXTRA_HANDLER_THREAD };
+                    close(seconds(&report, "event_dispatch_ms_per_s"), queued + resumed);
+                    close(api, base);
+                    if flush { run(&lua, &engine, &format!("assert(_G.calls == {n})")); }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn connected_remote_dispatches_once() {
+        let (lua, engine) = start();
+        engine.state.borrow_mut().sched.signal_mode = SignalMode::Deferred;
+        run(&lua, &engine, r#"
+            local remote = Instance.new("RemoteEvent", workspace)
+            remote.Name = "Connected"
+            _G.calls = 0
+            remote.OnClientEvent:Connect(function() _G.calls += 1 end)
+        "#);
+        let report = profile(&lua, || {
+            {
+                let mut state = engine.state.borrow_mut();
+                let id = state.dom.find_child(engine.world().workspace, b"Connected").unwrap();
+                let name = engine.reflection.name_id("OnClientEvent").unwrap();
+                let signal = crate::instance::existing_event(&state, id, name).unwrap();
+                crate::instance::fire_signal_measured(&mut state, signal, Vec::new(), SignalKind::Remote);
+            }
+            scheduler::flush_deferred(&lua, &engine).unwrap();
+        });
+        let (queue, resume) = cost::signal_costs(SignalKind::Remote);
+        close(seconds(&report, "event_dispatch_ms_per_s"), queue + resume);
+        run(&lua, &engine, "assert(_G.calls == 1)");
+    }
+
+    #[test]
+    fn cancelled_waiter_keeps_only_the_queue() {
+        let (lua, engine) = start();
+        engine.state.borrow_mut().sched.signal_mode = SignalMode::Deferred;
+        run(&lua, &engine, "_G.e = Instance.new('BindableEvent') _G.t = task.spawn(function() _G.e.Event:Wait() error('resumed') end)");
+        let report = profile(&lua, || { run(&lua, &engine, "_G.e:Fire() task.cancel(_G.t)"); });
+        close(seconds(&report, "event_dispatch_ms_per_s"), cost::signal_costs(SignalKind::Bindable).0);
+    }
+
+    #[test]
+    fn invoke_owns_both_copies_across_reentry() {
+        for yielding in [false, true] {
+            let sample = |input, output| {
+                let (lua, engine) = start();
+                run(&lua, &engine, &format!(r#"
+                    local f, marker = Instance.new("BindableFunction"), Instance.new("Folder")
+                    local result = string.rep("x", {output})
+                    _G.f, _G.arg = f, string.rep("x", {input})
+                    f.OnInvoke = function(arg)
+                        assert(arg == _G.arg)
+                        if {yielding} then task.defer(function() local _ = marker.ClassName end) task.wait() end
+                        local _ = marker.Name
+                        return result
+                    end
+                "#));
+                profile(&lua, || { run(&lua, &engine, &format!("assert(#_G.f:Invoke(_G.arg) == {output})")); })
+            };
+            let short = sample(8, 8);
+            for long in [sample(8, 4104), sample(4104, 8)] {
+                let scale = if long["zero_time"] == true { 1.0 } else { long["emulated_seconds"].as_f64().unwrap() };
+                close((member(&long, ".Invoke") - member(&short, ".Invoke")) * scale, 2.0 * 4096.0 * bindable::BYTE_SENT);
+                close(member(&long, ".Name"), member(&short, ".Name"));
+            }
+            assert!(member(&short, ".Invoke") >= cost::BINDABLE_INVOKE);
+        }
+    }
+
+    #[test]
+    fn key_conversion_and_removal_keep_the_outer_method() {
+        for (method, body) in [
+            (".Fire", "local e = Instance.new('BindableEvent') e:Fire({[setmetatable({}, {__tostring = callback})] = 1})"),
+            (".Destroy", "local p = Instance.new('Folder') local c = Instance.new('Folder', p) p.DescendantRemoving:Connect(callback) c:Destroy()"),
+        ] {
+            let sample = |read| {
+                let (lua, engine) = start();
+                engine.state.borrow_mut().sched.signal_mode = SignalMode::Immediate;
+                profile(&lua, || {
+                    run(&lua, &engine, &format!("local marker = Instance.new('Folder') local function callback() if {read} then local _ = marker.Name end return 'k' end {body}"));
+                })
+            };
+            close(member(&sample(true), method), member(&sample(false), method));
+        }
+    }
+
+    #[test]
+    fn key_raise_requires_a_clock_charge() {
+        for mode in ["charged", "muted", "borrowed"] {
+            let (lua, engine) = start();
+            let key = lua.load("=key", "return setmetatable({}, {__tostring = function() return nil end})").unwrap().call_one(&[]).unwrap();
+            let table = lua.create_table().unwrap();
+            let report = profile(&lua, || {
+                run(&lua, &engine, "local _ = workspace.Name");
+                let muted = engine.state.borrow().sched.muted.clone();
+                muted.set(u32::from(mode == "muted"));
+                let borrow = (mode == "borrowed").then(|| engine.state.borrow_mut());
+                let result = bindable::in_script::key_name(&lua, &engine, &table, &key);
+                drop(borrow);
+                muted.set(0);
+                assert!(matches!(result, Err(bindable::Refused::Raised(_))));
+            });
+            close(member(&report, ".Name"), seconds(&report, "instance_api_charged_ms_per_s"));
+        }
+    }
+
+    #[test]
+    fn protected_key_raise_is_charged_once_to_its_method() {
+        for (method, call) in [(".Fire", "event:Fire(t)"), (".JSONEncode", "http:JSONEncode(t)")] {
+            let sample = |key: &str| {
+                let (lua, engine) = start();
+                profile(&lua, || {
+                    run(&lua, &engine, &format!(r#"
+                        local marker, event, http = Instance.new("Folder"), Instance.new("BindableEvent"), game:GetService("HttpService")
+                        local t = {{[{key}] = 1}}
+                        assert(not pcall(function() {call} end))
+                    "#));
+                })
+            };
+            let simple = sample("true");
+            for key in ["setmetatable({}, {__tostring = function() return nil end})", "setmetatable({}, {__tostring = function() local _ = marker.Name error('key') end})"] {
+                close(member(&sample(key), method) - member(&simple, method), cost::COPY_KEY_RAISED);
+            }
+        }
+    }
+}

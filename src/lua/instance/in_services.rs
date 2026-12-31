@@ -721,7 +721,9 @@ fn move_with_events<T>(
     instance.set_flag(flags::PARENT_LOCKED, true);
     drop(state);
     if let Some(api) = raw::api(engine) {
+        let owner = crate::dispatch::boundary::crossing();
         raw::in_services::events_at_once(&api);
+        owner.restore();
     }
     let mut state = engine.state.borrow_mut();
     let instance = state.dom.at_mut(id);
@@ -894,30 +896,8 @@ pub fn destroy(lua: &Lua, engine: &Rc<Engine>, id: InstanceId) -> Result<(), Flo
 /// [`destroy`] of `id`, leaving out the subtrees of the descendants in `later` (each destroyed on its own afterwards, in the
 /// caller's order: a loopback client's copies of a tree its server destroyed, loopback/replicate.rs destroy_run)
 pub fn destroy_leaving(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_hash::FxHashSet<InstanceId>>) -> Result<(), Flow> {
-    // (the frame's first destroy, and of each class, runs the engine's code for it cold; an instance in the Workspace since an
-    // earlier frame has render, physics and particle state to undo: cost.rs Path::Destroy, first_destroyed, destroy_live. Priced
-    // for the whole subtree before it leaves.)
-    {
-        let state = engine.state.borrow();
-        if state.dom.at(id).has(flags::DESTROYED) {
-            return Ok(());
-        }
-        let mut touched = state.sched.touched.borrow_mut();
-        let mut cold = touched.first_path(crate::dispatch::cost::Path::Destroy);
-        let mut nodes = vec![id];
-        while let Some(node) = nodes.pop() {
-            let item = state.dom.at(node);
-            cold += touched.destroyed(node.index, item.class);
-            touched.count(|ops| ops.destroyed += 1);
-            let children = item.children.iter().copied().filter(|child| later.is_none_or(|later| !later.contains(child)));
-            if item.children.len() > 1 && touched.kind(item.class) == crate::dispatch::cost::ColdKind::Part {
-                cold += touched.part_decals(node, item.class, item.child_version, children.clone().map(|c| (c.index, state.dom.at(c).class)), true);
-            }
-            nodes.extend(children);
-        }
-        drop(touched);
-        state.sched.charge(cold);
-        crate::dispatch::boundary::add_cost(cold);
+    if engine.state.borrow().dom.at(id).has(flags::DESTROYED) {
+        return Ok(());
     }
     // (before the destroy cuts the connections: a destroyed receiver's handler hears that it lost its event)
     super::super::stubs::events_leave(engine, super::super::stubs::leaving_events(engine, id));
@@ -996,6 +976,27 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
         let children = move_with_events(engine, id, Removal::BeforeMove, |state, removal| {
             core::in_services::begin_destroy_for(state, &engine.reflection, &engine.hooks.borrow(), id, removal)
         })?;
+        // Only a successful begin commits this node. Immediate removal handlers may have moved
+        // or destroyed children. The detach already took live stamps for nodes that left Workspace.
+        {
+            let state = engine.state.borrow();
+            let item = state.dom.at(id);
+            let mut touched = state.sched.touched.borrow_mut();
+            let mut cold = touched.destroyed(id.index, item.class);
+            if steps.is_empty() {
+                cold += touched.first_path(crate::dispatch::cost::Path::Destroy);
+            }
+            touched.count(|ops| ops.destroyed += 1);
+            if children.len() > 1 && touched.kind(item.class) == crate::dispatch::cost::ColdKind::Part {
+                let group = children.iter().filter(|child| later.is_none_or(|later| !later.contains(*child)));
+                cold += touched.part_decals(id, item.class, item.child_version, group.map(|&c| (c.index, state.dom.at(c).class)), true);
+            }
+            drop(touched);
+            if cold != 0.0 {
+                state.sched.charge(cold);
+                crate::dispatch::boundary::add_cost(cold);
+            }
+        }
         // (the first child on top: each child's subtree is destroyed in turn, then the instance finishes)
         steps.push(Step::Finish(id, extra));
         steps.extend(children.into_iter().rev().filter(|child| later.is_none_or(|later| !later.contains(child))).map(|child| Step::Destroy(child, placed)));

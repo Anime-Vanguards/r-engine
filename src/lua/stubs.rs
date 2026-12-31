@@ -1300,6 +1300,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // when they come from a callback of another VM: lua/vms.rs)
     let e = engine.clone();
     r.put("InvokeCopied", super::wrapped(lua, "Copied", move |lua, values| {
+        crate::startup::boundary::resume_invoke(lua, true);
         let height = values.len();
         super::bindable::copied_for(lua, &e, values, height, true, super::vms::take_cross_next())
     })?)?;
@@ -1323,6 +1324,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     })?)?;
     let e = engine.clone();
     r.put("CopiedArguments", super::wrapped(lua, "CopiedArguments", move |lua, values| {
+        crate::startup::boundary::resume_invoke(lua, false);
         let height = values.len() + 1;
         super::bindable::copied(lua, &e, values, height, true)
     })?)?;

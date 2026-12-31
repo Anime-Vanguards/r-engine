@@ -366,7 +366,7 @@ fn fire_costing_from(
     if !has_handlers {
         return;
     }
-    state.sched.charge_kind(queue, queue_kinds);
+    state.sched.charge_queue(queue, queue_kinds);
     let sender_vm = match from {
         FireFrom::Script(vm) => vm,
         FireFrom::Tween(..) => None,
@@ -374,7 +374,7 @@ fn fire_costing_from(
     let handlers = state.signals.handlers_for_fire(signal, matches!(from, FireFrom::Tween(..)));
     // (a measured kind: a handler beyond the first queues and resumes for less than a lone one, cost.rs EXTRA_HANDLER_*)
     if resume > 0.0 && handlers.len() > 1 {
-        state.sched.charge_kind((handlers.len() - 1) as f64 * crate::cost::EXTRA_HANDLER_QUEUED, crate::cost::kind::STUDIO);
+        state.sched.charge_queue((handlers.len() - 1) as f64 * crate::cost::EXTRA_HANDLER_QUEUED, crate::cost::kind::STUDIO);
     }
     let last = handlers.len().saturating_sub(1);
     state.sched.fires_at_once();
@@ -729,8 +729,8 @@ pub fn walk_crossing_priced<const MOUNT: bool>(
     let sound_class = state.sounds.sound_class();
     let root = state.dom.at(id);
     let root_part = touched.kind(root.class) == crate::cost::ColdKind::Part;
-    // Destroy has already priced the entire group before unparenting it.
-    let detach = placed_now == Some(false) && !root.has(flags::DESTROYED);
+    // Destroy also detaches first. Save intact groups for the Part's own destruction step.
+    let detach = placed_now == Some(false);
     let crossing = |touched: &mut crate::cost::Touched, node: InstanceId, item: &crate::dom::Instance, part: bool| {
         let mut work = touched.crossing(reflection, node.index, item.class, placed_now);
         if detach && part && item.children.len() > 1 {

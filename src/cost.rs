@@ -1226,8 +1226,8 @@ impl Touched {
         stamp != 0 && stamp >> 1 != self.frame >> 1
     }
 
-    /// A direct Destroy takes this before removing the subtree. Otherwise a Parent change taking it
-    /// out of the DataModel pays it, even when Destroy waits for another frame.
+    /// The first exit takes this, including the detach inside Destroy. A later destruction of
+    /// the detached instance cannot take it a second time.
     #[inline]
     fn take_live(&mut self, index: u32, class: ClassId) -> f64 {
         let Some(slot) = self.entered.get_mut(index as usize) else { return 0.0 };
