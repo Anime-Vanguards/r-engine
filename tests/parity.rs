@@ -912,7 +912,16 @@ fn paired_probes_print_what_a_real_server_and_client_printed() {
         jobs.push(loopback_probe_job(&scratch, &empty, name, &probe, &server, &client, &capture));
         queued.push((name.as_str(), expected));
     }
-    let results = run_batch(&probes, &scratch, &jobs);
+    // On a cold cache up to 16 clients start a Node worker each for the same default mood animation.
+    // Let the probe that exercises it fill the cache first, then put its result back in capture order.
+    let mood = jobs.iter().position(|job| job["id"] == "character_mood").map(|index| {
+        let job = jobs.remove(index);
+        (index, run_batch(&probes, &scratch, &[job]))
+    });
+    let mut results = run_batch(&probes, &scratch, &jobs);
+    if let Some((index, result)) = mood {
+        results.splice(index..index, result);
+    }
     assert_eq!(results.len(), queued.len());
     let mut rows = Vec::new();
     for ((name, expected), result) in queued.into_iter().zip(results.iter()) {

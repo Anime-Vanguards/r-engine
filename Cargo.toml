@@ -208,17 +208,19 @@ codegen-units = 256
 [profile.release.package."*"]
 codegen-units = 16
 
+# Match dependency debuginfo explicitly in both profiles. With dev's implicit default, Cargo builds some
+# build dependencies without debuginfo and recompiles them and their dependents for tests.
 [profile.dev.package."*"]
 opt-level = 2
+debug = "line-tables-only"
 
-# Plain `cargo test` (dev profile): line-table debuginfo keeps file:line backtraces while cutting dev PDB size and link
-# time; `[profile.test.package."*"]` matches `[profile.dev]` defaults so external dependencies stay shared with `cargo build`.
+# Keep file:line backtraces in tests while reducing PDB size and link time.
 [profile.test]
 debug = "line-tables-only"
 
 [profile.test.package."*"]
 opt-level = 2
-debug = 2
+debug = "line-tables-only"
 
 # Iteration (`cargo test --profile iter <filter>`): release semantics at a lower opt-level. It inherits release, so
 # debug assertions and overflow checks stay off and the panic strategy is the same: tests take release's code paths,

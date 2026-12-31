@@ -1516,6 +1516,12 @@ test("boards share the worker budget fairly, a board whose process ended leaves 
 		elapsed += 3000;
 		assert.equal(me.share(), 24);
 		assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "slots.json"), "utf8")).boards), [String(process.pid)]);
+		const limited = joinPool({ env: { AV_BOARD_POOL_DIR: path.join(dir, "limited") }, budget: () => 24, maxWorkers: 8 });
+		elapsed += 3000;
+		assert.equal(limited.share(), 8);
+		assert.equal(limited.claim(0, 12, 12), 8);
+		assert.equal(limited.claim(8, 1), 0);
+		limited.leave();
 		clock.mock.restore();
 		me.leave();
 		assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "slots.json"), "utf8")).boards), [], "the child's entry outlived it");

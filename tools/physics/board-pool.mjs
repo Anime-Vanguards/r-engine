@@ -147,7 +147,7 @@ function fairCapFor(ledger, totalBudget, me, myNeed, away, now) {
 
 // This process's place in the ledger. share() is its current worker share (at least 1); claim()/release() atomically
 // lease and return slots in slots.json so the total across every board never exceeds the machine budget.
-export function joinPool({ env = process.env, budget = machineBudget, label = "" } = {}) {
+export function joinPool({ env = process.env, budget = machineBudget, maxWorkers = Infinity, label = "" } = {}) {
 	const dir = ledgerDirectory(env);
 	const me = String(process.pid);
 	let boards = 1, othersRunning = 0, ownRunning = 0, readAt = 0, joined = false, away = false, load = () => 0;
@@ -185,7 +185,7 @@ export function joinPool({ env = process.env, budget = machineBudget, label = ""
 			const B = budget();
 			const fair = Math.max(1, Math.floor(B / boards));
 			const headroom = Math.max(ownRunning, B - othersRunning);
-			return Math.max(1, Math.min(fair, headroom, 2 + 2 * Math.floor(age / 250)));
+			return Math.max(1, Math.min(maxWorkers, fair, headroom, 2 + 2 * Math.floor(age / 250)));
 		},
 		// Atomically claim up to maxThreads worker slots in the ledger, strictly bounded by B - othersRunning.
 		claim(currentRunning, maxThreads = 1, queuedCount = 1) {
@@ -201,11 +201,11 @@ export function joinPool({ env = process.env, budget = machineBudget, label = ""
 					readAt = now;
 					const fair = fairCapFor(ledger, B, me, currentRunning + queuedCount, away, now);
 					const ramp = 2 + 2 * Math.floor((now - joinedAt) / 250);
-					const allowed = Math.min(fair, ramp, Math.max(0, B - others));
+					const allowed = Math.min(maxWorkers, fair, ramp, Math.max(0, B - others));
 					const grant = Math.max(0, Math.min(maxThreads, allowed - currentRunning));
 					const nextRunning = currentRunning + grant;
 					ownRunning = nextRunning;
-					const nextWant = nextRunning + Math.max(0, queuedCount - 1);
+					const nextWant = Math.min(maxWorkers, nextRunning + Math.max(0, queuedCount - 1));
 					if (!away) {
 						ledger.boards[me].running = nextRunning;
 						ledger.boards[me].want = nextWant;
@@ -229,7 +229,7 @@ export function joinPool({ env = process.env, budget = machineBudget, label = ""
 					if (away && currentRunning === 0) { delete ledger.boards[me]; return; }
 					if (ledger.boards[me]) {
 						ledger.boards[me].running = currentRunning;
-						ledger.boards[me].want = currentRunning + queuedCount;
+						ledger.boards[me].want = Math.min(maxWorkers, currentRunning + queuedCount);
 						ledger.boards[me].updated = Date.now();
 					}
 				});

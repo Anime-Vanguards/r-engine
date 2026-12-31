@@ -24,13 +24,24 @@ const STEERING_VARIABLES = /^(R_INTERFACE_|R_ENGINE_|R_OBJECT_)/i;
 // The SHA-256 of every file below `directory` (by relative path), without the folders in `ignored`
 function fileHashes(directory, ignored = []) {
 	const hashes = {};
+	// Each smoke hashes the installed binary twice. Reuse one buffer across files, including large executables.
+	const buffer = Buffer.allocUnsafe(256 * 1024);
+	function hashFile(file) {
+		const hash = createHash("sha256");
+		const fd = fs.openSync(file, "r");
+		try {
+			let n;
+			while ((n = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) hash.update(buffer.subarray(0, n));
+			return hash.digest("hex");
+		} finally { fs.closeSync(fd); }
+	}
 	function walk(folder) {
 		if (!fs.existsSync(folder)) return;
 		for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
 			const file = path.join(folder, entry.name);
 			if (ignored.includes(file)) continue;
 			if (entry.isDirectory()) walk(file);
-			else if (entry.isFile()) hashes[path.relative(directory, file)] = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+			else if (entry.isFile()) hashes[path.relative(directory, file)] = hashFile(file);
 		}
 	}
 	walk(directory);

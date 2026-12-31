@@ -1350,8 +1350,12 @@ export async function main(argv) {
 		const { pack, cacheDir } = rowStores(cacheOff);
 		const usePack = Boolean(pack);
 		const shared = cacheDir ? runKey({ build: inspectREngineBinary(rEngine, true).build, scoreVersion, birthTicks: opts.birthTicks, scorer: scorerDigest() }) : null;
+		// CI only consults the previous verdicts and timings. Release the detailed traces before decoding new ones.
 		const previousRead = needPrevious
-			? fsp.readFile(previousFile, "utf8").then(JSON.parse).catch(err => (err.code === "ENOENT" ? null : Promise.reject(err)))
+			? fsp.readFile(previousFile, "utf8").then(JSON.parse).then(board => {
+				if (opts.ci && board?.rows) board.rows = board.rows.map(({ name, status, timeCoverage, perf }) => ({ name, status, timeCoverage, perf }));
+				return board;
+			}).catch(err => (err.code === "ENOENT" ? null : Promise.reject(err)))
 			: Promise.resolve(null);
 		// The scenes go through in chunks, heaviest first: r-engine runs the next chunk while this one replays its birth phases and
 		// is scored, and a chunk's traces and decoded truths are dropped once its rows are written. Holding every scene's
@@ -1361,9 +1365,10 @@ export async function main(argv) {
 		const chunks = [];
 		// Through the board pool, scenes flow individually under a memory budget so heavy scenes (perf/pile-3000) never
 		// pin other scenes' decoded truths and traces in RAM; without the pool, scenes go in 128-scene chunks as before.
-		const pool = timed.size || poolOff() ? null : joinPool({ label: "physics board " + opts.solver });
+		// CI scores alongside the harness tests. Bound this board alone, leaving the machine budget to the shared pool.
+		const pool = timed.size || poolOff() ? null : joinPool({ maxWorkers: opts.ci ? 8 : Infinity, label: "physics board " + opts.solver });
 		boardPool = pool;
-		boardJobs = pool ? jobQueue(pool, { held: () => boardYield?.held() ?? false }) : null;
+		boardJobs = pool ? jobQueue(pool, { minPacket: opts.ci ? 4 : 2, held: () => boardYield?.held() ?? false }) : null;
 		pool?.reportLoad(() => boardJobs?.stats().running ?? 0);
 		const timesPack = pool && !packOff() ? scorePack() : null;
 		if (pool) { loadJobSeconds(timesPack, solver.name); fitJobSeconds(items); }
@@ -1492,8 +1497,8 @@ export async function main(argv) {
 			// slow tail scenes never pin other scenes' memory.
 			const softInFlightBytes = (Number(process.env.AV_BOARD_MEM_MB) || 240) * 1024 * 1024;
 			const hardInFlightBytes = softInFlightBytes * 2;
-			const maxInFlightScenes = 256;
-			const maxWaveScenes = 128;
+			const maxInFlightScenes = opts.ci ? 128 : 256;
+			const maxWaveScenes = opts.ci ? 64 : 128;
 			let nextIdx = 0, inFlightBytes = 0, buildingWave = false, firstError = null;
 			const inFlight = new Set();
 			const yieldTick = () => new Promise(resolve => setImmediate(resolve));

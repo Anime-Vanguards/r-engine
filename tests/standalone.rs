@@ -148,7 +148,8 @@ fn standalone_checks_accept_linked_and_canonical_temporary_folders() {
         .flat_map(|(script, args)| [linked.as_path(), canonical.as_path()].into_iter().map(move |temp| (script, args, temp)))
         .collect();
     let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let concurrency = if cpus >= 8 { (cpus / 4).min(6) } else { 1 };
+    // Each smoke starts service-cache checks of its own. Leave those until one of the larger suites finishes.
+    let concurrency = if cpus >= 8 { (cpus / 4).min(4) } else { 1 };
     let queue = Mutex::new(runs.into_iter());
     let results: Mutex<Vec<(&str, &Path, Output)>> = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
