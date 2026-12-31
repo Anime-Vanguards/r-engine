@@ -7,6 +7,8 @@
 #![cfg(not(test))]
 
 pub use r_engine_engine::{luau, tags};
+#[doc(hidden)]
+pub use world::gravity::replay::FlightInputs;
 
 pub(crate) use r_engine_engine::boundary;
 pub mod cost {

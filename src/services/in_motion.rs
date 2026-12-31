@@ -123,6 +123,11 @@ fn step_motion(engine: &Engine, at: f64, delta: f64, fixed: bool) -> bool {
     })
 }
 
+// A correction repeats one complete fixed interval without the live world's joints or frame events.
+pub(super) fn replay_motion(engine: &Engine, flight: &r_engine_motion::FlightInputs, restored: impl Fn(crate::InstanceId) -> bool) {
+    flight.advance(engine, 1.0 / 60.0, restored);
+}
+
 pub(super) fn post_simulation(lua: &Lua, engine: &Rc<Engine>, event_delta: f64) -> LuaResult<()> {
     // (the flush the hook's caller would run next, here so it shares PostSimulation's resumption point)
     let _point = super::super::scheduler::resumption_point(engine);

@@ -573,6 +573,151 @@ return {
 }
 
 #[test]
+fn server_authority_replays_only_corrected_free_flight_with_pending_impulses() {
+    let dir = scratch("authority-flight");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	local Server = Run:IsServer()
+	local function Make(Name, Speed)
+		local P = Instance.new("Part")
+		P.Name, P.Anchored, P.CanCollide = Name, false, false
+		P.Position = Vector3.new(0, 40, 0)
+		P.Parent = workspace
+		P.AssemblyLinearVelocity = Vector3.new(Speed, 0, 0)
+		return P
+	end
+	if Server then
+		Context.HoldJoin() Context.Join()
+		Make("Courier", 12)
+	end
+	workspace.Gravity = 0
+	local Part = workspace.Courier
+	local Other = if not Server then Make("Control", 6) else nil
+	local Live, Replays, Posts, Frame = 0, 0, 0, 0
+	local function Close(a, b) return math.abs(a-b) < 0.0001 end
+	local function X(n)
+		return (12*n + 6*math.max(0,n-5) + 12*math.max(0,n-7))/60
+	end
+	local function Control(n)
+		return (6*n + 6*math.max(0,n-7))/60
+	end
+	if not Server then
+		Run:SetPredictionMode(Part, Enum.PredictionMode.On)
+		Run.Rollback:Connect(function(t)
+			local Step = math.round(t*60) + 1
+			print("rollback", Step, Part.Position.X, Part.AssemblyLinearVelocity.X, Other.Position.X)
+			assert(not Run:IsResimulating() and Close(Part.Position.X, X(Step)))
+			assert(Close(Other.Position.X, Control(Frame-1)))
+		end)
+	end
+	Run.PreSimulation:Connect(function()
+		Frame += 1
+		if Frame == 6 or Frame == 8 then
+			Part:ApplyImpulse(Vector3.new(if Frame == 6 then 6 else 12, 0, 0) * Part.AssemblyMass)
+		end
+		if Other and Frame == 8 then Other:ApplyImpulse(Vector3.new(6,0,0) * Other.AssemblyMass) end
+	end)
+	Run:BindToSimulation(function()
+		local Step = math.round(time()*60) + 1
+		if Run:IsResimulating() then
+			Replays += 1
+			assert(Close(Other.Position.X, Control(Frame-1)))
+		else
+			Live += 1
+		end
+		if Server and (Step == 4 or Step == 5 or Step == 12) then Part:SetAttribute("Event", Step) end
+		assert(Close(Part.Position.X, X(Step-1)))
+	end)
+	Run.PostSimulation:Connect(function()
+		local Step = math.round(time()*60)
+		if Run:IsResimulating() then
+			Posts += 1
+			assert(Close(Other.Position.X, Control(Frame-1)))
+		elseif Other then
+			assert(Close(Other.Position.X, Control(Frame)))
+		end
+		assert(Close(Part.Position.X, X(Step)), string.format("step %d, x %g, speed %g", Step, Part.Position.X, Part.AssemblyLinearVelocity.X))
+	end)
+	Run.Heartbeat:Connect(function()
+		if Frame == 24 then
+			print("flight", Live, Replays, Posts, math.round(Part.Position.X*10), math.round(Part.AssemblyLinearVelocity.X))
+			if Other then print("control", math.round(Other.Position.X*10), math.round(Other.AssemblyLinearVelocity.X)) end
+		end
+	end)
+end
+return { Server = Check, Client = Check }
+"#;
+    let summary = run_pair("flight", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--fps", "60", "--latency", "4", "--studio", "true", "--seconds", "0.5",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{:#?}", &output[..output.len().min(14)]);
+    assert!(has(&output, "client print: flight 24 9 9 101 30"), "{output:#?}");
+    assert!(has(&output, "client print: control 41 12"), "{output:#?}");
+    assert!(has(&output, "server print: flight 24 0 0 101 30"), "{output:#?}");
+    assert_eq!(output.iter().filter(|line| line.starts_with("client print: rollback ")).count(), 3, "{output:#?}");
+}
+
+#[test]
+fn server_authority_replays_free_flight_only_on_fixed_steps_at_240_fps() {
+    let dir = scratch("authority-fast-flight");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	local Server = Run:IsServer()
+	workspace.Gravity = 0
+	if Server then
+		Context.HoldJoin() Context.Join()
+		local Part = Instance.new("Part")
+		Part.Name, Part.CanCollide, Part.Position = "Parcel", false, Vector3.new(0,40,0)
+		Part.Parent = workspace
+	end
+	local Part = workspace.Parcel
+	local Live, Replays, Posts, Beats, Corrections = 0, 0, 0, 0, 0
+	local function Position(n) return n*(n+1)/2 end
+	if not Server then
+		Run:SetPredictionMode(Part, Enum.PredictionMode.On)
+		Run.Rollback:Connect(function(t)
+			assert(not Run:IsResimulating() and math.round(t*60) + 1 == 10)
+			assert(Part.Position.X == Position(10) and Part.AssemblyLinearVelocity.X == 600)
+			Corrections += 1
+		end)
+	end
+	Run:BindToSimulation(function()
+		local Step = math.round(time()*60) + 1
+		if Run:IsResimulating() then Replays += 1 else Live += 1 end
+		assert(Part.Position.X == Position(Step-1) and Part.AssemblyLinearVelocity.X == (Step-1)*60)
+		Part.AssemblyLinearVelocity = Vector3.new(60*Step,0,0)
+		if Server and Step == 10 then Part:SetAttribute("Event", Step) end
+	end)
+	Run.PostSimulation:Connect(function()
+		if Run:IsResimulating() then
+			Posts += 1
+			assert(Part.Position.X == Position(math.round(time()*60)))
+		end
+	end)
+	Run.Heartbeat:Connect(function()
+		Beats += 1
+		assert(not Run:IsResimulating() and Live == math.floor(Beats/4))
+		assert(Part.Position.X == Position(Live))
+		if Beats == 96 then print("flight", Live, Corrections, Replays, Posts, Part.Position.X) end
+	end)
+end
+return { Server = Check, Client = Check }
+"#;
+    let summary = run_pair("fast-flight", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--fps", "240", "--latency", "14", "--studio", "true", "--seconds", "0.5",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{:#?}", &output[..output.len().min(14)]);
+    assert!(has(&output, "client print: flight 24 1 3 3 300"), "{output:#?}");
+    assert!(has(&output, "server print: flight 24 0 0 0 300"), "{output:#?}");
+}
+
+#[test]
 fn server_authority_automatically_predicts_nearby_roots_and_models() {
     let dir = scratch("authority-auto");
     let place = authority_place(&dir);

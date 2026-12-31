@@ -61,6 +61,8 @@
 //! With physics enabled, part_body uses a mesh's saved mass properties or those of its EditableMesh.
 //! A mesh-less part and a saved mesh without mass fields take their mass and inertia from Size.
 
+pub(crate) mod replay;
+
 #[doc(hidden)]
 pub use r_engine_kinds::world::gravity::compound;
 pub(super) use compound::CompoundMass;

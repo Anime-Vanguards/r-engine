@@ -21,7 +21,7 @@ pub(super) fn check(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
         return Ok(false);
     }
     let limit = if engine.loopback().is_some_and(|end| !end.bridge.split()) {
-        "AuthorityMode (Server adaptive prediction range, replay of other properties, physics and animations, and device input delivery to the server)"
+        "AuthorityMode (Server adaptive prediction range, replay of other properties, coupled bodies, collisions, physics mode and animations, and device input delivery to the server)"
     } else {
         "AuthorityMode (Server prediction and rollback replay)"
     };
@@ -80,8 +80,17 @@ fn property_names(class: &str) -> &'static [&'static str] {
 }
 
 pub(crate) fn predicts_property(engine: &Engine, id: InstanceId, name: NameId) -> bool {
-    engine.extension::<Prediction>().is_some_and(|p| p.copies.borrow().iter()
-        .any(|copy| copy.id == id && copy.properties.iter().any(|property| property.name == name)))
+    let Some(prediction) = engine.extension::<Prediction>() else { return false };
+    let copies = prediction.copies.borrow();
+    let Some(copy) = copies.iter().find(|copy| copy.id == id) else { return false };
+    // A delayed legacy velocity write also sets the assembly's motion. Its dated
+    // confirmation already supplied that step's velocity, before any later impulses.
+    let tracked = match engine.reflection.name(name) {
+        "Velocity" => engine.reflection.name_id("AssemblyLinearVelocity"),
+        "RotVelocity" => engine.reflection.name_id("AssemblyAngularVelocity"),
+        _ => Some(name),
+    };
+    copy.properties.iter().any(|property| Some(property.name) == tracked)
 }
 
 struct Confirmation {
@@ -90,12 +99,18 @@ struct Confirmation {
     values: Snapshot,
 }
 
+#[derive(Default)]
+pub(super) struct StepInputs {
+    actions: InputSnapshot,
+    flight: r_engine_motion::FlightInputs,
+}
+
 struct Frame {
     step: u64,
     time: f64,
     fixed_ticks: Option<u64>,
     game_time: Option<f64>,
-    inputs: InputSnapshot,
+    inputs: StepInputs,
     values: Snapshot,
 }
 
@@ -322,18 +337,19 @@ fn confirm(server: &Engine, step: u64) {
 
 /// Save the local action states before either binding runs, including steps that read
 /// no inputs on the original path but can read them after an authoritative correction.
-pub(super) fn before_step(engine: &Engine) -> InputSnapshot {
-    if !engine.options.server() {
-        refresh_automatic(engine);
-    }
-    if !engine.options.server() && engine.extension::<Prediction>().is_some_and(|p| !p.copies.borrow().is_empty()) {
-        InputSnapshot::capture(engine)
-    } else {
-        InputSnapshot::default()
+pub(super) fn before_step(engine: &Engine) -> StepInputs {
+    if engine.options.server() { return StepInputs::default(); }
+    refresh_automatic(engine);
+    let Some(prediction) = engine.extension::<Prediction>() else { return StepInputs::default() };
+    let copies = prediction.copies.borrow();
+    if copies.is_empty() { return StepInputs::default(); }
+    StepInputs {
+        actions: InputSnapshot::capture(engine),
+        flight: r_engine_motion::FlightInputs::capture(engine, copies.iter().map(|copy| copy.id)),
     }
 }
 
-pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>, inputs: InputSnapshot) -> LuaResult<()> {
+pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>, inputs: StepInputs) -> LuaResult<()> {
     let step = bindings.borrow().steps;
     if engine.options.server() {
         confirm(engine, step);
@@ -423,6 +439,7 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
         }
         let mut later = std::mem::take(&mut *history);
         drop(history);
+        let restored: FxHashSet<_> = confirmation.values.iter().map(|(id, _)| *id).collect();
         restore(engine, confirmation.values);
         // The restored attributes' handlers see the corrected state before the script rewinds.
         crate::scheduler::flush_deferred(lua, engine)?;
@@ -447,9 +464,11 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
                 state.sched.fixed_ticks = frame.fixed_ticks;
                 state.sched.game_time = if deferred { clocks.2 } else { frame.game_time };
             }
-            frame.inputs.replay(engine, || -> LuaResult<()> {
+            let inputs = &frame.inputs;
+            inputs.actions.replay(engine, || inputs.flight.replay(engine, || -> LuaResult<()> {
                 run_step_bindings(lua, engine, bindings, true)?;
                 run_step_bindings(lua, engine, bindings, false)?;
+                super::in_motion::replay_motion(engine, &inputs.flight, |id| restored.contains(&id) && predicts(engine, id));
                 // Match after_step while the recorded inputs are active. PostSimulation can
                 // write the same attributes again, but the server already sampled this step.
                 frame.values = sample(engine, prediction);
@@ -458,7 +477,7 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
                     super::in_motion::post_simulation(lua, engine, f64::from(1.0_f32 / 60.0))?;
                 }
                 Ok(())
-            })
+            }))
         });
         prediction.replay.set(false);
         bindings.borrow_mut().steps = current;
