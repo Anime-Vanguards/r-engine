@@ -332,6 +332,10 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             fire_frame_event(lua, engine, K::RenderStepped as NameId, &[Value::Number(delta)])?;
             fire_frame_event(lua, engine, K::PreRender as NameId, &[Value::Number(delta)])
         }), server_idle());
+        let fixed = reflection.name_id("UseFixedSimulation").zip(reflection.enum_item("RolloutState", "Enabled"));
+        let fixed_enabled = move |engine: &Engine| fixed.is_some_and(|(property, enabled)| {
+            matches!(engine.state.borrow().dom.raw_get(engine.world().workspace, property), Some(Value::EnumItem(item)) if *item == enabled)
+        });
         let sim_bindings = step_bindings;
         let event_remainder = Rc::new(Cell::new(0.0));
         let skipped_remainder = event_remainder.clone();
@@ -343,8 +347,10 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             }),
             // (the step bindings count the simulation steps, and DistributedGameTime takes each one's time())
             skipped: Some(Rc::new(move |engine, _| {
+                let now = engine.state.borrow().sched.time();
+                let ticks = fixed_enabled(engine).then(|| snap_ticks(now * 240.0).floor() as u64);
                 let mut state = engine.state.borrow_mut();
-                let now = state.sched.time();
+                state.sched.fixed_ticks = ticks;
                 state.terrain.step_surface();
                 skipped_bindings.borrow_mut().steps = steps_due(now);
                 skipped_remainder.set(snap_ticks(now * 240.0).fract());
@@ -363,6 +369,13 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             // services/audio.rs)
             let sounds = crate::startup::world::sound::due(engine) && crate::startup::luau_profile::engine_step("sounds", || crate::startup::world::sound::step(engine));
             let audio = audio::due(engine) && crate::startup::luau_profile::engine_step("audio", || audio::step(engine));
+            // With fixed simulation, time() holds the previous endpoint through PreSimulation. Each 60 Hz
+            // binding pair and its deferred work read the start of that step (docs/engine.md, fixed simulation).
+            let end = fixed_enabled(engine).then(|| {
+                let mut state = engine.state.borrow_mut();
+                let start = state.sched.fixed_ticks.get_or_insert_with(|| snap_ticks((now - delta) * 240.0).floor() as u64);
+                *start + (event_delta * 240.0).round() as u64
+            });
             if sounds || audio {
                 let point = super::super::scheduler::resumption_point(engine);
                 super::super::scheduler::flush_deferred(lua, engine)?;
@@ -426,7 +439,12 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     all.steps = due;
                 } else {
                     drop(all);
+                    let mut next = engine.state.borrow().sched.fixed_ticks.map(|ticks| ticks.div_ceil(4) * 4);
                     while sim_bindings.borrow().steps < due {
+                        if let (Some(tick), Some(end)) = (&mut next, end) {
+                            engine.state.borrow_mut().sched.fixed_ticks = Some((*tick).min(end));
+                            *tick += 4;
+                        }
                         run_step_bindings(lua, engine, &sim_bindings, true)?;
                         run_step_bindings(lua, engine, &sim_bindings, false)?;
                         sim_bindings.borrow_mut().steps += 1;
@@ -436,6 +454,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     }
                 }
             }
+            engine.state.borrow_mut().sched.fixed_ticks = end;
             // Motor6D.Transform: applied in a batch after PreSimulation (Roblox's Motor6D docs)
             crate::startup::luau_profile::engine_step("joints", || crate::startup::world::joints::step_transforms(engine));
             // (the legacy motors turn toward their DesiredAngle: world/joints.rs step_motors)

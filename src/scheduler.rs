@@ -82,6 +82,9 @@ pub struct Scheduler {
     /// `now`, the frame's clock (os.clock, the timers' deadlines), is already the frame's; None elsewhere ([`Scheduler::time`])
     #[doc(hidden)]
     pub time_behind: Option<f64>,
+    /// Only Luau time() in a fixed place. The frame, timers and step driver still use their own clocks.
+    #[doc(hidden)]
+    pub fixed_ticks: Option<u64>,
     /// Workspace.DistributedGameTime in a running game: `now` as of the last simulation step, or what a script wrote since; None
     /// before the first step, where it reads time() (services/mod.rs install_workspace_and_camera)
     pub game_time: Option<f64>,
@@ -344,6 +347,7 @@ impl Scheduler {
         let mut scheduler = Scheduler {
             now: 0.0,
             time_behind: None,
+            fixed_ticks: None,
             game_time: None,
             frame: 0,
             log_queue: Vec::new(),

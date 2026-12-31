@@ -47,6 +47,7 @@ struct Confirmation {
 struct Frame {
     step: u64,
     time: f64,
+    fixed_ticks: Option<u64>,
     game_time: Option<f64>,
     values: Snapshot,
 }
@@ -160,7 +161,13 @@ pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
         confirm(engine, step);
     } else if let Some(prediction) = engine.extension::<Prediction>() && !prediction.copies.borrow().is_empty() {
         let state = engine.state.borrow();
-        let frame = Frame { step, time: state.sched.time(), game_time: state.sched.game_time, values: sample(engine, prediction) };
+        let frame = Frame {
+            step,
+            time: state.sched.time(),
+            fixed_ticks: state.sched.fixed_ticks,
+            game_time: state.sched.game_time,
+            values: sample(engine, prediction),
+        };
         drop(state);
         prediction.history.borrow_mut().push_back(frame);
         // A server-first pair can already have received the step it just predicted.
@@ -220,14 +227,15 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
         drop(history);
         restore(engine, confirmation.values);
         if let Some(event) = engine.reflection.name_id("Rollback") {
-            fire_frame_event(lua, engine, event, &[Value::Number(predicted.time)])?;
+            let target = predicted.fixed_ticks.map_or(predicted.time, |ticks| f64::from(ticks as f32 * (1.0 / 240.0)));
+            fire_frame_event(lua, engine, event, &[Value::Number(target)])?;
         }
         crate::scheduler::flush_deferred(lua, engine)?;
         // Restore the original clock and binding cadence on an error too. Only script simulation
         // is repeated. The scheduler, frame events and server stay on the receiving frame.
         let clocks = {
             let state = engine.state.borrow();
-            (state.sched.time_behind, state.sched.game_time)
+            (state.sched.time_behind, state.sched.fixed_ticks, state.sched.game_time)
         };
         prediction.replay.set(true);
         let result = later.iter_mut().try_for_each(|frame| {
@@ -235,6 +243,7 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
             {
                 let mut state = engine.state.borrow_mut();
                 state.sched.time_behind = Some(frame.time);
+                state.sched.fixed_ticks = frame.fixed_ticks;
                 state.sched.game_time = frame.game_time;
             }
             run_step_bindings(lua, engine, bindings, true)?;
@@ -245,7 +254,7 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
         prediction.replay.set(false);
         bindings.borrow_mut().steps = current;
         let mut state = engine.state.borrow_mut();
-        (state.sched.time_behind, state.sched.game_time) = clocks;
+        (state.sched.time_behind, state.sched.fixed_ticks, state.sched.game_time) = clocks;
         *prediction.history.borrow_mut() = later;
         result?;
     }

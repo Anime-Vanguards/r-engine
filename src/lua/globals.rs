@@ -1131,7 +1131,13 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         "time",
         named(lua, "time", Library, super::create_boxed_unit(lua, Box::new(move |_| {
             let state = e.state.borrow();
-            let time = if edit { 0.0 } else { state.sched.time() };
+            let time = if edit {
+                0.0
+            } else if let Some(ticks) = state.sched.fixed_ticks {
+                f64::from(ticks as f32 * (1.0 / 240.0))
+            } else {
+                state.sched.time()
+            };
             if client {
                 state.sched.charge(crate::rigs::cost::FRAME_TIME_READ);
             }

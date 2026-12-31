@@ -1966,9 +1966,11 @@ fn mount_lighting(engine: &Engine, target: InstanceId, plan: &ModelPlan) {
 fn mount_workspace_settings(engine: &Engine, workspace: InstanceId, plan: &ModelPlan) {
     let reflection = &engine.reflection;
     let mut state = engine.state.borrow_mut();
-    // A snapshot reuses the existing Workspace. Preserve its saved authority even with physics disabled.
-    if let Some(name) = reflection.name_id("AuthorityMode") && let Some(item) = plan.root_enum(name) {
-        core::raw_set_silent(&mut state, reflection, workspace, name, Value::EnumItem(item));
+    // A snapshot reuses the existing Workspace. Preserve its authority and clock even with physics disabled.
+    for property in ["AuthorityMode", "UseFixedSimulation"] {
+        if let Some(name) = reflection.name_id(property) && let Some(item) = plan.root_enum(name) {
+            core::raw_set_silent(&mut state, reflection, workspace, name, Value::EnumItem(item));
+        }
     }
     let Some(name) = reflection.name_id("SignalBehavior") else { return };
     let saved = plan.root_enum(name);

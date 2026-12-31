@@ -20757,6 +20757,70 @@ fn step_bindings_run_sixty_times_a_second_at_any_frame_rate() {
     }
 }
 
+/// A fixed place reads the start of each binding step and the completed 240 Hz ticks after the batch.
+/// Both mounts of a saved Workspace must select the clock even with physics off.
+#[test]
+fn step_bindings_fixed_time() {
+    for planned in [false, true] {
+        for fixed in [false, true] {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            let token = if fixed { 2 } else { 1 };
+            let place = crate::project::decode_scene(format!(r#"<roblox version="4">
+                <Item class="Workspace" referent="RBX0"><Properties>
+                    <token name="UseFixedSimulation">{token}</token>
+                </Properties></Item>
+            </roblox>"#).as_bytes()).unwrap();
+            let game = engine.world().game;
+            if planned {
+                crate::project::SnapshotPlan::from_dom(&engine.reflection, &place, true).instantiate(&engine, game);
+            } else {
+                crate::project::instantiate_snapshot(&engine, game, &place);
+            }
+            engine.state.borrow_mut().sched.freeze_wall_clock();
+            run(&lua, &engine, r#"
+                local R = game:GetService("RunService")
+                shared.Rows = {}
+                local function Note(name)
+                    table.insert(shared.Rows, name .. math.round(time() * 240))
+                end
+                R.PreAnimation:Connect(function() Note("p") end)
+                R.PreSimulation:Connect(function() Note("q") end)
+                local a = R:BindToAnimation(function() Note("a") task.defer(Note, "d") end)
+                local s = R:BindToSimulation(function() Note("s") task.defer(Note, "e") end)
+                R.PostSimulation:Connect(function() Note("r") end)
+                R.Heartbeat:Connect(function() Note("h") end)
+                shared.Stop = function() a:Disconnect() s:Disconnect() end
+                shared.Clock, shared.Wall = os.clock(), tick()
+                task.delay(0.035, function() shared.Due = true end)
+            "#);
+            scheduler::step(&lua, &engine, Some(2.0 / 60.0)).unwrap();
+            let expected = if fixed { "p0 q0 a0 d0 s0 e0 a4 d4 s4 e4 r8 h8" } else { "p8 q8 a8 d8 s8 e8 a8 d8 s8 e8 r8 h8" };
+            run(&lua, &engine, &format!(r#"
+                local rows = table.concat(shared.Rows, " ")
+                assert(rows == "{expected}", rows)
+                assert(not shared.Due)
+                shared.Stop()
+                table.clear(shared.Rows)
+            "#));
+            scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap();
+            scheduler::step(&lua, &engine, Some(1.75 / 240.0)).unwrap();
+            let expected = if fixed { "p8 q8 r9 h9 p9 q9 r10 h10" } else { "p9 q9 r9 h9 p11 q11 r11 h11" };
+            run(&lua, &engine, &format!(r#"
+                local rows = table.concat(shared.Rows, " ")
+                assert(rows == "{expected}", rows)
+                local elapsed = 10.75 / 240
+                assert(math.abs(time() - {time}) < 1e-7)
+                assert(shared.Due and math.abs(os.clock() - shared.Clock - elapsed) < 1e-6)
+                assert(math.abs(tick() - shared.Wall - elapsed) < 1e-6)
+            "#, time = if fixed { "10 / 240" } else { "elapsed" }));
+            // No full tick is due on this frame. Heartbeat and the wall clock still advance.
+            scheduler::step(&lua, &engine, Some(0.125 / 240.0)).unwrap();
+            let ticks = if fixed { 10.0 } else { 10.875 };
+            run(&lua, &engine, &format!("assert(math.abs(time() * 240 - {ticks}) < 1e-5)"));
+        }
+    }
+}
+
 /// A TextBox's focus without an input layer (services/text_focus.rs): CaptureFocus gives it to one box at a time and puts the caret
 /// after its text, ClearTextOnFocus empties it first, a box that loses it to another fires FocusLost alone, and ReleaseFocus passes
 /// `submitted` on and puts the caret at -1; a destroyed box has none. IsFocused after CaptureFocus is Studio 0.751's
