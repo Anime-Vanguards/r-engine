@@ -1,4 +1,4 @@
--- parity: loopback
+-- parity: loopback player-scripts
 -- Player.Chatted under legacy chat (the parity places' TextChatService.ChatVersion, LegacyChatService), as a server and its client
 -- record it (expected/loopback/player_chatted_legacy.txt names the recording): the client sends a message the way the legacy chat
 -- bar does, through ReplicatedStorage.DefaultChatSystemChatEvents.SayMessageRequest (made by Roblox's legacy chat scripts, where they

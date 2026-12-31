@@ -1,7 +1,8 @@
 //! Roblox's default player scripts: the `PlayerModule` (its CameraModule and ControlModule), `PlayerScriptsLoader` and
 //! `RbxCharacterSounds` a server puts into `StarterPlayer.StarterPlayerScripts`, and the code of the `Animate` a character
 //! gets. They are Roblox's code: r-engine holds none of it. It reads them at run time from the user's own Roblox Studio install
-//! (found as r-interface finds Studio's fonts: [`install`]), and a run with no install runs as before and says so once.
+//! (found as r-interface finds Studio's fonts: [`install`]). With no install, r-engine warns once and skips these scripts.
+//! The legacy chat request event is independent of the installed scripts.
 //!
 //! Measured on a 0.747 playing client and its server (Roblox, headless and phone clients, R15 and R6 places, two
 //! sessions each, 2026-12-03; docs/engine.md "Default player scripts"):
@@ -218,10 +219,11 @@ pub fn prepare(engine: &Engine) {
     *engine.player_animate.borrow_mut() = found(engine);
 }
 
-/// A server's start, after [`prepare`]: each default whose name `StarterPlayerScripts` does not hold yet, appended to it in
-/// [`NAMES`]' order (with its events, as a server's own write). Returns whether there were defaults to put in.
+/// Install the default chat request and any missing default player scripts after the server's first resumption.
+/// Return whether deferred events need flushing.
 pub fn insert(engine: &Rc<Engine>) -> bool {
-    let Some(defaults) = engine.player_animate.borrow().clone() else { return false };
+    let chat = legacy_chat(engine).is_some();
+    let Some(defaults) = engine.player_animate.borrow().clone() else { return chat };
     let game = engine.world().game;
     let Some(starter) = crate::behaviors::services::find_service(engine, game, "StarterPlayer") else { return true };
     let Some(folder) = crate::behaviors::lua::instance::find_first_child(engine, starter, Some(b"StarterPlayerScripts"), false) else { return true };
@@ -241,6 +243,40 @@ pub fn insert(engine: &Rc<Engine>) -> bool {
         }
     }
     true
+}
+
+/// A legacy chat bar sends through a replicated RemoteEvent (Studio 0.751, player_chatted_legacy).
+/// Set up the request endpoint only. Delivery to players belongs to the chat scripts.
+fn legacy_chat(engine: &Rc<Engine>) -> Option<()> {
+    use crate::behaviors::lua::instance::{find_first_child, set_parent};
+    use crate::behaviors::services::starting::held;
+
+    const EVENTS: &str = "DefaultChatSystemChatEvents";
+    let chat = held(engine, "Chat")?;
+    let text = held(engine, "TextChatService")?;
+    let reflection = &engine.reflection;
+    {
+        let state = engine.state.borrow();
+        if !state.dom.boolean(chat, reflection.name_id("LoadDefaultChat")?)?
+            || state.dom.raw_get(text, reflection.name_id("ChatVersion")?)?.as_enum()? != reflection.enum_item("ChatVersion", "LegacyChatService")? {
+            return None;
+        }
+    }
+    let storage = held(engine, "ReplicatedStorage")?;
+    if find_first_child(engine, storage, Some(EVENTS.as_bytes()), false).is_some() {
+        return None;
+    }
+    let folder = reflection.class_id("Folder")?;
+    let remote = reflection.class_id("RemoteEvent")?;
+    let (events, request) = {
+        let mut state = engine.state.borrow_mut();
+        let events = crate::behaviors::instance::create_named(&mut state, reflection, folder, EVENTS);
+        let request = crate::behaviors::instance::create_named(&mut state, reflection, remote, "SayMessageRequest");
+        (events, request)
+    };
+    set_parent(engine, request, Some(events)).ok()?;
+    set_parent(engine, events, Some(storage)).ok()?;
+    Some(())
 }
 
 /// `node` and what it holds, made out of the DataModel (`code`: with its own source)

@@ -598,6 +598,11 @@ fn probe_headers_keep_the_first_scale_and_match_the_recorded_side() {
     assert_eq!(args(&paired("server: online and signed out", ""), "--client-profile"), None);
     assert_eq!(args(&paired("# engine: (offline and signed out)", ""), "--client-profile"), None);
     assert!(args(&paired(guest, "-- parity: loopback web"), "--client-profile").unwrap().ends_with("web-profile.json"));
+    let defaults = paired("", "  -- parity: loopback\tplayer-scripts\r\n-- parity: keys");
+    assert_eq!(args(&paired("", "-- parity: loopback\n-- parity: player-scripts"), "--client-profile"), None);
+    assert_eq!(args(&defaults, "--client-profile").as_deref(), Some(r#"{"playerScripts":true}"#));
+    assert_eq!(args(&defaults, "--physics"), None);
+    assert!(!defaults["args"].as_array().unwrap().iter().any(|arg| arg == "--mouse"));
 }
 
 /// The same synthetic player, place and already loaded clips as run.mjs.
@@ -855,7 +860,7 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     if clients == 1 && undrawn_clients(capture) {
         args.extend(["--client-profile".to_string(), UNDRAWN_PROFILE.to_string()]);
     }
-    if keys {
+    if keys || has("player-scripts") {
         args.extend(["--client-profile".to_string(), r#"{"playerScripts":true}"#.to_string()]);
     }
     if keys || has("physics=on") {

@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, ERROR_IS_THE_ANSWER, playPrint, probeNames, probeOptions, recordingFault, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap, unknownField, withoutFields } from "./run.mjs";
+import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, ERROR_IS_THE_ANSWER, playPrint, probeNames, probeOptions, recordingFault, rEngineRun, rEngineRunLoopback, loopbackWords, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap, unknownField, withoutFields } from "./run.mjs";
 import { sourcesProbes, sourcesProject } from "./sources.mjs";
 
 // (tests/parity.rs a_probes_own_frames_are_named_as_its_capture_names_them: the same lines)
@@ -198,6 +198,20 @@ test("a probe recorded in a Studio play test's client or server steps 240 frames
 	assert.ok(bare(rEngineRun("deferred_points", os.tmpdir()).args) && bare(rEngineRun("stores_sync", os.tmpdir(), true).args), "a Studio play test's place");
 	assert.ok(bare(rEngineRun("edit_points", os.tmpdir()).args), "an Edit session recorded with Deferred signals");
 	assert.ok(!bare(rEngineRun("docs_moon_direction", os.tmpdir(), true).args) && !bare(rEngineRun("docs_text_channel", os.tmpdir()).args), "no other probe's");
+});
+
+test("only the first paired header sets the input options", () => {
+	assert.deepEqual(loopbackWords("  -- parity: loopback\tplayer-scripts\r\n-- parity: keys"), ["loopback", "player-scripts"]);
+	assert.deepEqual(loopbackWords("-- parity: loopback\n-- parity: player-scripts"), ["loopback"]);
+	assert.deepEqual(loopbackWords("print('-- parity: keys')"), []);
+});
+
+test("a paired probe can request the player scripts without keyboard, mouse or physics", () => {
+	const { args } = rEngineRunLoopback("player_chatted_legacy", os.tmpdir());
+	const profiles = args.flatMap((arg, i) => arg === "--client-profile" ? [JSON.parse(args[i + 1])] : []);
+	assert.deepEqual(profiles, [{ playerScripts: true }]);
+	assert.ok(!args.includes("--mouse") && !args.includes("--physics"));
+	assert.ok(!rEngineRunLoopback("player_chatted", os.tmpdir()).args.includes("--client-profile"));
 });
 
 test("an online, signed-out capture runs with a guest and an empty account directory", () => {

@@ -476,6 +476,11 @@ function signedOutOnline(name) {
 		&& line.split(/[;(),]/).some(part => part.trim() === "online and signed out"));
 }
 
+// Match tests/parity.rs parity_words: only the first header supplies options.
+export function loopbackWords(probe) {
+	return probe.match(/^[^\S\r\n]*--[^\S\r\n]*parity:([^\r\n]*)/m)?.[1].trim().split(/\s+/).filter(Boolean) ?? [];
+}
+
 // A paired probe's `r-engine run --run-context loopback`: the harness's Server and Client run the probe's two sides; the client
 // prints both sides' lines (loopback.luau), then `@done`.
 export function rEngineRunLoopback(name, scratch) {
@@ -483,7 +488,9 @@ export function rEngineRunLoopback(name, scratch) {
 	// (several clients: each runs the client's half and client 1, which prints every side's lines, ends the run)
 	const clients = loopbackClients(name);
 	const done = clients > 1 ? `if P.client == 1 then __LoopbackRealPrint("@done") end` : `__LoopbackRealPrint("@done")`;
-	const keys = /--\s*parity:[^\r\n]*\bkeys\b/.test(fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8"));
+	const words = loopbackWords(fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8"));
+	const keys = words.includes("keys");
+	const playerScripts = keys || words.includes("player-scripts");
 	const keyboard = keys ? fs.readFileSync(path.join(HERE, "keys.luau"), "utf8") : "";
 	const text = `return {\n\tServer = function(Context)\n${loopbackText(name, "server")}\nend,\n\tClient = function(Context)\n${keyboard}${loopbackText(name, "client")}\n${done}\nend,\n}\n`;
 	const undrawn = undrawnClients(name);
@@ -492,7 +499,7 @@ export function rEngineRunLoopback(name, scratch) {
 	else if (loopbackWeb(name)) roster.push("--client-profile", WEB_PROFILE);
 	else if (signedOutOnline(name)) roster.push("--client-profile", JSON.stringify({ identity: { userId: 0 }, web: { users: {} } }));
 	if (undrawn && clients === 1) roster.push("--client-profile", UNDRAWN_PROFILE);
-	if (keys) roster.push("--client-profile", JSON.stringify({ playerScripts: true }));
+	if (playerScripts) roster.push("--client-profile", JSON.stringify({ playerScripts: true }));
 	const physics = keys || loopbackPhysics(name) ? ["--physics", "on"] : [];
 	const mouse = keys || loopbackMouse(name) ? ["--mouse"] : [];
 	// The spawn capture has a supporting floor with its top at Y = 0 (character_tools makes its own).

@@ -290,6 +290,74 @@ fn a_harness_run_gets_them_when_its_profile_asks() {
     assert!(has(&lines, "client print: client ps ") && !lines.iter().any(|line| line.contains("loader") || line.contains(player_scripts::MISSING)), "{lines:?}");
 }
 
+/// The legacy chat bar submits an ordinary request with the sending Player supplied by the link. Scripts can
+/// observe it without installing a chat UI or getting a synthetic Chatted signal.
+#[test]
+fn legacy_chat_request_reaches_the_server() {
+    let source = r#"local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function()
+		local Events = Storage:WaitForChild("DefaultChatSystemChatEvents", 0.5)
+		if not Events then return end
+		Events.SayMessageRequest.OnServerEvent:Connect(function(Who, Text, Channel)
+			print("got", Who == game:GetService("Players"):GetPlayers()[1], Text, Channel)
+		end)
+		task.wait(1)
+	end,
+	Client = function()
+		local Events = Storage:FindFirstChild("DefaultChatSystemChatEvents")
+		if not Events then print("absent") return end
+		local Me = game:GetService("Players").LocalPlayer
+		Me.Chatted:Connect(function() print("unexpected chat") end)
+		print("classes", Events.ClassName, Events.SayMessageRequest.ClassName)
+		Events.SayMessageRequest:FireServer("first", "All")
+		Events.SayMessageRequest:FireServer("second", "Team")
+		task.wait(0.5)
+	end,
+}"#;
+    let play = |extra: &[&str]| player_scripts::tests::with_install(None, || lines(&crate::loopback_tests::run_pair("chat_request", source, None, extra)));
+    let sent = play(&["--client-profile", r#"{"playerScripts":true}"#]);
+    assert!(has(&sent, "client print: classes Folder RemoteEvent"), "{sent:?}");
+    assert!(at(&sent, "server print: got true first All") < at(&sent, "server print: got true second Team"));
+    assert!(!has(&sent, "client print: unexpected chat"));
+    assert!(has(&play(&[]), "client print: absent"));
+    assert!(has(&play(&["--client-profile", r#"{"playerScripts":false}"#]), "client print: absent"));
+}
+
+#[test]
+fn legacy_chat_respects_the_place() {
+    let play = |services: &str| {
+        let root = scratch("legacy_chat");
+        write(&root, "test.project.json", &format!(r#"{{"name":"test","tree":{{"$className":"DataModel",{services}}}}}"#));
+        write(&root, "check.luau", r#"return {
+	Client = function()
+		local Count, Requests = 0, 0
+		for _, Item in game:GetService("ReplicatedStorage"):GetChildren() do
+			if Item.Name == "DefaultChatSystemChatEvents" then
+				Count += 1
+				if Item:FindFirstChild("SayMessageRequest") then Requests += 1 end
+			end
+		end
+		print("events", Count, Requests)
+	end,
+}"#);
+        let project = root.join("test.project.json");
+        let harness = root.join("check.luau");
+        let args = ["--rojo", &project.to_string_lossy(), "--harness", &harness.to_string_lossy(), "--run-context", "loopback",
+            "--client-profile", r#"{"playerScripts":true}"#, "--seconds", "1"].map(String::from);
+        let args = run::parse(&args, false).unwrap();
+        let summary = player_scripts::tests::with_install(None, || run::run_only(&args, &Host::default()).unwrap());
+        assert_eq!(summary["status"], "ok", "{:?}", lines(&summary));
+        lines(&summary)
+    };
+    for service in [r#""TextChatService":{"$properties":{"ChatVersion":"TextChatService"}}"#, r#""Chat":{"$properties":{"LoadDefaultChat":false}}"#] {
+        let out = play(service);
+        assert!(has(&out, "client print: events 0 0"), "{out:?}");
+    }
+    let out = play(r#""ReplicatedStorage":{"DefaultChatSystemChatEvents":{"$className":"Folder"}}"#);
+    assert!(has(&out, "client print: events 1 0"), "{out:?}");
+}
+
 /// `playerScripts` is a boolean of the profile's root, and a run other than a loopback one refuses it (no server gives a
 /// client run the scripts)
 #[test]
