@@ -567,6 +567,22 @@ pub fn record_named(kind: Kind, class: &str, member: &str, cost: f64) {
     });
 }
 
+/// Run a callback that can make crossings of its own. Later charges, including an error, still belong to the caller.
+#[doc(hidden)]
+#[inline]
+pub fn with_preserved_crossing<T>(body: impl FnOnce() -> T) -> T {
+    if !active() {
+        return body();
+    }
+    let mut saved = None;
+    with(|recorder| saved = Some((recorder.last, recorder.last_saved)));
+    let result = body();
+    if let Some(crossing) = saved {
+        with(|recorder| (recorder.last, recorder.last_saved) = crossing);
+    }
+    result
+}
+
 /// More cost for the crossing just recorded (a method's whole-call price, a list's elements): added to it, not counted again.
 #[inline]
 pub fn add_cost(seconds: f64) {

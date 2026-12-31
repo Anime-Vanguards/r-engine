@@ -73,6 +73,17 @@ pub fn priced(bytes: usize, values: u64, decode: bool) -> f64 {
     crate::cost::json(bytes, values, decode)
 }
 
+/// Count the payload even in a muted call. Only work the clock charges belongs to a crossing.
+#[doc(hidden)]
+pub fn charge(engine: &Engine, bytes: usize, values: u64, decode: bool) {
+    let seconds = priced(bytes, values, decode);
+    let state = engine.state.borrow();
+    state.sched.charge(seconds);
+    if !state.sched.is_muted() {
+        crate::boundary::add_cost(seconds);
+    }
+}
+
 /// Tables JSONEncode nests: 300 encode and 301 raise, arrays and dictionaries alike, however deep the caller's own
 /// stack is (json_limits.luau).
 pub(crate) const ENCODE_DEPTH: usize = 300;
@@ -113,14 +124,12 @@ impl Written<'_> {
     #[inline]
     fn value(&mut self, bytes: usize) -> Result<(), String> {
         self.tally.add_written(bytes)?;
-        if self.tally.values % TIMEOUT_EVERY == 0 {
-            if let Some(limit) = self.timeout {
-                let cost = crate::cost::json(0, self.tally.values, false);
-                if cost >= limit {
-                    self.engine.state.borrow().sched.charge(priced(0, self.tally.values, false));
-                    return Err(crate::watchdog::TIMEOUT_MESSAGE.into());
-                }
-            }
+        if self.tally.values.is_multiple_of(TIMEOUT_EVERY)
+            && let Some(limit) = self.timeout
+            && crate::cost::json(0, self.tally.values, false) >= limit
+        {
+            charge(self.engine, 0, self.tally.values, false);
+            return Err(crate::watchdog::TIMEOUT_MESSAGE.into());
         }
         Ok(())
     }
@@ -191,7 +200,9 @@ fn write_table(lua: &Lua, engine: &Engine, table: &LuaTable, out: &mut String, p
     let start = out.len();
     out.push('{');
     for (key, item) in table.pairs().map_err(|error| error.to_string())? {
-        let key = crate::lua::bindable::key_name(lua, engine, table, &key)?;
+        // A key's __tostring can call back into the engine before the encode finishes or times out.
+        let name = || crate::lua::bindable::key_name(lua, engine, table, &key);
+        let key = if matches!(key, LuaValue::String(_) | LuaValue::Number(_)) { name() } else { crate::boundary::with_preserved_crossing(name) }?;
         written.tally.add_bytes(key.len())?;
         if out.len() > start + 1 {
             out.push(',');

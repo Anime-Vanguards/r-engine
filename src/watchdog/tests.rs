@@ -486,6 +486,11 @@ fn interrupt_installed(lua: &Lua) -> bool {
 #[test]
 fn a_json_encode_whose_own_price_passes_the_timeout_raises_the_timeouts_error() {
     let (lua, engine, timeout) = start_exact(0.01);
+    let temp = crate::test_temp::Temp::new("json-timeout");
+    let path = temp.join("data.json");
+    crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 5, phase: None });
+    crate::luau_profile::install(&lua);
+    let before = crate::services::json::counts();
     let outcome = call(
         &lua,
         &engine,
@@ -497,6 +502,16 @@ fn a_json_encode_whose_own_price_passes_the_timeout_raises_the_timeouts_error() 
             print("after")
             "#,
     );
+    let text = crate::boundary::finish().expect("report");
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let row = report["by_site_count"].as_array().unwrap().iter().find(|r| r["member"] == "HttpService.JSONEncode").expect("encode");
+    let partial = crate::services::json::counts().values - before.values;
+    let price = crate::cost::json(0, partial, false);
+    assert_eq!(row["count"], 1, "{text}");
+    let attributed = row["cost_ms_per_s"].as_f64().unwrap() * 1e-3;
+    let cold = crate::cost::COLD_TOUCH_ALONE + crate::cost::FIRST_CALL + crate::cost::AGAIN[crate::cost::MemberUse::Call as usize];
+    let failed = crate::cost::JSON_CALL + cold + crate::cost::RAISED - crate::cost::SCRIPT_ERROR;
+    assert!(price >= 0.01 && (attributed - failed - price).abs() < 1e-12, "{row}, {partial} values");
     assert!(timed_out(&outcome), "{outcome}");
     let long: LuaTable = shared(&engine).read("Long").unwrap();
     assert_eq!((long.read::<bool>(1).unwrap(), long.read::<String>(2).unwrap()), (false, TIMEOUT_MESSAGE.to_string()));

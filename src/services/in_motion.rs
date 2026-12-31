@@ -698,7 +698,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
                 match json::encode_counted(lua, engine, args.get(1)) {
                     Ok(encoded) => {
                         // (priced by what it wrote: cost.rs json)
-                        engine.state.borrow().sched.charge(json::priced(encoded.result.len(), encoded.values, false));
+                        json::charge(engine, encoded.result.len(), encoded.values, false);
                         Ok(values([string_value(lua, &encoded.result)?]))
                     }
                     Err(refused) => refused.raise(),
@@ -714,7 +714,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
                 match json::decode_counted(lua, &text) {
                     Ok(decoded) => {
                         // (priced by the text it parsed and the values it made: cost.rs json)
-                        engine.state.borrow().sched.charge(json::priced(text.len(), decoded.values, true));
+                        json::charge(engine, text.len(), decoded.values, true);
                         Ok(values([decoded.result]))
                     }
                     Err(message) => raise(message),

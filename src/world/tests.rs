@@ -16631,6 +16631,7 @@ fn method_charges(lua: &Lua, engine: &Rc<Engine>, source: &str, expected: &[(usi
     assert_eq!(rows.len(), expected.len(), "{text}");
     for &(line, member, seconds) in expected {
         let row = rows.iter().find(|row| row["line"] == line && row["member"] == member).unwrap_or_else(|| panic!("{member} missing\n{text}"));
+        assert_eq!(row["count"], 1, "{text}");
         check(&row["cost_ms_per_s"], seconds);
     }
     check(&report["cost_ms_per_s"], total);
@@ -16696,4 +16697,100 @@ fn method_charges_skip_muted_attribute_calls() {
     muted.set(1);
     method_charges(&lua, &engine, "shared.F:SetAttribute('A', 2)\nshared.F:SetAttribute('A', 2)", &[]);
     muted.set(0);
+}
+
+#[test]
+fn json_boundary_charges_each_payload_once() {
+    for jit in [false, true] {
+        let (lua, engine) = start_play();
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        lua.set_eager_jit(jit);
+        #[cfg(any(not(feature = "jit"), target_arch = "wasm32"))]
+        if jit { continue; }
+        run(&lua, &engine, r#"local http = game:GetService("HttpService")
+            local enc, dec = http.JSONEncode, http.JSONDecode
+            function shared.RoundTrip(t)
+                local a = http:JSONEncode(t)
+                local b = enc(http, t)
+                local c = http:JSONDecode(a)
+                local d = dec(http, b)
+                assert(a == b and #c == #t and #d == #t)
+            end
+            for _ = 1, 2 do shared.RoundTrip({0}) end
+        "#);
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        if unsafe { crate::luau::ffi::luau_codegen_supported() } != 0 {
+            let shared: LuaTable = engine.lua.borrow().shared.as_ref().unwrap().read("shared").unwrap();
+            assert_eq!(shared.read::<LuaFunction>("RoundTrip").unwrap().is_native().unwrap(), jit);
+        }
+        let api_work = || {
+            let state = engine.state.borrow();
+            state.sched.work_drained.get() + state.sched.work.get()
+        };
+        for n in [1, 1000] {
+            run(&lua, &engine, &format!("shared.Input = table.create({n}, 0)"));
+            let before = api_work();
+            let price = |decode| crate::cost::JSON_CALL + crate::cost::json(2 * n + 1, n as u64 + 1, decode);
+            let enc = "HttpService.JSONEncode";
+            let dec = "HttpService.JSONDecode";
+            method_charges(&lua, &engine, "shared.RoundTrip(shared.Input)",
+                &[(4, enc, price(false)), (5, enc, price(false)), (6, dec, price(true)), (7, dec, price(true))]);
+            let charged = api_work() - before;
+            assert!((charged - 2.0 * (price(false) + price(true))).abs() < 1e-12, "{charged:e} s");
+        }
+    }
+}
+
+fn json_methods() -> (Lua, Rc<Engine>) {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, r#"
+        shared.Http = game:GetService("HttpService")
+        for _ = 1, 2 do
+            shared.Http:JSONEncode({})
+            shared.Http:JSONDecode("1")
+            shared.Http:GenerateGUID()
+        end
+    "#);
+    (lua, engine)
+}
+
+#[test]
+fn json_boundary_keeps_the_outer_call_when_a_key_runs_luau() {
+    let (lua, engine) = json_methods();
+    method_charges(&lua, &engine, r#"local http = shared.Http
+        local key = setmetatable({}, {__tostring = function()
+            return http:JSONDecode('"key"')
+        end})
+        assert(http:JSONEncode({[key] = {1}}) == '{"<Table> (key)":[1]}')
+        http:GenerateGUID()
+    "#, &[
+        (3, "HttpService.JSONDecode", crate::cost::JSON_CALL + crate::cost::json(5, 1, true)),
+        (5, "HttpService.JSONEncode", crate::cost::JSON_CALL + crate::cost::json(21, 3, false)),
+        (6, "HttpService.GenerateGUID", crate::cost::method("GenerateGUID")),
+    ]);
+}
+
+#[test]
+fn json_boundary_skips_failed_and_muted_payloads() {
+    let (lua, engine) = json_methods();
+    let failed = crate::cost::JSON_CALL + crate::cost::RAISED - crate::cost::SCRIPT_ERROR;
+    method_charges(&lua, &engine, r#"local http, cycle = shared.Http, {}
+        cycle[1] = cycle
+        local key = setmetatable({}, {__tostring = function() return http:GenerateGUID() end})
+        assert(not pcall(function() http:JSONEncode({[key] = cycle}) end))
+        assert(not pcall(function() http:JSONDecode("[1,") end))
+        http:GenerateGUID()
+    "#, &[
+        (3, "HttpService.GenerateGUID", crate::cost::method("GenerateGUID")),
+        (4, "HttpService.JSONEncode", failed),
+        (5, "HttpService.JSONDecode", failed),
+        (6, "HttpService.GenerateGUID", crate::cost::method("GenerateGUID")),
+    ]);
+    // Leave a real crossing current while the muted methods run.
+    let muted = engine.state.borrow().sched.muted.clone();
+    let mute = lua.create_scalar(c"", move |_, _| { muted.set(1); Ok(true) }).unwrap();
+    engine.lua.borrow().shared.as_ref().unwrap().raw_put("__mute", mute).unwrap();
+    method_charges(&lua, &engine, "shared.Http:GenerateGUID()\n__mute()\nshared.Http:JSONDecode(shared.Http:JSONEncode({1}))",
+        &[(1, "HttpService.GenerateGUID", crate::cost::method("GenerateGUID"))]);
+    engine.state.borrow().sched.muted.set(0);
 }
