@@ -16563,7 +16563,7 @@ fn a_list_of_deeper_descendants_costs_more_in_studio() {
 #[test]
 fn a_list_without_studios_services_is_priced_once() {
     let (lua, engine) = start_play();
-    crate::services::studio_view::make_start(&engine);
+    crate::services::studio_view::get(&engine, engine.world().game, "CoreGui").expect("CoreGui");
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -16584,4 +16584,90 @@ fn a_list_without_studios_services_is_priced_once() {
             listed = crate::cost::LISTED,
         ),
     );
+}
+
+/// Profile just the calls after setup, in the same frame so first-use costs stay in setup.
+/// With no elapsed frame the report's rates are milliseconds for the run.
+fn method_charges(lua: &Lua, engine: &Rc<Engine>, source: &str, expected: &[(usize, &str, f64)]) {
+    let temp = crate::test_temp::Temp::new("method-charges");
+    let path = temp.join("data.json");
+    crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 5, phase: None });
+    crate::luau_profile::install(lua);
+    run(lua, engine, source);
+    let text = crate::boundary::finish().expect("report");
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let check = |got: &serde_json::Value, want: f64| {
+        assert!((got.as_f64().unwrap() * 1e-3 - want).abs() < 1e-12, "{got} ms, expected {want:e} s\n{text}");
+    };
+    let total = expected.iter().map(|(_, _, seconds)| seconds).sum();
+    check(&report["instance_api_charged_ms_per_s"], total);
+    let rows = report["by_site_count"].as_array().unwrap();
+    assert_eq!(rows.len(), expected.len(), "{text}");
+    for &(line, member, seconds) in expected {
+        let row = rows.iter().find(|row| row["line"] == line && row["member"] == member).unwrap_or_else(|| panic!("{member} missing\n{text}"));
+        check(&row["cost_ms_per_s"], seconds);
+    }
+    check(&report["cost_ms_per_s"], total);
+}
+
+#[test]
+fn method_charges_list_each_visible_child_once() {
+    for hidden in [false, true] {
+        let (lua, engine) = start_play();
+        if hidden {
+            crate::services::studio_view::get(&engine, engine.world().game, "CoreGui").expect("CoreGui");
+        }
+        let services = crate::services::studio_view::hidden_for(&lua, &engine).unwrap_or_default();
+        assert_eq!(!services.is_empty(), hidden);
+        run(&lua, &engine, r#"
+            shared.Empty = Instance.new("Folder", workspace)
+            for _ = 1, 2 do shared.Empty:GetChildren() end
+            game:FindFirstChild("Workspace")
+        "#);
+        // The first rooted list fills the cache and the second can reuse it. Filtered lists bypass it.
+        let visible = engine.state.borrow().dom.at(engine.world().game).children.len() - services.len();
+        let empty = crate::cost::method("GetChildren");
+        let listed = empty + visible as f64 * crate::cost::LISTED;
+        let member = "Instance.GetChildren";
+        method_charges(&lua, &engine,
+            &format!("assert(#game:GetChildren() == {visible})\nassert(#game:GetChildren() == {visible})\nassert(#shared.Empty:GetChildren() == 0)"),
+            &[(1, member, listed), (2, member, listed), (3, member, empty)]);
+    }
+}
+
+#[test]
+fn method_charges_attribute_changes_and_repeated_values() {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, "shared.F = Instance.new('Folder') for _ = 1, 2 do shared.F:SetAttribute('A', 1) end");
+    let call = crate::cost::method("SetAttribute");
+    let changed = call + crate::cost::ATTRIBUTE_CHANGED - crate::cost::ATTRIBUTE_OUT_OF_DATA_MODEL;
+    let same = call + crate::cost::ATTRIBUTE_SAME;
+    let member = "Instance.SetAttribute";
+    method_charges(&lua, &engine, "shared.F:SetAttribute('A', 2)\nshared.F:SetAttribute('A', 2)", &[(1, member, changed), (2, member, same)]);
+}
+
+#[test]
+fn method_charges_keep_attribute_work_off_a_nested_crossing() {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, "shared.F = Instance.new('Folder', workspace) for _ = 1, 2 do shared.F:SetAttribute('A', 1) end");
+    // The change hook records a different crossing on the very same line before SetAttribute returns.
+    engine.hooks.borrow_mut().attribute_changed.push(Box::new(|state, _, _| {
+        let work = crate::cost::method("GetAttribute");
+        state.sched.charge(work);
+        crate::boundary::record_named(crate::boundary::Kind::Method, "Hook", "GetAttribute", work);
+    }));
+    let call = crate::cost::method("SetAttribute");
+    let member = "Instance.SetAttribute";
+    method_charges(&lua, &engine, "shared.F:SetAttribute('A', 2)\nshared.F:SetAttribute('A', 2)",
+        &[(1, member, call + crate::cost::ATTRIBUTE_CHANGED), (2, member, call + crate::cost::ATTRIBUTE_SAME), (1, "Hook.GetAttribute", crate::cost::method("GetAttribute"))]);
+}
+
+#[test]
+fn method_charges_skip_muted_attribute_calls() {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, "shared.F = Instance.new('Folder')");
+    let muted = engine.state.borrow().sched.muted.clone();
+    muted.set(1);
+    method_charges(&lua, &engine, "shared.F:SetAttribute('A', 2)\nshared.F:SetAttribute('A', 2)", &[]);
+    muted.set(0);
 }

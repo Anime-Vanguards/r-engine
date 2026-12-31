@@ -639,7 +639,8 @@ pub fn set_attribute(engine: &Engine, id: InstanceId, name: Str, value: Value) {
     let empty = state.dom.at(id).cold().attributes.is_empty();
     core::set_attribute(&mut state, &engine.reflection, id, name.clone(), value);
     // (the version moves only when the attribute changed)
-    if state.dom.at(id).version != version {
+    let changed = state.dom.at(id).version != version;
+    let extra = if changed {
         // (the namecall that got here touched the instance first: a cold one pays the dirtied instance's extra, as a property write does)
         let cold = {
             let mut touched = state.sched.touched.borrow_mut();
@@ -660,7 +661,16 @@ pub fn set_attribute(engine: &Engine, id: InstanceId, name: Str, value: Value) {
         let outside = if in_data_model(engine, &state, id) { 0.0 } else { crate::cost::ATTRIBUTE_OUT_OF_DATA_MODEL };
         // (and one change for the children beside a MeshPart a part holds: cost.rs sibling_changes)
         let siblings = crate::cost::mesh_siblings(mesh_siblings(engine, &state, state.dom.at(id).class, id), 1);
-        state.sched.charge(crate::cost::ATTRIBUTE_CHANGED - outside + cold + replicated + siblings);
+        crate::cost::ATTRIBUTE_CHANGED - outside + cold + replicated + siblings
+    } else {
+        crate::cost::ATTRIBUTE_SAME
+    };
+    // The store only queues signals. Book the extra before a hook can record another crossing.
+    // A muted method already has its whole-call price, including this work.
+    if !state.sched.is_muted() {
+        state.sched.charge_change(extra);
+    }
+    if changed {
         let hooks = engine.hooks.borrow();
         if !hooks.attribute_changed.is_empty() {
             let text = String::from_utf8_lossy(name.as_bytes()).into_owned();
@@ -670,8 +680,6 @@ pub fn set_attribute(engine: &Engine, id: InstanceId, name: Str, value: Value) {
         }
         // (CreateCollection's collections that compare it: services/collections.rs)
         crate::services::collections::attribute_changed(&mut state, id, name.as_bytes());
-    } else {
-        state.sched.charge(crate::cost::ATTRIBUTE_SAME);
     }
 }
 
