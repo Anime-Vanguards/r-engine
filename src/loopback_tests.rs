@@ -171,6 +171,177 @@ return {
     check_image_clients("joined-images-threaded", harness, &[], 1);
 }
 
+fn authority_place(dir: &Path) -> PathBuf {
+    let path = dir.join("authority.rbxlx");
+    std::fs::write(&path, r#"<roblox version="4"><Item class="Workspace" referent="W"><Properties>
+        <string name="Name">Workspace</string><token name="AuthorityMode">0</token><token name="UseFixedSimulation">2</token>
+    </Properties></Item></roblox>"#).unwrap();
+    path
+}
+
+#[test]
+fn server_authority_reports_the_limits_before_registering_in_strict_mode() {
+    let dir = scratch("authority-modes");
+    let place = authority_place(&dir);
+    for mode in ["report", "error", "ordinary"] {
+        let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	if Run:IsServer() then Context.HoldJoin() Context.Join() end
+	local Count = 0
+	local Ok, Result = pcall(function() return Run:BindToSimulation(function() Count += 1 end) end)
+	local Read, Replay = pcall(function() return Run:IsResimulating() end)
+	print(workspace.AuthorityMode.Name, Ok, Read, Replay == false)
+	if not Ok then
+		assert(string.find(Result, "Workspace.AuthorityMode", 1, true))
+		assert(string.find(Replay, "Workspace.AuthorityMode", 1, true))
+	end
+	task.wait(0.1)
+	print("called", Count > 0)
+end
+return { Server = Check, Client = Check }
+"#;
+        let summary = if mode == "ordinary" {
+            run_pair(mode, harness, None, &["--unemulated", "error", "--seconds", "0.2"])
+        } else {
+            run_pair(mode, harness, None, &["--snapshot", &place.to_string_lossy(), "--unemulated", mode, "--seconds", "0.2"])
+        };
+        let output = lines(&summary);
+        let expected = match mode {
+            "ordinary" => "Automatic true true true",
+            "report" => "Server true true true",
+            _ => "Server false false false",
+        };
+        for side in ["client", "server"] {
+            assert!(has(&output, &format!("{side} print: {expected}")), "{output:#?}");
+            assert!(has(&output, &format!("{side} print: called {}", mode != "error")), "{output:#?}");
+            assert_eq!(output.iter().any(|line| line.starts_with(&format!("{side} missing: Workspace.AuthorityMode")) && line.contains("prediction") && line.contains("replay")), mode != "ordinary", "{output:#?}");
+        }
+    }
+}
+
+#[test]
+fn server_authority_replays_only_unconfirmed_client_steps_after_an_attribute_mismatch() {
+    let dir = scratch("authority-replay");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		local State = Instance.new("Folder", Storage)
+		State.Name = "State"
+		State:SetAttribute("Count", 0)
+		State:SetAttribute("Gone", true)
+		local N = 0
+		Run:BindToSimulation(function()
+			assert(not Run:IsResimulating())
+			N += 1
+			State:SetAttribute("Count", State:GetAttribute("Count") + (if N == 2 then 10 else 1))
+			if N == 2 then State:SetAttribute("Gone", nil) end
+		end, Enum.StepFrequency.Hz60)
+		task.wait(0.2)
+		print("server forward", N > 5)
+	end,
+	Client = function()
+		local State = Storage.State
+		Run:SetPredictionMode(State, Enum.PredictionMode.On)
+		assert(Run:GetPredictionStatus(State) == Enum.PredictionStatus.Predicted)
+		local N, Rollbacks, Replays, Before, After = 0, 0, 0, 0, 0
+		local Times, Previous, Order = {}, {}, ""
+		Run:BindToAnimation(function()
+			if Run:IsResimulating() then Order ..= "A" end
+		end, Enum.StepFrequency.Hz60)
+		State:GetAttributeChangedSignal("Count"):Connect(function()
+			if Run:IsResimulating() then Order ..= "C" end
+		end)
+		Run.PreSimulation:Connect(function()
+			assert(not Run:IsResimulating())
+			Before += 1
+		end)
+		Run.PostSimulation:Connect(function()
+			assert(not Run:IsResimulating() and Before == After + 1)
+			After += 1
+		end)
+		Run.Rollback:Connect(function(Target)
+			assert(not Run:IsResimulating() and math.abs(Target - Times[2]) < 1e-6)
+			assert(State:GetAttribute("Count") == 11 and State:GetAttribute("Gone") == nil)
+			assert(State:GetAttribute("Extra") == nil)
+			Rollbacks += 1
+		end)
+		Run:BindToSimulation(function(Delta)
+			assert(math.abs(Delta - 1/60) < 1e-6)
+			if Run:IsResimulating() then
+				Order ..= "S"
+				Replays += 1
+				assert(Rollbacks == 1 and math.abs(time() - Times[2 + Replays]) < 1e-6)
+				assert(workspace.DistributedGameTime == Previous[2 + Replays])
+			else
+				N += 1
+				Times[N], Previous[N] = time(), workspace.DistributedGameTime
+				if N == 2 then State:SetAttribute("Extra", 1) end
+			end
+			State:SetAttribute("Count", State:GetAttribute("Count") + 1)
+		end, Enum.StepFrequency.Hz60)
+		task.wait(0.25)
+		assert(Order == "ASCASC", Order)
+		print("correction", Rollbacks, Replays, State:GetAttribute("Count") == N + 9, Before == After, not Run:IsResimulating())
+		Run:SetPredictionMode(State, Enum.PredictionMode.Off)
+		assert(Run:GetPredictionStatus(State) == Enum.PredictionStatus.None)
+		print("@done")
+	end,
+}
+"#;
+    let summary = run_pair("replay", harness, None, &["--snapshot", &place.to_string_lossy(), "--latency", "3", "--fps", "60", "--studio", "true"]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains("missing: RunService.Rollback")), "{output:#?}");
+    assert!(has(&output, "server print: server forward true") && has(&output, "client print: correction 1 2 true true true"), "{output:#?}");
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+}
+
+#[test]
+fn server_authority_corrects_a_client_only_write_even_with_no_server_binding() {
+    let dir = scratch("authority-static");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		local State = Instance.new("Folder", Storage)
+		State.Name = "State"
+		State:SetAttribute("Score", 7)
+	end,
+	Client = function()
+		local State = Storage.State
+		Run:SetPredictionMode(State, Enum.PredictionMode.On)
+		local N, Rollbacks, Replays = 0, 0, 0
+		Run.Rollback:Connect(function()
+			assert(State:GetAttribute("Score") == 7)
+			Rollbacks += 1
+		end)
+		Run:BindToSimulation(function()
+			if Run:IsResimulating() then
+				Replays += 1
+			else
+				N += 1
+				if N == 1 then State:SetAttribute("Score", 8) end
+			end
+		end, Enum.StepFrequency.Hz60)
+		task.wait(0.1)
+		print("static", Rollbacks, Replays, State:GetAttribute("Score"))
+		print("@done")
+	end,
+}
+"#;
+    let summary = run_pair("static", harness, None, &["--snapshot", &place.to_string_lossy(), "--latency", "1", "--studio", "false"]);
+    let output = lines(&summary);
+    assert!(has(&output, "client print: static 1 0 7"), "{output:#?}");
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+}
+
 /// A place saved with Workspace.NextGenerationPhysicsSolver Enabled says once that it runs on the standard solver: the server
 /// says it for both sides, and only with physics on
 #[test]

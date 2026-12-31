@@ -324,6 +324,7 @@ pub mod services {
     }
     #[doc(hidden)]
     pub mod in_motion;
+    pub(crate) mod prediction;
     pub use r_engine_guiserv::services::input_actions;
     pub use r_engine_guiserv::services::localization;
     pub use r_engine_physics::services::physics;

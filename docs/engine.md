@@ -440,6 +440,21 @@ These checks cover synchronous calls, including `task.spawn`, and end on return,
 
 **Simulation event timing in play.** On clients and servers, `PreAnimation`, `Stepped`, `PreSimulation` and `PostSimulation` fire once in that order when a frame covers one or more whole 240 Hz ticks. They share the batch duration (tick count times 1/240 s, both the tick and product rounded to float32), capped at 16 ticks. `Stepped` also passes the game's time as a float32 first. When no tick is due, all four signals wait. `Heartbeat` still fires every frame with its own elapsed time. Measured in Studio 0.751.0.7511587 with deferred signals on both sides. The engine counts tick boundaries crossed on its game clock, so a steady 144 Hz run delivers batches of 1, 2 and 2 ticks in three frames. The starting fraction is a scheduling choice. This rounding applies only to the signals.
 
+**Server authority in play.** With `Workspace.AuthorityMode` set to `Server`, fixed bindings and prediction calls report
+the missing prediction and replay support under `Workspace.AuthorityMode`. With `--unemulated error` the call raises
+before it registers a binding. In report mode an ordinary loopback client can call
+`RunService:SetPredictionMode(copy, Enum.PredictionMode.On)` on a replicated instance to predict its attributes.
+`GetPredictionStatus` then returns `Predicted` there and `Authoritative` on the server. Off or Automatic ends explicit prediction.
+
+Following Roblox's [server authority model](https://create.roblox.com/docs/projects/server-authority) and
+[RunService reference](https://create.roblox.com/docs/reference/engine/classes/RunService), each server step confirms
+the eligible attributes even if only the client wrote them. After the link's delay the client compares the corresponding
+step. On a mismatch it restores the authoritative attributes, fires `Rollback` with that step's time in seconds and
+repeats the later animation and simulation bindings before advancing. During replay `IsResimulating()` returns true. Frame events
+and the server run only once. The engine uses its own fixed-step schedule and the original client clock readings.
+Automatic assembly prediction, replay of physics, animation tracks and input history, and prediction on split links or
+without a paired server remain unsupported.
+
 **Immediate signals in play (rendered clients, Studio 0.751).** The client runs the bindings, `RenderStepped` and `PreRender` before stepping `TweenService`. A tween played in any of the three can move in that render. A change handler sees the value just written before the next tween writes. On a final write it can see `Playing` before `Completed` fires. The bindings' deferred work follows the render handlers and tween updates, even on a frame without a tween. The order of separate properties of one tween can differ from Studio. Elapsed time across a render boundary also depends on how the client overlaps simulation and rendering.
 
 **Edit mode (`--mode edit`, measured in Studio 0.748's edit session, a plugin's code: `edit_points`):** no simulation step (`PreAnimation`, `Stepped`, `PreSimulation` and `PostSimulation` never fire) and several Heartbeats to a render step (240 Hz edit Heartbeats; the display cadence keeps them). Each Heartbeat resumes as a playing client's frame does:

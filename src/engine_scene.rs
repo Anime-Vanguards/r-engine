@@ -130,9 +130,16 @@ pub(crate) use crate::in_engine::Engine;
 pub(crate) use crate::in_engine::Hooks;
 pub(crate) use crate::in_engine::State;
 
+// Shared by the camera and fixed bindings. Cache the names per engine, never the place's value.
+struct AuthorityNames(Option<(NameId, r_engine_vm::reflection::EnumItemId)>);
+impl crate::Extension for AuthorityNames {}
+
 /// Whether the place runs under Server Authority
 #[doc(hidden)]
 pub fn server_authority(engine: &Engine) -> bool {
-    let (Some(mode), Some(server)) = (engine.reflection.name_id("AuthorityMode"), engine.reflection.enum_item("AuthorityMode", "Server")) else { return false };
+    let names = engine.extension_or_insert_with(|| AuthorityNames(
+        engine.reflection.name_id("AuthorityMode").zip(engine.reflection.enum_item("AuthorityMode", "Server"))
+    ));
+    let Some((mode, server)) = names.0 else { return false };
     matches!(engine.state.borrow().dom.raw_get(engine.world().workspace, mode), Some(Value::EnumItem(item)) if *item == server)
 }

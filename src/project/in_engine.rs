@@ -1963,10 +1963,14 @@ fn mount_lighting(engine: &Engine, target: InstanceId, plan: &ModelPlan) {
 /// The place file's SignalBehavior2 is Workspace.SignalBehavior in the decoded model (tools/parity/places/bare.rbxlx).
 /// A saved Workspace without that field behaves like Default in play too (0.751, both sides). Keep
 /// an explicit setting from an earlier mount. The scheduler reads the property once the place has loaded.
-fn mount_signals(engine: &Engine, workspace: InstanceId, plan: &ModelPlan) {
+fn mount_workspace_settings(engine: &Engine, workspace: InstanceId, plan: &ModelPlan) {
     let reflection = &engine.reflection;
-    let Some(name) = reflection.name_id("SignalBehavior") else { return };
     let mut state = engine.state.borrow_mut();
+    // A snapshot reuses the existing Workspace. Preserve its saved authority even with physics disabled.
+    if let Some(name) = reflection.name_id("AuthorityMode") && let Some(item) = plan.root_enum(name) {
+        core::raw_set_silent(&mut state, reflection, workspace, name, Value::EnumItem(item));
+    }
+    let Some(name) = reflection.name_id("SignalBehavior") else { return };
     let saved = plan.root_enum(name);
     if saved.is_none() && state.dom.at(workspace).stored(name).is_some() {
         return;
@@ -2253,7 +2257,7 @@ impl SnapshotPlan {
                     root.plan.merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
                 }
                 if existing == engine.world().workspace {
-                    mount_signals(engine, existing, &root.plan);
+                    mount_workspace_settings(engine, existing, &root.plan);
                 }
                 mount_stepping(engine, existing, root.stepping);
                 mount_http(engine, existing, root.http);
@@ -2373,7 +2377,7 @@ pub fn instantiate_snapshot(engine: &Engine, parent: InstanceId, dom: &WeakDom) 
                 place_service_values(&engine.reflection, source).merge_root_into(&mut engine.state.borrow_mut(), &engine.reflection, existing, plan::Given::default());
             }
             if existing == engine.world().workspace {
-                mount_signals(engine, existing, &place_service_values(&engine.reflection, source));
+                mount_workspace_settings(engine, existing, &place_service_values(&engine.reflection, source));
                 mount_stepping(engine, existing, workspace_stepping(&engine.reflection, source));
             }
             mount_http(engine, existing, place_http(source));

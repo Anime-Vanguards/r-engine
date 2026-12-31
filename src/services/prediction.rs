@@ -1,0 +1,253 @@
+//! Script-side prediction for an explicitly predicted copy in a loopback pair.
+//! https://create.roblox.com/docs/projects/server-authority describes the comparison at the same
+//! simulation step, the attribute limits and which later steps to repeat. RunService.Rollback
+//! follows restoration and precedes replay. No frame events or server callbacks are repeated.
+
+use super::{StepBindings, fire_frame_event, run_step_bindings};
+use crate::{Engine, InstanceId, Str, Value, reflection::EnumItemId};
+use crate::loopback::{Side, replicate, wire};
+use mlua::prelude::*;
+use std::{cell::{Cell, RefCell}, collections::VecDeque, rc::Rc};
+
+pub(super) fn enabled(engine: &Engine) -> bool {
+    !engine.options.edit_mode() && r_engine_engine::scene::server_authority(engine)
+}
+
+pub(super) fn check(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
+    if !enabled(engine) {
+        return Ok(false);
+    }
+    let limit = if engine.loopback().is_some_and(|end| !end.bridge.split()) {
+        "AuthorityMode (Server automatic prediction and replay of physics, animations and inputs)"
+    } else {
+        "AuthorityMode (Server prediction and rollback replay)"
+    };
+    engine.missing(lua, "Workspace", limit)?;
+    Ok(true)
+}
+
+// Only a paired client has a Rollback producer here. A connection still needs the same
+// partial-support diagnostic as the other prediction calls.
+pub(crate) fn rollback_producer(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
+    if engine.options.server() || engine.loopback().is_none_or(|end| end.bridge.split()) {
+        return Ok(false);
+    }
+    check(lua, engine)
+}
+
+type Attributes = Vec<(Str, Value)>;
+type Snapshot = Vec<(InstanceId, Attributes)>;
+
+struct Confirmation {
+    due: u64,
+    step: u64,
+    values: Snapshot,
+}
+
+struct Frame {
+    step: u64,
+    time: f64,
+    game_time: Option<f64>,
+    values: Snapshot,
+}
+
+#[derive(Default)]
+struct Prediction {
+    copies: RefCell<Vec<InstanceId>>,
+    incoming: RefCell<VecDeque<Confirmation>>,
+    history: RefCell<VecDeque<Frame>>,
+    replay: Cell<bool>,
+}
+
+impl crate::Extension for Prediction {}
+
+pub(crate) fn predicts(engine: &Engine, id: InstanceId) -> bool {
+    engine.extension::<Prediction>().is_some_and(|p| p.copies.borrow().contains(&id))
+}
+
+pub(super) fn replaying(engine: &Engine) -> bool {
+    engine.extension::<Prediction>().is_some_and(|p| p.replay.get())
+}
+
+pub(super) fn set_mode(engine: &Engine, id: InstanceId, mode: EnumItemId) {
+    let Some(end) = engine.loopback() else { return };
+    let bridge = &end.bridge;
+    if bridge.split() || bridge.cut.get() || bridge.ids.borrow().to_server.get(id).is_none() {
+        return;
+    }
+    let prediction = engine.extension_or_insert_with(Prediction::default);
+    let mut copies = prediction.copies.borrow_mut();
+    let on = engine.reflection.enum_item_info(mode).name.as_ref() == "On";
+    if let Some(name) = engine.reflection.name_id("PredictionMode") {
+        crate::instance::raw_set(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), id, name, Value::EnumItem(mode));
+    }
+    if on && !copies.contains(&id) {
+        copies.push(id);
+    } else if !on {
+        copies.retain(|&copy| copy != id);
+        for confirmation in prediction.incoming.borrow_mut().iter_mut() {
+            confirmation.values.retain(|(copy, _)| *copy != id);
+        }
+        for frame in prediction.history.borrow_mut().iter_mut() {
+            frame.values.retain(|(copy, _)| *copy != id);
+        }
+    }
+}
+
+fn attributes(instance: &crate::dom::Instance, map: impl Fn(InstanceId) -> Option<InstanceId>) -> Attributes {
+    instance.cold().attributes.iter().take(64).filter_map(|(name, value)| {
+        if name.to_str_lossy().chars().count() > 50 || matches!(value, Value::String(s) if s.to_str_lossy().chars().count() > 50) {
+            return None;
+        }
+        let value = match value {
+            Value::Instance(id) => replicate::in_services::attribute_ref(map(*id)),
+            _ => wire::portable_attribute(value)?,
+        };
+        Some((name.clone(), value))
+    }).collect()
+}
+
+fn sample(engine: &Engine, prediction: &Prediction) -> Snapshot {
+    let state = engine.state.borrow();
+    prediction.copies.borrow().iter().filter_map(|&id| {
+        let instance = state.dom.get(id)?;
+        Some((id, attributes(instance, Some)))
+    }).collect()
+}
+
+// The ordinary replication batch coalesces writes at frame end. Capture even unchanged values
+// at each fixed step (the client's write alone can differ), using the same receive frame as Bridge::seal.
+fn confirm(server: &Engine, step: u64) {
+    let Some(end) = server.loopback() else { return };
+    let links = end.links.borrow();
+    let filter = end.bridge.filter.borrow();
+    let Some(filter) = filter.as_deref() else { return };
+    let live = links.iter().filter(|link| link.joined.get() && !link.left.get() && !link.cut.get()).fold(0, |mask, link| mask | link.bit.get());
+    for bridge in links.iter() {
+        if !bridge.joined.get() || bridge.split() || bridge.cut.get() || bridge.left.get() {
+            continue;
+        }
+        let Some(client) = bridge.client.borrow().upgrade() else { continue };
+        let Some(prediction) = client.extension::<Prediction>() else { continue };
+        let copies = prediction.copies.borrow();
+        if copies.is_empty() {
+            continue;
+        }
+        let ids = bridge.ids.borrow();
+        let hidden = end.hidden.borrow();
+        let state = server.state.borrow();
+        let mut guard = end.views.borrow_mut();
+        let views = guard.get_or_insert_with(Default::default);
+        views.prepare(&state, filter, &links, live);
+        let bit = bridge.bit.get();
+        let values: Snapshot = copies.iter().filter_map(|&copy| {
+            let id = ids.to_server.get(copy)?;
+            if !replicate::sent_and_replicated(&state, id) || hidden.is_hidden_for(id, bit) || views.mask(&state, id) & bit == 0
+                || filter.streaming.as_ref().is_some_and(|stream| stream.borrow().mask(id) & bit != 0)
+            {
+                return None;
+            }
+            Some((copy, attributes(state.dom.at(id), |target| ids.to_client.get(target))))
+        }).collect();
+        let due = bridge.frames[Side::Client.index()].get() + u64::from(bridge.latency);
+        prediction.incoming.borrow_mut().push_back(Confirmation { due, step, values });
+    }
+}
+
+pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>) -> LuaResult<()> {
+    let step = bindings.borrow().steps;
+    if engine.options.server() {
+        confirm(engine, step);
+    } else if let Some(prediction) = engine.extension::<Prediction>() && !prediction.copies.borrow().is_empty() {
+        let state = engine.state.borrow();
+        let frame = Frame { step, time: state.sched.time(), game_time: state.sched.game_time, values: sample(engine, prediction) };
+        drop(state);
+        prediction.history.borrow_mut().push_back(frame);
+        // A server-first pair can already have received the step it just predicted.
+        reconcile(lua, engine, bindings)?;
+    }
+    Ok(())
+}
+
+fn same(a: &[(Str, Value)], b: &[(Str, Value)]) -> bool {
+    a.len() == b.len() && a.iter().all(|(name, value)| b.iter().any(|(n, v)| n == name && v.same(value)))
+}
+
+fn restore(engine: &Engine, snapshot: Snapshot) {
+    let mut state = engine.state.borrow_mut();
+    for (id, values) in snapshot {
+        let Some(instance) = state.dom.get(id) else { continue };
+        let old = attributes(instance, Some);
+        for (name, _) in old {
+            if !values.iter().any(|(n, _)| *n == name) {
+                crate::instance::set_attribute(&mut state, &engine.reflection, id, name, Value::Nil);
+            }
+        }
+        for (name, value) in values {
+            crate::instance::set_attribute(&mut state, &engine.reflection, id, name, value);
+        }
+    }
+}
+
+pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>) -> LuaResult<()> {
+    let Some(prediction) = engine.extension::<Prediction>() else { return Ok(()) };
+    let Some(end) = engine.loopback() else { return Ok(()) };
+    let bridge = &end.bridge;
+    prediction.copies.borrow_mut().retain(|&id| !bridge.cut.get() && bridge.ids.borrow().to_server.get(id).is_some()
+        && engine.state.borrow().dom.get(id).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED)));
+    if prediction.copies.borrow().is_empty() {
+        prediction.history.borrow_mut().clear();
+        prediction.incoming.borrow_mut().clear();
+        return Ok(());
+    }
+    let received = bridge.frames[Side::Client.index()].get();
+    let current = bindings.borrow().steps;
+    while prediction.incoming.borrow().front().is_some_and(|c| c.due <= received && c.step <= current) {
+        let mut confirmation = prediction.incoming.borrow_mut().pop_front().unwrap();
+        let mut history = prediction.history.borrow_mut();
+        while history.front().is_some_and(|f| f.step < confirmation.step) {
+            history.pop_front();
+        }
+        if history.front().is_none_or(|f| f.step != confirmation.step) {
+            continue;
+        }
+        let predicted = history.pop_front().unwrap();
+        confirmation.values.retain(|(id, _)| predicts(engine, *id));
+        if confirmation.values.iter().all(|(id, values)| predicted.values.iter().find(|(copy, _)| copy == id).is_none_or(|(_, old)| same(old, values))) {
+            continue;
+        }
+        let mut later = std::mem::take(&mut *history);
+        drop(history);
+        restore(engine, confirmation.values);
+        if let Some(event) = engine.reflection.name_id("Rollback") {
+            fire_frame_event(lua, engine, event, &[Value::Number(predicted.time)])?;
+        }
+        crate::scheduler::flush_deferred(lua, engine)?;
+        // Restore the original clock and binding cadence on an error too. Only script simulation
+        // is repeated. The scheduler, frame events and server stay on the receiving frame.
+        let clocks = {
+            let state = engine.state.borrow();
+            (state.sched.time_behind, state.sched.game_time)
+        };
+        prediction.replay.set(true);
+        let result = later.iter_mut().try_for_each(|frame| {
+            bindings.borrow_mut().steps = frame.step - 1;
+            {
+                let mut state = engine.state.borrow_mut();
+                state.sched.time_behind = Some(frame.time);
+                state.sched.game_time = frame.game_time;
+            }
+            run_step_bindings(lua, engine, bindings, true)?;
+            run_step_bindings(lua, engine, bindings, false)?;
+            frame.values = sample(engine, prediction);
+            Ok::<_, LuaError>(())
+        });
+        prediction.replay.set(false);
+        bindings.borrow_mut().steps = current;
+        let mut state = engine.state.borrow_mut();
+        (state.sched.time_behind, state.sched.game_time) = clocks;
+        *prediction.history.borrow_mut() = later;
+        result?;
+    }
+    Ok(())
+}

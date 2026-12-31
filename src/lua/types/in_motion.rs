@@ -41,6 +41,9 @@ fn check_producer(lua: &Lua, engine: &Engine, label: Str) -> Result<(), Flow> {
         && !lua.named_registry_value::<bool>("r-engine.FireEvent.*")?
         && !lua.named_registry_value::<bool>(&format!("r-engine.FireEvent.{event}"))?
     {
+        if class == "RunService" && event == "Rollback" && crate::startup::services::prediction::rollback_producer(lua, engine)? {
+            return Ok(());
+        }
         engine.missing(lua, class, event)?;
     }
     Ok(())

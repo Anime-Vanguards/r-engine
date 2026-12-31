@@ -131,26 +131,38 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // (a game script may not ask (lua/capabilities.rs; a playing client and a server, Studio 0.744:
         // tools/parity/probes/run_service_sides.luau); edit mode, where a plugin's story runs, answers)
         behaviors.add_method(run_service, K::IsEdit as NameId, constant(move |_| Ok(LuaValue::Boolean(mode_edit))));
-        // In an ordinary place both sides accept SetPredictionMode without changing the status (studio_close_run_service).
-        if let Some(n) = name(reflection, "SetPredictionMode") {
-            behaviors.add_method(run_service, n, method(|lua, engine, _, _| {
-                if r_engine_engine::scene::server_authority(engine) {
-                    engine.missing(lua, "RunService", "SetPredictionMode")?;
+        // Ordinary places: a Studio 0.751 client reads None for its anchored part, a server Authoritative
+        // (tools/parity/probes/studio_run_service_context.luau). Edit keeps the latter answer.
+        if let Some(n) = name(reflection, "GetPredictionStatus") {
+            let status = if server || mode_edit || both { "Authoritative" } else { "None" };
+            let default = reflection.enum_item("PredictionStatus", status);
+            let predicted = reflection.enum_item("PredictionStatus", "Predicted");
+            behaviors.add_method(run_service, n, method(move |lua, engine, _, args| {
+                let item = if prediction::check(lua, engine)? && args.instance(1).is_some_and(|id| prediction::predicts(engine, id)) {
+                    predicted
+                } else {
+                    default
+                };
+                match item {
+                    Some(item) => Ok(values([crate::startup::lua::enum_item_value(lua, engine, item)?])),
+                    None => Ok(none()),
                 }
-                Ok(none())
             }));
             behaviors.check_arguments(run_service, n);
         }
-        // GetPredictionStatus: nothing is predicted, so a playing client answers None for any instance
-        // ("The instance will not be resimulated") and a server, its authority, Authoritative; the arguments cast as an unemulated
-        // method's. A Studio 0.751 play test's client reads None for an anchored part of its own, our own automation tool's server
-        // Authoritative (tools/parity/probes/studio_run_service_context.luau); an edit run keeps the stand-in's Authoritative.
-        if let Some(n) = name(reflection, "GetPredictionStatus") {
-            let status = if server || mode_edit || both { "Authoritative" } else { "None" };
-            let item = reflection.enum_item("PredictionStatus", status);
-            behaviors.add_method(run_service, n, method(move |lua, engine, _, _| match item {
-                Some(item) => Ok(values([crate::startup::lua::enum_item_value(lua, engine, item)?])),
-                None => Ok(none()),
+        if let Some(n) = name(reflection, "SetPredictionMode") {
+            behaviors.add_method(run_service, n, method(move |lua, engine, _, args| {
+                // Ordinary places accept the call on both sides (studio_close_run_service).
+                if !prediction::enabled(engine) {
+                    return Ok(none());
+                }
+                if engine.loopback().is_none_or(|end| end.bridge.split()) {
+                    engine.missing(lua, "RunService", "SetPredictionMode")?;
+                } else if prediction::check(lua, engine)? && !server && let Some(id) = args.instance(1) {
+                    let mode = enum_param(lua, engine, args.get(2), 2, "PredictionMode")?;
+                    prediction::set_mode(engine, id, mode);
+                }
+                Ok(none())
             }));
             behaviors.check_arguments(run_service, n);
         }
@@ -211,6 +223,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     LuaValue::Nil => return raise("Argument 1 missing or nil"),
                     value => return raise(format!("Unable to cast {} to Function", cast_name(engine, value))),
                 };
+                prediction::check(lua, engine)?;
                 let signal = crate::startup::lua::types::new_signal(engine, member);
                 let connection = engine.state.borrow_mut().signals.connect_with(signal, callback.clone(), false, false);
                 {
@@ -247,9 +260,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 Ok(values([crate::startup::lua::stand_ins::connection(lua, engine, signal)?]))
             }));
         }
-        // (no prediction resimulates here: measured false on a playing client)
         if let Some(n) = name(reflection, "IsResimulating") {
-            behaviors.add_method(run_service, n, constant(|_| Ok(LuaValue::Boolean(false))));
+            behaviors.add_method(run_service, n, method(move |lua, engine, _, _| {
+                let replay = prediction::check(lua, engine)? && prediction::replaying(engine);
+                Ok(values([LuaValue::Boolean(replay)]))
+            }));
         }
         let unbind_steps = steps.clone();
         // (every binding of the name goes; when it took more than one, a client and a server warn "RunService:UnbindFromRenderStep
@@ -324,7 +339,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         let simulation_hook_idle = IdleHook {
             idle: Rc::new(move |engine| {
                 let bindings = idle_bindings.borrow();
-                bindings.animation.is_empty() && bindings.simulation.is_empty() && simulation_idle(engine)
+                bindings.animation.is_empty() && bindings.simulation.is_empty() && !prediction::enabled(engine) && simulation_idle(engine)
             }),
             // (the step bindings count the simulation steps, and DistributedGameTime takes each one's time())
             skipped: Some(Rc::new(move |engine, _| {
@@ -402,8 +417,12 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             // (the step bindings, for each simulation step this frame reaches: StepBindings)
             {
                 let due = steps_due(now);
+                let active = prediction::enabled(engine);
+                if active {
+                    prediction::reconcile(lua, engine, &sim_bindings)?;
+                }
                 let mut all = sim_bindings.borrow_mut();
-                if all.animation.is_empty() && all.simulation.is_empty() {
+                if !active && all.animation.is_empty() && all.simulation.is_empty() {
                     all.steps = due;
                 } else {
                     drop(all);
@@ -411,6 +430,9 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                         run_step_bindings(lua, engine, &sim_bindings, true)?;
                         run_step_bindings(lua, engine, &sim_bindings, false)?;
                         sim_bindings.borrow_mut().steps += 1;
+                        if active {
+                            prediction::after_step(lua, engine, &sim_bindings)?;
+                        }
                     }
                 }
             }

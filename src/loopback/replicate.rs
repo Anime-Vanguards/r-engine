@@ -2043,7 +2043,7 @@ fn late_value(state: &State, reflection: &Reflection, id: InstanceId, name: Name
 
 /// An instance the client has a copy of (or will, from a message already sealed) that replicates now
 #[inline]
-fn sent_and_replicated(state: &State, id: InstanceId) -> bool {
+pub(crate) fn sent_and_replicated(state: &State, id: InstanceId) -> bool {
     state.dom.get(id).is_some_and(|instance| instance.flags & (flags::SENT | flags::REPLICATED) == flags::SENT | flags::REPLICATED)
 }
 
@@ -2388,6 +2388,10 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
         }
         Msg::Attr { id, name, value } => {
             let Some(copy) = live(id) else { return Ok(()) };
+            // The dated sample owns predicted attributes. A second, undated write would overwrite newer predictions.
+            if crate::startup::services::prediction::predicts(client, copy) {
+                return Ok(());
+            }
             let value = match value {
                 Value::Instance(target) => attribute_ref(map(target)),
                 other => other,
@@ -2719,6 +2723,10 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
         }
         Msg::Attr { id, name, value } => {
             let Some(copy) = live(*id) else { return Ok(()) };
+            // The dated sample owns predicted attributes. A second, undated write would overwrite newer predictions.
+            if crate::startup::services::prediction::predicts(client, copy) {
+                return Ok(());
+            }
             let value = match value {
                 Value::Instance(target) => attribute_ref(map(*target)),
                 other => other.clone(),
