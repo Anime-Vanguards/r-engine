@@ -101,6 +101,8 @@ task.defer(function() print("defer", List()) end)
 SPS.ChildAdded:Connect(function(x) print("added", x.Name, x.ClassName) end)
 task.wait()
 print("wait1", List())
+local Chat = game:GetService("ReplicatedStorage"):FindFirstChild("DefaultChatSystemChatEvents")
+print("chat request", Chat ~= nil and Chat:FindFirstChild("SayMessageRequest") ~= nil)
 local Module = SPS:FindFirstChild("PlayerModule")
 if Module then
 	local t = {}
@@ -149,6 +151,7 @@ fn a_session_gets_the_default_player_scripts() {
     let install = install("install");
     let roots = place("place", &[]);
     let lines = boot(&roots, Some(&install), &[]);
+    assert!(has(&lines, "server print: chat request true"), "{lines:?}");
     let order = [
         "server print: start AProbe",
         "server print: defer AProbe",
@@ -234,6 +237,7 @@ fn broken_project_does_not_start_the_keyboard_fallback() {
     let roots = place("place-broken-scripts", &[]);
     let output = boot(&roots, Some(&install), &["--client-profile", r#"{"playerScripts":true}"#]);
     assert!(output.iter().any(|line| line.contains("could not be read")), "{output:?}");
+    assert!(has(&output, "server print: chat request false"), "{output:?}");
     assert!(has(&output, "server print: wait1 AProbe") && has(&output, "client print: ps AProbe"), "{output:?}");
 }
 
@@ -417,10 +421,12 @@ fn has(lines: &[String], wanted: &str) -> bool {
 fn no_install_or_a_profile_that_says_no_leaves_them_out() {
     let roots = place("place-none", &[]);
     let lines = boot(&roots, None, &[]);
+    assert!(has(&lines, "server print: chat request false"), "{lines:?}");
     assert_eq!(lines.iter().filter(|line| line.contains(player_scripts::MISSING)).count(), 1, "{lines:?}");
     assert!(has(&lines, "server print: wait1 AProbe") && has(&lines, "client print: ps AProbe") && has(&lines, "client print: character sounds 9"), "{lines:?}");
     let install = install("install-no");
     let lines = boot(&roots, Some(&install), &["--client-profile", r#"{"playerScripts": false}"#]);
+    assert!(has(&lines, "server print: chat request false"), "{lines:?}");
     assert!(has(&lines, "server print: wait1 AProbe") && !lines.iter().any(|line| line.contains(player_scripts::MISSING) || line.contains("loader")), "{lines:?}");
 }
 

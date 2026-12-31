@@ -245,8 +245,8 @@ fn keyboard_defaults() -> Arc<Defaults> {
 /// Install the default chat request and any missing default player scripts after the server's first resumption.
 /// Return whether deferred events need flushing.
 pub fn insert(engine: &Rc<Engine>) -> bool {
+    let Some(defaults) = engine.player_animate.borrow().clone() else { return false };
     let chat = legacy_chat(engine).is_some();
-    let Some(defaults) = engine.player_animate.borrow().clone() else { return chat };
     let game = engine.world().game;
     let Some(starter) = crate::behaviors::services::find_service(engine, game, "StarterPlayer") else { return true };
     let Some(folder) = crate::behaviors::lua::instance::find_first_child(engine, starter, Some(b"StarterPlayerScripts"), false) else { return true };
