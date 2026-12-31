@@ -1223,6 +1223,71 @@ fn destroying_silent_siblings_leaves_room_for_handlers() {
     assert_eq!(state.signals.counts().1, baseline);
     assert_eq!(global(&engine, "events").as_string().unwrap().to_str().unwrap().as_ref(), "once first last after");
 }
+/// Studio 0.751 play, both sides: one set of signals per nonempty batch of 240 Hz ticks, and one Heartbeat per frame.
+#[test]
+fn simulation_events_share_whole_ticks_and_heartbeat_keeps_frame_time() {
+    use super::RunContext;
+    for run_context in [RunContext::Client, RunContext::Server] {
+        let options = Options { mode: "play".into(), run_context, local_player: run_context == RunContext::Client, ..Options::default() };
+        let engine = Engine::new(options).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        run(&lua, &engine, r#"
+            local Run = game:GetService("RunService")
+            local Order = ""
+            local Step
+            _G.Ticks, _G.Beats = 0, 0
+            Run.PreAnimation:Connect(function(dt)
+                Order ..= "A"
+                Step = dt
+            end)
+            Run.Stepped:Connect(function(at, dt)
+                Order ..= if dt == Step and at == (string.unpack("f", string.pack("f", time()))) then "S" else "!"
+            end)
+            Run.PreSimulation:Connect(function(dt) Order ..= if dt == Step then "P" else "!" end)
+            Run.PostSimulation:Connect(function(dt) Order ..= if dt == Step then "T" else "!" end)
+            Run.Heartbeat:Connect(function(dt)
+                _G.Order, _G.Delta, _G.Beat = Order, Step or 0, dt
+                _G.Ticks += math.round(_G.Delta * 240)
+                _G.Beats += 1
+                Order, Step = "", nil
+            end)
+        "#);
+        let mut beats = 0;
+        let mut ticks = 0;
+        for fps in [60, 30, 120, 240, 144, 59, 90, 165, 480, 10] {
+            let frame = 1.0 / f64::from(fps);
+            for i in 1..=fps * 2 {
+                scheduler::step(&lua, &engine, Some(frame)).unwrap();
+                beats += 1;
+                let batch = (i * 240 / fps - (i - 1) * 240 / fps).min(16);
+                ticks += batch;
+                let at = format!("{run_context:?} {fps} Hz frame {i}");
+                assert_eq!(global(&engine, "Order").as_string().unwrap().to_str().unwrap().as_ref(), if batch == 0 { "" } else { "ASPT" }, "{at}");
+                assert_eq!(number(&engine, "Delta"), f64::from(batch as f32 * (1.0 / 240.0)), "{at}");
+                assert_eq!(number(&engine, "Ticks"), f64::from(ticks), "{at}");
+                assert_eq!(number(&engine, "Beat"), f64::from(frame as f32), "{at}");
+                assert_eq!(number(&engine, "Beats"), f64::from(beats), "{at}");
+            }
+        }
+
+        // Half a tick, then two frames of three quarters each. The wait survives the empty frame and the rate change.
+        run(&lua, &engine, r#"
+            task.spawn(function()
+                _G.Waited = game:GetService("RunService").PreSimulation:Wait()
+            end)
+        "#);
+        scheduler::step(&lua, &engine, Some(1.0 / 480.0)).unwrap();
+        assert!(global(&engine, "Waited").is_nil());
+        for i in 1..=2 {
+            scheduler::step(&lua, &engine, Some(1.0 / 320.0)).unwrap();
+            assert_eq!(number(&engine, "Waited"), f64::from(1.0_f32 / 240.0));
+            assert_eq!(number(&engine, "Ticks"), f64::from(ticks + i));
+        }
+    }
+}
+
 /// PreSimulation's handlers are those it has as Stepped fires: a connection that a Stepped handler makes runs from the next frame on, and
 /// one that it ends runs no more (Roblox 0.751, a client and a server alike: tools/parity/probes/frame_event_connects.luau).
 #[test]

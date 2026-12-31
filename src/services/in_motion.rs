@@ -2,9 +2,9 @@
 
 use super::*;
 use mlua::prelude::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use super::super::scheduler::IdleHook;
+use super::super::scheduler::{IdleHook, f32r, in_base::LONGEST_GAME_STEP};
 
 /// Installs the service behaviours (Services.Install) and the RunService frame hooks.
 #[inline(never)]
@@ -76,6 +76,24 @@ pub fn install(engine: &Rc<Engine>) {
     starting::install(&mut behaviors, &reflection);
     drop(behaviors);
     engine.clear_member_cache();
+}
+
+/// Studio 0.751 play (docs/engine.md, Frame phase order): the four simulation signals share a batch of whole
+/// 240 Hz ticks. Keep the fractional tick across frames. Counting from absolute time every frame would shift
+/// a tick to the next frame once the rounding errors in the game clock add up. After an idle skip, resume
+/// with just the fraction at the start of this frame.
+fn simulation_event_delta(remainder: &Cell<f64>, length: f64, delta: f64) -> f64 {
+    // Use the frame length before float32 rounding unless the work clock changed the simulation step.
+    let elapsed = if f32r(length) == delta { length } else { delta };
+    let ticks = snap_ticks(remainder.get() + elapsed.clamp(0.0, LONGEST_GAME_STEP) * 240.0);
+    remainder.set(ticks.fract());
+    f64::from(ticks.floor() as f32 * (1.0 / 240.0))
+}
+
+// Snap both sides of a whole tick after summing frame lengths such as three frames at 144 Hz.
+fn snap_ticks(ticks: f64) -> f64 {
+    let nearest = ticks.round();
+    if (ticks - nearest).abs() < 1e-6 { nearest } else { ticks }
 }
 
 #[inline(never)]
@@ -286,6 +304,8 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             fire_frame_event(lua, engine, K::PreRender as NameId, &[Value::Number(delta)])
         }), server_idle());
         let sim_bindings = step_bindings;
+        let event_remainder = Rc::new(Cell::new(0.0));
+        let skipped_remainder = event_remainder.clone();
         let (idle_bindings, skipped_bindings) = (sim_bindings.clone(), sim_bindings.clone());
         let simulation_hook_idle = IdleHook {
             idle: Rc::new(move |engine| {
@@ -298,11 +318,15 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 let now = state.sched.time();
                 state.terrain.step_surface();
                 skipped_bindings.borrow_mut().steps = steps_due(now);
+                skipped_remainder.set(snap_ticks(now * 240.0).fract());
                 state.sched.game_time = Some(now);
             })),
         };
         state.sched.add_idle_hook(Phase::Simulation, Rc::new(move |lua, engine, delta| {
-            let now = engine.state.borrow().sched.time();
+            let (now, event_delta) = {
+                let state = engine.state.borrow();
+                (state.sched.time(), simulation_event_delta(&event_remainder, state.sched.frame_length, delta))
+            };
             // The sound step: loads due, natural ends and loops, their events at a resumption point of their own before PreAnimation's
             // handlers (measured, a 0.747 headless client: Ended and DidLoop after the PreRender handlers, before PreAnimation's; a
             // server: after the last frame's PostSimulation handlers; world/sound.rs)
@@ -317,13 +341,15 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             }
             // (each engine event's handlers and the flush after them share the script timeout's timer; Stepped and PreSimulation
             // share one: measured, a 0.747 headless client and a server, tools/parity/probes/timeout_points.luau)
-            let point = if frame_events_idle(engine, &[K::PreAnimation as NameId]) {
+            let point = if event_delta == 0.0 || frame_events_idle(engine, &[K::PreAnimation as NameId]) {
                 super::super::scheduler::quiet_point(engine)
             } else {
                 super::super::scheduler::resumption_point(engine)
             };
             crate::startup::animation::registered_arrivals(engine);
-            fire_frame_event(lua, engine, K::PreAnimation as NameId, &[Value::Number(delta)])?;
+            if event_delta > 0.0 {
+                fire_frame_event(lua, engine, K::PreAnimation as NameId, &[Value::Number(event_delta)])?;
+            }
             // The Animator step: AnimationTracks pose their rigs' joints (crate::startup::animation)
             crate::startup::luau_profile::engine_step("animation", || crate::startup::animation::step(engine, delta));
             // (the Humanoids' state machines, their events in the same flush: crate::startup::world::humanoid)
@@ -345,11 +371,13 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             engine.state.borrow_mut().terrain.step_surface();
             // (PreSimulation's handlers are those it has as Stepped fires: one a Stepped handler connects runs from the next frame; Roblox
             // 0.751, a client and a server: tools/parity/probes/frame_event_connects.luau)
-            if !frame_events_idle(engine, &[K::Stepped as NameId]) {
-                freeze_frame_event(engine, K::PreSimulation as NameId);
+            if event_delta > 0.0 {
+                if !frame_events_idle(engine, &[K::Stepped as NameId]) {
+                    freeze_frame_event(engine, K::PreSimulation as NameId);
+                }
+                fire_frame_event(lua, engine, K::Stepped as NameId, &[Value::Number(f32r(now)), Value::Number(event_delta)])?;
+                fire_frame_event(lua, engine, K::PreSimulation as NameId, &[Value::Number(event_delta)])?;
             }
-            fire_frame_event(lua, engine, K::Stepped as NameId, &[Value::Number(now), Value::Number(delta)])?;
-            fire_frame_event(lua, engine, K::PreSimulation as NameId, &[Value::Number(delta)])?;
             // The deferred handlers of what Stepped and PreSimulation handlers did (a Changed or ChildAdded handler of a write)
             // run here, before the engine's step and PostSimulation: Studio's client orders a PreSimulation write's Changed,
             // AttributeChanged and ChildAdded handlers between PreSimulation and PostSimulation, and a Motor6D.Transform one of
@@ -398,7 +426,9 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             set_game_time(engine, engine.world().workspace, now, engine.options.server());
             // (the flush the hook's caller would run next, here so it shares PostSimulation's resumption point)
             let _point = super::super::scheduler::resumption_point(engine);
-            fire_frame_event(lua, engine, K::PostSimulation as NameId, &[Value::Number(delta)])?;
+            if event_delta > 0.0 {
+                fire_frame_event(lua, engine, K::PostSimulation as NameId, &[Value::Number(event_delta)])?;
+            }
             let parallel = super::super::lua::actors::parallel_waiting(engine);
             super::super::scheduler::flush_deferred(lua, engine)?;
             if parallel {

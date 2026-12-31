@@ -9,10 +9,10 @@
 //! PreRender, layout. The Heartbeat dts replay a fixed two-frame pattern of float32 beats whose
 //! sum exceeds 1/60 by the smallest step. Running games (Mode ~= "edit") get one Heartbeat per
 //! frame, as a playing client runs it (measured, Studio 0.744 and 0.747, tools/parity): wait / delay /
-//! spawn resumptions (then a full flush), PreAnimation, Stepped / PreSimulation, PostSimulation, the
-//! due task.wait / task.delay threads (then one pass over the deferred queue), Heartbeat, then the
-//! render step (bindings, the tween step, the style pass, LogService.MessageOut, one pass,
-//! RenderStepped / PreRender, a full flush).
+//! spawn resumptions (then a full flush), PreAnimation, Stepped / PreSimulation and PostSimulation
+//! when a 240 Hz tick is due, the due task.wait / task.delay threads (then one pass over the
+//! deferred queue), Heartbeat, then the render step (bindings, the tween step, the style pass,
+//! LogService.MessageOut, one pass, RenderStepped / PreRender, a full flush).
 //!
 //! A render is a pure function of its inputs and the hour: the wall clock starts at the current
 //! whole hour and math.random at a fixed seed. A recorded Studio clock (R_INTERFACE_CLOCK, written by
@@ -615,7 +615,7 @@ impl Scheduler {
         Some((delta + self.over + late - before).max(SHORTEST_STEP))
     }
 
-    /// The simulation step's dt (PreAnimation, Stepped, PreSimulation, PostSimulation, the Animator, free flight), and time() moves by
+    /// The simulation step's dt before RunService rounds its signals to whole ticks (services/in_motion.rs). time() moves by
     /// it: the real time since the last one, but never more than 1/15 s. A client's and a server's game time so falls behind os.clock in
     /// a frame longer than that (measured as in [`Self::step_delta`]: after 0.14 s, 0.45 s and 1.3 s of work alike time() and
     /// DistributedGameTime moved 1/15 s, an AnimationTrack's TimePosition too).
