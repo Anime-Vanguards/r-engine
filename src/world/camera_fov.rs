@@ -29,6 +29,7 @@
 //!   that (Studio 0.751, a client and a server whose cameras are 1 x 1: tools/parity/probes/reset_other_name.luau). Not measured: a
 //!   camera with a wide viewport, which reads another DiagonalFieldOfView at 70 degrees and so answers true here.
 
+use super::camera_angles::{atan, tan};
 use std::f32::consts::PI;
 use std::rc::Rc;
 
@@ -62,14 +63,14 @@ pub fn radians(state: &State, fov: NameId, camera: InstanceId) -> f32 {
 
 fn diagonal(radians: f32, (width, height): (f32, f32)) -> f32 {
     let a = width / height;
-    let t = (radians * 0.5).tan();
-    (t * t * (1.0 + a * a)).atan() * 2.0 * 180.0 / PI
+    let t = tan(radians * 0.5);
+    atan(t * t * (1.0 + a * a)) * 2.0 * 180.0 / PI
 }
 
 fn max_axis(radians: f32, (width, height): (f32, f32)) -> f32 {
     // (the larger half-angle tangent, not the larger angle: a 1 x 1 camera at FieldOfView 57 reads 56.999996)
-    let t = (radians * 0.5).tan();
-    (t * (width / height).max(1.0)).atan() * 2.0 * 180.0 / PI
+    let t = tan(radians * 0.5);
+    atan(t * (width / height).max(1.0)) * 2.0 * 180.0 / PI
 }
 
 /// What a view's write takes: a number, a numeric string's number, 0 for anything else.
@@ -141,8 +142,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, camera: ClassId) 
         }
         let (width, height) = viewport(engine, id);
         let a = width / height;
-        let x = (degrees * PI / 180.0 * 0.5).tan();
-        store(engine, &for_diagonal, id, for_diagonal.diagonal, (x / (1.0 + a * a)).sqrt().atan() * 2.0);
+        let x = tan(degrees * PI / 180.0 * 0.5);
+        store(engine, &for_diagonal, id, for_diagonal.diagonal, atan((x / (1.0 + a * a)).sqrt()) * 2.0);
         Ok::<(), Flow>(())
     }));
     let for_max_axis = names.clone();
@@ -152,9 +153,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, camera: ClassId) 
             return Ok(());
         }
         let (width, height) = viewport(engine, id);
-        let x = (degrees * PI / 180.0 * 0.5).tan();
+        let x = tan(degrees * PI / 180.0 * 0.5);
         let t = if width > height { x * (height / width) } else { x };
-        store(engine, &for_max_axis, id, for_max_axis.max_axis, t.atan() * 2.0);
+        store(engine, &for_max_axis, id, for_max_axis.max_axis, atan(t) * 2.0);
         Ok(())
     }));
     // A FieldOfView change, by any write: the views' Changed after FieldOfView's (but the one a view write fired already)

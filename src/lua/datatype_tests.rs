@@ -852,6 +852,22 @@ Is(F(Color3.fromHSV(1, 1, 1).R, Color3.fromHSV(1.5, 1, 1).G, Color3.fromHSV(-0.2
     );
 }
 
+/// Sines and cosines printed by a Studio 0.751 client in cframe_order.
+#[test]
+fn cframe_sines_follow_client_rounding_across_quadrants() {
+    assert_script(
+        r#"
+local function check(angle, s, c)
+    local r = CFrame.Angles(0, angle, 0)
+    assert(string.format("%.9g %.9g", r.ZVector.X, r.XVector.X) == s .. " " .. c)
+end
+check(2.42280459, "0.658473074", "-0.752604306")
+check(-0.651295364, "-0.606217146", "0.795299172")
+check(-2.33957767, "-0.718758464", "-0.695259869")
+        "#,
+    );
+}
+
 /// CFrame:Lerp blends the quaternions of rotations within about 2.2 degrees and slerps those farther apart, as a Studio
 /// 0.746 playing client does (the components it printed; it switches between quaternion dots 0.99980998, which slerped,
 /// and 0.99981022, which blended). Lerp between equal rotations was not-a-number for every alpha but 0 and 1, so a

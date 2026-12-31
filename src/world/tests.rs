@@ -12041,6 +12041,23 @@ fn camera_field_of_view_stays_within_its_limits() {
     );
 }
 
+/// The wide viewport in camera_steps (Studio 0.747), where single-precision system functions differ.
+#[test]
+fn camera_half_angles_follow_client_rounding() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local cam = workspace.CurrentCamera
+        cam.FieldOfView = 42
+        assert(cam.MaxAxisFieldOfView == 68.621208190917969)
+        cam.FieldOfView = 44
+        assert(cam.DiagonalFieldOfView == 68.364570617675781)
+        "#,
+    );
+}
+
 /// DiagonalFieldOfView and MaxAxisFieldOfView as a playing client reads and writes them (Studio 0.748, to the bit:
 /// tools/parity/probes/camera_fov.luau on a 1 x 1 camera, camera_fov_wide.luau on the 1920 x 1080 start camera): views of
 /// FieldOfView through the viewport, kept in radians, written through the inverse within 1 and 120 degrees, a NaN ignored

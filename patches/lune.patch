@@ -12392,3 +12392,91 @@ index 0000000..b1430ce
 +    );
 +    Ok(())
 +}
+diff --git a/crates/lune-roblox/src/datatypes/types/mod.rs b/crates/lune-roblox/src/datatypes/types/mod.rs
+--- a/crates/lune-roblox/src/datatypes/types/mod.rs
++++ b/crates/lune-roblox/src/datatypes/types/mod.rs
+@@ -1,4 +1,5 @@
+ mod axes;
++mod rotation_trig;
+ mod brick_color;
+ mod cframe;
+ mod color3;
+@@ -103,9 +104,11 @@
+ /// Roblox's single-precision arithmetic for CFrame, Vector2 and Color3, in a playing client's order of operations
+ /// (fitted to 5,764 values a Studio 0.744 playing client printed: tools/parity/probes/datatypes.luau and
+ /// cframe_order.luau): every step is a float operation, a three-term sum is grouped left to right, the trigonometry is
+-/// the C runtime's float functions (sinf, cosf, asinf, acosf, atan2f, which Rust's f32 methods call on Windows), and a
++/// the Windows float functions (sine and cosine on other hosts use rotation_trig), and a
+ /// unit vector is `v * (1 / sqrtf(dot(v, v)))`.
+ pub mod float32 {
++    use super::rotation_trig::sin_cos;
++
+     /// A vector as three floats
+     pub type Vec3 = [f32; 3];
+     /// A rotation matrix by rows (GetComponents' R00 R01 R02 / R10 R11 R12 / R20 R21 R22)
+@@ -222,7 +225,8 @@
+                 b'Y' => y,
+                 _ => z,
+             };
+-            elementary(axis, angle.sin(), angle.cos())
++            let (s, c) = sin_cos(angle);
++            elementary(axis, s, c)
+         };
+         let axes = order.as_bytes();
+         let product = sparse_mul(&sparse_mul(&factor(axes[0]), &factor(axes[1])), &factor(axes[2]));
+@@ -317,7 +321,7 @@
+     /// fromAxisAngle: the axis made a unit vector again, `t = 1 - cosf`, `R = t * (axis outer axis) + cos I + sin [axis]x`
+     pub fn from_axis_angle(axis: Vec3, angle: f32) -> Rot {
+         let [x, y, z] = unit3(axis);
+-        let (s, c) = (angle.sin(), angle.cos());
++        let (s, c) = sin_cos(angle);
+         let t = 1.0 - c;
+         let (xx, yy, zz) = (x * x, y * y, z * z);
+         let (xy, xz, yz) = (x * y, x * z, y * z);
+@@ -531,8 +535,8 @@
+         let sin_omega = (1.0 - c * c).sqrt();
+         let omega = c.acos();
+         let k = 1.0 / sin_omega;
+-        let w0 = ((1.0 - t) * omega).sin() * k;
+-        let w1 = (t * omega).sin() * k;
++        let w0 = sin_cos((1.0 - t) * omega).0 * k;
++        let w1 = sin_cos(t * omega).0 * k;
+         rot_from_quat([0, 1, 2, 3].map(|i| q0[i] * w0 + q1[i] * w1))
+     }
+ 
+diff --git a/crates/lune-roblox/src/datatypes/types/rotation_trig.rs b/crates/lune-roblox/src/datatypes/types/rotation_trig.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/lune-roblox/src/datatypes/types/rotation_trig.rs
+@@ -0,0 +1,31 @@
++// Studio 0.751, cframe_order: the client rounds the short sine and cosine series differently
++// from a correctly rounded sin or cos (e.g. sin(0.753655374) is 0.684308827). The series through
++// degrees 9 and 10, and 3 and 2 below 1/128, agree with Windows for 12 million sampled angles.
++// Reduce in double with the low part of pi/2 so a float32 quarter turn keeps its small cosine.
++#[inline]
++pub(super) fn sin_cos(angle: f32) -> (f32, f32) {
++    use std::f64::consts::{FRAC_2_PI, FRAC_PI_2};
++
++    let x = f64::from(angle);
++    if cfg!(target_os = "windows") || !x.is_finite() || x.abs() > 1_048_576.0 {
++        return (angle.sin(), angle.cos());
++    }
++    if x == 0.0 {
++        return (angle, 1.0);
++    }
++    if x.abs() < 1.0 / 128.0 {
++        return ((x - x * x * x / 6.0) as f32, (1.0 - x * x / 2.0) as f32);
++    }
++
++    let quadrant = (x * FRAC_2_PI).round();
++    let r = (-quadrant).mul_add(FRAC_PI_2, x) - quadrant * 6.123233995736766e-17;
++    let t = r * r;
++    let s = (r + r * t * (-1.0 / 6.0 + t * (1.0 / 120.0 + t * (-1.0 / 5040.0 + t / 362880.0)))) as f32;
++    let c = (1.0 + t * (-0.5 + t * (1.0 / 24.0 + t * (-1.0 / 720.0 + t * (1.0 / 40320.0 - t / 3628800.0))))) as f32;
++    match quadrant as i32 & 3 {
++        0 => (s, c),
++        1 => (c, -s),
++        2 => (-s, -c),
++        _ => (-c, s),
++    }
++}

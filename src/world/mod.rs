@@ -25,6 +25,7 @@ pub mod broadphase {
     pub use crate::spatial::world::broadphase::*;
 }
 pub mod camera;
+mod camera_angles;
 #[doc(hidden)]
 pub mod character_mood {
     pub use crate::world::character_mood::in_engine;

@@ -1,4 +1,5 @@
 mod axes;
+mod rotation_trig;
 mod brick_color;
 mod cframe;
 mod color3;
@@ -103,9 +104,11 @@ fn trim_fraction(text: &str) -> &str {
 /// Roblox's single-precision arithmetic for CFrame, Vector2 and Color3, in a playing client's order of operations
 /// (fitted to 5,764 values a Studio 0.744 playing client printed: tools/parity/probes/datatypes.luau and
 /// cframe_order.luau): every step is a float operation, a three-term sum is grouped left to right, the trigonometry is
-/// the C runtime's float functions (sinf, cosf, asinf, acosf, atan2f, which Rust's f32 methods call on Windows), and a
+/// the Windows float functions (sine and cosine on other hosts use rotation_trig), and a
 /// unit vector is `v * (1 / sqrtf(dot(v, v)))`.
 pub mod float32 {
+    use super::rotation_trig::sin_cos;
+
     /// A vector as three floats
     pub type Vec3 = [f32; 3];
     /// A rotation matrix by rows (GetComponents' R00 R01 R02 / R10 R11 R12 / R20 R21 R22)
@@ -222,7 +225,8 @@ pub mod float32 {
                 b'Y' => y,
                 _ => z,
             };
-            elementary(axis, angle.sin(), angle.cos())
+            let (s, c) = sin_cos(angle);
+            elementary(axis, s, c)
         };
         let axes = order.as_bytes();
         let product = sparse_mul(&sparse_mul(&factor(axes[0]), &factor(axes[1])), &factor(axes[2]));
@@ -317,7 +321,7 @@ pub mod float32 {
     /// fromAxisAngle: the axis made a unit vector again, `t = 1 - cosf`, `R = t * (axis outer axis) + cos I + sin [axis]x`
     pub fn from_axis_angle(axis: Vec3, angle: f32) -> Rot {
         let [x, y, z] = unit3(axis);
-        let (s, c) = (angle.sin(), angle.cos());
+        let (s, c) = sin_cos(angle);
         let t = 1.0 - c;
         let (xx, yy, zz) = (x * x, y * y, z * z);
         let (xy, xz, yz) = (x * y, x * z, y * z);
@@ -531,8 +535,8 @@ pub mod float32 {
         let sin_omega = (1.0 - c * c).sqrt();
         let omega = c.acos();
         let k = 1.0 / sin_omega;
-        let w0 = ((1.0 - t) * omega).sin() * k;
-        let w1 = (t * omega).sin() * k;
+        let w0 = sin_cos((1.0 - t) * omega).0 * k;
+        let w1 = sin_cos(t * omega).0 * k;
         rot_from_quat([0, 1, 2, 3].map(|i| q0[i] * w0 + q1[i] * w1))
     }
 

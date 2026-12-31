@@ -162,7 +162,7 @@ pub fn view(engine: &Engine, camera: InstanceId) -> View {
     // (`tan(radians / 2)` of the radians a client holds, `degrees * pi / 180` in float32: camera_fov.rs)
     let radians = engine.reflection.name_id("FieldOfView").map_or(70.0 * std::f32::consts::PI / 180.0, |fov| super::camera_fov::radians(&state, fov, camera));
     let (width, height) = viewport_size(engine, camera);
-    View { transform, tan_y: (radians * 0.5).tan(), width: width.round().max(1.0), height: height.round().max(1.0), near: near_plane(engine, camera) }
+    View { transform, tan_y: super::camera_angles::tan(radians * 0.5), width: width.round().max(1.0), height: height.round().max(1.0), near: near_plane(engine, camera) }
 }
 
 impl View {

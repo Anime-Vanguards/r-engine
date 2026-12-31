@@ -42,6 +42,9 @@
 //!   Focus is the position plus 20 studs along the look, and InterpolationFinished fires once after the PreRender handlers
 //!   of the step that reaches the end. A CFrame write mid-tween becomes its end.
 
+#[path = "camera_angles.rs"]
+mod camera_angles;
+
 use std::f32::consts::PI;
 use std::rc::Rc;
 
@@ -194,7 +197,7 @@ fn zoom_to_extents(engine: &Engine, names: &Names, camera: InstanceId, center: &
     let radians = camera_fov::radians(&engine.state.borrow(), engine.reflection.name_id("FieldOfView").expect("FieldOfView"), camera);
     let (width, height) = camera_fov::viewport(engine, camera);
     let vertical = radians * 0.5;
-    let horizontal = ((radians * 0.5).tan() * (width / height)).atan();
+    let horizontal = camera_angles::atan(camera_angles::tan(vertical) * (width / height));
     let distance = radius / horizontal.max(vertical).sin();
     let (transform, _) = frames(engine, names, camera);
     let rows = rows_of(&transform);
@@ -273,7 +276,7 @@ fn largest_cutoff(engine: &Engine, names: &Names, camera: InstanceId, ignore: Ve
     let near = camera::near_plane(engine, camera);
     let radians = camera_fov::radians(&engine.state.borrow(), engine.reflection.name_id("FieldOfView").expect("FieldOfView"), camera);
     let (width, height) = camera_fov::viewport(engine, camera);
-    let half_y = near * (radians * 0.5).tan();
+    let half_y = near * camera_angles::tan(radians * 0.5);
     let half_x = half_y * (width / height);
     // (the near plane's centre and corners as a client places them, the camera's frame applied to (x * half_x, y * half_y,
     // -near), and each ray from Focus moved by its point's offset from the centre: 259 of 276 five-ray answers to the bit with
