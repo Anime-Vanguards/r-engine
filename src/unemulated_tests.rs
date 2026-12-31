@@ -151,6 +151,33 @@ end"#, &["--unemulated", "error"]);
     assert_eq!(other_lines(&summary), ["print: changed 7", "print: ok"]);
 }
 
+/// Local Studio sessions and live clients never receive the server's low-memory notification.
+#[test]
+fn server_low_memory_warning_is_idle_in_studio_and_on_clients() {
+    for (side, studio) in [("client", "true"), ("server", "true"), ("client", "false")] {
+        let summary = run_harness("IdleWarning", r#"return function()
+	local Fired = 0
+	local Signal = game.ServerLowMemoryWarning
+	local Connection = Signal:Connect(function() Fired += 1 end)
+	local Once = Signal:Once(function() Fired += 1 end)
+	assert(Connection.Connected and Once.Connected)
+	game:GetService("RunService").Heartbeat:Wait()
+	assert(Fired == 0)
+	Connection:Disconnect()
+	Once:Disconnect()
+	print("idle")
+end"#, &["--mode", "play", "--run-context", side, "--studio", studio, "--unemulated", "error"]);
+        assert_eq!(other_lines(&summary), ["print: idle"], "{summary}");
+        assert!(missing_lines(&summary).is_empty(), "{summary}");
+    }
+    let summary = run_harness("LiveWarning", r#"return function()
+	assert(not pcall(function() game.ServerLowMemoryWarning:Connect(function() end) end))
+	print("unsupported")
+end"#, &["--mode", "play", "--run-context", "server", "--studio", "false", "--unemulated", "error"]);
+    assert_eq!(other_lines(&summary), ["print: unsupported"], "{summary}");
+    assert_eq!(summary["unemulated"][0]["member"], "DataModel.ServerLowMemoryWarning", "{summary}");
+}
+
 /// Studio 0.751, prediction_client and prediction_server: both sides accept the call, including an explicit nil target.
 #[test]
 fn prediction_in_an_ordinary_place_is_idle_on_both_sides() {

@@ -31,6 +31,10 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 fn check_producer(lua: &Lua, engine: &Engine, label: Str) -> Result<(), Flow> {
     let label = label.to_str_lossy();
     let (class, event) = label.split_once('.').expect("declaring class and event");
+    // Only a live server can raise this warning. Local Studio playtests and clients accept idle listeners.
+    if class == "DataModel" && event == "ServerLowMemoryWarning" && (engine.options.studio || !engine.options.server()) {
+        return Ok(());
+    }
     // Rollback is idle outside Server Authority (studio_close_run_service). Check the mounted place at subscription.
     if class == "RunService" && event == "Rollback" && !r_engine_engine::scene::server_authority(engine) {
         return Ok(());

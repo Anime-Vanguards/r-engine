@@ -22,6 +22,8 @@ Reading an event still gives an RBXScriptSignal. A valid `Connect`, `Once`, `Con
 
 This is an engine diagnostic. [The producer list](../src/instance/event_producers.rs) records declarations raised by the core, Luau services and input layer, including computed names. A supported event stays supported even when this run lacks the side, device, world or action that would raise it. A sensor's output event depends on the concrete sensor. The intentionally idle session, settings and collision group signals are listed there too. Property, attribute, method-returned and other synthetic signals are outside this check.
 
+Roblox documents [ServerLowMemoryWarning](https://devforum.roblox.com/t/clean-up-server-memory-before-crashes-with-servermemorywarning/4972486/1) as idle on clients and in local Studio playtests. Subscriptions work in these contexts, including in strict mode. With `--studio false` on a server the engine still reports the missing memory pressure source.
+
 A host layer can fire arbitrary events without declaring them. Engines with installed layers therefore leave this diagnostic to the host. A bare embedder that plans to fire an unlisted event directly has no way to announce that in advance. For harness injection see [the CLI](cli.md#the-summary).
 
 ## Module map
