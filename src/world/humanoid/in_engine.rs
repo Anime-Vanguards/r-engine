@@ -1,7 +1,8 @@
 //! What the crate `engine` has of `world::humanoid`, which itself is in `motion`
 
 use super::*;
-use crate::in_engine::Engine;
+use crate::in_engine::{Engine, State};
+use crate::reflection::Reflection;
 use crate::reflection::EnumId;
 use crate::reflection::EnumItemId;
 use rustc_hash::FxHashMap;
@@ -91,6 +92,33 @@ pub struct Names {
     pub items: [Option<EnumItemId>; 19],
 }
 
+/// Whether an instance is in the Workspace's own world: its nearest WorldRoot is the Workspace.
+#[doc(hidden)]
+pub fn in_workspace(state: &State, reflection: &Reflection, names: &Names, id: InstanceId) -> bool {
+    super::super::world_root_of(state, reflection, names.world_root, id).is_some_and(|world| reflection.class(state.dom.at(world).class).is_a(names.workspace))
+}
+
+/// UserInputService.JumpRequest: the Jump of the player's own character came on, in the Workspace, on its client. A pressed Space fires
+/// it as the control scripts set Jump, and any other write does too, the server's as it arrives, with no arguments. The character is
+/// the one the server gave the player: with Character written by the client, nil or a model of its own, the first one still fires it and
+/// the other doesn't (Studio 0.751 play tests: tools/parity/probes/loopback/jump_request.luau, jump_request_writes.luau,
+/// jump_request_whose.luau). A client without a server goes by Character: "This event does not fire if Player.Character is set to nil"
+/// (create.roblox.com/docs/reference/engine/classes/UserInputService#JumpRequest).
+#[inline]
+pub(crate) fn jump_request(state: &State, reflection: &Reflection, id: InstanceId, name: NameId) -> Option<(InstanceId, NameId)> {
+    let names = state.humanoids.names.as_deref()?;
+    if name != names.jump || state.dom.at(id).class != names.humanoid || state.dom.boolean(id, name) != Some(true) {
+        return None;
+    }
+    let player = state.collection.departures.local()?;
+    let character = state.humanoids.given.or_else(|| state.dom.raw_get(player, names.character).and_then(Value::as_instance))?;
+    if state.dom.at(id).parent != Some(character) || !in_workspace(state, reflection, names, id) {
+        return None;
+    }
+    let service = state.dom.find_child_of_class(state.collection.game?, reflection.class_id("UserInputService")?)?;
+    Some((service, reflection.name_id("JumpRequest")?))
+}
+
 /// The engine's Humanoids (State.humanoids).
 #[derive(Default)]
 pub struct Humanoids {
@@ -131,7 +159,7 @@ pub struct Humanoids {
     /// The roots of the walks under way, and their Humanoids
     #[doc(hidden)]
     pub walking: Vec<(InstanceId, InstanceId)>,
-    /// The character a loopback client's server last gave its player: a write of Character by the client leaves it (`jump_requested`)
+    /// The character a loopback client's server last gave its player: a write of Character by the client leaves it (`jump_request`)
     #[doc(hidden)]
     pub given: Option<InstanceId>,
 }

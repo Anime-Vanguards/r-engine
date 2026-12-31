@@ -544,7 +544,15 @@ fn item_changed(state: &mut State, reflection: &Reflection, id: InstanceId, name
 /// NotifyChanged's events (Changed and the property signals, with the derived views').
 #[doc(hidden)]
 pub fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
+    // Even an instance with no listeners of its own can fire these two signals on other instances.
+    if let Some((service, event)) = super::world::humanoid::in_engine::jump_request(state, reflection, id, name) {
+        fire_event(state, service, event, Vec::new());
+    }
+    instance_changed(state, reflection, hooks, id, name, old);
     item_changed(state, reflection, id, name);
+}
+
+fn instance_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
     // Nothing fires on an instance with no signals created (derived::changed_views only computes views that someone listens to)
     let instance = state.dom.at(id);
     if !instance.has_cold() || instance.cold().signals.is_none() {

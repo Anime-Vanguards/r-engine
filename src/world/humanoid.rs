@@ -980,26 +980,6 @@ pub(super) fn receive_leave_seat(state: &mut State, id: InstanceId) {
     }
 }
 
-/// UserInputService.JumpRequest: the Jump of the player's own character came on, in the Workspace, on its client. A pressed Space fires
-/// it as the control scripts set Jump, and any other write does too, the server's as it arrives, with no arguments. The character is
-/// the one the server gave the player: with Character written by the client, nil or a model of its own, the first one still fires it and
-/// the other doesn't (Studio 0.751 play tests: tools/parity/probes/loopback/jump_request.luau, jump_request_writes.luau,
-/// jump_request_whose.luau). A client without a server goes by Character: "This event does not fire if Player.Character is set to nil"
-/// (create.roblox.com/docs/reference/engine/classes/UserInputService#JumpRequest).
-fn jump_requested(engine: &Engine, state: &mut State, names: &Names, event: NameId, id: InstanceId) {
-    let Some(player) = engine.world().local_player else { return };
-    if state.dom.at(id).class != names.humanoid || state.dom.boolean(id, names.jump) != Some(true) {
-        return;
-    }
-    let character = state.humanoids.given.or_else(|| state.dom.raw_get(player, names.character).and_then(Value::as_instance));
-    if character.is_none() || state.dom.at(id).parent != character || !in_workspace(state, &engine.reflection, names, id) {
-        return;
-    }
-    if let Some(service) = crate::services::service_in(engine, state, "UserInputService") {
-        fire(state, service, event, Vec::new());
-    }
-}
-
 /// Jump back to false at a move to another state (Changed when it was set).
 fn jump_taken(engine: &Engine, names: &Names, id: InstanceId) {
     // (taken here, not by the property's hook: a jump its client asked the server for never set the server's Jump, so writing false
@@ -1675,16 +1655,12 @@ pub fn install(engine: &Rc<Engine>) {
     let edit = engine.options.edit_mode();
     let watched = [names.cframe, K::Health as NameId, K::MaxHealth as NameId, K::WalkToPoint as NameId, names.jump, names.character];
     // Quiet CFrame writes cannot end MoveTo. Velocity names are ignored.
-    let requests = reflection.name_id("JumpRequest").map(|event| (Rc::downgrade(engine), event));
     hooks.add_non_motion_hook(&watched, Box::new(move |state, id, name| {
         if name == names.character {
-            if state.collection.tools.receiving() && requests.as_ref().and_then(|(engine, _)| engine.upgrade()).is_some_and(|engine| engine.world().local_player == Some(id)) {
+            if state.collection.tools.receiving() && state.collection.departures.local() == Some(id) {
                 state.humanoids.given = state.dom.raw_get(id, name).and_then(Value::as_instance);
             }
             return;
-        }
-        if name == names.jump && let Some((engine, event)) = &requests && let Some(engine) = engine.upgrade() {
-            jump_requested(&engine, state, &names, *event, id);
         }
         property_changed(state, &reflection, &names, id, name, edit);
     }));

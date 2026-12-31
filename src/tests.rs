@@ -21132,6 +21132,73 @@ fn a_jump_request_is_the_players_own_jump() {
     assert!(!output.iter().any(|line| line.starts_with("error")), "{output:?}");
 }
 
+/// Studio 0.751, three pairs (api_jump_item_order). A request comes before either signal for the write,
+/// even with the property listeners connected first. Two rises in one turn give two requests.
+#[test]
+fn a_jump_request_precedes_the_property_signals() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, ..Options::default() });
+    let output = run(
+        &lua,
+        &engine,
+        r##"
+        local Character = Instance.new("Model", workspace)
+        local Humanoid = Instance.new("Humanoid", Character)
+        game:GetService("Players").LocalPlayer.Character = Character
+        local Events = {}
+        game.ItemChanged:Connect(function(Who, Name)
+            if Who == Humanoid and Name == "Jump" then table.insert(Events, "item") end
+        end)
+        Humanoid.Changed:Connect(function(Name)
+            if Name == "Jump" then table.insert(Events, "changed") end
+        end)
+        Humanoid:GetPropertyChangedSignal("Jump"):Connect(function() table.insert(Events, "property") end)
+        game:GetService("UserInputService").JumpRequest:Connect(function(...)
+            table.insert(Events, "request" .. select("#", ...))
+        end)
+        Humanoid.Jump = true
+        Humanoid.Jump = true
+        Humanoid.Jump = false
+        Humanoid.Jump = true
+        Humanoid.Jump = false
+        table.insert(Events, "returned")
+        task.wait()
+        print(table.concat(Events, ","))
+        "##,
+    );
+    assert_eq!(output, ["print: returned,request0,changed,property,item,changed,property,item,request0,changed,property,item,changed,property,item"]);
+}
+
+/// Studio 0.751 client and server (api_item_change_order). ItemChanged is last and still fires on its own.
+#[test]
+fn item_changed_follows_local_change_signals() {
+    let (lua, engine) = start();
+    let output = run(
+        &lua,
+        &engine,
+        r##"
+        local Folder = Instance.new("Folder", workspace)
+        local Silent = Instance.new("Folder", workspace)
+        local Away = Instance.new("Folder")
+        local Events = {}
+        game.ItemChanged:Connect(function(Which, Name)
+            if Which == Folder then table.insert(Events, "item " .. Name) end
+            if Which == Silent then table.insert(Events, "silent " .. Name) end
+            if Which == Away then table.insert(Events, "away " .. Name) end
+        end)
+        Folder:GetPropertyChangedSignal("Name"):Connect(function() table.insert(Events, "property") end)
+        Folder.Changed:Connect(function(Name) table.insert(Events, "changed " .. Name) end)
+        Folder.Name = "A"
+        Folder.Name = "A"
+        Away.Name = "B"
+        Silent.Name = "C"
+        Folder.Parent = Silent
+        task.wait()
+        print(table.concat(Events, ","))
+        "##,
+    );
+    assert_eq!(output, ["print: changed Name,property,item Name,silent Name,changed Parent,item Parent"]);
+}
+
 /// A signal no script holds goes with the first collection after it was let go, as a client's does (Studio 0.751, a client and a
 /// server: tools/parity/probes/lifetime.luau), though its instance stays; the next read makes one that connects and fires, and one a
 /// script holds stays the same value through collections.

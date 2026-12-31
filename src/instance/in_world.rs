@@ -35,9 +35,8 @@ pub fn raw_set(
     changed
 }
 
-/// NotifyChanged: Changed / GetPropertyChangedSignal events (measured order: other instances fire
-/// Changed(name) before the property signal; ValueBase objects fire the property signal first and
-/// Changed(value) only for Value), then the PropertyChanged hooks.
+/// NotifyChanged queues the instance's signals in their class-specific order, then game.ItemChanged,
+/// before running the PropertyChanged hooks.
 pub fn notify_changed(
     state: &mut State,
     reflection: &Reflection,

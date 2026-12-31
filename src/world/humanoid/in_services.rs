@@ -26,11 +26,8 @@ pub const PHYSICS: u8 = 16;
 #[doc(hidden)]
 pub const NONE: u8 = 18;
 
-/// Whether an instance is in the Workspace's own world: its nearest WorldRoot is the Workspace.
 #[doc(hidden)]
-pub fn in_workspace(state: &State, reflection: &Reflection, names: &Names, id: InstanceId) -> bool {
-    super::super::world_root_of(state, reflection, names.world_root, id).is_some_and(|world| reflection.class(state.dom.at(world).class).is_a(names.workspace))
-}
+pub use crate::world::humanoid::in_engine::in_workspace;
 
 /// The state GetState reads, and whether physics decides it in a client.
 #[doc(hidden)]
