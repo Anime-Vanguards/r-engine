@@ -6,7 +6,7 @@ use super::*;
 fn physical_spin_damping_matches_the_free_cube_interval() {
     // release_checks, server samples 2 through 30.
     let mut spin = 7.989748_f32;
-    for _ in 0..28 { spin *= physical_spin_damping(1.0 / 60.0); }
+    for _ in 0..28 { spin *= in_kinds::physical_spin_damping(1.0 / 60.0); }
     assert_eq!(spin, 7.8007627);
 }
 
