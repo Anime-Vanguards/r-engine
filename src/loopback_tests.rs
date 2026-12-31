@@ -573,6 +573,96 @@ return {
 }
 
 #[test]
+fn server_authority_samples_replayed_steps_before_post_simulation_writes() {
+    let dir = scratch("authority-post-sampling");
+    let place = input_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	local Server = Run:IsServer()
+	if Server then
+		Context.HoldJoin() Context.Join()
+		local Part = Instance.new("Part")
+		Part.Name, Part.Anchored = "Meter", true
+		Part:SetAttribute("Score", 0)
+		Part.Parent = workspace
+	end
+	local Part = workspace.Meter
+	local Axis = Instance.new("InputAction")
+	Axis.Type = Enum.InputActionType.Direction1D
+	Axis.Parent = game:GetService("ReplicatedStorage")
+	local Live, Before, After, Replays, Posts = 0, 0, 0, 0, 0
+	local Targets, Pending, Phase = {}, 0, ""
+	if not Server then
+		Run:SetPredictionMode(Part, Enum.PredictionMode.On)
+		Run.Rollback:Connect(function(t)
+			local Step = math.round(t*60) + 1
+			assert(not Run:IsResimulating() and Phase == "pre" and Live == Step + 3)
+			assert(Part:GetAttribute("Mark") == Step and Part:GetAttribute("Extra") == nil)
+			table.insert(Targets, Step)
+			Pending = Live - Step
+		end)
+	end
+	Run.PreSimulation:Connect(function()
+		assert(not Run:IsResimulating() and Phase == "")
+		Before += 1
+		Axis:Fire(Before)
+		Phase = "pre"
+	end)
+	Run:BindToAnimation(function()
+		assert(Phase == "pre" and Run:IsResimulating() == (Pending > 0))
+		assert(math.round(time()*60) == Live - Pending and Axis:GetState() == Live - Pending + 1)
+		Phase = "animation"
+	end)
+	Run:BindToSimulation(function()
+		local Step = Live - Pending + 1
+		assert(Phase == "animation" and Run:IsResimulating() == (Pending > 0))
+		assert(math.round(time()*60) == Step - 1 and Axis:GetState() == Step)
+		if Run:IsResimulating() then Replays += 1 else Live += 1 end
+		Part:SetAttribute("Mark", Step)
+		local Bonus = if Server and (Step == 4 or Step == 5) then 10 else 0
+		Part:SetAttribute("Score", Part:GetAttribute("Score") + 1 + Bonus)
+		if not Server and Step == 12 then Part:SetAttribute("Extra", true) end
+		Phase = "simulation"
+	end)
+	Run.PostSimulation:Connect(function(dt)
+		local Step = Live - math.max(0, Pending - 1)
+		assert(Phase == "simulation" and Run:IsResimulating() == (Pending > 0))
+		assert(math.abs(dt - 1/60) < 1e-6 and math.round(time()*60) == Step)
+		assert(Part:GetAttribute("Mark") == Step and Axis:GetState() == Step)
+		Part:SetAttribute("Mark", -Step)
+		if Run:IsResimulating() then
+			Posts += 1
+			Pending -= 1
+			Phase = "pre"
+		else
+			After += 1
+			Phase = ""
+		end
+	end)
+	Run.Heartbeat:Connect(function()
+		assert(not Run:IsResimulating() and Phase == "" and Before == Live and After == Live)
+		assert(Part:GetAttribute("Mark") == -Live and Axis:GetState() == Live)
+		if Live == 30 then
+			print("counts", Before, Live, After, Replays, Posts, Part:GetAttribute("Score"), Part:GetAttribute("Mark"))
+			if not Server then print("targets", table.concat(Targets, ",")) end
+		end
+	end)
+end
+return { Server = Check, Client = Check }
+"#;
+    let summary = run_pair("post-sampling", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--fps", "60", "--latency", "4", "--studio", "true", "--seconds", "0.55",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    // Steps 6 and 7 replay twice. The post write remains live but must not cause another correction.
+    assert!(has(&output, "client print: targets 4,5,12"), "{output:#?}");
+    assert!(has(&output, "client print: counts 30 30 30 9 9 50 -30"), "{output:#?}");
+    assert!(has(&output, "server print: counts 30 30 30 0 0 50 -30"), "{output:#?}");
+}
+
+#[test]
 fn server_authority_rewinds_script_state_and_replays_each_deferred_post_at_240_fps() {
     let dir = scratch("authority-sustained");
     let place = input_place(&dir);

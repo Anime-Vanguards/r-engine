@@ -479,6 +479,10 @@ time in seconds. Use this event to restore your own script state. For a history 
 use `math.round(t * 60)` for both the event argument and the binding's `time()`. The two timestamps can differ
 slightly in precision. The client and server bindings read the same step start even at higher frame rates.
 
+Write [predicted attributes](https://create.roblox.com/docs/projects/server-authority#state-sync-with-attributes)
+inside `BindToSimulation`. The engine saves both live and replayed values after the simulation bindings,
+before `PostSimulation`. A later write stays visible to scripts without changing the saved value for that step.
+
 With fixed simulation and the required `Deferred` signal behavior, the client repeats `BindToAnimation`,
 `BindToSimulation` and `PostSimulation` in that order for each later step. The bindings read the original
 step start and `PostSimulation` reads its end. `DistributedGameTime` stays on the receiving frame.

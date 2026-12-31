@@ -363,14 +363,15 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
             frame.inputs.replay(engine, || -> LuaResult<()> {
                 run_step_bindings(lua, engine, bindings, true)?;
                 run_step_bindings(lua, engine, bindings, false)?;
+                // Match after_step while the recorded inputs are active. PostSimulation can
+                // write the same attributes again, but the server already sampled this step.
+                frame.values = sample(engine, prediction);
                 if deferred && let Some(start) = frame.fixed_ticks {
                     engine.state.borrow_mut().sched.fixed_ticks = Some(start + 4);
                     super::in_motion::post_simulation(lua, engine, f64::from(1.0_f32 / 60.0))?;
                 }
                 Ok(())
-            })?;
-            frame.values = sample(engine, prediction);
-            Ok::<_, LuaError>(())
+            })
         });
         prediction.replay.set(false);
         bindings.borrow_mut().steps = current;
