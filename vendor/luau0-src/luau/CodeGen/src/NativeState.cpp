@@ -10,6 +10,8 @@
 #include "lfunc.h"
 #include "lvm.h"
 
+#include "Luau/ScalarMath.h"
+
 #include <math.h>
 #include <string.h>
 
@@ -67,7 +69,7 @@ void initFunctions(NativeContext& context)
     context.luaR_tryconstructobject = luaR_tryconstructobject;
 
     context.libm_exp = exp;
-    context.libm_pow = pow;
+    context.libm_pow = scalarPow;
     context.libm_fmod = fmod;
     context.libm_log = log;
     context.libm_log2 = log2;

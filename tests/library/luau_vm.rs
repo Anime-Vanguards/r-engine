@@ -29,6 +29,43 @@ fn vms() -> impl Iterator<Item = (bool, Lua)> {
     })
 }
 
+/// Printed signs from strings and tween_args (Studio 0.751). Check the bits independently of
+/// formatting, with literals, runtime operands and signed payloads from string.unpack.
+#[test]
+fn scalar_nan_signs_and_formats() -> Result<()> {
+    let source = r#"
+        local function check(z, inf, n)
+            local bad = z / z
+            local expected = string.pack("<II", 0, 0xfff80000)
+            for _, v in {0/0, bad, 0/z, z/0, inf/inf, inf-inf, inf+(-inf), inf*z, z//z, z%z, math.sqrt(n), math.sqrt(-1), n^0.5, math.pow(n,0.75)} do
+                assert(string.pack("<d", v) == expected, "generated sign")
+            end
+            assert(string.pack("<d", -(0/0)) == string.pack("<II", 0, 0x7ff80000))
+            assert(string.format("%.9g|%+.1E|% 012G|%-12.2f", bad, -bad, bad, bad) == "-nan(ind)|+NAN|   -NAN(IND)|-nan(ind)   ", "format")
+            assert(string.format("%d %x %x", bad, inf, 2^63+2048) == "-9223372036854775808 8000000000000000 8000000000000800")
+            for _, hi in {0x7ff80000, 0xfff80000} do
+                for _, lo in {0, 37} do
+                    local raw = string.pack("<II", lo, hi)
+                    local v = string.unpack("<d", raw)
+                    for _, r in {v, v / z, v * inf, v - z, v + z, math.sqrt(v)} do
+                        assert(string.pack("<d", r) == raw, "propagated NaN")
+                    end
+                    local want = if hi == 0x7ff80000 then "nan" elseif lo == 0 then "-nan(ind)" else "-nan"
+                    assert(string.format("%g", v) == want)
+                end
+            end
+        end
+        check(tonumber("0"), math.huge, tonumber("-1"))
+    "#;
+    for (_, lua) in vms() {
+        for optimization in 0..=2 {
+            let code = Compiler { optimization, ..Compiler::default() }.compile(source)?;
+            lua.load_bytecode("=scalar", &code, None)?.call_void(&[])?;
+        }
+    }
+    Ok(())
+}
+
 /// table.find fast path: holes, start index bounds, identity, __eq, and a frozen 191232-case hash
 /// recorded on the unpatched VM. Runs once interpreted and once with JIT (native codegen) enabled
 /// when the CPU supports it.

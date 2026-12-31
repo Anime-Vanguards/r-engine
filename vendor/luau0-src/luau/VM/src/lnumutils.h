@@ -2,14 +2,32 @@
 // This code is based on Lua 5.x implementation licensed under MIT License; see lua_LICENSE.txt for details
 #pragma once
 
+#include "Luau/ScalarMath.h"
+
 #include <math.h>
 #include <cstdint>
 
-#define luai_numadd(a, b) ((a) + (b))
-#define luai_numsub(a, b) ((a) - (b))
-#define luai_nummul(a, b) ((a) * (b))
-#define luai_numdiv(a, b) ((a) / (b))
-#define luai_numpow(a, b) (pow(a, b))
+inline double luai_numadd(double a, double b)
+{
+    return Luau::scalarResult(a + b, a, b);
+}
+
+inline double luai_numsub(double a, double b)
+{
+    return Luau::scalarResult(a - b, a, b);
+}
+
+inline double luai_nummul(double a, double b)
+{
+    return Luau::scalarResult(a * b, a, b);
+}
+
+inline double luai_numdiv(double a, double b)
+{
+    return Luau::scalarResult(a / b, a, b);
+}
+
+#define luai_numpow(a, b) Luau::scalarPow(a, b)
 #define luai_numunm(a) (-(a))
 #define luai_numisnan(a) ((a) != (a))
 #define luai_numeq(a, b) ((a) == (b))
@@ -77,14 +95,14 @@ inline double luai_clampd(double v, double min, double max)
 LUAU_FASTMATH_BEGIN
 inline double luai_nummod(double a, double b)
 {
-    return a - floor(a / b) * b;
+    return Luau::scalarResult(a - floor(a / b) * b, a, b);
 }
 LUAU_FASTMATH_END
 
 LUAU_FASTMATH_BEGIN
 inline double luai_numidiv(double a, double b)
 {
-    return floor(a / b);
+    return floor(luai_numdiv(a, b));
 }
 LUAU_FASTMATH_END
 

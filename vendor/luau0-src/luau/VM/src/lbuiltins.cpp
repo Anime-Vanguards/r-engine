@@ -347,7 +347,7 @@ static int luauF_pow(lua_State* L, StkId res, TValue* arg0, int nresults, StkId 
     {
         double a1 = nvalue(arg0);
         double a2 = nvalue(args);
-        setnvalue(res, pow(a1, a2));
+        setnvalue(res, Luau::scalarPow(a1, a2));
         return 1;
     }
 
@@ -397,7 +397,7 @@ static int luauF_sqrt(lua_State* L, StkId res, TValue* arg0, int nresults, StkId
     if (nparams >= 1 && nresults <= 1 && ttisnumber(arg0))
     {
         double a1 = nvalue(arg0);
-        setnvalue(res, sqrt(a1));
+        setnvalue(res, Luau::scalarSqrt(a1));
         return 1;
     }
 

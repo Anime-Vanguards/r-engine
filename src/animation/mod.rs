@@ -1855,6 +1855,14 @@ fn passed(clip: &Clip, stretches: &[Stretch], back: bool, first_waits: bool, end
     }
 }
 
+// playback_deltas (Studio 0.747) prints -nan(ind) for an infinite step around a loop and
+// for a step backwards from a finished fade. ARM gives a positive NaN for both operations.
+const INDEFINITE: f32 = f32::from_bits(0xffc0_0000);
+
+fn loop_time(raw: f32, length: f32) -> f32 {
+    if raw.is_infinite() && length.is_finite() { INDEFINITE } else { raw.rem_euclid(length) }
+}
+
 /// Advances a playing track by `delta` seconds of the clock, as Studio 0.747 steps one (Animator:StepAnimations in
 /// an edit session; docs/engine.md "Animation curves", Stepping): its new time and what it fired. `looped` is the
 /// track's Looped.
@@ -1911,7 +1919,7 @@ pub fn advance(track: &mut Track, clip: &Clip, delta: f64, looped: bool, outside
     } else if raw == length {
         0.0
     } else {
-        raw.rem_euclid(length)
+        loop_time(raw, length)
     };
     if outside && ends && clip.curve && if back { to > from } else { to < from } {
         let far = if back { [(0.0, 0.0, true, true), (0.0, length, false, true)] } else { [(length, length, true, true), (0.0, length, true, false)] };
@@ -1969,7 +1977,7 @@ pub fn drift(track: &mut Track, clip: &Clip, delta: f64, looped: bool) {
     track.time = if length <= 0.0 {
         raw
     } else if looped {
-        raw.rem_euclid(length)
+        loop_time(raw, length)
     } else {
         raw.clamp(0.0, length)
     } as f64;
@@ -1983,7 +1991,13 @@ pub fn drift(track: &mut Track, clip: &Clip, delta: f64, looped: bool) {
 pub fn fade_step(track: &mut Track, delta: f64) {
     let left = track.fade_left - delta as f32;
     if left > 0.0 {
-        track.weight = track.weight_target + (track.weight - track.weight_target) * (left / track.fade_left);
+        let distance = track.weight - track.weight_target;
+        let ratio = left / track.fade_left;
+        track.weight = if distance == 0.0 && ratio.is_infinite() {
+            INDEFINITE
+        } else {
+            track.weight_target + distance * ratio
+        };
         track.fade_left = left;
     } else {
         track.weight = track.weight_target;

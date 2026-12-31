@@ -7,6 +7,8 @@
 #include "Luau/Lexer.h"
 
 #include <vector>
+#include "Luau/ScalarMath.h"
+
 #include <math.h>
 
 LUAU_FASTFLAG(LuauExperimentalIfLocalSyntax)
@@ -126,7 +128,7 @@ static void foldBinary(Constant& result, AstExprBinary::Op op, const Constant& l
         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
         {
             result.type = Constant::Type_Number;
-            result.valueNumber = la.valueNumber + ra.valueNumber;
+            result.valueNumber = scalarResult(la.valueNumber + ra.valueNumber, la.valueNumber, ra.valueNumber);
         }
         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
         {
@@ -150,7 +152,7 @@ static void foldBinary(Constant& result, AstExprBinary::Op op, const Constant& l
         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
         {
             result.type = Constant::Type_Number;
-            result.valueNumber = la.valueNumber - ra.valueNumber;
+            result.valueNumber = scalarResult(la.valueNumber - ra.valueNumber, la.valueNumber, ra.valueNumber);
         }
         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
         {
@@ -174,7 +176,7 @@ static void foldBinary(Constant& result, AstExprBinary::Op op, const Constant& l
         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
         {
             result.type = Constant::Type_Number;
-            result.valueNumber = la.valueNumber * ra.valueNumber;
+            result.valueNumber = scalarResult(la.valueNumber * ra.valueNumber, la.valueNumber, ra.valueNumber);
         }
         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
         {
@@ -266,7 +268,7 @@ static void foldBinary(Constant& result, AstExprBinary::Op op, const Constant& l
         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
         {
             result.type = Constant::Type_Number;
-            result.valueNumber = la.valueNumber / ra.valueNumber;
+            result.valueNumber = scalarResult(la.valueNumber / ra.valueNumber, la.valueNumber, ra.valueNumber);
         }
         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
         {
@@ -358,7 +360,7 @@ static void foldBinary(Constant& result, AstExprBinary::Op op, const Constant& l
         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
         {
             result.type = Constant::Type_Number;
-            result.valueNumber = floor(la.valueNumber / ra.valueNumber);
+            result.valueNumber = scalarResult(floor(la.valueNumber / ra.valueNumber), la.valueNumber, ra.valueNumber);
         }
         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
         {
@@ -450,7 +452,7 @@ static void foldBinary(Constant& result, AstExprBinary::Op op, const Constant& l
         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
         {
             result.type = Constant::Type_Number;
-            result.valueNumber = la.valueNumber - floor(la.valueNumber / ra.valueNumber) * ra.valueNumber;
+            result.valueNumber = scalarResult(la.valueNumber - floor(la.valueNumber / ra.valueNumber) * ra.valueNumber, la.valueNumber, ra.valueNumber);
         }
         break;
 
@@ -458,7 +460,7 @@ static void foldBinary(Constant& result, AstExprBinary::Op op, const Constant& l
         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
         {
             result.type = Constant::Type_Number;
-            result.valueNumber = pow(la.valueNumber, ra.valueNumber);
+            result.valueNumber = scalarPow(la.valueNumber, ra.valueNumber);
         }
         break;
 

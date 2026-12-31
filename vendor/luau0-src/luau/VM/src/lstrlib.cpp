@@ -1092,6 +1092,39 @@ static void addInt64Format(char form[MAX_FORMAT], char formatIndicator, size_t f
     form[formatItemSize + 3] = 0;
 }
 
+// Like the client's 64-bit integer conversions, with the indefinite integer on overflow.
+static long long formatInteger(double n)
+{
+    return n >= -0x1p63 && n < 0x1p63 ? static_cast<long long>(n) : INT64_MIN;
+}
+
+// The client distinguishes a negative, payload-free quiet NaN from other NaNs. Precision and
+// zero padding do not apply to these words. scanformat already bounded the width to two digits.
+static void formatNaN(char* buff, size_t size, const char* form, double n)
+{
+    uint64_t bits;
+    memcpy(&bits, &n, sizeof(bits));
+    bool negative = bits >> 63;
+    bool signaling = (bits & (1ull << 51)) == 0;
+    bool indefinite = bits == 0xfff8000000000000ull;
+    const char* width = form + 1 + strspn(form + 1, FLAGS);
+    int padding = 0;
+    while (isdigit(uchar(*width)))
+        padding = padding * 10 + (*width++ - '0');
+
+    bool upper = strchr(form, 'E') || strchr(form, 'G');
+    const char* word = upper ? "NAN" : "nan";
+    if (signaling)
+        word = upper ? "NAN(SNAN)" : "nan(snan)";
+    else if (indefinite)
+        word = upper ? "NAN(IND)" : "nan(ind)";
+
+    char token[12];
+    const char* sign = negative ? "-" : strchr(form, '+') ? "+" : strchr(form, ' ') ? " " : "";
+    snprintf(token, sizeof(token), "%s%s", sign, word);
+    snprintf(buff, size, "%*s", strchr(form, '-') ? -padding : padding, token);
+}
+
 static int str_format(lua_State* L)
 {
     int top = lua_gettop(L);
@@ -1136,7 +1169,7 @@ static int str_format(lua_State* L)
             case 'i':
             {
                 addInt64Format(form, formatIndicator, formatItemSize);
-                snprintf(buff, sizeof(buff), form, static_cast<long long>(luaL_checknumber(L, arg)));
+                snprintf(buff, sizeof(buff), form, formatInteger(luaL_checknumber(L, arg)));
                 break;
             }
             case 'o':
@@ -1146,7 +1179,7 @@ static int str_format(lua_State* L)
             {
                 double argValue = luaL_checknumber(L, arg);
                 addInt64Format(form, formatIndicator, formatItemSize);
-                unsigned long long v = (argValue < 0) ? (unsigned long long)(long long)argValue : (unsigned long long)argValue;
+                unsigned long long v = argValue >= 0x1p63 && argValue < 0x1p64 ? (unsigned long long)argValue : (unsigned long long)formatInteger(argValue);
                 snprintf(buff, sizeof(buff), form, v);
                 break;
             }
@@ -1156,7 +1189,11 @@ static int str_format(lua_State* L)
             case 'g':
             case 'G':
             {
-                snprintf(buff, sizeof(buff), form, (double)luaL_checknumber(L, arg));
+                double value = luaL_checknumber(L, arg);
+                if (value != value)
+                    formatNaN(buff, sizeof(buff), form, value);
+                else
+                    snprintf(buff, sizeof(buff), form, value);
                 break;
             }
             case 'q':

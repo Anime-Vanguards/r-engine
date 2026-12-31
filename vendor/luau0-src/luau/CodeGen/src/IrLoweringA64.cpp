@@ -193,6 +193,18 @@ static void emitAddOffset(AssemblyBuilderA64& build, RegisterA64 dst, RegisterA6
     }
 }
 
+// FCMP sets V for unordered operands. Compare before the operation because the destination can
+// reuse either input. Arithmetic leaves NZCV intact. Flip only a newly generated ARM default NaN.
+static void finishScalar(AssemblyBuilderA64& build, RegisterA64 result)
+{
+    Label done;
+    build.b(ConditionA64::Overflow, done);
+    build.fcmp(result, result);
+    build.b(ConditionA64::NoOverflow, done);
+    build.fneg(result, result);
+    build.setLabel(done);
+}
+
 static void emitAbort(AssemblyBuilderA64& build, Label& abort)
 {
     Label skip;
@@ -793,7 +805,9 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
         RegisterA64 temp1 = tempDouble(OP_A(inst));
         RegisterA64 temp2 = tempDouble(OP_B(inst));
+        build.fcmp(temp1, temp2);
         build.fadd(inst.regA64, temp1, temp2);
+        finishScalar(build, inst.regA64);
         break;
     }
     case IrCmd::SUB_NUM:
@@ -801,7 +815,9 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
         RegisterA64 temp1 = tempDouble(OP_A(inst));
         RegisterA64 temp2 = tempDouble(OP_B(inst));
+        build.fcmp(temp1, temp2);
         build.fsub(inst.regA64, temp1, temp2);
+        finishScalar(build, inst.regA64);
         break;
     }
     case IrCmd::MUL_NUM:
@@ -809,7 +825,9 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
         RegisterA64 temp1 = tempDouble(OP_A(inst));
         RegisterA64 temp2 = tempDouble(OP_B(inst));
+        build.fcmp(temp1, temp2);
         build.fmul(inst.regA64, temp1, temp2);
+        finishScalar(build, inst.regA64);
         break;
     }
     case IrCmd::DIV_NUM:
@@ -817,7 +835,9 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
         RegisterA64 temp1 = tempDouble(OP_A(inst));
         RegisterA64 temp2 = tempDouble(OP_B(inst));
+        build.fcmp(temp1, temp2);
         build.fdiv(inst.regA64, temp1, temp2);
+        finishScalar(build, inst.regA64);
         break;
     }
     case IrCmd::IDIV_NUM:
@@ -825,8 +845,10 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
         RegisterA64 temp1 = tempDouble(OP_A(inst));
         RegisterA64 temp2 = tempDouble(OP_B(inst));
+        build.fcmp(temp1, temp2);
         build.fdiv(inst.regA64, temp1, temp2);
         build.frintm(inst.regA64, inst.regA64);
+        finishScalar(build, inst.regA64);
         break;
     }
     case IrCmd::MOD_NUM:
@@ -834,10 +856,12 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         inst.regA64 = regs.allocReg(KindA64::d, index); // can't allocReuse because both A and B are used twice
         RegisterA64 temp1 = tempDouble(OP_A(inst));
         RegisterA64 temp2 = tempDouble(OP_B(inst));
+        build.fcmp(temp1, temp2);
         build.fdiv(inst.regA64, temp1, temp2);
         build.frintm(inst.regA64, inst.regA64);
         build.fmul(inst.regA64, inst.regA64, temp2);
         build.fsub(inst.regA64, temp1, inst.regA64);
+        finishScalar(build, inst.regA64);
         break;
     }
     case IrCmd::MULADD_NUM:
@@ -911,7 +935,9 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
     {
         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst)});
         RegisterA64 temp = tempDouble(OP_A(inst));
+        build.fcmpz(temp);
         build.fsqrt(inst.regA64, temp);
+        finishScalar(build, inst.regA64);
         break;
     }
     case IrCmd::ABS_NUM:

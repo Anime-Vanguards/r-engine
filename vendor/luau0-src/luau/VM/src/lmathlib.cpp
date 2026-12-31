@@ -135,13 +135,13 @@ static int math_modf(lua_State* L)
 
 static int math_sqrt(lua_State* L)
 {
-    lua_pushnumber(L, sqrt(luaL_checknumber(L, 1)));
+    lua_pushnumber(L, Luau::scalarSqrt(luaL_checknumber(L, 1)));
     return 1;
 }
 
 static int math_pow(lua_State* L)
 {
-    lua_pushnumber(L, pow(luaL_checknumber(L, 1), luaL_checknumber(L, 2)));
+    lua_pushnumber(L, Luau::scalarPow(luaL_checknumber(L, 1), luaL_checknumber(L, 2)));
     return 1;
 }
 

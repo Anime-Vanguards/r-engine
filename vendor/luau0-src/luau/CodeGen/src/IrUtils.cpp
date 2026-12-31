@@ -1107,19 +1107,19 @@ void foldConstants(IrBuilder& build, IrFunction& function, IrBlock& block, uint3
         break;
     case IrCmd::ADD_NUM:
         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
-            substitute(function, inst, build.constDouble(function.doubleOp(OP_A(inst)) + function.doubleOp(OP_B(inst))));
+            substitute(function, inst, build.constDouble(luai_numadd(function.doubleOp(OP_A(inst)), function.doubleOp(OP_B(inst)))));
         break;
     case IrCmd::SUB_NUM:
         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
-            substitute(function, inst, build.constDouble(function.doubleOp(OP_A(inst)) - function.doubleOp(OP_B(inst))));
+            substitute(function, inst, build.constDouble(luai_numsub(function.doubleOp(OP_A(inst)), function.doubleOp(OP_B(inst)))));
         break;
     case IrCmd::MUL_NUM:
         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
-            substitute(function, inst, build.constDouble(function.doubleOp(OP_A(inst)) * function.doubleOp(OP_B(inst))));
+            substitute(function, inst, build.constDouble(luai_nummul(function.doubleOp(OP_A(inst)), function.doubleOp(OP_B(inst)))));
         break;
     case IrCmd::DIV_NUM:
         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
-            substitute(function, inst, build.constDouble(function.doubleOp(OP_A(inst)) / function.doubleOp(OP_B(inst))));
+            substitute(function, inst, build.constDouble(luai_numdiv(function.doubleOp(OP_A(inst)), function.doubleOp(OP_B(inst)))));
         break;
     case IrCmd::IDIV_NUM:
         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
@@ -1165,7 +1165,7 @@ void foldConstants(IrBuilder& build, IrFunction& function, IrBlock& block, uint3
         break;
     case IrCmd::SQRT_NUM:
         if (OP_A(inst).kind == IrOpKind::Constant)
-            substitute(function, inst, build.constDouble(sqrt(function.doubleOp(OP_A(inst)))));
+            substitute(function, inst, build.constDouble(Luau::scalarSqrt(function.doubleOp(OP_A(inst)))));
         break;
     case IrCmd::ABS_NUM:
         if (OP_A(inst).kind == IrOpKind::Constant)

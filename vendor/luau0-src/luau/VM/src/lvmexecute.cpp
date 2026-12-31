@@ -2093,7 +2093,7 @@ reentry:
                 // fast-path
                 if (LUAU_LIKELY(ttisnumber(rb) && ttisnumber(rc)))
                 {
-                    setnvalue(ra, nvalue(rb) + nvalue(rc));
+                    setnvalue(ra, luai_numadd(nvalue(rb), nvalue(rc)));
                     VM_NEXT();
                 }
                 else if (ttisvector(rb) && ttisvector(rc))
@@ -2139,7 +2139,7 @@ reentry:
                 // fast-path
                 if (LUAU_LIKELY(ttisnumber(rb) && ttisnumber(rc)))
                 {
-                    setnvalue(ra, nvalue(rb) - nvalue(rc));
+                    setnvalue(ra, luai_numsub(nvalue(rb), nvalue(rc)));
                     VM_NEXT();
                 }
                 else if (ttisvector(rb) && ttisvector(rc))
@@ -2185,7 +2185,7 @@ reentry:
                 // fast-path
                 if (LUAU_LIKELY(ttisnumber(rb) && ttisnumber(rc)))
                 {
-                    setnvalue(ra, nvalue(rb) * nvalue(rc));
+                    setnvalue(ra, luai_nummul(nvalue(rb), nvalue(rc)));
                     VM_NEXT();
                 }
                 else if (ttisvector(rb) && ttisnumber(rc))
@@ -2246,7 +2246,7 @@ reentry:
                 // fast-path
                 if (LUAU_LIKELY(ttisnumber(rb) && ttisnumber(rc)))
                 {
-                    setnvalue(ra, nvalue(rb) / nvalue(rc));
+                    setnvalue(ra, luai_numdiv(nvalue(rb), nvalue(rc)));
                     VM_NEXT();
                 }
                 else if (ttisvector(rb) && ttisnumber(rc))
@@ -2384,7 +2384,7 @@ reentry:
                 // fast-path
                 if (ttisnumber(rb) && ttisnumber(rc))
                 {
-                    setnvalue(ra, pow(nvalue(rb), nvalue(rc)));
+                    setnvalue(ra, Luau::scalarPow(nvalue(rb), nvalue(rc)));
                     VM_NEXT();
                 }
                 else
@@ -2405,7 +2405,7 @@ reentry:
                 // fast-path
                 if (ttisnumber(rb))
                 {
-                    setnvalue(ra, nvalue(rb) + nvalue(kv));
+                    setnvalue(ra, luai_numadd(nvalue(rb), nvalue(kv)));
                     VM_NEXT();
                 }
                 else
@@ -2426,7 +2426,7 @@ reentry:
                 // fast-path
                 if (ttisnumber(rb))
                 {
-                    setnvalue(ra, nvalue(rb) - nvalue(kv));
+                    setnvalue(ra, luai_numsub(nvalue(rb), nvalue(kv)));
                     VM_NEXT();
                 }
                 else
@@ -2447,7 +2447,7 @@ reentry:
                 // fast-path
                 if (LUAU_LIKELY(ttisnumber(rb)))
                 {
-                    setnvalue(ra, nvalue(rb) * nvalue(kv));
+                    setnvalue(ra, luai_nummul(nvalue(rb), nvalue(kv)));
                     VM_NEXT();
                 }
                 else if (ttisvector(rb))
@@ -2493,7 +2493,7 @@ reentry:
                 // fast-path
                 if (LUAU_LIKELY(ttisnumber(rb)))
                 {
-                    setnvalue(ra, nvalue(rb) / nvalue(kv));
+                    setnvalue(ra, luai_numdiv(nvalue(rb), nvalue(kv)));
                     VM_NEXT();
                 }
                 else if (ttisvector(rb))
@@ -2619,7 +2619,7 @@ reentry:
                     double nk = nvalue(kv);
 
                     // pow is very slow so we specialize this for ^2, ^0.5 and ^3
-                    double r = (nk == 2.0) ? nb * nb : (nk == 0.5) ? sqrt(nb) : (nk == 3.0) ? nb * nb * nb : pow(nb, nk);
+                    double r = (nk == 2.0) ? nb * nb : (nk == 0.5) ? Luau::scalarSqrt(nb) : (nk == 3.0) ? nb * nb * nb : Luau::scalarPow(nb, nk);
 
                     setnvalue(ra, r);
                     VM_NEXT();
@@ -3536,7 +3536,7 @@ reentry:
                 // fast-path
                 if (ttisnumber(rc))
                 {
-                    setnvalue(ra, nvalue(kv) - nvalue(rc));
+                    setnvalue(ra, luai_numsub(nvalue(kv), nvalue(rc)));
                     VM_NEXT();
                 }
                 else
@@ -3557,7 +3557,7 @@ reentry:
                 // fast-path
                 if (LUAU_LIKELY(ttisnumber(rc)))
                 {
-                    setnvalue(ra, nvalue(kv) / nvalue(rc));
+                    setnvalue(ra, luai_numdiv(nvalue(kv), nvalue(rc)));
                     VM_NEXT();
                 }
                 else if (ttisvector(rc))

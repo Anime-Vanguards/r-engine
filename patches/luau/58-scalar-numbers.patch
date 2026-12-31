@@ -1,0 +1,584 @@
+# Topic: numeric results and string.format across runtimes
+#
+# What it does: give invalid scalar arithmetic the client's negative quiet NaN, preserving NaN operands.
+# Format NaNs by their sign and payload. Give integer formats defined results outside the integer range.
+#
+# Why upstream lacks it: Luau uses the host processor and C library. The emulator compares packed values
+# and printed output with a playing client (strings and tween_args, Studio 0.751).
+
+diff --git a/luau/Common/include/Luau/ScalarMath.h b/luau/Common/include/Luau/ScalarMath.h
+new file mode 100644
+--- /dev/null
++++ b/luau/Common/include/Luau/ScalarMath.h
+@@ -0,0 +1,30 @@
++// This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
++#pragma once
++
++#include <math.h>
++
++namespace Luau
++{
++
++// ARM produces a positive NaN for invalid arithmetic. Only set the sign on a newly generated NaN:
++// negating a NaN and unpacking one from a string both supply an observable sign and payload.
++inline double scalarResult(double result, double a, double b = 0)
++{
++#if !defined(__x86_64__) && (!defined(_M_X64) || defined(_M_ARM64EC))
++    if (result != result && a == a && b == b)
++        return -fabs(result);
++#endif
++    return result;
++}
++
++inline double scalarSqrt(double a)
++{
++    return scalarResult(sqrt(a), a);
++}
++
++inline double scalarPow(double a, double b)
++{
++    return scalarResult(pow(a, b), a, b);
++}
++
++} // namespace Luau
+diff --git a/luau/Compiler/src/ConstantFolding.cpp b/luau/Compiler/src/ConstantFolding.cpp
+--- a/luau/Compiler/src/ConstantFolding.cpp
++++ b/luau/Compiler/src/ConstantFolding.cpp
+@@ -7,6 +7,8 @@
+ #include "Luau/Lexer.h"
+ 
+ #include <vector>
++#include "Luau/ScalarMath.h"
++
+ #include <math.h>
+ 
+ LUAU_FASTFLAG(LuauExperimentalIfLocalSyntax)
+@@ -126,7 +128,7 @@
+         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
+         {
+             result.type = Constant::Type_Number;
+-            result.valueNumber = la.valueNumber + ra.valueNumber;
++            result.valueNumber = scalarResult(la.valueNumber + ra.valueNumber, la.valueNumber, ra.valueNumber);
+         }
+         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
+         {
+@@ -150,7 +152,7 @@
+         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
+         {
+             result.type = Constant::Type_Number;
+-            result.valueNumber = la.valueNumber - ra.valueNumber;
++            result.valueNumber = scalarResult(la.valueNumber - ra.valueNumber, la.valueNumber, ra.valueNumber);
+         }
+         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
+         {
+@@ -174,7 +176,7 @@
+         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
+         {
+             result.type = Constant::Type_Number;
+-            result.valueNumber = la.valueNumber * ra.valueNumber;
++            result.valueNumber = scalarResult(la.valueNumber * ra.valueNumber, la.valueNumber, ra.valueNumber);
+         }
+         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
+         {
+@@ -266,7 +268,7 @@
+         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
+         {
+             result.type = Constant::Type_Number;
+-            result.valueNumber = la.valueNumber / ra.valueNumber;
++            result.valueNumber = scalarResult(la.valueNumber / ra.valueNumber, la.valueNumber, ra.valueNumber);
+         }
+         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
+         {
+@@ -358,7 +360,7 @@
+         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
+         {
+             result.type = Constant::Type_Number;
+-            result.valueNumber = floor(la.valueNumber / ra.valueNumber);
++            result.valueNumber = scalarResult(floor(la.valueNumber / ra.valueNumber), la.valueNumber, ra.valueNumber);
+         }
+         else if (la.type == Constant::Type_Vectorf && ra.type == Constant::Type_Vectorf)
+         {
+@@ -450,7 +452,7 @@
+         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
+         {
+             result.type = Constant::Type_Number;
+-            result.valueNumber = la.valueNumber - floor(la.valueNumber / ra.valueNumber) * ra.valueNumber;
++            result.valueNumber = scalarResult(la.valueNumber - floor(la.valueNumber / ra.valueNumber) * ra.valueNumber, la.valueNumber, ra.valueNumber);
+         }
+         break;
+ 
+@@ -458,7 +460,7 @@
+         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
+         {
+             result.type = Constant::Type_Number;
+-            result.valueNumber = pow(la.valueNumber, ra.valueNumber);
++            result.valueNumber = scalarPow(la.valueNumber, ra.valueNumber);
+         }
+         break;
+ 
+diff --git a/luau/Compiler/src/BuiltinFolding.cpp b/luau/Compiler/src/BuiltinFolding.cpp
+--- a/luau/Compiler/src/BuiltinFolding.cpp
++++ b/luau/Compiler/src/BuiltinFolding.cpp
+@@ -6,6 +6,8 @@
+ 
+ #include <array>
+ #include <limits>
++#include "Luau/ScalarMath.h"
++
+ #include <math.h>
+ 
+ LUAU_FASTFLAGVARIABLE(LuauCompileNoOverflows)
+@@ -276,7 +278,7 @@
+ 
+     case LBF_MATH_POW:
+         if (count == 2 && args[0].type == Constant::Type_Number && args[1].type == Constant::Type_Number)
+-            return cnum(pow(args[0].valueNumber, args[1].valueNumber));
++            return cnum(scalarPow(args[0].valueNumber, args[1].valueNumber));
+         break;
+ 
+     case LBF_MATH_RAD:
+@@ -296,7 +298,7 @@
+ 
+     case LBF_MATH_SQRT:
+         if (count == 1 && args[0].type == Constant::Type_Number)
+-            return cnum(sqrt(args[0].valueNumber));
++            return cnum(scalarSqrt(args[0].valueNumber));
+         break;
+ 
+     case LBF_MATH_TANH:
+diff --git a/luau/VM/src/lnumutils.h b/luau/VM/src/lnumutils.h
+--- a/luau/VM/src/lnumutils.h
++++ b/luau/VM/src/lnumutils.h
+@@ -2,14 +2,32 @@
+ // This code is based on Lua 5.x implementation licensed under MIT License; see lua_LICENSE.txt for details
+ #pragma once
+ 
++#include "Luau/ScalarMath.h"
++
+ #include <math.h>
+ #include <cstdint>
+ 
+-#define luai_numadd(a, b) ((a) + (b))
+-#define luai_numsub(a, b) ((a) - (b))
+-#define luai_nummul(a, b) ((a) * (b))
+-#define luai_numdiv(a, b) ((a) / (b))
+-#define luai_numpow(a, b) (pow(a, b))
++inline double luai_numadd(double a, double b)
++{
++    return Luau::scalarResult(a + b, a, b);
++}
++
++inline double luai_numsub(double a, double b)
++{
++    return Luau::scalarResult(a - b, a, b);
++}
++
++inline double luai_nummul(double a, double b)
++{
++    return Luau::scalarResult(a * b, a, b);
++}
++
++inline double luai_numdiv(double a, double b)
++{
++    return Luau::scalarResult(a / b, a, b);
++}
++
++#define luai_numpow(a, b) Luau::scalarPow(a, b)
+ #define luai_numunm(a) (-(a))
+ #define luai_numisnan(a) ((a) != (a))
+ #define luai_numeq(a, b) ((a) == (b))
+@@ -77,14 +95,14 @@
+ LUAU_FASTMATH_BEGIN
+ inline double luai_nummod(double a, double b)
+ {
+-    return a - floor(a / b) * b;
++    return Luau::scalarResult(a - floor(a / b) * b, a, b);
+ }
+ LUAU_FASTMATH_END
+ 
+ LUAU_FASTMATH_BEGIN
+ inline double luai_numidiv(double a, double b)
+ {
+-    return floor(a / b);
++    return floor(luai_numdiv(a, b));
+ }
+ LUAU_FASTMATH_END
+ 
+diff --git a/luau/CodeGen/src/NativeState.cpp b/luau/CodeGen/src/NativeState.cpp
+--- a/luau/CodeGen/src/NativeState.cpp
++++ b/luau/CodeGen/src/NativeState.cpp
+@@ -9,6 +9,8 @@
+ #include "ltable.h"
+ #include "lfunc.h"
+ #include "lvm.h"
++
++#include "Luau/ScalarMath.h"
+ 
+ #include <math.h>
+ #include <string.h>
+@@ -66,7 +68,7 @@
+     context.luaR_tryconstructobject = luaR_tryconstructobject;
+ 
+     context.libm_exp = exp;
+-    context.libm_pow = pow;
++    context.libm_pow = scalarPow;
+     context.libm_fmod = fmod;
+     context.libm_log = log;
+     context.libm_log2 = log2;
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -2086,7 +2086,7 @@
+                 // fast-path
+                 if (LUAU_LIKELY(ttisnumber(rb) && ttisnumber(rc)))
+                 {
+-                    setnvalue(ra, nvalue(rb) + nvalue(rc));
++                    setnvalue(ra, luai_numadd(nvalue(rb), nvalue(rc)));
+                     VM_NEXT();
+                 }
+                 else if (ttisvector(rb) && ttisvector(rc))
+@@ -2132,7 +2132,7 @@
+                 // fast-path
+                 if (LUAU_LIKELY(ttisnumber(rb) && ttisnumber(rc)))
+                 {
+-                    setnvalue(ra, nvalue(rb) - nvalue(rc));
++                    setnvalue(ra, luai_numsub(nvalue(rb), nvalue(rc)));
+                     VM_NEXT();
+                 }
+                 else if (ttisvector(rb) && ttisvector(rc))
+@@ -2178,7 +2178,7 @@
+                 // fast-path
+                 if (LUAU_LIKELY(ttisnumber(rb) && ttisnumber(rc)))
+                 {
+-                    setnvalue(ra, nvalue(rb) * nvalue(rc));
++                    setnvalue(ra, luai_nummul(nvalue(rb), nvalue(rc)));
+                     VM_NEXT();
+                 }
+                 else if (ttisvector(rb) && ttisnumber(rc))
+@@ -2239,7 +2239,7 @@
+                 // fast-path
+                 if (LUAU_LIKELY(ttisnumber(rb) && ttisnumber(rc)))
+                 {
+-                    setnvalue(ra, nvalue(rb) / nvalue(rc));
++                    setnvalue(ra, luai_numdiv(nvalue(rb), nvalue(rc)));
+                     VM_NEXT();
+                 }
+                 else if (ttisvector(rb) && ttisnumber(rc))
+@@ -2377,7 +2377,7 @@
+                 // fast-path
+                 if (ttisnumber(rb) && ttisnumber(rc))
+                 {
+-                    setnvalue(ra, pow(nvalue(rb), nvalue(rc)));
++                    setnvalue(ra, Luau::scalarPow(nvalue(rb), nvalue(rc)));
+                     VM_NEXT();
+                 }
+                 else
+@@ -2398,7 +2398,7 @@
+                 // fast-path
+                 if (ttisnumber(rb))
+                 {
+-                    setnvalue(ra, nvalue(rb) + nvalue(kv));
++                    setnvalue(ra, luai_numadd(nvalue(rb), nvalue(kv)));
+                     VM_NEXT();
+                 }
+                 else
+@@ -2419,7 +2419,7 @@
+                 // fast-path
+                 if (ttisnumber(rb))
+                 {
+-                    setnvalue(ra, nvalue(rb) - nvalue(kv));
++                    setnvalue(ra, luai_numsub(nvalue(rb), nvalue(kv)));
+                     VM_NEXT();
+                 }
+                 else
+@@ -2440,7 +2440,7 @@
+                 // fast-path
+                 if (LUAU_LIKELY(ttisnumber(rb)))
+                 {
+-                    setnvalue(ra, nvalue(rb) * nvalue(kv));
++                    setnvalue(ra, luai_nummul(nvalue(rb), nvalue(kv)));
+                     VM_NEXT();
+                 }
+                 else if (ttisvector(rb))
+@@ -2486,7 +2486,7 @@
+                 // fast-path
+                 if (LUAU_LIKELY(ttisnumber(rb)))
+                 {
+-                    setnvalue(ra, nvalue(rb) / nvalue(kv));
++                    setnvalue(ra, luai_numdiv(nvalue(rb), nvalue(kv)));
+                     VM_NEXT();
+                 }
+                 else if (ttisvector(rb))
+@@ -2612,7 +2612,7 @@
+                     double nk = nvalue(kv);
+ 
+                     // pow is very slow so we specialize this for ^2, ^0.5 and ^3
+-                    double r = (nk == 2.0) ? nb * nb : (nk == 0.5) ? sqrt(nb) : (nk == 3.0) ? nb * nb * nb : pow(nb, nk);
++                    double r = (nk == 2.0) ? nb * nb : (nk == 0.5) ? Luau::scalarSqrt(nb) : (nk == 3.0) ? nb * nb * nb : Luau::scalarPow(nb, nk);
+ 
+                     setnvalue(ra, r);
+                     VM_NEXT();
+@@ -3529,7 +3529,7 @@
+                 // fast-path
+                 if (ttisnumber(rc))
+                 {
+-                    setnvalue(ra, nvalue(kv) - nvalue(rc));
++                    setnvalue(ra, luai_numsub(nvalue(kv), nvalue(rc)));
+                     VM_NEXT();
+                 }
+                 else
+@@ -3550,7 +3550,7 @@
+                 // fast-path
+                 if (LUAU_LIKELY(ttisnumber(rc)))
+                 {
+-                    setnvalue(ra, nvalue(kv) / nvalue(rc));
++                    setnvalue(ra, luai_numdiv(nvalue(kv), nvalue(rc)));
+                     VM_NEXT();
+                 }
+                 else if (ttisvector(rc))
+diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
+--- a/luau/VM/src/lbuiltins.cpp
++++ b/luau/VM/src/lbuiltins.cpp
+@@ -347,7 +347,7 @@
+     {
+         double a1 = nvalue(arg0);
+         double a2 = nvalue(args);
+-        setnvalue(res, pow(a1, a2));
++        setnvalue(res, Luau::scalarPow(a1, a2));
+         return 1;
+     }
+ 
+@@ -397,7 +397,7 @@
+     if (nparams >= 1 && nresults <= 1 && ttisnumber(arg0))
+     {
+         double a1 = nvalue(arg0);
+-        setnvalue(res, sqrt(a1));
++        setnvalue(res, Luau::scalarSqrt(a1));
+         return 1;
+     }
+ 
+diff --git a/luau/VM/src/lmathlib.cpp b/luau/VM/src/lmathlib.cpp
+--- a/luau/VM/src/lmathlib.cpp
++++ b/luau/VM/src/lmathlib.cpp
+@@ -135,13 +135,13 @@
+ 
+ static int math_sqrt(lua_State* L)
+ {
+-    lua_pushnumber(L, sqrt(luaL_checknumber(L, 1)));
++    lua_pushnumber(L, Luau::scalarSqrt(luaL_checknumber(L, 1)));
+     return 1;
+ }
+ 
+ static int math_pow(lua_State* L)
+ {
+-    lua_pushnumber(L, pow(luaL_checknumber(L, 1), luaL_checknumber(L, 2)));
++    lua_pushnumber(L, Luau::scalarPow(luaL_checknumber(L, 1), luaL_checknumber(L, 2)));
+     return 1;
+ }
+ 
+diff --git a/luau/CodeGen/src/IrUtils.cpp b/luau/CodeGen/src/IrUtils.cpp
+--- a/luau/CodeGen/src/IrUtils.cpp
++++ b/luau/CodeGen/src/IrUtils.cpp
+@@ -1107,19 +1107,19 @@
+         break;
+     case IrCmd::ADD_NUM:
+         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
+-            substitute(function, inst, build.constDouble(function.doubleOp(OP_A(inst)) + function.doubleOp(OP_B(inst))));
++            substitute(function, inst, build.constDouble(luai_numadd(function.doubleOp(OP_A(inst)), function.doubleOp(OP_B(inst)))));
+         break;
+     case IrCmd::SUB_NUM:
+         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
+-            substitute(function, inst, build.constDouble(function.doubleOp(OP_A(inst)) - function.doubleOp(OP_B(inst))));
++            substitute(function, inst, build.constDouble(luai_numsub(function.doubleOp(OP_A(inst)), function.doubleOp(OP_B(inst)))));
+         break;
+     case IrCmd::MUL_NUM:
+         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
+-            substitute(function, inst, build.constDouble(function.doubleOp(OP_A(inst)) * function.doubleOp(OP_B(inst))));
++            substitute(function, inst, build.constDouble(luai_nummul(function.doubleOp(OP_A(inst)), function.doubleOp(OP_B(inst)))));
+         break;
+     case IrCmd::DIV_NUM:
+         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
+-            substitute(function, inst, build.constDouble(function.doubleOp(OP_A(inst)) / function.doubleOp(OP_B(inst))));
++            substitute(function, inst, build.constDouble(luai_numdiv(function.doubleOp(OP_A(inst)), function.doubleOp(OP_B(inst)))));
+         break;
+     case IrCmd::IDIV_NUM:
+         if (OP_A(inst).kind == IrOpKind::Constant && OP_B(inst).kind == IrOpKind::Constant)
+@@ -1165,7 +1165,7 @@
+         break;
+     case IrCmd::SQRT_NUM:
+         if (OP_A(inst).kind == IrOpKind::Constant)
+-            substitute(function, inst, build.constDouble(sqrt(function.doubleOp(OP_A(inst)))));
++            substitute(function, inst, build.constDouble(Luau::scalarSqrt(function.doubleOp(OP_A(inst)))));
+         break;
+     case IrCmd::ABS_NUM:
+         if (OP_A(inst).kind == IrOpKind::Constant)
+diff --git a/luau/CodeGen/src/IrLoweringA64.cpp b/luau/CodeGen/src/IrLoweringA64.cpp
+--- a/luau/CodeGen/src/IrLoweringA64.cpp
++++ b/luau/CodeGen/src/IrLoweringA64.cpp
+@@ -191,6 +191,18 @@
+         build.mov(dst, int(offset));
+         build.add(dst, dst, src);
+     }
++}
++
++// FCMP sets V for unordered operands. Compare before the operation because the destination can
++// reuse either input. Arithmetic leaves NZCV intact. Flip only a newly generated ARM default NaN.
++static void finishScalar(AssemblyBuilderA64& build, RegisterA64 result)
++{
++    Label done;
++    build.b(ConditionA64::Overflow, done);
++    build.fcmp(result, result);
++    build.b(ConditionA64::NoOverflow, done);
++    build.fneg(result, result);
++    build.setLabel(done);
+ }
+ 
+ static void emitAbort(AssemblyBuilderA64& build, Label& abort)
+@@ -793,7 +805,9 @@
+         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
+         RegisterA64 temp1 = tempDouble(OP_A(inst));
+         RegisterA64 temp2 = tempDouble(OP_B(inst));
++        build.fcmp(temp1, temp2);
+         build.fadd(inst.regA64, temp1, temp2);
++        finishScalar(build, inst.regA64);
+         break;
+     }
+     case IrCmd::SUB_NUM:
+@@ -801,7 +815,9 @@
+         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
+         RegisterA64 temp1 = tempDouble(OP_A(inst));
+         RegisterA64 temp2 = tempDouble(OP_B(inst));
++        build.fcmp(temp1, temp2);
+         build.fsub(inst.regA64, temp1, temp2);
++        finishScalar(build, inst.regA64);
+         break;
+     }
+     case IrCmd::MUL_NUM:
+@@ -809,7 +825,9 @@
+         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
+         RegisterA64 temp1 = tempDouble(OP_A(inst));
+         RegisterA64 temp2 = tempDouble(OP_B(inst));
++        build.fcmp(temp1, temp2);
+         build.fmul(inst.regA64, temp1, temp2);
++        finishScalar(build, inst.regA64);
+         break;
+     }
+     case IrCmd::DIV_NUM:
+@@ -817,7 +835,9 @@
+         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
+         RegisterA64 temp1 = tempDouble(OP_A(inst));
+         RegisterA64 temp2 = tempDouble(OP_B(inst));
++        build.fcmp(temp1, temp2);
+         build.fdiv(inst.regA64, temp1, temp2);
++        finishScalar(build, inst.regA64);
+         break;
+     }
+     case IrCmd::IDIV_NUM:
+@@ -825,8 +845,10 @@
+         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst), OP_B(inst)});
+         RegisterA64 temp1 = tempDouble(OP_A(inst));
+         RegisterA64 temp2 = tempDouble(OP_B(inst));
++        build.fcmp(temp1, temp2);
+         build.fdiv(inst.regA64, temp1, temp2);
+         build.frintm(inst.regA64, inst.regA64);
++        finishScalar(build, inst.regA64);
+         break;
+     }
+     case IrCmd::MOD_NUM:
+@@ -834,10 +856,12 @@
+         inst.regA64 = regs.allocReg(KindA64::d, index); // can't allocReuse because both A and B are used twice
+         RegisterA64 temp1 = tempDouble(OP_A(inst));
+         RegisterA64 temp2 = tempDouble(OP_B(inst));
++        build.fcmp(temp1, temp2);
+         build.fdiv(inst.regA64, temp1, temp2);
+         build.frintm(inst.regA64, inst.regA64);
+         build.fmul(inst.regA64, inst.regA64, temp2);
+         build.fsub(inst.regA64, temp1, inst.regA64);
++        finishScalar(build, inst.regA64);
+         break;
+     }
+     case IrCmd::MULADD_NUM:
+@@ -911,7 +935,9 @@
+     {
+         inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_A(inst)});
+         RegisterA64 temp = tempDouble(OP_A(inst));
++        build.fcmpz(temp);
+         build.fsqrt(inst.regA64, temp);
++        finishScalar(build, inst.regA64);
+         break;
+     }
+     case IrCmd::ABS_NUM:
+diff --git a/luau/VM/src/lstrlib.cpp b/luau/VM/src/lstrlib.cpp
+--- a/luau/VM/src/lstrlib.cpp
++++ b/luau/VM/src/lstrlib.cpp
+@@ -1092,6 +1092,39 @@
+     form[formatItemSize + 3] = 0;
+ }
+ 
++// Like the client's 64-bit integer conversions, with the indefinite integer on overflow.
++static long long formatInteger(double n)
++{
++    return n >= -0x1p63 && n < 0x1p63 ? static_cast<long long>(n) : INT64_MIN;
++}
++
++// The client distinguishes a negative, payload-free quiet NaN from other NaNs. Precision and
++// zero padding do not apply to these words. scanformat already bounded the width to two digits.
++static void formatNaN(char* buff, size_t size, const char* form, double n)
++{
++    uint64_t bits;
++    memcpy(&bits, &n, sizeof(bits));
++    bool negative = bits >> 63;
++    bool signaling = (bits & (1ull << 51)) == 0;
++    bool indefinite = bits == 0xfff8000000000000ull;
++    const char* width = form + 1 + strspn(form + 1, FLAGS);
++    int padding = 0;
++    while (isdigit(uchar(*width)))
++        padding = padding * 10 + (*width++ - '0');
++
++    bool upper = strchr(form, 'E') || strchr(form, 'G');
++    const char* word = upper ? "NAN" : "nan";
++    if (signaling)
++        word = upper ? "NAN(SNAN)" : "nan(snan)";
++    else if (indefinite)
++        word = upper ? "NAN(IND)" : "nan(ind)";
++
++    char token[12];
++    const char* sign = negative ? "-" : strchr(form, '+') ? "+" : strchr(form, ' ') ? " " : "";
++    snprintf(token, sizeof(token), "%s%s", sign, word);
++    snprintf(buff, size, "%*s", strchr(form, '-') ? -padding : padding, token);
++}
++
+ static int str_format(lua_State* L)
+ {
+     int top = lua_gettop(L);
+@@ -1136,7 +1169,7 @@
+             case 'i':
+             {
+                 addInt64Format(form, formatIndicator, formatItemSize);
+-                snprintf(buff, sizeof(buff), form, static_cast<long long>(luaL_checknumber(L, arg)));
++                snprintf(buff, sizeof(buff), form, formatInteger(luaL_checknumber(L, arg)));
+                 break;
+             }
+             case 'o':
+@@ -1146,7 +1179,7 @@
+             {
+                 double argValue = luaL_checknumber(L, arg);
+                 addInt64Format(form, formatIndicator, formatItemSize);
+-                unsigned long long v = (argValue < 0) ? (unsigned long long)(long long)argValue : (unsigned long long)argValue;
++                unsigned long long v = argValue >= 0x1p63 && argValue < 0x1p64 ? (unsigned long long)argValue : (unsigned long long)formatInteger(argValue);
+                 snprintf(buff, sizeof(buff), form, v);
+                 break;
+             }
+@@ -1156,7 +1189,11 @@
+             case 'g':
+             case 'G':
+             {
+-                snprintf(buff, sizeof(buff), form, (double)luaL_checknumber(L, arg));
++                double value = luaL_checknumber(L, arg);
++                if (value != value)
++                    formatNaN(buff, sizeof(buff), form, value);
++                else
++                    snprintf(buff, sizeof(buff), form, value);
+                 break;
+             }
+             case 'q':
