@@ -697,6 +697,172 @@ return {
 }
 
 #[test]
+fn server_authority_restores_script_settings_and_keeps_unsynchronized_edits() {
+    let dir = scratch("authority-settings");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Cases = {
+	{"Tool", "Enabled", true, false},
+	{"Tool", "Grip", CFrame.identity, CFrame.new(5, 6, 7)},
+	{"InputAction", "Enabled", true, false},
+	{"InputAction", "Type", Enum.InputActionType.Bool, Enum.InputActionType.Direction1D},
+	{"Attachment", "CFrame", CFrame.identity, CFrame.new(2, 3, 4)},
+	{"Humanoid", "AutoJumpEnabled", true, false},
+	{"Humanoid", "AutoRotate", true, false},
+	{"Humanoid", "EvaluateStateMachine", true, false},
+	{"Humanoid", "HipHeight", 2, 3},
+	{"Humanoid", "JumpHeight", 6, 7},
+	{"Humanoid", "JumpPower", 48, 52},
+	{"Humanoid", "UseJumpPower", true, false},
+	{"Humanoid", "WalkSpeed", 16, 20},
+	{"Humanoid", "WalkToPoint", Vector3.zero, Vector3.new(2, 3, 4)},
+	{"Humanoid", "Sit", false, true},
+	{"IKControl", "Enabled", true, false},
+	{"IKControl", "Weight", 0.5, 0.75},
+	{"IKControl", "Type", Enum.IKControlType.Position, Enum.IKControlType.Rotation},
+}
+local Refs = {"ChainRoot", "EndEffector", "Target"}
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		local Root = Instance.new("Folder", workspace)
+		Root.Name = "Settings"
+		for _, Case in Cases do
+			local X = Root:FindFirstChild(Case[1]) or Instance.new(Case[1], Root)
+			X.Name = Case[1]
+			X[Case[2]] = Case[3]
+		end
+		local A = Instance.new("Attachment", Root)
+		A.Name = "A"
+		local Matched = Instance.new("Tool", Root)
+		Matched.Name = "Matched"
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 2 then
+				Root.InputAction.DisplayName = "Server"
+				for _, Key in Refs do Root.IKControl[Key] = A end
+			elseif N == 4 then
+				Matched.Enabled = false
+			elseif N >= 12 and N % 4 == 0 then
+				local Case = Cases[(N - 8)/4]
+				if Case then Root[Case[1]][Case[2]] = Case[4] end
+			end
+		end)
+	end,
+	Client = function()
+		local Root = workspace.Settings
+		for _, X in Root:GetChildren() do Run:SetPredictionMode(X, Enum.PredictionMode.On) end
+		local Rollbacks, Replays, N = 0, 0, 0
+		local function Check()
+			for I, Case in Cases do
+				local X = Root[Case[1]]
+				assert(X[Case[2]] == Case[if I <= Rollbacks then 4 else 3], Case[2])
+			end
+			assert(not Root.Matched.Enabled and Root.InputAction.DisplayName == "Client")
+			for _, Key in Refs do assert(Root.IKControl[Key] == Root.Attachment) end
+		end
+		Run.Rollback:Connect(function()
+			assert(not Run:IsResimulating() and N >= 12)
+			Rollbacks += 1
+			Check()
+		end)
+		Run:BindToSimulation(function()
+			if Run:IsResimulating() then
+				Replays += 1
+				Check()
+				return
+			end
+			N += 1
+			if N == 4 then
+				Root.Matched.Enabled = false
+			elseif N == 5 then
+				Root.Matched.Enabled = true
+			elseif N == 8 then
+				assert(Root.Matched.Enabled and Rollbacks == 0)
+				assert(Root.InputAction.DisplayName == "Server")
+				for _, Key in Refs do
+					assert(Root.IKControl[Key] == Root.A)
+					Root.IKControl[Key] = Root.Attachment
+				end
+				Root.InputAction.DisplayName = "Client"
+				for I, Case in Cases do
+					if I > 1 then Root[Case[1]][Case[2]] = Case[4] end
+				end
+			elseif N == 12 then
+				assert(Rollbacks == 0 and Root.Humanoid.WalkSpeed == 20)
+			end
+		end)
+		task.wait(1.5)
+		print("settings", Rollbacks, Replays)
+		print("@done")
+	end,
+}
+"#;
+    let summary = run_pair("authority-settings", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--latency", "3", "--fps", "60", "--studio", "true",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert!(has(&output, "client print: settings 18 36"), "{output:#?}");
+}
+
+#[test]
+fn server_authority_tracks_attachment_writes_through_their_shared_transform() {
+    let dir = scratch("authority-transforms");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Predict = workspace.AuthorityMode == Enum.AuthorityMode.Server
+return {
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		local A = Instance.new("Attachment", workspace)
+		local B = Instance.new("Attachment", workspace)
+		A.Name, B.Name = "Tracked", "Ordinary"
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 2 then B.Position = Vector3.yAxis end
+			if N == 8 then A.Position = Vector3.xAxis end
+			if N == 14 then A.WorldCFrame = CFrame.new(3, 4, 5) end
+		end)
+	end,
+	Client = function()
+		local A, B = workspace.Tracked, workspace.Ordinary
+		Run:SetPredictionMode(A, Enum.PredictionMode.On)
+		Run:SetPredictionMode(B, Enum.PredictionMode.Off)
+		local Count = 0
+		Run.Rollback:Connect(function()
+			Count += 1
+			assert(Predict and B.Position == Vector3.yAxis)
+			local P = if Count == 1 then Vector3.xAxis else Vector3.new(3, 4, 5)
+			assert(A.Position == P and A.WorldCFrame == CFrame.new(P))
+		end)
+		task.wait(0.4)
+		assert(A.CFrame == CFrame.new(3, 4, 5) and B.Position == Vector3.yAxis)
+		print("transforms", Count)
+		print("@done")
+	end,
+}
+"#;
+    for predicted in [false, true] {
+        let path = place.to_string_lossy();
+        let mut args = vec!["--latency", "3", "--fps", "60", "--studio", "true"];
+        if predicted {
+            args.extend(["--snapshot", &path]);
+        } else {
+            args.extend(["--unemulated", "error"]);
+        }
+        let output = lines(&run_pair("authority-transforms", harness, None, &args));
+        assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+        let expected = if predicted { "client print: transforms 2" } else { "client print: transforms 0" };
+        assert!(has(&output, expected), "{output:#?}");
+    }
+}
+
+#[test]
 fn server_authority_checks_workspace_when_enabling_prediction() {
     let dir = scratch("authority-scope");
     let place = authority_place(&dir);

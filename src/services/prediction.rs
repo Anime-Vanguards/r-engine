@@ -1,10 +1,10 @@
 //! Script-side prediction for an explicitly predicted copy in a loopback pair.
 //! https://create.roblox.com/docs/projects/server-authority describes the comparison at the same
-//! simulation step, the attribute limits and which later steps to repeat. For Value properties
+//! simulation step, the attribute limits and which later steps to repeat. For individual properties
 //! the measured set and the server change that triggers comparison are in docs/engine.md. RunService.Rollback
 //! follows restoration and precedes replay. No frame events or server callbacks are repeated.
 
-use super::{K, NameId, StepBindings, fire_frame_event, run_step_bindings};
+use super::{NameId, StepBindings, fire_frame_event, run_step_bindings};
 use crate::{Engine, InstanceId, Str, Value, reflection::EnumItemId};
 use crate::loopback::{Side, replicate, wire};
 use mlua::prelude::*;
@@ -61,17 +61,21 @@ struct Tracked {
 
 // The simulation access list alone does not determine rollback. In particular,
 // constrained values predict the limits but the contained number replicates normally.
-fn property_names(engine: &Engine, class: &str) -> impl Iterator<Item = NameId> {
-    let names = match class {
+fn property_names(class: &str) -> &'static [&'static str] {
+    match class {
         "NumberValue" | "IntValue" | "BoolValue" | "Vector3Value" | "CFrameValue"
-        | "Color3Value" | "BrickColorValue" | "RayValue" => [Some(K::Value as NameId), None],
-        "IntConstrainedValue" | "DoubleConstrainedValue" => [
-            engine.reflection.name_id("MinValue"),
-            engine.reflection.name_id("MaxValue"),
+        | "Color3Value" | "BrickColorValue" | "RayValue" => &["Value"],
+        "IntConstrainedValue" | "DoubleConstrainedValue" => &["MinValue", "MaxValue"],
+        "Tool" => &["Enabled", "Grip"],
+        "InputAction" => &["Enabled", "Type"],
+        "Attachment" => &["CFrame"],
+        "Humanoid" => &[
+            "AutoJumpEnabled", "AutoRotate", "EvaluateStateMachine", "HipHeight", "JumpHeight",
+            "JumpPower", "UseJumpPower", "WalkSpeed", "WalkToPoint", "Sit",
         ],
-        _ => [None, None],
-    };
-    names.into_iter().flatten()
+        "IKControl" => &["Enabled", "Weight", "Type"],
+        _ => &[],
+    }
 }
 
 pub(crate) fn predicts_property(engine: &Engine, id: InstanceId, name: NameId) -> bool {
@@ -142,7 +146,8 @@ pub(super) fn set_mode(engine: &Engine, id: InstanceId, mode: EnumItemId) -> Res
         }
         let state = engine.state.borrow();
         let instance = state.dom.at(id);
-        let properties = property_names(engine, &engine.reflection.class(instance.class).name).filter_map(|name| {
+        let properties = property_names(&engine.reflection.class(instance.class).name).iter().filter_map(|key| {
+            let name = engine.reflection.name_id(key)?;
             let value = wire::portable_property(&engine.reflection, instance.class, name, state.dom.raw_get_of(instance, name)?)?;
             Some(Property { name, value, changed: false })
         }).collect();

@@ -456,12 +456,22 @@ prediction at the next simulation update. Off and Automatic both end explicit pr
 
 Following Roblox's [server authority model](https://create.roblox.com/docs/projects/server-authority) and
 [RunService reference](https://create.roblox.com/docs/reference/engine/classes/RunService), each server step confirms
-the eligible attributes even if only the client wrote them. For explicitly predicted copies, the engine
-also tracks `Value` on `NumberValue`, `IntValue`, `BoolValue`, `Vector3Value`, `CFrameValue`, `Color3Value`, `BrickColorValue`
-and `RayValue`. On `IntConstrainedValue` and `DoubleConstrainedValue`, it tracks `MinValue` and `MaxValue`.
+the eligible attributes even if only the client wrote them. Explicitly predicted copies also track these properties.
+
+| Class | Properties restored before rollback |
+| --- | --- |
+| `NumberValue`, `IntValue`, `BoolValue`, `Vector3Value`, `CFrameValue`, `Color3Value`, `BrickColorValue`, `RayValue` | `Value` |
+| `IntConstrainedValue`, `DoubleConstrainedValue` | `MinValue`, `MaxValue` |
+| `Tool` | `Enabled`, `Grip` |
+| `InputAction` | `Enabled`, `Type` |
+| `Attachment` | `CFrame`, including changes made through `Position` and `WorldCFrame` |
+| `Humanoid` | `AutoJumpEnabled`, `AutoRotate`, `EvaluateStateMachine`, `HipHeight`, `JumpHeight`, `JumpPower`, `UseJumpPower`, `WalkSpeed`, `WalkToPoint`, `Sit` |
+| `IKControl` | `Enabled`, `Weight`, `Type` |
+
 Only a change in a server property triggers a comparison of that property. A client edit alone can persist until
-another correction. The constrained numbers themselves, `StringValue.Value` and `ObjectValue.Value` use ordinary
-replication and stay untouched during rollback. An instance reporting `Predicted` can have properties outside replay.
+another correction. Some properties with [Simulation Access](https://create.roblox.com/docs/projects/server-authority#simulation-access)
+use ordinary replication and stay untouched during rollback. Examples include the constrained numbers themselves,
+`StringValue.Value`, `ObjectValue.Value`, `InputAction.DisplayName` and the `IKControl` references `ChainRoot`, `EndEffector` and `Target`.
 
 After the link's delay the client compares the corresponding step. On a mismatch it restores the authoritative
 attributes and tracked values together, fires `Rollback` with that step's time in seconds and
