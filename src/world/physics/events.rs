@@ -296,6 +296,12 @@ pub(super) fn install_touching_parts(engine: &std::rc::Rc<Engine>) {
 /// [`QUERY_OVERLAP`](crate::world::query::QUERY_OVERLAP) (Studio 0.749 query-exit: a ball flush with a
 /// cylinder's side or a wedge's bottom turned 90 degrees is not touching).
 pub(in crate::world) fn parts_overlap(state: &State, a: &crate::world::query::Solid, b: &crate::world::query::Solid) -> bool {
+    use crate::world::query::{Shape, QUERY_OVERLAP, overlaps_by};
+    // At centre distance f32(2 - 0.0002), two unit balls still miss. Subtracting the
+    // distance first would round their depth above the threshold (release_checks).
+    if matches!((a.shape, b.shape), (Shape::Ball(_), Shape::Ball(_))) {
+        return overlaps_by(a, b, QUERY_OVERLAP);
+    }
     let pose = |s: &crate::world::query::Solid| collide::Pose {
         pos: Vec3::from(s.frame.translation), rot: glam::Mat3::from(s.frame.matrix3),
     };
@@ -308,7 +314,7 @@ pub(in crate::world) fn parts_overlap(state: &State, a: &crate::world::query::So
             if overlap { return; }
             let pb = b_pose.compose(local_b);
             if collide::collide(&a, &pa, &b, &pb, 0.0, &mut manifold) {
-                overlap = manifold.points[..manifold.len as usize].iter().any(|point| point.depth > crate::world::query::QUERY_OVERLAP);
+                overlap = manifold.points[..manifold.len as usize].iter().any(|point| point.depth > QUERY_OVERLAP);
             }
         });
     });

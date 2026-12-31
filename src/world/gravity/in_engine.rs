@@ -95,9 +95,9 @@ pub fn part_body<const SCALED_INERTIA: bool>(state: &State, setup: &Setup, part:
         let tensor = if SCALED_INERTIA { scaled_tensor(kind, size) * density } else { super::super::convex::inertia_matrix(&inertia, scale) };
         (mass, tensor, centre.as_vec3())
     };
-    // The float32 order of a ball's and a corner wedge's mass and a wedge's centre: a ball d³·(π/6)·ρ, a corner wedge
-    // (x·y·z·f32(1/3))·ρ, a wedge's centre (0, −y·f32(1/6), z·f32(1/6)). Unverified: it was fitted to Studio 0.749 simulator
-    // probes from before 2026-12-17, which are not an allowed source.
+    // A sphere occupies π/6 of its bounding cube and a corner pyramid occupies a third of its box.
+    // The wedge centroid averages the three vertices of its triangular section. Evaluating these fractions
+    // in f32 matched all five sizes in release_checks (Studio 0.751, server, density 0.73).
     let (volume, moments, dimensions, unit) = if shape.is_some() && shape == setup.ball {
         let r = size.min_element() * 0.5;
         let d = size.min_element();

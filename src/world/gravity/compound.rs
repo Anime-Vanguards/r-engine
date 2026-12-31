@@ -51,14 +51,18 @@ impl CompoundMass {
             if siblings.len() < 2 { continue; }
             let priority = |i: usize| members[i].order.priority;
             if siblings.iter().all(|&i| members[i].order.released != 0) {
-                // Accumulate in release order, exchanging the unique highest-priority child with the last
-                // (unverified: fitted to Studio 0.749 simulator probes from before 2026-12-17, which are not an
-                // allowed source). The fold below walks backwards.
+                // Studio 0.751, release_checks, four welded children with distinct priorities. Across
+                // all 120 release orders, the mass and centre match adding children as released, swapping
+                // the highest priority with the last child only when the parent was released last.
                 let high = siblings.iter().map(|&i| priority(i)).max().unwrap();
                 if siblings.iter().filter(|&&i| priority(i) == high).count() == 1 {
                     siblings.sort_unstable_by_key(|&i| std::cmp::Reverse(members[i].order.released));
-                    let index = siblings.iter().position(|&i| priority(i) == high).unwrap();
-                    siblings.swap(0, index);
+                    // The fold walks backwards, so the last child is at index zero.
+                    let last = &members[siblings[0]];
+                    if let Some((parent, _)) = last.edge && members[parent].order.released > last.order.released {
+                        let index = siblings.iter().position(|&i| priority(i) == high).unwrap();
+                        siblings.swap(0, index);
+                    }
                     continue;
                 }
             }

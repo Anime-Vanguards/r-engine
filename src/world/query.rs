@@ -1007,14 +1007,11 @@ pub fn bounds_overlap_sphere(solid: &Solid, center: Vec3, radius: f32) -> bool {
     (local - local.clamp(-half, half)).length() <= radius
 }
 
-/// How deep two parts must overlap for GetTouchingParts to report each other: parts that only touch
-/// report nothing. For GetTouchingParts on two anchored blocks, face contact reporting nothing and 0.01 stud of overlap
-/// counting are Studio 0.751's (tools/parity/probes/studio_touch_query.luau); the rest of the rule and its bounds were
-/// fitted to Studio 0.749 simulator probes from before 2026-12-17, which are not an allowed source, and stay unverified.
-/// r-engine's f32 poses leave about 1e-5 stud of overlap at a flush pair when one part is turned, so the threshold sits
-/// above that.
+/// GetTouchingParts on two anchored 2-stud blocks or a block and a ball (release_checks,
+/// Studio 0.751 server) missed at 0.000199914 studs and hit at 0.000200033.
+/// Two balls compare centre distance with the reduced sum of radii, as in overlaps_by.
 #[doc(hidden)]
-pub const QUERY_OVERLAP: f32 = 1e-4;
+pub const QUERY_OVERLAP: f32 = 2e-4;
 
 /// How deep a part must overlap GetPartsInPart's for it to be listed, whatever the two shapes (Studio 0.751, a server and a client:
 /// blocks, cylinders, balls, wedges and corner wedges of four sizes, turned six ways, tools/parity/probes/query_part_overlap.luau)

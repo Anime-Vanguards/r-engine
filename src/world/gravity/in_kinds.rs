@@ -325,12 +325,13 @@ impl Gravity {
     }
 }
 
-/// A free assembly's spin decays this much a second: 0.99913 a 60 Hz frame (notes/macro flyprobe.luau: a 2-stud cube spun at
+/// Angular momentum decay in the free-flight approximation (Studio 0.744 client, flyprobe.luau, a 2-stud cube spun at
 /// 6 rad/s read 5.995, 5.990, 5.903 and 5.800 at its 2nd, 3rd, 20th and 40th frames).
 const SPIN_DECAY: f32 = 0.05222;
 
-/// A free body's spin damping in a physical step, the same as a contact step's. Unverified: it was fitted to a Studio 0.749
-/// simulator probe from before 2026-12-17, which is not an allowed source.
+/// Exponential spin decay. In release_checks (Studio 0.751, server), the free cube's Y spin fell
+/// from 7.989748 to 7.8007627 over 28 updates. The 60 Hz factor exp(-0.051295 / 60) reproduces
+/// each successive f32 value. Other step lengths use the same continuous rate.
 #[doc(hidden)]
 pub fn physical_spin_damping(dt: f32) -> f32 { (-0.051295 * dt).exp() }
 

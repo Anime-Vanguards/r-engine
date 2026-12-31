@@ -809,11 +809,9 @@ pub fn cframe_bits_eq(a: &rbx_dom_weak::types::CFrame, b: &rbx_dom_weak::types::
         && ao.z.z.to_bits() == bo.z.z.to_bits()
 }
 
-/// A part's frame after its assembly turns by `turn` about its centre `c` and moves by `moved`. A part whose origin is
-/// the centre of mass lands on the integrated centre exactly (unverified in Studio: the recording this was fitted to was
-/// removed in 59575c969); composing the affine about the world-space centre cancels two terms of size |c| and left pz 119 ulp
-/// off at f1, 16 studs up. Parts
-/// off the centre keep the affine composition (the turned offset left welded rows worse). Kill switch R_ENGINE_TURN_ABOUT_OFFSET=0.
+/// Rotation about c followed by translation maps p to c + moved + turn * (p - c).
+/// At p == c the offset is exactly zero. Use c + moved directly in turn_about to avoid
+/// subtracting and adding the rotated world centre in f32. Other origins use the full affine.
 #[doc(hidden)]
 pub fn assembly_turn(c: glam::Vec3, moved: glam::Vec3, turn: glam::Quat) -> glam::Affine3A {
     // Keep the affine products in this order for float32 rounding at large world positions.

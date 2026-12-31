@@ -9877,6 +9877,28 @@ fn rigid_physics_reports_a_rebound_that_separates_at_writeback_in_the_same_frame
 }
 
 #[test]
+fn touching_parts_rounds_the_overlap_boundary_by_shape() {
+    check_with(Options { physics: true, mode: "play".into(), ..Options::default() }, r#"
+        local function part()
+            local p = Instance.new("Part")
+            p.Size, p.Position, p.Anchored, p.Parent = Vector3.one * 2, Vector3.new(0, 80, 0), true, workspace
+            return p
+        end
+        local a, b = part(), part()
+        for i = 1, 3 do
+            if i == 2 then a.Shape = Enum.PartType.Ball end
+            if i == 3 then b.Shape = Enum.PartType.Ball end
+            for _, depth in {0.0001999, 0.0002, 0.000201} do
+                b.Position = Vector3.new(2 - depth, 80, 0)
+                local hit = depth > 0.0002 or (depth == 0.0002 and i < 3)
+                assert((#a:GetTouchingParts() == 1) == hit, tostring(i) .. " " .. tostring(depth))
+                assert((#b:GetTouchingParts() == 1) == hit)
+            end
+        end
+    "#, 0.1);
+}
+
+#[test]
 fn rigid_physics_touching_parts_reports_new_anchored_overlaps() {
     check_with(Options { physics: true, mode: "play".into(), ..Options::default() }, r#"
         local function part(x, anchored)
