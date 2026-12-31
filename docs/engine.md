@@ -479,7 +479,21 @@ repeats the later animation and simulation bindings before advancing. During rep
 and the server run only once. The engine uses its own fixed-step schedule and the original client clock readings.
 Each replayed step starts with the local `InputAction:GetState()` values from before its original bindings.
 The live action values return after replay. Restoring those values fires no input events.
-Automatic assembly prediction, physics and animation track replay, synchronized delivery of inputs to the server,
+
+**Scripted inputs in a loopback pair.** Put an `InputContext` under the player, for example in a folder or
+`PlayerGui`, and make each `InputAction` a direct child of the context on the server. On the owning client,
+`InputAction:Fire()` and `InputBinding:Fire()` on a scriptable binding stage the last state per action for the
+next fixed step. Both sides see the new state in `BindToAnimation`. With deferred signals, `Pressed` or
+`Released` and then `StateChanged` run before `BindToSimulation`. Replay uses the recorded state without
+sending the input again. Other clients do not receive it. See [Input actions](https://create.roblox.com/docs/projects/server-authority#input-actions)
+and [Predicting other player inputs](https://create.roblox.com/docs/projects/server-authority/techniques#predicting-other-player-inputs).
+
+Both sides use the fixed step for delivery, independently of the ordinary replication delay. If the server has
+already run the intended step, it takes the input at its next available step. A client-only action or an action
+inside a folder **below** the context can change locally but prevents the server from receiving that step's
+batch. Actions outside player-owned contexts keep their ordinary local behavior.
+
+Automatic assembly prediction, physics and animation track replay, host device input delivery to the server,
 other predicted properties and prediction on split links or without a paired server remain unsupported.
 
 **Immediate signals in play (rendered clients, Studio 0.751).** The client runs the bindings, `RenderStepped` and `PreRender` before stepping `TweenService`. A tween played in any of the three can move in that render. A change handler sees the value just written before the next tween writes. On a final write it can see `Playing` before `Completed` fires. The bindings' deferred work follows the render handlers and tween updates, even on a frame without a tween. The order of separate properties of one tween can differ from Studio. Elapsed time across a render boundary also depends on how the client overlaps simulation and rendering.
@@ -733,7 +747,7 @@ Calibrated against Studio 0.747 (`src/animation/curve_golden/`):
 ## Input actions (`src/services/input_actions.rs`)
 
 Matches playing-client behavior (`input_actions.luau`, `input_action_resets.luau`):
-- `InputAction:GetState()` returns type defaults (`Bool`: `false`, `Direction1D`: `0`, `Direction2D`: `(0, 0)`, `Direction3D`: `(0, 0, 0)`, `ViewportPosition`: `(-1, -1)`; Studio 0.751's `CFrame`, which the reference does not list, acts as a `Bool`: `false`, set by `Fire(true)`, and a CFrame, Vector3 or number fails with a Bool's error, recording parity/input_actions, 2026-12-17; what a device binding does with one is not recorded, so none drives it). State changes update immediately and queue deferred `Pressed`/`Released` (for `Bool`) followed by `StateChanged(state)`.
+- `InputAction:GetState()` returns type defaults (`Bool`: `false`, `Direction1D`: `0`, `Direction2D`: `(0, 0)`, `Direction3D`: `(0, 0, 0)`, `ViewportPosition`: `(-1, -1)`; Studio 0.751's `CFrame`, which the reference does not list, acts as a `Bool`: `false`, set by `Fire(true)`, and a CFrame, Vector3 or number fails with a Bool's error, recording parity/input_actions, 2026-12-17; what a device binding does with one is not recorded, so none drives it). Outside the server-authority case above, state changes update immediately and queue deferred `Pressed`/`Released` (for `Bool`) followed by `StateChanged(state)`.
 - **Device input beyond keys:** a host hands over a pressed GuiButton (`deliver_button`: `InputBinding.UIButton` holds a `Bool` action, `UIModifier` gates its binding), a thumbstick (`deliver_stick`: `Direction2D`, times `Vector2Scale` and `Scale`) and a pointer (`deliver_position`: `ViewportPosition` by `MousePosition` or `TouchPosition`), as the reference describes them. `InputAction.PreferredBinding` is the first binding of the device `UserInputService.PreferredInput` names; a binding with a `UIButton` or a touch `KeyCode` counts as the touch screen's, r-engine's own reading.
 - `InputAction:Fire(state)` requires enabled action and nearest enabled `InputContext` (or DataModel ancestry if no context); `InputBinding:Fire(state)` requires `Type = Scriptable`. Disabling or reparenting resets the action; changing `Type` resets to default.
 - Host device input (`services::input_actions::deliver`, called after `UserInputService` events when no `TextBox` is focused) routes to enabled DataModel actions (excluding `StarterGui`/`StarterPack`/`StarterPlayer`) via `Automatic` bindings, prioritized by modified `KeyCode` bindings, summed/clamped/scaled directional composites, and `InputContext.Priority` (newest first on ties, respecting sink contexts).

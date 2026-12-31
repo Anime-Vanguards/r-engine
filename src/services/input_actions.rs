@@ -165,6 +165,7 @@ impl Kind {
 }
 
 struct Names {
+    player: ClassId,
     context: ClassId,
     action: ClassId,
     binding: ClassId,
@@ -208,6 +209,7 @@ struct Hold {
 
 #[derive(Default)]
 struct InputActions {
+    fixed: history::FixedInputs,
     names: OnceCell<Option<Rc<Names>>>,
     /// The actions whose state is not their type's default
     states: RefCell<FxHashMap<InstanceId, ActionState>>,
@@ -257,28 +259,7 @@ fn extension(engine: &Engine) -> &Rc<InputActions> {
     &engine.extension_or_insert_with(InputActionsExt::default).0
 }
 
-// Shared with the startup crate only. Replay the state seen by GetState, without
-// replaying device delivery, changing held keys or firing synthetic action events.
-pub(crate) mod history {
-    use super::*;
-
-    #[derive(Default)]
-    pub struct InputSnapshot(FxHashMap<InstanceId, ActionState>);
-
-    impl InputSnapshot {
-        pub fn capture(engine: &Engine) -> Self {
-            Self(extension(engine).states.borrow().clone())
-        }
-
-        pub fn replay<T>(&self, engine: &Engine, run: impl FnOnce() -> T) -> T {
-            let states = &extension(engine).states;
-            let live = states.replace(self.0.clone());
-            let result = run();
-            states.replace(live);
-            result
-        }
-    }
-}
+pub(crate) mod history;
 
 fn names(engine: &Engine) -> Option<Rc<Names>> {
     extension(engine)
@@ -288,6 +269,7 @@ fn names(engine: &Engine) -> Option<Rc<Names>> {
             let n = |name: &str| r.name_id(name);
             let kind = |name: &str, kind: Kind| r.enum_item("InputActionType", name).map(|item| (item, kind));
             Some(Rc::new(Names {
+                player: r.class_id("Player")?,
                 context: r.class_id("InputContext")?,
                 action: r.class_id("InputAction")?,
                 binding: r.class_id("InputBinding")?,
@@ -452,12 +434,16 @@ fn reset(state: &mut State, input: &InputActions, names: &Names, action: Instanc
 /// Action:Fire / InputBinding:Fire on `action`.
 fn fire(engine: &Engine, names: &Names, action: InstanceId, value: &LuaValue, caller: &str) -> Result<(), Flow> {
     let input = extension(engine);
+    let fixed = !engine.options.edit_mode() && r_engine_engine::scene::server_authority(engine);
     let mut state = engine.state.borrow_mut();
     let kind = kind_of(&state, names, action);
     let Some(new) = kind.read(value) else {
         return raise(format!("{caller}:Fire() on InputActionType.{} should be called with a {} state", kind.name(), kind.expects()));
     };
     if fire_reaches(&state, names, action) {
+        if fixed && input.fixed.stage(engine, &state, names, action, kind, new) {
+            return Ok(());
+        }
         set_state(&mut state, input, names, action, kind, new);
     }
     Ok(())

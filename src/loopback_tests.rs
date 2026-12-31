@@ -295,6 +295,283 @@ return { Server = Check, Client = Check }
     }
 }
 
+// Server authority requires Deferred signals. Test the order between action events
+// and fixed callbacks with the same place settings as the client/server recordings.
+fn input_place(dir: &Path) -> PathBuf {
+    let path = dir.join("inputs.rbxlx");
+    std::fs::write(&path, r#"<roblox version="4"><Item class="Workspace" referent="W"><Properties>
+        <string name="Name">Workspace</string><token name="AuthorityMode">0</token>
+        <token name="SignalBehavior2">2</token><token name="UseFixedSimulation">2</token>
+        <token name="PlayerScriptsUseInputActionSystem">2</token><token name="NextGenerationReplication">2</token>
+        <bool name="StreamingEnabled">true</bool>
+    </Properties></Item></roblox>"#).unwrap();
+    path
+}
+
+#[test]
+fn server_authority_delivers_scripted_inputs_before_the_same_fixed_callbacks() {
+    let dir = scratch("input-phase");
+    let place = input_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local Active = workspace.AuthorityMode == Enum.AuthorityMode.Server
+local function Observe(P)
+	local X = P.Inputs.Play
+	local A = X.Key
+	local Order, N = "", 0
+	A.Pressed:Connect(function() Order ..= "P" end)
+	A.Released:Connect(function() Order ..= "R" end)
+	A.StateChanged:Connect(function(V)
+		assert(V == A:GetState())
+		Order ..= "C"
+	end)
+	if Active then
+		Run:BindToAnimation(function()
+			if N == 0 or N == 1 then
+				assert(A:GetState() == (N == 0) and Order == (if N == 0 then "" else "APCS"), `{N} {A:GetState()} {Order}`)
+				Order ..= "A"
+			end
+		end)
+	end
+	Run:BindToSimulation(function()
+		N += 1
+		if Run:IsServer() then
+			assert(not Storage.Shared.Free:GetState() and not P.Bare:GetState())
+		end
+		if Active then
+			if N <= 2 then
+				assert(Order == (if N == 1 then "APC" else "APCSARC"), Order)
+				Order ..= "S"
+				assert(A:GetState() == (N == 1))
+				assert(X.Axis:GetState() == (if N == 1 then 0.75 else 0))
+				assert(X.Stick:GetState() == (if N == 1 then Vector2.new(0.25, -0.5) else Vector2.zero))
+				assert(X.Move:GetState() == (if N == 1 then Vector3.new(0.125, -0.25, 0.5) else Vector3.zero))
+				assert(X.Screen:GetState() == (if N == 1 then Vector2.new(12, 65) else Vector2.new(-1, -1)))
+			end
+			if N == 1 and Run:IsClient() then
+				A:Fire(false)
+				X.Axis:Fire(0)
+				X.Stick:Fire(Vector2.zero)
+				X.Move:Fire(Vector3.zero)
+				X.Screen:Fire(Vector2.new(-1, -1))
+				assert(A:GetState())
+			elseif N == 3 and Run:IsClient() then
+				A:Fire(true)
+				A:Fire(false)
+			end
+		elseif Run:IsServer() then
+			assert(not A:GetState())
+		end
+		if N == 6 then print("input", Order, A:GetState()) end
+	end)
+end
+return {
+	Server = function(Context)
+		Context.HoldJoin()
+		local P = Context.Join()
+		local F = Instance.new("Folder", P)
+		F.Name = "Inputs"
+		local X = Instance.new("InputContext", F)
+		X.Name = "Play"
+		for Name, Kind in {Key="Bool", Axis="Direction1D", Stick="Direction2D", Move="Direction3D", Screen="ViewportPosition"} do
+			local A = Instance.new("InputAction", X)
+			A.Name, A.Type = Name, Enum.InputActionType[Kind]
+			local B = Instance.new("InputBinding", A)
+			B.Name, B.Type = "Trigger", Enum.InputBindingType.Scriptable
+		end
+		local Shared = Instance.new("InputContext", Storage)
+		Shared.Name = "Shared"
+		Instance.new("InputAction", Shared).Name = "Free"
+		Instance.new("InputAction", P).Name = "Bare"
+		Observe(P)
+	end,
+	Client = function()
+		local P = Players.LocalPlayer
+		local X = P.Inputs.Play
+		Observe(P)
+		P.Bare:Fire(true)
+		Storage.Shared.Free:Fire(true)
+		assert(P.Bare:GetState() and Storage.Shared.Free:GetState())
+		X.Key.Trigger:Fire(true)
+		X.Axis:Fire(0.75)
+		X.Stick:Fire(Vector2.new(0.25, -0.5))
+		X.Move:Fire(Vector3.new(0.125, -0.25, 0.5))
+		X.Screen:Fire(Vector2.new(12, 65))
+		assert(X.Key:GetState() == not Active)
+		task.wait(0.3)
+		print("@done")
+	end,
+}
+"#;
+    for fps in ["30", "60", "240"] {
+        let summary = run_pair("input-phase", harness, None, &[
+            "--snapshot", &place.to_string_lossy(), "--fps", fps, "--latency", "3", "--studio", "true",
+        ]);
+        let output = lines(&summary);
+        assert!(!output.iter().any(|line| line.contains(" error: ")), "{fps}: {output:#?}");
+        for side in ["client", "server"] {
+            assert!(has(&output, &format!("{side} print: input APCSARCS false")), "{fps}: {output:#?}");
+        }
+    }
+    let output = lines(&run_pair("input-ordinary", harness, None, &["--unemulated", "error"]));
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert!(has(&output, "server print: input  false"), "{output:#?}");
+    assert!(has(&output, "client print: input PC true"), "{output:#?}");
+}
+
+#[test]
+fn server_authority_isolates_inputs_through_a_late_join_and_disconnect() {
+    let dir = scratch("input-players");
+    let place = input_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Players = game:GetService("Players")
+return {
+	Server = function(Context)
+		local Counters = {}
+		local function Add(P)
+			local X = Instance.new("InputContext", P)
+			X.Name = "Play"
+			local A = Instance.new("InputAction", X)
+			A.Name = "Key"
+			local Axis = Instance.new("InputAction", X)
+			Axis.Name, Axis.Type = "Axis", Enum.InputActionType.Direction1D
+			local Folder = Instance.new("Folder", X)
+			Instance.new("InputAction", Folder).Name = "Nested"
+			local Id = P.UserId
+			local Events, Steps = 0, 0
+			A.Pressed:Connect(function() Events += 1 end)
+			Run:BindToSimulation(function()
+				if A:GetState() then
+					assert(Events == 1 and Axis:GetState() == Id/100)
+					Steps += 1
+				end
+				Counters[Id] = {Events, Steps}
+			end)
+		end
+		Players.PlayerAdded:Connect(Add)
+		for _, P in Players:GetPlayers() do Add(P) end
+		task.wait(0.65)
+		local A, B = Counters[25], Counters[75]
+		print("players", #Players:GetPlayers(), A[1], A[2], B[1], B[2])
+	end,
+	Client = function()
+		local Me = Players.LocalPlayer
+		local X = Me:WaitForChild("Play")
+		local Local = Instance.new("InputAction", X)
+		local N = 0
+		if Me.UserId == 25 then
+			Players.PlayerAdded:Connect(function(Other)
+				local Key = Other:WaitForChild("Play"):WaitForChild("Key")
+				Key.StateChanged:Connect(function() error("received a peer's state") end)
+			end)
+		end
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 1 then
+				X.Key:Fire(true)
+				X.Axis:Fire(Me.UserId/100)
+			elseif N == 2 then
+				assert(X.Key:GetState())
+				X.Key:Fire(false)
+				X.Axis:Fire(0)
+			elseif N == 4 or N == 5 then
+				X.Key:Fire(N == 4)
+				X.Folder.Nested:Fire(N == 4)
+			elseif N == 6 or N == 7 then
+				assert(X.Key:GetState() == (N == 7))
+				X.Key:Fire(N == 6)
+				Local:Fire(N == 6)
+			end
+		end)
+		task.wait(0.14)
+		if Me.UserId == 75 then
+			local Other = Players:GetPlayerByUserId(25)
+			assert(not Other.Play.Key:GetState())
+			Other.Play.Key:Fire(true)
+			assert(Other.Play.Key:GetState())
+			X.Key:Fire(true)
+			Me:Kick("done")
+		else
+			task.wait(0.65)
+			print("@done")
+		end
+	end,
+}
+"#;
+    let summary = run_pair("input-players", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--fps", "60", "--latency", "3", "--studio", "true",
+        "--client-profile", r#"[{"identity":{"userId":25}},{"identity":{"userId":75},"joinAt":0.25}]"#,
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert!(has(&output, "server print: players 1 1 1 1 1"), "{output:#?}");
+}
+
+#[test]
+fn server_authority_does_not_send_scripted_input_again_during_replay() {
+    let dir = scratch("input-replay");
+    let place = input_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local Players = game:GetService("Players")
+return {
+	Server = function(Context)
+		Context.HoldJoin()
+		local P = Context.Join()
+		local X = Instance.new("InputContext", P)
+		X.Name = "Play"
+		local A = Instance.new("InputAction", X)
+		A.Name = "Key"
+		local State = Instance.new("Folder", workspace)
+		State.Name = "State"
+		local N, Changes = 0, 0
+		A.StateChanged:Connect(function() Changes += 1 end)
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 1 then
+				A:Fire(true)
+				assert(not A:GetState())
+			end
+			if N == 2 then State:SetAttribute("Step", N) end
+			assert(A:GetState() == (N == 3))
+		end)
+		task.wait(0.25)
+		print("server changes", Changes)
+	end,
+	Client = function()
+		local A = Players.LocalPlayer.Play.Key
+		Run:SetPredictionMode(workspace.State, Enum.PredictionMode.On)
+		local N, Changes, Replays = 0, 0, 0
+		A.StateChanged:Connect(function() Changes += 1 end)
+		Run:BindToSimulation(function()
+			if Run:IsResimulating() then
+				Replays += 1
+				assert(A:GetState() == (Replays == 1))
+				A:Fire(true)
+				return
+			end
+			N += 1
+			assert(A:GetState() == (N == 3))
+			if N == 2 or N == 3 then A:Fire(N == 2) end
+		end)
+		task.wait(0.3)
+		print("client changes", Changes, Replays)
+		print("@done")
+	end,
+}
+"#;
+    let summary = run_pair("input-replay", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--fps", "60", "--latency", "3", "--studio", "true",
+    ]);
+    let output = lines(&summary);
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert!(has(&output, "server print: server changes 2"), "{output:#?}");
+    assert!(has(&output, "client print: client changes 2 2"), "{output:#?}");
+}
+
 #[test]
 fn server_authority_replays_only_unconfirmed_client_steps_after_an_attribute_mismatch() {
     let dir = scratch("authority-replay");

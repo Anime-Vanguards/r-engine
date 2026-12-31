@@ -20,7 +20,7 @@ pub(super) fn check(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
         return Ok(false);
     }
     let limit = if engine.loopback().is_some_and(|end| !end.bridge.split()) {
-        "AuthorityMode (Server automatic prediction, replay of other properties, physics and animations, and input delivery to the server)"
+        "AuthorityMode (Server automatic prediction, replay of other properties, physics and animations, and device input delivery to the server)"
     } else {
         "AuthorityMode (Server prediction and rollback replay)"
     };

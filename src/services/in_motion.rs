@@ -465,8 +465,13 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                             engine.state.borrow_mut().sched.fixed_ticks = Some((*tick).min(end));
                             *tick += 4;
                         }
+                        let delivered = active && r_engine_guiserv::InputSnapshot::advance(engine, sim_bindings.borrow().steps + 1);
                         let inputs = active.then(|| prediction::before_step(engine));
                         run_step_bindings(lua, engine, &sim_bindings, true)?;
+                        // Input signals run between the fixed phases, even without animation bindings.
+                        if delivered {
+                            super::super::scheduler::flush_deferred(lua, engine)?;
+                        }
                         run_step_bindings(lua, engine, &sim_bindings, false)?;
                         sim_bindings.borrow_mut().steps += 1;
                         if let Some(inputs) = inputs {
