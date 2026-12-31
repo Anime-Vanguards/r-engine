@@ -8291,10 +8291,10 @@ index b273044..b1f15a7 100644
  
 diff --git a/crates/lune-roblox/src/dispatch.rs b/crates/lune-roblox/src/dispatch.rs
 new file mode 100644
-index 0000000..1a985c7
+index 0000000..7b6b971
 --- /dev/null
 +++ b/crates/lune-roblox/src/dispatch.rs
-@@ -0,0 +1,484 @@
+@@ -0,0 +1,486 @@
 +use crate::{
 +    bindings::*,
 +    datatypes::{script_error::invalid_argument, types::*},
@@ -8370,7 +8370,7 @@ index 0000000..1a985c7
 +}
 +pub(crate) use primitive;
 +
-+unsafe extern "C-unwind" fn index_entry<T: Datatype>(l: State) -> i32 {
++unsafe fn index<T: Datatype>(l: State) -> i32 {
 +    // No Rust drops, VM allocation or host reentry before the fallback.
 +    // The string is interned, the result fits Luau's reserved C stack.
 +    unsafe {
@@ -8393,7 +8393,7 @@ index 0000000..1a985c7
 +                }
 +            }
 +        }
-+        Lua::callback_trampoline()(l)
++        Lua::host_trampoline()(l)
 +    }
 +}
 +type RawField = unsafe fn(State) -> Option<(Primitive, i32)>;
@@ -8456,7 +8456,12 @@ index 0000000..1a985c7
 +        }
 +        pub fn install_datatypes(lua:&Lua)->LuaResult<()>{
 +            if lua.app_data_ref::<Installed>().is_none(){lua.set_app_data(Installed::default())?;}
-+            $(install::<$ty>(lua)?;)*
++            $({
++                unsafe extern "C-unwind" fn index_entry(l: State) -> i32 {
++                    unsafe { index::<$ty>(l) }
++                }
++                install::<$ty>(lua, index_entry)?;
++            })*
 +            Ok(())
 +        }
 +    }
@@ -8520,22 +8525,23 @@ index 0000000..1a985c7
 +
 +pub fn function(lua: &Lua, owner: &'static str, name: &'static str, call: Call) -> LuaResult<LuaFunction> {
 +    let debug_name = CString::new(name).unwrap();
-+    // Operator metamethods carry their own per-operation price. Only a
-+    // script's explicit method or constructor call adds the served-call cost.
-+    use r_engine_luau::CallbackKind;
-+    let kind = if name.starts_with("__") { CallbackKind::Library } else { CallbackKind::Served };
-+    lua.create_function_with_trampoline(&debug_name, kind, move |lua, values| {
-+        call(lua, Args { lua, values, owner, name, colon: false })
-+    })
++    let body = move |lua: &Lua, values: &[LuaValue]| call(lua, Args { lua, values, owner, name, colon: false });
++    // Operator metamethods carry their own price. Only an explicit method
++    // or constructor call adds the served-call cost.
++    if name.starts_with("__") {
++        lua.create_function(&debug_name, body)
++    } else {
++        lua.create_function_with_trampoline(&debug_name, r_engine_luau::CallbackKind::Served, body)
++    }
 +}
 +
-+fn install<T: Datatype>(lua: &Lua) -> LuaResult<()> {
++fn install<T: Datatype>(lua: &Lua, index_entry: r_engine_luau::CFunction) -> LuaResult<()> {
 +    let bit = 1u64 << T::TAG;
 +    if lua.app_data_ref::<Installed>().is_some_and(|s| s.registered & bit != 0) {
 +        return Ok(());
 +    }
 +    let entry = if T::MEMBERS.iter().any(|m| m.raw.is_some()) {
-+        Some(index_entry::<T> as r_engine_luau::CFunction)
++        Some(index_entry)
 +    } else {
 +        None
 +    };
@@ -8738,13 +8744,9 @@ index 0000000..1a985c7
 +        let d = dispatch.clone();
 +        let (key, debug) = if write { ("__newindex", c"__newindex") } else { ("__index", c"__index") };
 +        let dispatch = move |lua: &Lua, args: &[LuaValue]| d.access(lua, args, write);
-+        let f = if let Some(entry) = entry.filter(|_| !write) {
-+            // SAFETY: only index_entry is passed here. It returns one scalar
-+            // or tail-calls the binding on the original arguments and upvalue.
-+            unsafe { lua.create_function_with_entry(debug, entry, dispatch)? }
-+        } else {
-+            lua.create_function(debug, dispatch)?
-+        };
++        let entry = entry.filter(|_| !write).unwrap_or_else(Lua::host_trampoline);
++        // SAFETY: both entries preserve the callback upvalue and arguments on fallback.
++        let f = unsafe { lua.create_function_with_entry(debug, entry, dispatch)? };
 +        mt.set_field(key, LuaValue::Function(f))?;
 +    }
 +    if members.iter().any(|m| m.kind == Kind::Method) {

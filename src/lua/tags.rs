@@ -22,3 +22,4 @@ pub const DELIVERED: u8 = 50;
 pub const RECEIPT: u8 = 51;
 pub const PRELOAD_BATCH: u8 = 52;
 pub const SHARED_LIBRARY: u8 = 53;
+pub const PROVIDER_DOWNLOAD: u8 = 54;

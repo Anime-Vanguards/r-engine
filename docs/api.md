@@ -93,6 +93,8 @@ To use the engine's smaller initial name table, repeat the `ustr` override from 
 Import `r_engine::luau` for VM types and `r_engine::lune_roblox` for Roblox datatypes. A VM belongs to one thread.
 Keep it alive while using handles. Cloning a handle shares one registry root. A handle from a different VM is rejected.
 `Lua::load(name, text)` accepts source. Use `Lua::load_in(name, text, &environment)` to resolve imports in a specific table.
+Both use the compiler selected by `Lua::set_compiler` for that VM. A new VM uses `Compiler::default()`.
+Engine startup selects the script compiler. Pass a compiler to `Lua::load_source` to override it for one chunk.
 `Compiler::compile` returns a `Bytecode` for `Lua::load_bytecode`, which accepts
 an optional environment. Treat arbitrary bytes as untrusted. `Function::call` accepts a slice of `Value` and returns
 all results, including nils. `call_one` and `call_void` select one or zero results. `Error::Raised` retains the script's value.

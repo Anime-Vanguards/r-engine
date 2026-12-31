@@ -853,13 +853,15 @@ pub fn part_in_data_model(property: &str) -> f64 {
 
 pub const MOVE_BASE: f64 = 0.50e-6 - (reparent_chains(0, 4, 0) + reparent_chains(4, 0, 0)) / 2.0;
 
-/// An InstanceHandle's `:Get()` of an instance and `==` (lua/types.rs LInstanceHandle) beyond what their calls count, fitted on
+/// An InstanceHandle's `new`, `:Get()` of an instance and `==` (lua/types.rs LInstanceHandle) beyond what their calls count, fitted on
 /// the parity bench's fit rows (a rendered 0.747 client of a game's match place, six sessions; each row's fastest, as these rows
 /// read up to twice as dear in some sessions, as allocating rows do with the collector's phase): `Get` of a parented part 30.2
 /// ns whole, where the namecall's call counts 15.3 here, and of none 12.2 (24.2-24.7 in the other sessions, never more than
 /// half the part's in a session: none is not charged); `==` of two handles of one instance 25.2 and of two instances 26.3,
-/// where the metamethod counts 1.6. Held out: `Get` of a loose folder 23.9 (r-engine 26.3). InstanceHandle.new is the served
-/// call's price as it is: 45.7 ns of an instance (r-engine 55.6) and, held out, 27.6 of none (r-engine 22.3).
+/// where the metamethod counts 1.6. Held out: `Get` of a loose folder 23.9 (r-engine 26.3). `new(instance)` took 45.7 ns.
+/// Rooting the instance in the payload leaves only the served call and instructions (19.6 ns). An empty handle
+/// (27.6 ns, held out) keeps the call's price alone.
+pub const HANDLE_NEW_INSTANCE: f64 = 26.1e-9;
 pub const HANDLE_GET: f64 = 15.0e-9;
 pub const HANDLE_EQ: f64 = 24.0e-9;
 /// A User (lua/users.rs) beyond what its calls count: its text (`ToString`, tostring), the text `fromString` reads (a refused one

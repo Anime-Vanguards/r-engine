@@ -132,7 +132,11 @@ pub fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>
                 },
                 _ => return raise(HANDLE_NEW_EXPECTS),
             };
-            Ok(values([instance_handle(lua, &e, target)?]))
+            let handle = instance_handle(lua, &e, target)?;
+            if target.is_some() {
+                charge_handle(&e, crate::cost::HANDLE_NEW_INSTANCE);
+            }
+            Ok(values([handle]))
         })?,
     )?;
     library.set_readonly(true)?;

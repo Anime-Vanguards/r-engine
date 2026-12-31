@@ -564,6 +564,7 @@ fn the_engines_own_functions_have_the_addresses_they_are_known_by() {
         ("a signal's __namecall", metamethod(&lua, value("signal"), c"__namecall")),
         ("a vector's __namecall", metamethod(&lua, value("vector"), c"__namecall")),
         ("a CFrame's __namecall", metamethod(&lua, value("frame"), c"__namecall")),
+        ("a CFrame's __mul", metamethod(&lua, value("frame"), c"__mul")),
         ("a served datatype method", function("inverse")),
         ("Instance.new", function("new")),
         ("typeof", function("typeof")),

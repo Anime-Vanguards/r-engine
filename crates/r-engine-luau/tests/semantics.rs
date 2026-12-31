@@ -490,6 +490,25 @@ fn engine_options_and_environment() -> Result<()> {
     Ok(())
 }
 #[test]
+fn text_loads_use_the_vm_compiler_unless_overridden() -> Result<()> {
+    let lua = Lua::new()?;
+    lua.sandbox()?;
+    let env = lua.globals()?;
+    let game = lua.create_table()?;
+    game.set_field("answer", Value::Number(1.))?;
+    env.set_field("game", Value::Table(game.clone()))?;
+    lua.set_compiler(Compiler { mutable_globals: vec![c"@fields:game".to_owned()], ..Compiler::default() });
+    let source = "return game.answer";
+    let direct = lua.load("=direct", source)?;
+    let explicit = lua.load_source("=explicit", source.as_bytes(), &Compiler::default(), Some(&env))?;
+    let scoped = lua.load_in("=scoped", source, &env)?;
+    game.set_field("answer", Value::Number(2.))?;
+    assert_eq!(number(&direct.call_one(&[])?), 2.);
+    assert_eq!(number(&explicit.call_one(&[])?), 1.);
+    assert_eq!(number(&scoped.call_one(&[])?), 2.);
+    Ok(())
+}
+#[test]
 fn single_result_coercion_and_checked_stack() -> Result<()> {
     let l = Lua::new()?;
     let f = l.create_function_one(c"num", |lua, args| {
@@ -584,6 +603,7 @@ fn callback_addresses_and_results() -> Result<()> {
     }
     assert!(std::ptr::fn_addr_eq(pointers[0], Lua::callback_trampoline()));
     assert!(!std::ptr::fn_addr_eq(pointers[0], pointers[1]));
+    assert!(pointers.iter().all(|&entry| !std::ptr::fn_addr_eq(entry, Lua::host_trampoline())));
     Ok(())
 }
 

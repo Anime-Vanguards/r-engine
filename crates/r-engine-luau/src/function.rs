@@ -132,7 +132,6 @@ impl Compiler {
 }
 
 impl Lua {
-    /// The callback address used for work and profiler classification.
     /// Borrow the active VM inside a raw callback, restoring the previous coroutine even on panic.
     ///
     /// # Safety
@@ -157,7 +156,7 @@ impl Lua {
         function.0.push(self, l)?;
         unsafe {
             let Some(entry) = lua_tocfunction(l, -1) else { return Err(Error::message("expected a host callback")) };
-            if ![CallbackKind::Library, CallbackKind::Served].iter().any(|k| std::ptr::fn_addr_eq(entry, k.trampoline()))
+            if ![rl_callback_host, rl_callback, rl_callback_served].iter().any(|&f| std::ptr::fn_addr_eq(entry, f))
                 || lua_getupvalue(l, -1, 1).is_null()
             {
                 return Err(Error::message("expected a host callback"));
@@ -167,16 +166,30 @@ impl Lua {
         Ok(Function(self.pin(l, -1)?))
     }
 
+    /// Plain callbacks belong to the host. A metamethod's own price covers its work.
+    pub fn host_trampoline() -> lua_CFunction {
+        rl_callback_host
+    }
+    /// The entry for callbacks exposed as engine library functions.
     pub fn callback_trampoline() -> lua_CFunction {
         rl_callback
     }
+    /// Select the compiler for subsequent text loads on this VM.
+    pub fn set_compiler(&self, compiler: Compiler) {
+        self.0.compiler.replace(compiler);
+    }
     pub fn load(&self, name: &str, source: &str) -> Result<Function> {
-        self.load_source(name, source.as_bytes(), &Compiler::default(), None)
+        self.load_text(name, source, None)
     }
     /// Compile text with the supplied environment already in place when
     /// Luau resolves imports. Binary input requires a trusted bytecode object.
     pub fn load_in(&self, name: &str, source: &str, environment: &Table) -> Result<Function> {
-        self.load_source(name, source.as_bytes(), &Compiler::default(), Some(environment))
+        self.load_text(name, source, Some(environment))
+    }
+    fn load_text(&self, name: &str, source: &str, env: Option<&Table>) -> Result<Function> {
+        // Release the borrow before resolving imports, which can reenter the host.
+        let chunk = self.0.compiler.borrow().compile_for_load(source.as_bytes())?;
+        self.load_bytecode(name, &chunk, env)
     }
     /// Let the VM attach the chunk name to any compiler diagnostic, just as
     /// it does when loading a binary chunk.
@@ -228,7 +241,8 @@ impl Lua {
         name: &CStr,
         callback: impl Fn(&Lua, &[Value]) -> Result<MultiValue> + 'static,
     ) -> Result<Function> {
-        self.create_function_with_trampoline(name, CallbackKind::Library, callback)
+        // SAFETY: the host entry dispatches the callback in its first upvalue.
+        unsafe { self.create_function_with_entry(name, rl_callback_host, callback) }
     }
     /// A host producer with a large result list, e.g. a batch fed into a
     /// Luau function. Ordinary callbacks keep the library stack bound.
@@ -237,7 +251,7 @@ impl Lua {
         name: &CStr,
         callback: impl Fn(&Lua, &[Value]) -> Result<MultiValue> + 'static,
     ) -> Result<Function> {
-        self.callback(name, rl_callback, Box::new(move |lua, args| {
+        self.callback(name, rl_callback_host, Box::new(move |lua, args| {
             Ok(lua.return_many(&callback(lua, args)?, false, true))
         }))
     }
@@ -251,7 +265,7 @@ impl Lua {
         unsafe { self.create_function_with_entry(name, kind.trampoline(), callback) }
     }
     /// Run a stack fast path before rooting arguments. On a miss the entry
-    /// calls `Lua::callback_trampoline()(state)` directly, in the same frame.
+    /// calls `Lua::host_trampoline()(state)` directly, in the same frame.
     ///
     /// # Safety
     /// The entry must obey the contract of `create_c_function`, leave the
@@ -294,7 +308,7 @@ impl Lua {
         name: &CStr,
         callback: impl Fn(&Lua, &[Value]) -> Result<Value> + 'static,
     ) -> Result<Function> {
-        self.callback(name, rl_callback, Box::new(move |l, args| Ok(l.return_one(&callback(l, args)?))))
+        self.callback(name, rl_callback_host, Box::new(move |l, args| Ok(l.return_one(&callback(l, args)?))))
     }
     pub fn create_yieldable(
         &self,

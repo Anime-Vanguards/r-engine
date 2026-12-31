@@ -45,7 +45,7 @@ use in_engine::{answered, luau_continue, rust_continue};
 pub fn install() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let trampolines = [Kind::Library.trampoline(), Kind::Served.trampoline(), luau_library, luau_served, raw_library, luau_method];
+        let trampolines = [Lua::host_trampoline(), Kind::Library.trampoline(), Kind::Served.trampoline(), luau_library, luau_served, raw_library, luau_method];
         assert!(
             trampolines.iter().enumerate().all(|(i, a)| trampolines[..i].iter().all(|b| !std::ptr::fn_addr_eq(*a, *b))),
             "engine function trampolines folded together"

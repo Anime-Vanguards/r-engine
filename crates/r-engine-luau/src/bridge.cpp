@@ -20,7 +20,7 @@ int r_luau_dispatch(lua_State* L, void* owner, void* callback, int argc, double 
 using NativeInterrupt = void (*)(lua_State*, int);
 const char* r_luau_interrupted(void* state, int gc, size_t* length, NativeInterrupt* delegate);
 
-LUAU_NOINLINE int rl_callback(lua_State* L)
+LUAU_NOINLINE int rl_callback_host(lua_State* L)
 {
     // >= 0 normal result count, -10-n yield n, -1 throw, -2 throw at caller.
     void* callback = uvalue(&clvalue(L->ci->func)->c.upvals[0])->data;
@@ -46,7 +46,9 @@ LUAU_NOINLINE int rl_callback(lua_State* L)
     lua_error(L);
 }
 
-// Keep a distinct forwarding entry even with identical-code folding enabled.
+// The VM prices host, library and served callbacks by address. Chain the
+// forwarding entries so identical-code folding cannot merge the two jumps.
+LUAU_NOINLINE int rl_callback(lua_State* L) { return rl_callback_host(L); }
 int rl_callback_served(lua_State* L) { return rl_callback(L); }
 
 // A direct lua_resume leaves finalizers to its host. The VM's finalizer

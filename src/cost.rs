@@ -2643,7 +2643,7 @@ pub fn host_functions() -> std::collections::BTreeSet<usize> {
 
 /// Register the addresses that serve engine operations for the VM's library counts.
 pub fn mark_host_functions(functions: &[crate::luau::ffi::lua_CFunction]) {
-    let trampoline = crate::luau::Lua::callback_trampoline();
+    let trampoline = crate::luau::Lua::host_trampoline();
     HOST_FUNCTIONS.lock().unwrap_or_else(|poison| poison.into_inner()).extend(functions.iter().chain([&trampoline]).map(|&function| function as *const () as usize));
     unsafe { lua_sethostcfunctions(functions.as_ptr(), functions.len() as std::ffi::c_int, Some(trampoline)) };
 }

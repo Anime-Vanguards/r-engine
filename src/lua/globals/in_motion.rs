@@ -18,9 +18,11 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     lua.register_userdata::<r_engine_engine::runtime::lua::bindable::Copied>(crate::tags::COPIED, &private)?;
     lua.register_userdata::<r_engine_engine::runtime::loopback::wire::in_script::Delivered>(crate::tags::DELIVERED, &private)?;
     lua.register_userdata::<r_engine_engine::fetches::Receipt>(crate::tags::RECEIPT, &private)?;
+    lua.register_userdata::<crate::startup::animation::source::in_services::ProviderDownload>(crate::tags::PROVIDER_DOWNLOAD, &private)?;
     lua.register_userdata::<std::cell::RefCell<crate::startup::animation::PreloadBatch>>(crate::tags::PRELOAD_BATCH, &private)?;
     // Scripts flush subnormal results to zero, as Roblox's engine runs them (lua/float_mode.rs)
     super::super::float_mode::start(lua);
+    lua.set_compiler(modules::compiler());
     #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
     lua.set_eager_jit(true);
     // Roblox compiles `--!native` code for server scripts, and for a client's only on Android: elsewhere the work clock

@@ -5,6 +5,7 @@ pub(crate) type State = *mut lua_State;
 unsafe extern "C-unwind" {
     pub fn rl_protected(l: State, run: unsafe extern "C-unwind" fn(State, *mut c_void), data: *mut c_void) -> i32;
     pub fn rl_call(l: State, nargs: i32) -> i32;
+    pub fn rl_callback_host(l: State) -> i32;
     pub fn rl_callback(l: State) -> i32;
     pub fn rl_callback_served(l: State) -> i32;
     pub fn rl_finalize(l: State, co: State) -> i32;

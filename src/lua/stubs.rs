@@ -1442,7 +1442,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.put("SubmitProviderFile", lua.create_scalar(c"", move |lua, input| {
         let key = LuaValue::argument::<String>(input, 0)?;
         crate::startup::animation::source::in_services::submit_provider_file(&provider, &key)
-            .map(|receipt| lua.create_userdata(crate::tags::RECEIPT, receipt)).transpose()
+            .map(|download| lua.create_userdata(crate::tags::PROVIDER_DOWNLOAD, download)).transpose()
     })?)?;
     r.put("ProviderFileFailed", lua.create_scalar(c"", |_, input| {
         let request = LuaValue::argument::<LuaAnyUserData>(input, 0)?;
