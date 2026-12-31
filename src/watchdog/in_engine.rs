@@ -53,6 +53,7 @@ impl ScriptTimeout {
             epoch: AtomicU64::new(0),
             depth: AtomicU32::new(0),
             due: AtomicU64::new(0),
+            armings: Arc::new(AtomicU64::new(0)),
             point_epoch: AtomicU64::new(0),
             point_depth: AtomicU32::new(0),
             point_armed: AtomicU64::new(0),

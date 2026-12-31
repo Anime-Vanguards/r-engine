@@ -142,6 +142,9 @@ pub struct Watch {
     /// The epoch of the resumption the watchdog found running long (0: none)
     #[doc(hidden)]
     pub due: AtomicU64,
+    /// Each arming makes this VM weigh its work at its next safepoint, even when armed again for the same epoch.
+    #[doc(hidden)]
+    pub armings: Arc<AtomicU64>,
     /// Bumped when the first resumption of a resumption point begins and when the point closes ([`point`]): odd while one runs
     #[doc(hidden)]
     pub point_epoch: AtomicU64,
@@ -218,9 +221,6 @@ pub static SERIALS: AtomicU64 = AtomicU64::new(1);
 /// Whether the watchdog has armed any VM's timeout yet: until then a profile's interrupt skips the check at once
 static ARMED: AtomicBool = AtomicBool::new(false);
 
-/// How many times the watchdog has armed a timeout: the first safepoint after each arming looks at the work clock
-static ARMINGS: AtomicU64 = AtomicU64::new(0);
-
 /// What the interrupt measured of the resumption it times (the VM's thread)
 #[derive(Clone, Copy)]
 #[doc(hidden)]
@@ -250,7 +250,7 @@ pub struct Timing {
 
 /// Where the check's looks stood at the last safepoint it saw ([`look_due`]): the VM's counters it read (their address) and,
 /// counted from them, the multiples of [`LOOK_STEPS`], [`LOOK_UNITS`] and [`LOOK_ENGINE`] reached, the C and engine calls made
-/// (the size and engine counts are read again only after a call), and the watchdog's armings
+/// (the size and engine counts are read again only after a call), and this VM's armings
 #[doc(hidden)]
 pub struct Looked {
     counters: usize,
@@ -260,13 +260,16 @@ pub struct Looked {
     #[doc(hidden)]
     pub engine: u64,
     armings: u64,
-    /// That VM's engine call charge cells, read when its counters were first seen: held here, so they live as long as the
-    /// looks read them, whatever removes the VM's entry; `None` without one
-    cells: Option<ChargeCells>,
+    /// Keep the cells while the check reads them, even if the VM's entry goes away.
+    cells: Option<LookCells>,
 }
 
-/// A VM's engine call charge cells, as its [`Local`] holds them: `work` and `drained`
-type ChargeCells = (Rc<Cell<f64>>, Rc<Cell<f64>>);
+/// Cached together so each safepoint can see this VM's armings without looking up or keeping its watch alive.
+struct LookCells {
+    work: Rc<Cell<f64>>,
+    drained: Rc<Cell<f64>>,
+    armings: Arc<AtomicU64>,
+}
 
 impl Looked {
     const NONE: Looked = Looked { counters: 0, steps: 0, calls: 0, units: 0, engine: 0, armings: 0, cells: None };
@@ -560,7 +563,7 @@ pub fn arm(watch: &Watch, epoch: u64) {
     // (under the slot's lock: the VM's thread disarms under it too, so it never clears a fresh arming)
     let _slot = watch.slot.lock().unwrap_or_else(|poison| poison.into_inner());
     watch.due.store(epoch, Ordering::Release);
-    ARMINGS.fetch_add(1, Ordering::Release);
+    watch.armings.fetch_add(1, Ordering::Release);
     ARMED.store(true, Ordering::Release);
     let callbacks = watch.callbacks.load(Ordering::Acquire);
     if !callbacks.is_null() {
@@ -790,7 +793,7 @@ pub unsafe fn check(state: *mut lua_State) {
 }
 
 /// Whether the check looks at this safepoint of `state`: `Some(true)` to weigh the work clock, at the first safepoint after the
-/// watchdog armed a timeout, one where the script's calls and loop steps ([`STEP_OPS`]) reach a multiple of [`LOOK_STEPS`], or
+/// watchdog armed this VM, one where the script's calls and loop steps ([`STEP_OPS`]) reach a multiple of [`LOOK_STEPS`], or
 /// the first after a C or engine call that took the size work ([`size_units`]) or the engine calls' charges past a multiple of
 /// [`LOOK_UNITS`] or [`LOOK_ENGINE`]; `Some(false)` at every [`HOST_LOOK_EVERY`]th safepoint, for host time alone. The counts are
 /// the VM's and the engine's, the same in every run of a script and with or without a profile's interrupt, so the work clock is
@@ -808,20 +811,20 @@ pub unsafe fn look_due(state: *mut lua_State) -> Option<bool> {
     });
     let counters = unsafe { &*crate::cost::lua_workcounters(state) };
     let key = counters as *const crate::cost::VmCounters as usize;
-    let armings = ARMINGS.load(Ordering::Acquire);
     let steps = STEP_OPS.iter().fold(0u64, |sum, &op| sum.wrapping_add(counters.ops[op]).wrapping_add(counters.nativeops[op])) / LOOK_STEPS;
     let calls = counters.ccalls.wrapping_add(counters.tmcalls).wrapping_add(counters.hostcalls);
     let look = LOOKED.with(|looked| {
         let mut looked = looked.borrow_mut();
         let fresh = looked.counters != key;
-        let mut look = fresh || looked.armings != armings || looked.steps != steps;
         if fresh {
             looked.counters = key;
-            looked.cells = engine_cells(state);
+            looked.cells = look_cells(state);
         }
+        let armings = looked.cells.as_ref().map_or(0, |cells| cells.armings.load(Ordering::Acquire));
+        let mut look = fresh || looked.armings != armings || looked.steps != steps;
         if fresh || calls != looked.calls {
             let units = size_units(counters) / LOOK_UNITS;
-            let engine = looked.cells.as_ref().map_or(0, |(work, drained)| ((work.get() + drained.get()) / LOOK_ENGINE) as u64);
+            let engine = looked.cells.as_ref().map_or(0, |cells| ((cells.work.get() + cells.drained.get()) / LOOK_ENGINE) as u64);
             look |= units != looked.units || engine != looked.engine;
             looked.units = units;
             looked.engine = engine;
@@ -849,13 +852,13 @@ fn size_units(c: &crate::cost::VmCounters) -> u64 {
     scalars.iter().chain(special).fold(0u64, |sum, &count| sum.wrapping_add(count))
 }
 
-/// The engine calls' charge cells of the VM with `state`'s callbacks, when it has a timeout on this thread
-fn engine_cells(state: *mut lua_State) -> Option<ChargeCells> {
+/// The charge cells and arming count of the VM with `state`'s callbacks, when it has a timeout on this thread
+fn look_cells(state: *mut lua_State) -> Option<LookCells> {
     let callbacks = unsafe { crate::luau::ffi::lua_callbacks(state) } as usize;
     WATCHES.with(|watches| {
         let watches = watches.try_borrow().ok()?;
         let local = watches.iter().find(|local| local.callbacks == callbacks)?;
-        Some((local.work.clone(), local.drained.clone()))
+        Some(LookCells { work: local.work.clone(), drained: local.drained.clone(), armings: local.watch.upgrade()?.armings.clone() })
     })
 }
 

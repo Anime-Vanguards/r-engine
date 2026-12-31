@@ -382,8 +382,38 @@ fn integer_hits_count_toward_the_current_timeout_only() {
         timeout.detach();
         *stop = done;
     }
-    // An unrelated arming can add a look between the loop's regular ones (ARMINGS is global).
-    assert!(stops[0].abs_diff(stops[1]) <= super::LOOK_STEPS, "stopped after {stops:?} hits");
+    assert_eq!(stops[0], stops[1], "hits before the timeout, plain then with a profile's interrupt");
+}
+
+/// Ask the interrupt's question without running any more script instructions.
+fn look_due(lua: &Lua) -> Option<bool> {
+    let mut due = None;
+    unsafe {
+        let _ = lua.with_state(16, |state| due = super::look_due(state));
+    }
+    due
+}
+
+/// Between two safepoints with identical counters, only an arming of this VM should make the check weigh its work.
+#[test]
+fn arming_another_vm_does_not_add_a_work_clock_check() {
+    let (lua, _engine, timeout) = start_exact(10.0);
+    let (_other_lua, _other_engine, other) = start_exact(10.0);
+    let watch = unwatched(&timeout);
+    let other_watch = unwatched(&other);
+    let _running = super::enter(Some(&timeout));
+    let _other_running = super::enter(Some(&other));
+    assert_eq!(look_due(&lua), Some(true), "first look at the VM");
+    super::arm(&watch, watch.epoch.load(Ordering::Acquire));
+    assert_eq!(look_due(&lua), Some(true), "first safepoint after this VM was armed");
+    super::arm(&other_watch, other_watch.epoch.load(Ordering::Acquire));
+    let after_other = look_due(&lua);
+    super::arm(&watch, watch.epoch.load(Ordering::Acquire));
+    let after_rearming = look_due(&lua);
+    other.detach();
+    timeout.detach();
+    assert_eq!(after_rearming, Some(true), "this VM was armed again for the same resumption");
+    assert_ne!(after_other, Some(true), "another VM's arming weighed this VM's work");
 }
 
 /// A timeout falls on the same safepoint in every run and with a profile's interrupt: the check looks at safepoints the VM
@@ -779,14 +809,7 @@ fn the_checks_looks_keep_the_charge_cells_they_read() {
         let state = engine.state.borrow();
         (Rc::downgrade(&state.sched.work), Rc::downgrade(&state.sched.work_drained))
     };
-    let look = || {
-        let mut due = None;
-        unsafe {
-            let _ = lua.with_state(16, |state| due = super::look_due(state));
-        }
-        due
-    };
-    assert_eq!(look(), Some(true), "the first look at a VM weighs its work");
+    assert_eq!(look_due(&lua), Some(true), "the first look at a VM weighs its work");
     // the entry goes without the looks forgetting the VM, then the scheduler's hold on the cells
     super::WATCHES.with(|watches| watches.borrow_mut().clear());
     fresh_cells(&engine);
@@ -795,7 +818,7 @@ fn the_checks_looks_keep_the_charge_cells_they_read() {
     let engine_looks = ((work.get() + drained.get()) / super::LOOK_ENGINE) as u64;
     drop((work, drained));
     assert_eq!(call(&lua, &engine, "local _ = game:GetService('Workspace')"), "finished");
-    let _ = look();
+    let _ = look_due(&lua);
     assert_eq!(super::LOOKED.with(|looked| looked.borrow().engine), engine_looks, "a look after a call reads the cells it kept");
     timeout.detach();
     assert!(kept.0.upgrade().is_none() && kept.1.upgrade().is_none(), "a detach lets the cells go");
