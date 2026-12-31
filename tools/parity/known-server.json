@@ -23,56 +23,6 @@
 			"why": "Roblox's web answers that badge 1 does not exist; r-engine is offline and cannot tell a real badge from a missing one"
 		}
 	],
-	"text_filter": [
-		{
-			"line": "text whole string: ok \"0\"",
-			"why": "Studio 0.751 prints this line; r-engine prints \"text whole string: ok \"1\"\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "text spaced string: ok \" 0 \"",
-			"why": "Studio 0.751 prints this line; r-engine prints \"text spaced string: ok \" 1 \"\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "text signed string: ok \"+0\"",
-			"why": "Studio 0.751 prints this line; r-engine prints \"text signed string: ok \"+1\"\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "text fraction string: ok \"0.0\"",
-			"why": "Studio 0.751 prints this line; r-engine prints \"text fraction string: ok \"1.0\"\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "text long string: ok \"0x\"",
-			"why": "Studio 0.751 prints this line; r-engine prints \"text long string: ok \"1x\"\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "FilterStringForPlayerAsync two: error HTTP post exception: HTTP 403 (Forbidden)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync two: passes\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "FilterStringForPlayerAsync folder third: error HTTP post exception: HTTP 403 (Forbidden)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync folder third: passes\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "FilterStringForPlayerAsync number third: error HTTP post exception: HTTP 403 (Forbidden)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync number third: passes\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "FilterStringForPlayerAsync table text: error HTTP post exception: HTTP 403 (Forbidden)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync table text: passes\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "FilterStringForPlayerAsync number text: error HTTP post exception: HTTP 403 (Forbidden)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync number text: passes\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "FilterStringForPlayerAsync bool text: error HTTP post exception: HTTP 403 (Forbidden)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync bool text: passes\" (recording 2026-12-18; cause not worked out yet)"
-		},
-		{
-			"line": "FilterStringForPlayerAsync bytes: error HTTP post exception: HTTP 403 (Forbidden)",
-			"why": "Studio 0.751 prints this line; r-engine prints \"FilterStringForPlayerAsync bytes: passes\" (recording 2026-12-18; cause not worked out yet)"
-		}
-	],
 	"studio_hip_root_anchor": [
 		{
 			"line": "long-right-high-tall-torsoInRoot 0 -1.05000305 0 1 0 0 0 1 0 0 0 1",

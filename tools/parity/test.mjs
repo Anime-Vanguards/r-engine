@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, ERROR_IS_THE_ANSWER, probeNames, probeOptions, recordingFault, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap, unknownField, withoutFields } from "./run.mjs";
+import { aloneTimeoutMs, asRecorded, batchWorkers, diffLines, ERROR_IS_THE_ANSWER, playPrint, probeNames, probeOptions, recordingFault, rEngineRun, rEngineRunLoopback, runBatch, longestFirst, runInREngine, SOURCES_PROJECT, STUDIO_PLAY_FPS, STUDIO_PLAY_PROFILE, TOPBAR_GAMEPAD_PROFILE, workerCap, unknownField, withoutFields } from "./run.mjs";
 import { sourcesProbes, sourcesProject } from "./sources.mjs";
 
 // (tests/parity.rs a_probes_own_frames_are_named_as_its_capture_names_them: the same lines)
@@ -119,6 +119,21 @@ test("a probe recorded in a Studio play test's client runs under its top bar's 5
 	assert.equal(profile(rEngineRun("camera_steps", os.tmpdir()).args), RENDERED_PROFILE);
 });
 
+test("only the synthetic play player's printed id takes the recording's alias", () => {
+	const server = rEngineRun("text_filter", os.tmpdir(), true).args;
+	const profile = server[server.indexOf("--client-profile") + 1];
+	const id = JSON.parse(profile).identity.userId;
+	assert.ok(Number.isSafeInteger(id) && id > 1);
+	assert.equal(id, JSON.parse(STUDIO_PLAY_PROFILE).identity.userId);
+	const line = `0 1 +${id} -${id} "${id}.0" ${id}x 9${id} ${id}7 ${id + 1}`;
+	const recorded = `0 1 +0 -${id} "0.0" 0x 9${id} ${id}7 ${id + 1}`;
+	assert.equal(playPrint(line, profile), recorded);
+	assert.equal(playPrint(line, STUDIO_PLAY_PROFILE), recorded);
+	for (const other of [null, "desktop", RENDERED_PROFILE, JSON.stringify({ identity: { userId: id } })]) {
+		assert.equal(playPrint(line, other), line);
+	}
+});
+
 test("a probe recorded in a Studio play test's server has the test's one player in it", () => {
 	const first = run => run.text.split("\n")[0];
 	assert.equal(first(rEngineRun("stores_sync", os.tmpdir(), true)), "return function(Context) Context.Join()");
@@ -220,7 +235,7 @@ test("--capture writes no recording that stopped at its probe's own error, and k
 	const source = path.dirname(fileURLToPath(import.meta.url));
 	try {
 		for (const folder of ["animations", "expected/server", "probes", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
-		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		for (const file of ["run.mjs", "studio-play.json", "capture-command.mjs", "prelude.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
 		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		const file = name => path.join(here, "expected", "server", `${name}.txt`);
 		for (const name of ["stops", "ends"]) {
@@ -264,7 +279,7 @@ test("a paired probe with no expected file fails the run, which names the file; 
 	const source = path.dirname(fileURLToPath(import.meta.url));
 	try {
 		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
-		for (const file of ["run.mjs", "capture-command.mjs", "prelude.luau", "loopback.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		for (const file of ["run.mjs", "studio-play.json", "capture-command.mjs", "prelude.luau", "loopback.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
 		// (and what run.mjs reads a recording's source with: the whole folder, since collect.mjs loads other files of it)
 		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		for (const file of ["known.json", "known-loopback.json"]) fs.writeFileSync(path.join(here, file), "{}\n");

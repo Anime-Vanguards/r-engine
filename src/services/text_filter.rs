@@ -18,8 +18,8 @@
 //! - **Chat:FilterStringAsync(stringToFilter, playerFrom, playerTo)** and **FilterStringForBroadcast(stringToFilter, playerFrom)**
 //!   answer the text on a client too, which warns of it at the session's first call of either. **FilterStringForPlayerAsync** logs an
 //!   error at each call, then raises on a client; a server answers "" for "" at once and asks the web about any other text, which r-engine
-//!   answers with the text, at the next resumption point (a thread that cannot yield is refused; the answer for a player without an
-//!   account is "").
+//!   models as a deferred HTTP 403 in an unpublished Studio play test (text_filter, Studio 0.751). Other servers still return the
+//!   unfiltered text as a stand-in. A call that needs to wait is refused wherever it cannot yield.
 
 use std::{cell::Cell, rc::Rc};
 
@@ -165,8 +165,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
         let thread = lua.current_thread();
         crate::lua::refuse_unyieldable(&thread, crate::lua::NOT_YIELDABLE)?;
-        engine.missing(lua, "Chat", "FilterStringForPlayerAsync")?;
-        engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), vec![Value::String(Str::new(&text))]);
+        let answer = if engine.options.studio && engine.options.server() && engine.options.profile.game.published == Some(false) {
+            Flow::raise_on_resume(Str::new(b"HTTP post exception: HTTP 403 (Forbidden)"))
+        } else {
+            engine.missing(lua, "Chat", "FilterStringForPlayerAsync")?;
+            vec![Value::String(Str::new(&text))]
+        };
+        engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), answer);
         Err(Flow::Yield)
     }));
 }

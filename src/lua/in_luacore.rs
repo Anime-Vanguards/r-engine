@@ -30,6 +30,14 @@ pub enum Flow {
 }
 
 impl Flow {
+    /// A method that yielded can still fail. Resume it with the same level-zero
+    /// error as `encode` so both namecalls and dotted calls raise the message.
+    #[doc(hidden)]
+    pub fn raise_on_resume(message: crate::value::Str) -> Vec<crate::value::Value> {
+        use crate::value::Value;
+        vec![Value::Lua(Box::new(signal_marker())), Value::Number(1.0), Value::String(message), Value::Number(0.0)]
+    }
+
     /// A raised value's text, where an error can only be text (an mlua error, a warning): a string's, else tostring's form
     pub fn raised_text(value: &LuaValue) -> String {
         match value {

@@ -274,12 +274,15 @@ fn run_alone(probes: &Probes, scratch: &Path, jobs: &[serde_json::Value]) -> Vec
 }
 
 #[cfg(feature = "cli")]
-fn printed_lines(summary: &serde_json::Value) -> Vec<String> {
+fn printed_lines(summary: &serde_json::Value, player: Option<&str>) -> Vec<String> {
     let mut lines = Vec::new();
     for entry in summary["output"].as_array().map(Vec::as_slice).unwrap_or_default() {
         let message = entry["message"].as_str().unwrap_or_default();
         if entry["kind"] == "print" && message != "@done" {
-            lines.extend(message.split('\n').map(str::to_owned));
+            lines.extend(message.split('\n').map(|line| match player {
+                Some(id) if line.contains(id) => play_print(line, id),
+                _ => line.to_owned(),
+            }));
         }
     }
     lines
@@ -507,8 +510,61 @@ fn probe_headers_keep_the_first_scale_and_match_the_recorded_side() {
     assert!(!undrawn_clients("a server and 2 clients our own automation tool ran"));
 }
 
-/// The animations a play test's character has loaded before a probe starts (run.mjs CHARACTER_ANIMATIONS)
-const CHARACTER_ANIMATIONS: &str = "507770677,507765644,507771019,507771955,507772104,507776043,507776720,507776879,507777268,507777451,507777623,507767968,507766388,507766666,507765000,507770818,507770453,913376220,2506281703,913384386,913389285,522638767,507768375,522635514,913402848,507770239";
+/// The same synthetic player, place and already loaded clips as run.mjs.
+fn play_profile(server: bool) -> String {
+    let mut profile: serde_json::Value = serde_json::from_str(include_str!("../tools/parity/studio-play.json")).unwrap();
+    if !server {
+        profile["device"] = serde_json::json!({ "topbarInset": 58 });
+    }
+    profile.to_string()
+}
+
+/// Only a play profile uses the recorder's alias for its player. The VM runs
+/// with a positive id distinct from the numbers a probe passes explicitly.
+#[cfg(feature = "cli")]
+fn recorded_player(job: &serde_json::Value, server: bool) -> Option<String> {
+    let profile = job["args"].as_array()?.windows(2).find(|args| args[0] == "--client-profile")?[1].as_str()?;
+    if profile != play_profile(server) {
+        return None;
+    }
+    Some(serde_json::from_str::<serde_json::Value>(profile).unwrap()["identity"]["userId"].as_u64().unwrap().to_string())
+}
+
+#[cfg(feature = "cli")]
+fn play_print(line: &str, id: &str) -> String {
+    let mut result = String::new();
+    let mut start = 0;
+    for (at, _) in line.match_indices(id) {
+        let end = at + id.len();
+        if line.as_bytes()[..at].last().is_some_and(|b| b.is_ascii_digit() || *b == b'-')
+            || line.as_bytes().get(end).is_some_and(u8::is_ascii_digit)
+        {
+            continue;
+        }
+        result.push_str(&line[start..at]);
+        result.push('0');
+        start = end;
+    }
+    result.push_str(&line[start..]);
+    result
+}
+
+#[cfg(feature = "cli")]
+#[test]
+fn the_play_players_id_is_aliased_only_on_print() {
+    let job = |profile: &str| serde_json::json!({ "args": ["--client-profile", profile] });
+    let server = job(&play_profile(true));
+    let id = recorded_player(&server, true).unwrap();
+    assert!(id.parse::<u64>().unwrap() > 1);
+    assert_eq!(recorded_player(&job(&play_profile(false)), false).as_ref(), Some(&id));
+    assert_eq!(recorded_player(&job(&format!(r#"{{"identity":{{"userId":{id}}}}}"#)), true), None);
+    assert_eq!(recorded_player(&server, false), None);
+    let next = id.parse::<u64>().unwrap() + 1;
+    let line = format!(r#"0 1 +{id} -{id} "{id}.0" {id}x 9{id} {id}7 {next}"#);
+    let summary = serde_json::json!({ "output": [{"kind":"warning","message":id}, {"kind":"print","message":line}] });
+    assert_eq!(printed_lines(&summary, Some(&id)), [format!(r#"0 1 +0 -{id} "0.0" 0x 9{id} {id}7 {next}"#)]);
+    assert_eq!(printed_lines(&summary, None), [line]);
+}
 
 fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &str, server: bool, stand_ins: bool) -> serde_json::Value {
     let harness = scratch.join(format!("{name}.luau"));
@@ -595,7 +651,7 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &s
     } else if !directive("topbar=gamepad") && !device && !server && studio_play {
         // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset and whose place was never published:
         // run.mjs STUDIO_PLAY_PROFILE)
-        args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":58}},"game":{{"loadedAnimations":[{CHARACTER_ANIMATIONS}],"published":false}},"localization":{{"systemLocaleId":"en-150"}}}}"#)]);
+        args.extend(["--client-profile".to_owned(), play_profile(false)]);
     } else if !["topbar", "topbar=gamepad", "context=edit"].into_iter().any(directive) && !device && !server && engine_headers(capture).any(|line| line.contains("a client our own automation tool ran")) {
         args.extend(["--client-profile".to_owned(), UNDRAWN_PROFILE.to_owned()]);
     }
@@ -605,7 +661,7 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &s
     }
     // (the same place on a play test's server: run.mjs STUDIO_PLAY_SERVER_PROFILE)
     if server && studio_play {
-        args.extend(["--client-profile".to_owned(), format!(r#"{{"game":{{"loadedAnimations":[{CHARACTER_ANIMATIONS}],"published":false}},"localization":{{"systemLocaleId":"en-150"}}}}"#)]);
+        args.extend(["--client-profile".to_owned(), play_profile(true)]);
     }
     serde_json::json!({ "id": name, "args": args })
 }
@@ -777,7 +833,7 @@ fn paired_probes_print_what_a_real_server_and_client_printed() {
     for ((name, expected), result) in queued.into_iter().zip(results.iter()) {
         assert_eq!(result["id"].as_str(), Some(name));
         assert_ne!(result["code"].as_i64(), Some(124), "{name}: probe hit its wall-clock cap: {result}");
-        rows.push(judge(name, &known, expected, &printed_lines(&result["summary"]), &mut failures));
+        rows.push(judge(name, &known, expected, &printed_lines(&result["summary"], None), &mut failures));
     }
     record("loopback", &rows);
     assert!(!names.is_empty(), "no paired probe");
@@ -860,7 +916,7 @@ fn check(server: bool, real_assets: bool) {
     // (the download cache of the batch's state dir: animation/source.rs)
     let fetched = |id: &str| probes.state.join("animations").join(format!("{id}.rbxm")).is_file();
     let mut rows = Vec::new();
-    for (Queued { name, expected, script, assets }, result) in queued.into_iter().zip(results.iter()) {
+    for ((Queued { name, expected, script, assets }, result), job) in queued.into_iter().zip(&results).zip(&jobs) {
         assert_eq!(result["id"].as_str(), Some(name));
         assert_ne!(result["code"].as_i64(), Some(124), "{name}: probe hit its wall-clock cap: {result}");
         let summary = &result["summary"];
@@ -869,7 +925,8 @@ fn check(server: bool, real_assets: bool) {
             unfetched.push(format!("{name} ({})", assets.join(", ")));
             continue;
         }
-        let actual = as_recorded(printed_lines(summary), name, script.as_deref());
+        let player = recorded_player(job, server);
+        let actual = as_recorded(printed_lines(summary, player.as_deref()), name, script.as_deref());
         rows.push(judge(name, &known, expected, &actual, &mut failures));
     }
     if !real_assets {

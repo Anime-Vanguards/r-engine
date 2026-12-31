@@ -267,10 +267,7 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
             }
             let thread = lua.current_thread();
             crate::lua::refuse_unyieldable(&thread, crate::lua::NOT_YIELDABLE)?;
-            // (resumed with a protocol error, which the call raises: lua/cfunction.rs rust_continue, lua/raw.rs namecall_continue)
-            let failed = Value::String(message.into());
-            let raised = vec![Value::Lua(Box::new(crate::lua::signal_marker())), Value::Number(1.0), failed, Value::Number(0.0)];
-            engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), raised);
+            engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), Flow::raise_on_resume(message.into()));
             return Err(Flow::Yield);
         }
     };

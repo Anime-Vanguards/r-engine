@@ -175,3 +175,49 @@ fn chats_filters_answer_the_text_and_say_they_are_deprecated() {
     assert_eq!((logged(&lines, "warn"), logged(&lines, "error")), (0, 3), "{lines:?}");
     assert_eq!(missing.len(), 3, "{missing:?}");
 }
+
+/// Studio 0.751, text_filter, on an unpublished play test's server. The deprecated
+/// per-player call fails after yielding. An empty string never needs a request.
+#[test]
+fn an_unpublished_studio_server_waits_before_refusing_the_per_player_filter() {
+    let calls = r#"
+        local Player = Context.Join()
+        local Deferred = false
+        task.defer(function() Deferred = true end)
+        print(Try(Chat.FilterStringForPlayerAsync, Chat, "", Player) == "", Deferred)
+        table.sort({ 2, 1 }, function(A, B)
+            print(Try(Chat.FilterStringForPlayerAsync, Chat, "hello", Player), Deferred)
+            return A < B
+        end)
+        local Ok, Message = pcall(function() return Chat:FilterStringForPlayerAsync("hello", Player) end)
+        print(Ok, Message, Deferred)
+        print(Try(Chat.FilterStringForPlayerAsync, Chat, 27, Player))
+    "#;
+    let mut options = server();
+    options.studio = true;
+    options.profile.game.published = Some(false);
+    let (lines, missing) = run(options, calls);
+    printed(&lines, &[
+        "true false",
+        "!thread is not yieldable false",
+        "false HTTP post exception: HTTP 403 (Forbidden) true",
+        "!HTTP post exception: HTTP 403 (Forbidden)",
+    ]);
+    assert!(missing.is_empty(), "{missing:?}");
+    assert_eq!(lines.iter().filter(|line| line.starts_with("error: Chat:FilterStringForPlayer is deprecated")).count(), 4);
+}
+
+#[test]
+fn other_servers_still_report_the_unfiltered_answer() {
+    for (studio, published) in [(true, Some(true)), (false, Some(false)), (true, None)] {
+        let mut options = server();
+        options.studio = studio;
+        options.profile.game.published = published;
+        let (lines, missing) = run(options, r#"
+            local Player = Context.Join()
+            print(Try(Chat.FilterStringForPlayerAsync, Chat, "unchanged", Player))
+        "#);
+        printed(&lines, &["unchanged"]);
+        assert_eq!(missing.len(), 1, "{missing:?}");
+    }
+}

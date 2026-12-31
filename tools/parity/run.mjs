@@ -313,14 +313,13 @@ export const TOPBAR_GAMEPAD_PROFILE = JSON.stringify({
 // access DataStore.": recordings parity-server/stores_sync/2026-12-20-072136-1f116e and parity/stores_sync), and r-engine's is one too.
 // Its PC's language is English (Europe): LocalizationService.SystemLocaleId reads en-150 on both sides (readonly_properties).
 // Its character has loaded the animations of its Animate script before a probe starts, on both sides (animation_writes).
-const CHARACTER_ANIMATIONS = [
-	507770677, 507765644, 507771019, 507771955, 507772104, 507776043, 507776720, 507776879, 507777268,
-	507777451, 507777623, 507767968, 507766388, 507766666, 507765000, 507770818, 507770453, 913376220,
-	2506281703, 913384386, 913389285, 522638767, 507768375, 522635514, 913402848, 507770239,
-];
-export const STUDIO_PLAY_PROFILE = JSON.stringify({ device: { topbarInset: 58 }, game: { loadedAnimations: CHARACTER_ANIMATIONS, published: false }, localization: { systemLocaleId: "en-150" } });
-// The same place on a play test's server, which has no screen
-export const STUDIO_PLAY_SERVER_PROFILE = JSON.stringify({ game: { loadedAnimations: CHARACTER_ANIMATIONS, published: false }, localization: { systemLocaleId: "en-150" } });
+// A play session's player is connected under a positive id. Only the recording
+// replaces its printed id with zero. Use a distinct synthetic player so literal
+// arguments such as 0 and 1 still exercise the probe's own cases.
+const PLAY = JSON.parse(fs.readFileSync(path.join(HERE, "studio-play.json"), "utf8"));
+const PLAYER_ID = new RegExp(`(?<![0-9-])${PLAY.identity.userId}(?![0-9])`, "g");
+export const STUDIO_PLAY_PROFILE = JSON.stringify({ device: { topbarInset: 58 }, ...PLAY });
+export const STUDIO_PLAY_SERVER_PROFILE = JSON.stringify(PLAY);
 // ... and that server has the play test's client as its one player. The harness lets it in on its first line, so no line of the probe
 // moves; its character loads as any player's does, a moment after the probe began.
 export const STUDIO_PLAY_SERVER_JOIN = " Context.Join()";
@@ -561,7 +560,7 @@ function runOnce(rEngine, run) {
 	} catch {
 		return { lines: [], messages: [], errors: [`r-engine exited ${result.status}: ${(result.stderr || "").trim().split("\n").slice(-3).join(" / ")}`] };
 	}
-	return readSummary(summary);
+	return readSummary(summary, run.args);
 }
 
 // One probe through `r-engine run`, in a process of its own
@@ -574,14 +573,22 @@ export function runInREngineLoopback(name, rEngine, scratch) {
 	return runAlone(rEngine, rEngineRunLoopback(name, scratch));
 }
 
+// Apply the recorder's identity substitution to this play profile's prints only.
+// Keep signs, punctuation, and numbers that merely contain these digits.
+export function playPrint(line, profile) {
+	return profile === STUDIO_PLAY_PROFILE || profile === STUDIO_PLAY_SERVER_PROFILE ? line.replace(PLAYER_ID, "0") : line;
+}
+
 // A run's summary read: its printed lines (its `@done` dropped), the other output lines, and why it failed if it did
-function readSummary(summary) {
+function readSummary(summary, args) {
+	const at = args.indexOf("--client-profile");
+	const profile = at < 0 ? null : args[at + 1];
 	const lines = [];
 	const errors = [];
 	const messages = [];
 	for (const entry of summary.output || []) {
 		if (entry.kind === "print" && entry.message !== "@done") {
-			const msg = String(entry.message);
+			const msg = playPrint(String(entry.message), profile);
 			if (msg.indexOf("\n") < 0) lines.push(msg);
 			else for (const part of msg.split("\n")) lines.push(part);
 		} else if (entry.kind !== "print") {
@@ -703,10 +710,10 @@ export function runBatch(rEngine, runs) {
 				results = [];
 			}
 		}
-		const validIds = new Set(items.map(item => item.id));
+		const runsById = new Map(jobs.map(job => [job.id, job.args]));
 		for (const entry of results) {
-			if (entry && validIds.has(entry.id) && entry.summary && SUMMARY_EXITS.includes(entry.code)) {
-				byId[entry.id] = readSummary(entry.summary);
+			if (entry && runsById.has(entry.id) && entry.summary && SUMMARY_EXITS.includes(entry.code)) {
+				byId[entry.id] = readSummary(entry.summary, runsById.get(entry.id));
 			}
 		}
 	}
