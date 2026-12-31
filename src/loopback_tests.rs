@@ -8877,6 +8877,64 @@ return {
     assert!(has(&lines, "client print: back true written 1 nil ancestry nil,value written,ancestry ReplicatedStorage"), "{lines:?}");
 }
 
+#[test]
+fn a_copy_coming_back_refreshes_when_it_ends_the_frame_in_the_containers() {
+    let summary = run_pair(
+        "return-at-flush",
+        r##"
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function()
+		local Away = game:GetService("ServerStorage")
+		local World = Instance.new("WorldModel")
+		local Score = Instance.new("IntValue")
+		World.Name = "Board"
+		Score.Name = "Score"
+		Score.Parent = World
+		World:SetAttribute("Round", 1)
+		World.Parent = Storage
+		task.wait(0.2)
+		World.Parent = Away
+		task.wait(0.2)
+		World.Parent = Storage
+		World.Parent = Away
+		World:SetAttribute("Round", 2)
+		World:RegisterCollisionGroup("Tiles")
+		Score.Value = 5
+		Instance.new("Folder").Parent = World
+		Instance.new("Camera").Parent = World
+		task.wait(0.4)
+		World.Parent = Storage
+		Score.Value = 6
+	end,
+	Client = function()
+		local World = Storage:WaitForChild("Board")
+		local Score = World:WaitForChild("Score")
+		local Moves = {}
+		World.AncestryChanged:Connect(function(_, Parent)
+			table.insert(Moves, Parent and Parent.Name or "nil")
+		end)
+		local function Report()
+			print(table.concat(Moves, ","), World:GetAttribute("Round"), World:IsCollisionGroupRegistered("Tiles"),
+				Score.Parent == World, Score.Value, World:FindFirstChild("Folder") ~= nil, World:FindFirstChild("Camera") == nil)
+		end
+		task.wait(0.6)
+		Report()
+		task.wait(0.4)
+		Report()
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &[],
+    );
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    assert!(has(&lines, "client print: nil,ReplicatedStorage,nil 1 false true 0 false true"), "{lines:?}");
+    assert!(has(&lines, "client print: nil,ReplicatedStorage,nil,ReplicatedStorage 2 true true 6 true true"), "{lines:?}");
+}
+
 /// A property naming an instance that comes into the containers later in the same frame arrives after it (replicate.rs `late`), so
 /// the client finds what it names: a Character set to a model before the model's parent, an ObjectValue set to a new Folder before
 /// the Folder's (before, both read nil on the client)

@@ -2132,8 +2132,8 @@ fn enter_new(server: &Engine, state: &mut State, reflection: &Reflection, filter
 /// GetDescendants' order: its copy's children leave it (`Detach`), it enters under its parent, then its children (as the
 /// server has them now) do the same in turn; a child the client has no copy of (made while it was out) arrives as a new tree
 /// in its place. A child the server took out meanwhile stays out (its move then never arrived), and one moved elsewhere in the
-/// tree enters there. Each copy takes what changed while it was out after it enters; the WorldModels coming back take their
-/// groups before the first message. Returns how many instances the client made.
+/// tree enters there. Only instances still in the containers at flush bring current state. A copy takes it before it enters,
+/// a WorldModel's groups before the first message. Returns how many instances the client made.
 #[allow(clippy::too_many_arguments)]
 fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter: &Filter, id: InstanceId, parent: InstanceId, pending: &Pending, out: &mut Vec<Msg>, whole: &mut FxHashSet<InstanceId>) -> u64 {
     let flagged = state.dom.at(id).flags & flags::REPLICATED != 0;
@@ -2143,13 +2143,16 @@ fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter:
     let mut stack = vec![(id, parent)];
     while let Some((node, node_parent)) = stack.pop() {
         let flags_now = state.dom.at(node).flags;
+        let replicated = flags_now & flags::REPLICATED != 0;
         if flags_now & flags::SENT == 0 {
-            made += enter_new(server, state, reflection, filter, node, node_parent, pending, out, whole);
+            if replicated {
+                made += enter_new(server, state, reflection, filter, node, node_parent, pending, out, whole);
+            }
             continue;
         }
         out.push(Msg::Detach { id: node });
-        // (a copy that missed changes takes the instance's whole state before it enters: whole_state)
-        if flags_now & flags::STALE != 0 {
+        // Replay even a brief return, but keep the copy stale if the instance has already left again.
+        if replicated && flags_now & flags::STALE != 0 {
             state.dom.at_mut(node).flags &= !flags::STALE;
             whole.insert(node);
             whole_state(state, reflection, filter, node, out);
