@@ -3,11 +3,7 @@
 //! (Orientation: `CFrame:ToOrientation()`, YXZ; Rotation: `CFrame:ToEulerAnglesXYZ()`, XYZ), and
 //! the values scripts see.
 
-
-// Keep the fast degree constructors on the datatype's arithmetic without exporting a new API.
-#[path = "../../vendor/lune-roblox/src/datatypes/types/rotation_trig.rs"]
-mod rotation_trig;
-
+use crate::members::animation::sine::sin_cos;
 use glam::{Affine3A, Mat3, Vec3, Vec3A};
 use rbx_dom_weak::types as dom;
 
@@ -102,9 +98,9 @@ pub fn from_orientation(degrees: Vec3) -> Mat3 {
 /// The sines and cosines of degrees times float32 pi over 180 (x, y, z): the radians an Orientation or Rotation write takes
 fn sines(degrees: Vec3) -> (f32, f32, f32, f32, f32, f32) {
     let radians = |angle: f32| angle * std::f32::consts::PI / 180.0;
-    let (sx, cx) = rotation_trig::sin_cos(radians(degrees.x));
-    let (sy, cy) = rotation_trig::sin_cos(radians(degrees.y));
-    let (sz, cz) = rotation_trig::sin_cos(radians(degrees.z));
+    let (sx, cx) = sin_cos(radians(degrees.x));
+    let (sy, cy) = sin_cos(radians(degrees.y));
+    let (sz, cz) = sin_cos(radians(degrees.z));
     (sx, cx, sy, cy, sz, cz)
 }
 

@@ -96,7 +96,7 @@ impl Members for Vector2 {
                         Some(other) => return Err(invalid_method_arg(&args, 3, "Angle", "boolean", other)),
                     };
                     let (a, b) = (this.0, rhs.0);
-                    let angle = (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y);
+                    let angle = super::atan2::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
                     Ok(if signed { angle } else { angle.abs() })
                 })(),
             )

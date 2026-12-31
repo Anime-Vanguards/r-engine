@@ -1,4 +1,11 @@
 mod axes;
+#[path = "../../../../../src/animation/arc_cosine.rs"]
+mod arc_cosine;
+#[path = "../../../../../src/animation/arc_sine.rs"]
+mod arc_sine;
+#[path = "../../../../../src/atan2.rs"]
+mod atan2;
+#[path = "../../../../../src/animation/sine.rs"]
 mod rotation_trig;
 mod brick_color;
 mod cframe;
@@ -107,7 +114,17 @@ fn trim_fraction(text: &str) -> &str {
 /// the Windows float functions (sine and cosine on other hosts use rotation_trig), and a
 /// unit vector is `v * (1 / sqrtf(dot(v, v)))`.
 pub mod float32 {
+    use super::arc_sine::arc_sine;
+    use super::atan2::atan2;
     use super::rotation_trig::sin_cos;
+
+    fn arc_cosine(x: f32) -> f32 {
+        if cfg!(target_os = "windows") || x.abs() > 1.0 || x.is_nan() {
+            x.acos()
+        } else {
+            super::arc_cosine::arc_cosine(x)
+        }
+    }
 
     /// A vector as three floats
     pub type Vec3 = [f32; 3];
@@ -247,72 +264,72 @@ pub mod float32 {
                 let m = r[0][2];
                 if m < lock {
                     if m > -lock {
-                        ((-r[1][2]).atan2(r[2][2]), m.asin(), (-r[0][1]).atan2(r[0][0]))
+                        (atan2(-r[1][2], r[2][2]), arc_sine(m), atan2(-r[0][1], r[0][0]))
                     } else {
-                        (-r[1][0].atan2(r[1][1]), -half, 0.0)
+                        (-atan2(r[1][0], r[1][1]), -half, 0.0)
                     }
                 } else {
-                    (r[1][0].atan2(r[1][1]), half, 0.0)
+                    (atan2(r[1][0], r[1][1]), half, 0.0)
                 }
             }
             "YXZ" => {
                 let m = r[1][2];
                 if m < lock {
                     if m > -lock {
-                        ((-m).asin(), r[0][2].atan2(r[2][2]), r[1][0].atan2(r[1][1]))
+                        (arc_sine(-m), atan2(r[0][2], r[2][2]), atan2(r[1][0], r[1][1]))
                     } else {
-                        (half, r[0][1].atan2(r[0][0]), 0.0)
+                        (half, atan2(r[0][1], r[0][0]), 0.0)
                     }
                 } else {
-                    (-half, (-r[0][1]).atan2(r[0][0]), 0.0)
+                    (-half, atan2(-r[0][1], r[0][0]), 0.0)
                 }
             }
             "ZXY" => {
                 let m = r[2][1];
                 if m < lock {
                     if m > -lock {
-                        (m.asin(), (-r[2][0]).atan2(r[2][2]), (-r[0][1]).atan2(r[1][1]))
+                        (arc_sine(m), atan2(-r[2][0], r[2][2]), atan2(-r[0][1], r[1][1]))
                     } else {
-                        (-half, 0.0, -r[0][2].atan2(r[0][0]))
+                        (-half, 0.0, -atan2(r[0][2], r[0][0]))
                     }
                 } else {
-                    (half, 0.0, r[0][2].atan2(r[0][0]))
+                    (half, 0.0, atan2(r[0][2], r[0][0]))
                 }
             }
             "XZY" => {
                 let m = r[0][1];
                 if m < lock {
                     if m > -lock {
-                        (r[2][1].atan2(r[1][1]), r[0][2].atan2(r[0][0]), (-m).asin())
+                        (atan2(r[2][1], r[1][1]), atan2(r[0][2], r[0][0]), arc_sine(-m))
                     } else {
-                        (r[2][0].atan2(r[2][2]), 0.0, half)
+                        (atan2(r[2][0], r[2][2]), 0.0, half)
                     }
                 } else {
-                    ((-r[2][0]).atan2(r[2][2]), 0.0, -half)
+                    (atan2(-r[2][0], r[2][2]), 0.0, -half)
                 }
             }
             "YZX" => {
                 let m = r[1][0];
                 if m < lock {
                     if m > -lock {
-                        ((-r[1][2]).atan2(r[1][1]), (-r[2][0]).atan2(r[0][0]), m.asin())
+                        (atan2(-r[1][2], r[1][1]), atan2(-r[2][0], r[0][0]), arc_sine(m))
                     } else {
-                        (0.0, -r[2][1].atan2(r[2][2]), -half)
+                        (0.0, -atan2(r[2][1], r[2][2]), -half)
                     }
                 } else {
-                    (0.0, r[2][1].atan2(r[2][2]), half)
+                    (0.0, atan2(r[2][1], r[2][2]), half)
                 }
             }
             _ => {
                 let m = r[2][0];
                 if m < lock {
                     if m > -lock {
-                        (r[2][1].atan2(r[2][2]), (-m).asin(), r[1][0].atan2(r[0][0]))
+                        (atan2(r[2][1], r[2][2]), arc_sine(-m), atan2(r[1][0], r[0][0]))
                     } else {
-                        (0.0, half, -r[0][1].atan2(r[0][2]))
+                        (0.0, half, -atan2(r[0][1], r[0][2]))
                     }
                 } else {
-                    (0.0, -half, (-r[0][1]).atan2(-r[0][2]))
+                    (0.0, -half, atan2(-r[0][1], -r[0][2]))
                 }
             }
         }
@@ -341,7 +358,7 @@ pub mod float32 {
     /// `0.5 / component` times a term of the upper triangle (G3D's Matrix3::toAxisAngle; it fits the measured lines).
     pub fn to_axis_angle(r: &Rot) -> (Vec3, f32) {
         let cos = (0.5 * (((r[0][0] + r[1][1]) + r[2][2]) - 1.0)).clamp(-1.0, 1.0);
-        let angle = if cos == -1.0 { std::f32::consts::PI } else { cos.acos() };
+        let angle = if cos == -1.0 { std::f32::consts::PI } else { arc_cosine(cos) };
         if angle == 0.0 {
             return ([1.0, 0.0, 0.0], 0.0);
         }
@@ -533,7 +550,7 @@ pub mod float32 {
             return rot_from_quat(blend.map(|v| v * k));
         }
         let sin_omega = (1.0 - c * c).sqrt();
-        let omega = c.acos();
+        let omega = arc_cosine(c);
         let k = 1.0 / sin_omega;
         let w0 = sin_cos((1.0 - t) * omega).0 * k;
         let w1 = sin_cos(t * omega).0 * k;

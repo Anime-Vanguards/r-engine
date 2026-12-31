@@ -36,6 +36,17 @@
 /// Below this an angle needs one term past itself.
 const SMALL: f64 = 1.0 / 128.0;
 
+// CFrame and degree writes share the animation kernels (Studio 0.751, cframe_order).
+// For angles beyond their reduction range leave argument reduction to the host.
+#[inline]
+pub(crate) fn sin_cos(angle: f32) -> (f32, f32) {
+    if cfg!(target_os = "windows") || !angle.is_finite() || angle.abs() >= 5_000_000.0 {
+        (angle.sin(), angle.cos())
+    } else {
+        (sine(angle), cosine(angle))
+    }
+}
+
 pub fn sine(angle: f32) -> f32 {
     let size = (angle as f64).abs();
     let turned = if size < SMALL {

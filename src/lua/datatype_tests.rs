@@ -852,6 +852,21 @@ Is(F(Color3.fromHSV(1, 1, 1).R, Color3.fromHSV(1.5, 1, 1).G, Color3.fromHSV(-0.2
     );
 }
 
+/// The XYZ middle angle in cframe_golden/ops and the XZY turn in cframe_order, in both directions.
+#[test]
+fn euler_middle_angle_keeps_the_client_rounding() {
+    assert_script(
+        r#"
+        for _, sign in {-1, 1} do
+            local _, middle = CFrame.Angles(0, sign * 0.4, 0):ToEulerAnglesXYZ()
+            assert(middle == sign * 0.40000000596046448)
+            local _, _, last = CFrame.fromEulerAngles(0.7, -1.3, sign * 2.1, Enum.RotationOrder.XZY):ToEulerAngles(Enum.RotationOrder.XZY)
+            assert(last == sign * 1.0415928363800049)
+        end
+        "#,
+    );
+}
+
 /// Sines and cosines printed by a Studio 0.751 client in cframe_order.
 #[test]
 fn cframe_sines_follow_client_rounding_across_quadrants() {

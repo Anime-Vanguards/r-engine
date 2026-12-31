@@ -62,7 +62,7 @@ pub fn arc_cosine(x: f32) -> f32 {
 
 /// (arcsin(x) - x) / x for x² = `r`, up to x = 0.5.
 #[allow(clippy::excessive_precision)]
-fn rational(r: f32) -> f32 {
+pub(super) fn rational(r: f32) -> f32 {
     let above = (-0.003_961_374_378_484_764_85f32)
         .mul_add(r, -0.013_381_928_894_392_580_4)
         .mul_add(r, -0.056_529_868_320_184_521_2)

@@ -1,5 +1,8 @@
 //! The engine's start and the shared global environment scripts run in.
 
+#[path = "../atan2.rs"]
+mod atan2;
+
 use std::rc::Rc;
 
 use crate::luau::prelude::*;
@@ -319,7 +322,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.put("Atan2f", lua.create_scalar(c"", |_, input| {
         let y = LuaValue::argument::<f64>(input, 0)?;
         let x = LuaValue::argument::<f64>(input, 1)?;
-        Ok(f64::from((y as f32).atan2(x as f32)))
+        Ok(f64::from(atan2::atan2(y as f32, x as f32)))
     })?)?;
     r.put("Charge", charge_fn(lua, engine)?)?;
     r.put(

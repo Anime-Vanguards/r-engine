@@ -7,6 +7,9 @@
 //! and immutable `git show <hash>:<path>` results across every job in one process and emit a
 //! sound read-set trace (`cacheable`, `files`, `dirs`, `stats`, `env`, `gitShows`) per job.
 
+#[path = "atan2.rs"]
+mod atan2;
+
 use std::{
     cell::{Cell, OnceCell, RefCell},
     collections::{BTreeSet, VecDeque},
@@ -1115,7 +1118,7 @@ fn install_native_vector3(lua: &Lua, roblox: &LuaTable) -> LuaResult<()> {
         let cz = ax * by - ay * bx;
         let cross_mag = (cx * cx + cy * cy + cz * cz).sqrt();
         let dot = ax * bx + ay * by + az * bz;
-        let mut rad = cross_mag.atan2(dot);
+        let mut rad = atan2::atan2(cross_mag, dot);
         if let Some(LuaValue::Vector(axis)) = args.get(2)
             && cx * axis[0] + cy * axis[1] + cz * axis[2] < 0.0
         {

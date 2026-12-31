@@ -369,8 +369,9 @@ Each mounted project owns one single-threaded (`!Send`) `Rc<Engine>` paired with
 ### Rotation and camera angles
 
 CFrame rotations and degree writes use the client's sine and cosine rounding (Studio 0.751, `cframe_order`).
-Outside Windows, the rotation series cover angles up to 1,048,576 radians. Larger inputs and inverse functions
-still use the host math library. Camera projection and field-of-view angles round each tangent and arctangent
+Outside Windows, rotations use the animation sine and cosine series below 5,000,000 radians, with larger
+angles left to the host. Euler and axis angles use float32 inverse sine and cosine with fused polynomial steps.
+Vector angles and Euler decomposition round atan2 to float32 after float32 inputs. Camera projection and field-of-view angles round each tangent and arctangent
 to float32 (Studio 0.747, `camera_steps` and `camera_float_steps`). Other hosts evaluate those two functions
 in double precision first. The remaining arithmetic stays in float32.
 
