@@ -177,6 +177,65 @@ Use the change as a diagnostic. Width changes can also change the work per item,
 can coincide with a pass. These rates are specific to the measured caller. An improvement
 in absolute times can still make a change estimate worse or reverse its sign.
 
+## Use the first count pass
+
+Use `python -I tools/cost-parity/parity.py count-pass target.json counts.json`
+when a benchmark runs an instrumented version of the original operation
+before timing either revision. This estimates both times from the elapsed
+time of that one counting pass. It leaves the engine's work clock unchanged.
+
+The target contains the simulated microseconds for each pair. The case key
+identifies an ordered revision pair, operation and phase. Include optional
+`fallbackUs` only for estimates you already have before the request.
+
+```json
+{"session":"run-2","profile":"desktop","size":32,"start":5,
+ "pairs":[{"case":"edit-4/move","synchronous":true,"rawUs":[40,30],"fallbackUs":[32,24]}]}
+```
+
+In the control, use only completed counts from the original revision.
+Record when the last input reached the caller. Use positive integer clock
+ticks or witnessed positions in the same ordered event stream. Require
+`available` strictly before `start`. Equal ticks alone cannot prove order.
+For a pass covering several phases, freeze all forecasts together before
+entering the timed block.
+
+```json
+{"session":"run-2","profile":"desktop","size":32,"available":4,
+ "counts":[{"case":"edit-4/move","beforeUs":20}]}
+```
+
+Here 20 divided by 40 gives a scale of 0.5. The estimated times are 20 and
+15 µs, a change of −5 µs. A ratio outside [0.25, 4], including zero, uses
+`fallbackUs` if supplied. Otherwise it keeps the original pair. Late,
+missing or mismatched controls, a null control, waits and zero simulated
+times also keep the original pair. Negative, nonfinite or malformed
+inputs are errors. Use the shortest round-trip decimal spelling of each
+double. A `beforeUs` count can also use the client's `%.17g` format.
+Pass the same workload, width, machine profile and session. Check what
+the count pass measures before relying on its duration. It can include
+instrumentation or run different work. Do not feed either timed result
+or the second revision's count back into the forecast.
+
+Across six desktop client runs, 714 pairs were synchronous. Without an
+optional fallback, the following estimates were within 5% of the client.
+
+| Estimate | Times / 1,428 | Changes / 714 | All three / 714 |
+|---|---:|---:|---:|
+| Simulated | 18 | 12 | 0 |
+| Count pass | 364 | 65 | 11 |
+| Earlier measurements of the same case | 271 | 64 | 22 |
+
+Scaling both times preserves the simulated direction, even when it is
+wrong. Reuse had more correct directions here, 555 versus 538. Prefer
+that baseline when the complete pair matters and comparable runs exist.
+An independent fallback can change direction. The client trial supplied
+forecasts from other workloads for the 21 ratios outside the range and
+kept six waits. With those choices, 378 of 1,440 times, 71 of 720 changes
+and 15 of 720 complete pairs matched. The default row above replays the
+same inputs without those fallback forecasts. The client released each
+forecast internally. Check the deadline separately in another process.
+
 ## Rehearse a smaller workload
 
 Use `python -I tools/cost-parity/parity.py rehearse target.json smaller.json` when you can

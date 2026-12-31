@@ -8,6 +8,7 @@
     python -I tools/cost-parity/parity.py caller request.json controls.json
     python -I tools/cost-parity/parity.py replay estimates.json recordings.json [--by-case]
     python -I tools/cost-parity/parity.py rehearse target.json smaller.json
+    python -I tools/cost-parity/parity.py count-pass target.json counts.json
     python -I tools/cost-parity/parity.py --selftest
 
 Corpus.luau holds the workloads (engine calls by family, GC and memory) and Language.luau the language-level ones, which
@@ -460,6 +461,90 @@ def load_samples(path):
     return json.loads(Path(path).read_text(encoding="utf-8"), parse_float=Decimal, object_pairs_hook=unique)
 
 
+def duration_us(value, *, client_count=False):
+    if type(value) not in (int, float, Decimal) or not math.isfinite(value) or value < 0:
+        raise ValueError("expected a finite nonnegative duration in microseconds")
+    # Clients also serialize os.clock differences with %.17g. Only accept that
+    # alternate spelling for a count reading, never a pair or a rehearsal.
+    elapsed = float(value)
+    exact = Decimal(str(value))
+    if exact != Decimal(str(elapsed)) and not (client_count and exact == Decimal(format(elapsed, ".17g"))):
+        raise ValueError("timings must round-trip through a double")
+    return elapsed
+
+
+def paired_us(values):
+    if not isinstance(values, list) or len(values) != 2:
+        raise ValueError("expected [before, after] times in microseconds")
+    return tuple(map(duration_us, values))
+
+
+def count_pass(target, control):
+    """Forecast both revisions before either timed run, using the first revision's count pass."""
+    def batch(doc, field, event):
+        if not isinstance(doc, dict) or set(doc) != {"session", "profile", "size", event, field}:
+            raise ValueError(f"expected session, profile, size, {event} and {field}")
+        label(doc["session"])
+        label(doc["profile"])
+        if any(type(doc[k]) is not int or doc[k] <= 0 for k in ("size", event)):
+            raise ValueError(f"size and {event} must be positive integers")
+        if not isinstance(doc[field], list) or not doc[field]:
+            raise ValueError(f"expected a nonempty list of {field}")
+        rows = {}
+        for row in doc[field]:
+            if not isinstance(row, dict) or "case" not in row:
+                raise ValueError(f"expected a case in each {field} entry")
+            key = label(row["case"])
+            if key in rows:
+                raise ValueError(f"duplicate case {key}")
+            if field == "counts":
+                if set(row) != {"case", "beforeUs"}:
+                    raise ValueError("only the before count pass is available")
+                rows[key] = duration_us(row["beforeUs"], client_count=True)
+            else:
+                if set(row) - {"fallbackUs"} != {"case", "rawUs", "synchronous"} or type(row["synchronous"]) is not bool:
+                    raise ValueError("expected case, rawUs, synchronous and optional fallbackUs")
+                rows[key] = row
+        return rows
+
+    targets = batch(target, "pairs", "start")
+    counts, reason = {}, "no count pass"
+    if control is not None:
+        counts = batch(control, "counts", "available")
+        if any(target[k] != control[k] for k in ("session", "profile", "size")):
+            reason = "different session, profile or size"
+        elif control["available"] >= target["start"]:
+            reason = "count pass unavailable before the target"
+        else:
+            reason = None
+    result = []
+    for key, row in targets.items():
+        raw = paired_us(row["rawUs"])
+        prior = paired_us(row["fallbackUs"]) if "fallbackUs" in row else raw
+        forecast, factor, fallback = raw, None, reason
+        if not fallback:
+            if not row["synchronous"]:
+                fallback = "work includes a wait"
+            elif key not in counts:
+                fallback = "no matching count pass"
+            elif min(raw) <= 0:
+                fallback = "nonpositive simulated timing"
+            else:
+                scale = counts[key] / raw[0]
+                if not 0.25 <= scale <= 4:
+                    fallback, forecast = "count ratio outside [0.25, 4]", prior
+                else:
+                    adjusted = tuple(number(x * scale) for x in raw)
+                    if min(adjusted) == 0 or (raw[0] != raw[1] and adjusted[0] == adjusted[1]):
+                        fallback = "rounding would erase a timing or change"
+                    else:
+                        forecast, factor = adjusted, scale
+        result.append(dict(case=key, factor=factor, rawUs=list(raw), forecastUs=list(forecast), fallback=fallback,
+                           rawChangeUs=raw[1] - raw[0], forecastChangeUs=forecast[1] - forecast[0]))
+    return dict(session=target["session"], profile=target["profile"], start=target["start"],
+                size=target["size"], pairs=result)
+
+
 def rehearse(target, smaller):
     """Scale both sides of a synchronous estimate from one earlier, smaller run."""
     def vector(v):
@@ -469,14 +554,6 @@ def rehearse(target, smaller):
             if type(x) not in (int, float, Decimal) or not math.isfinite(x) or (x and not float(x)):
                 raise ValueError("expected finite measurements")
         return v
-
-    def times(v):
-        if len(vector(v)) != 2 or min(v) < 0:
-            raise ValueError("expected nonnegative [before, after] times in microseconds")
-        # Match the client arithmetic without silently merging distinct input times.
-        if any(Decimal(str(float(x))) != Decimal(str(x)) for x in v):
-            raise ValueError("timings must round-trip through a double")
-        return tuple(map(float, v))
 
     def batch(doc, event):
         source = event == "available"
@@ -498,7 +575,7 @@ def rehearse(target, smaller):
             key = label(row["case"])
             if key in rows:
                 raise ValueError(f"duplicate case {key}")
-            times(row["rawUs"])
+            paired_us(row["rawUs"])
             if "controlPasses" in row:
                 passes = row["controlPasses"]
                 if not isinstance(passes, list) or len(passes) != 2:
@@ -506,7 +583,7 @@ def rehearse(target, smaller):
                 for values in passes:
                     vector(values)
             if source:
-                times(row["measuredUs"])
+                paired_us(row["measuredUs"])
                 for k in ("expected", "recorded"):
                     if not isinstance(row[k], list) or len(row[k]) != 2:
                         raise ValueError("expected one measurement vector for each side")
@@ -530,7 +607,7 @@ def rehearse(target, smaller):
 
     result = []
     for key, row in targets.items():
-        raw = times(row["rawUs"])
+        raw = paired_us(row["rawUs"])
         donor = donors.get(key)
         factor, fallback = 1.0, reason
         if not fallback:
@@ -543,7 +620,7 @@ def rehearse(target, smaller):
             elif donor["expected"] != donor["recorded"]:
                 fallback = "work or controls differ"
             else:
-                estimate, observed = times(donor["rawUs"]), times(donor["measuredUs"])
+                estimate, observed = paired_us(donor["rawUs"]), paired_us(donor["measuredUs"])
                 if min(*raw, *estimate, *observed) <= 0:
                     fallback = "nonpositive timing"
                 else:
@@ -776,6 +853,39 @@ def selftest():
                 dict(source, pairs=[dict(earlier, recorded=[[2], [2]])])):
         quote = rehearse(target, bad)["pairs"][0]
         assert quote["fallback"] and quote["forecastUs"] == quote["rawUs"] == [40, 30]
+    task = dict(session="batch", profile="desktop", start=3, size=32,
+                pairs=[dict(case="move", synchronous=True, rawUs=[40, 30], fallbackUs=[32, 24])])
+    count = dict(session="batch", profile="desktop", available=2, size=32, counts=[dict(case="move", beforeUs=20)])
+    witness = Decimal("6305.2999903447926")
+    assert duration_us(witness, client_count=True) == float(witness)
+    try:
+        paired_us([witness, 1])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("count transport leaked into pair validation")
+    for us in (10, 20, 160):
+        response = count_pass(task, dict(count, counts=[dict(case="move", beforeUs=us)]))["pairs"][0]
+        assert not response["fallback"] and response["forecastUs"] == [us, us * .75]
+        assert response["forecastChangeUs"] == -us / 4 and response["rawChangeUs"] == -10
+    for us in (0, 9.99, 160.01):
+        response = count_pass(task, dict(count, counts=[dict(case="move", beforeUs=us)]))["pairs"][0]
+        assert response["fallback"] and response["forecastUs"] == [32, 24]
+    for other in (None, dict(count, size=8), dict(count, profile="phone"), dict(count, session="other"),
+                  dict(count, available=3), dict(count, counts=[dict(case="show", beforeUs=5)])):
+        response = count_pass(task, other)["pairs"][0]
+        assert response["fallback"] and response["forecastUs"] == [40, 30]
+    waiting = dict(task, pairs=[dict(task["pairs"][0], synchronous=False)])
+    assert count_pass(waiting, count)["pairs"][0]["forecastUs"] == [40, 30]
+    for invalid in (count["counts"] * 2, [dict(case="move", beforeUs=True)], [dict(case="move", beforeUs=-1)],
+                    [dict(case="move", beforeUs=Decimal("6305.29999034479261"))],
+                    [dict(case="move", beforeUs=1, afterUs=2)]):
+        try:
+            count_pass(task, dict(count, counts=invalid))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid count control accepted")
     print("parity selftest ok")
     return 0
 
@@ -791,6 +901,9 @@ def main():
     h = sub.add_parser("rehearse", help="forecast from an earlier smaller run of the same workload")
     h.add_argument("target")
     h.add_argument("smaller")
+    k = sub.add_parser("count-pass", help="estimate both revisions from a preceding before-side count pass")
+    k.add_argument("target")
+    k.add_argument("counts")
     f = sub.add_parser("forecast", help="estimate paired timings using earlier independent desktop recordings")
     f.add_argument("request")
     f.add_argument("history")
@@ -821,9 +934,11 @@ def main():
     args = parser.parse_args()
     if args.selftest:
         return selftest()
-    if args.command in ("replay", "rehearse"):
+    if args.command in ("replay", "rehearse", "count-pass"):
         try:
-            if args.command == "rehearse":
+            if args.command == "count-pass":
+                result = count_pass(load_samples(args.target), load_samples(args.counts))
+            elif args.command == "rehearse":
                 result = rehearse(load_samples(args.target), load_samples(args.smaller))
             else:
                 result = replay(load_samples(args.estimates), load_samples(args.recordings), args.by_case)
