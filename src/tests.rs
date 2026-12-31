@@ -12392,8 +12392,11 @@ fn preload_prepares_the_registered_sequence_once_per_id() {
         let first = ask();
         let repeat = ask();
         // One setup, two distinct snapshots. The twin shares the first, which still has three keys.
-        let expected = if context == Client { (258.681 + 2.0 * 113.8 + 7.0 * 2.664583 + 12.0 * 1.282677) * 1e-6 } else { 0.0 };
+        let expected = if context == Client { (223.681 + 2.0 * 113.8 + 7.0 * 2.664583 + 12.0 * 1.282677) * 1e-6 } else { 0.0 };
         assert!((first - repeat - expected).abs() < 1e-10, "{first} {repeat} {expected}");
+        let dispatch = if context == Client { (26.0 + 3.0 * 9.0) * 1e-6 } else { 0.0 };
+        let walk = crate::cost::PRELOAD_CALL + 3.0 * crate::cost::PRELOAD_LOOKED;
+        assert!((repeat - walk - dispatch).abs() < 1e-10, "{repeat} {walk} {dispatch}");
     }
 }
 

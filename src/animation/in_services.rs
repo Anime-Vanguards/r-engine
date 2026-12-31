@@ -164,6 +164,7 @@ pub fn poll_preload(
     });
     let mut registered = playing;
     let mut has_ready = false;
+    let mut dispatch = crate::behaviors::cost::SEQUENCE_DISPATCH;
     let mut setup = crate::behaviors::cost::PREPARE_SEQUENCE_BATCH;
     let mut reports = Vec::with_capacity(uris.len());
     let mut files = rustc_hash::FxHashMap::default();
@@ -310,6 +311,13 @@ pub fn poll_preload(
                     wait = wait.max(remaining);
                 }
             } else if loads && !server && !engine.options.edit_mode() && matches!(item, Asset::Animation(_)) {
+                if playing && engine.options.studio && source::loader(engine).borrow().kept.get(uri.trim())
+                    .and_then(|(_, tree)| tree.nodes().first())
+                    .is_some_and(|root| &*engine.reflection.class(root.class).name == "KeyframeSequence")
+                {
+                    // Report every input, including duplicate IDs. Preparation below is once per snapshot.
+                    charge_caller(engine, std::mem::take(&mut dispatch) + crate::behaviors::cost::SEQUENCE_REQUEST);
+                }
                 if first_clip {
                     charge_sequence(engine, uri, |keys, poses| {
                         std::mem::take(&mut setup) + crate::behaviors::cost::prepare_sequence(keys, poses)
@@ -357,7 +365,10 @@ fn charge_sequence(engine: &Engine, uri: &str, price: impl FnOnce(usize, usize) 
             _ => {}
         }
     }
-    let seconds = price(keys, poses);
+    charge_caller(engine, price(keys, poses));
+}
+
+fn charge_caller(engine: &Engine, seconds: f64) {
     engine.state.borrow().sched.charge(seconds);
     crate::behaviors::boundary::add_cost(seconds);
 }
@@ -426,11 +437,16 @@ fn load_track(
             }
         }
     };
-    if live.is_none() && !unplaced && clip.as_ref().is_some_and(|clip| !clip.curve)
-        && source::loaded_as_registered(engine, &uri)
-        && script && engine.options.studio && !engine.options.server() && !engine.options.edit_mode()
-    {
-        charge_sequence(engine, &uri, crate::behaviors::cost::first_sequence_track);
+    if registered && !unplaced && !source::is_active(&uri) && clip.as_ref().is_some_and(|clip| !clip.curve) {
+        let prepare = live.is_none() && source::loaded_as_registered(engine, &uri);
+        if script && engine.options.studio && !engine.options.server() && !engine.options.edit_mode() {
+            let first = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::behaviors::cost::Path::SequenceTrack);
+            let join = !prepare && !source::track_ready(engine, &uri);
+            charge_caller(engine, first + crate::behaviors::cost::SEQUENCE_TRACK + if join { crate::behaviors::cost::JOIN_SEQUENCE } else { 0.0 });
+            if prepare {
+                charge_sequence(engine, &uri, crate::behaviors::cost::first_sequence_track);
+            }
+        }
     }
     // An asset not fetched yet arrives later (cost::ANIMATION_FETCH), a registered clip's first tracks take it a frame later
     let clip = match clip {

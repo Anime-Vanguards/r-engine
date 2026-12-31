@@ -2281,18 +2281,23 @@ fn only_the_first_script_track_pays_to_prepare_a_registered_sequence() {
             if Kind == "sequence" then Provider:GetKeyframeSequenceAsync(A.AnimationId)
             elseif Kind == "clip" then Clips:GetAnimationClipAsync(A.AnimationId)
             elseif Kind == "preload" then Content:PreloadAsync({A}) end
+            task.wait()
             local B = A:Clone()
             local First, Track = Load(A)
             local Again, Other = Load(B)
             if Kind == "fresh" or Kind == "sequence" then
-                -- Two keys with three poses each take about 408 us before the ordinary call cost.
-                assert(First > 405 and First < 430, Kind .. " " .. First)
+                -- Two keys with three poses each, then a second track joining the pending header.
+                assert(First > 450 and First < 470, Kind .. " " .. First)
+                assert(Again >= 20 and Again < 30, Kind .. " " .. Again)
             else
-                assert(First < 20, Kind .. " " .. First)
+                assert(First >= 43 and First < 55, Kind .. " " .. First)
+                assert(Again >= 7 and Again < 18, Kind .. " " .. Again)
             end
-            assert(Again < 20 and Track ~= Other)
+            assert(Track ~= Other)
             task.wait(0.06)
-            assert(Track.Length == i and Other.Length == i and Load(B) < 20)
+            local Settled = Load(B)
+            assert(Track.Length == i and Other.Length == i)
+            assert(Settled >= 43 and Settled < 55 and Load(B) < 18, Kind .. " " .. Settled)
         end
         "#,
         1.0,

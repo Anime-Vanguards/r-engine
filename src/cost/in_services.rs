@@ -84,21 +84,29 @@ pub const PRELOAD_MESH: f64 = 20.0e-6;
 pub const PRELOAD_SOUND: f64 = 111.0e-6;
 pub const PRELOAD_FIRST_SOUND: f64 = 54.0e-6;
 
-/// Studio 0.751 clients, first minus repeated PreloadAsync inside task.spawn. Splitting
-/// the same keys and poses across one, three and six fresh sequences separates the
-/// shared setup from the cost of each registered snapshot.
-pub const PREPARE_SEQUENCE_BATCH: f64 = 258.681e-6;
+/// Studio 0.751 clients, repeated PreloadAsync inside task.spawn. One, three and six
+/// prepared sequences added a median 35, 52 and 78 us beyond the ordinary caller.
+pub const SEQUENCE_DISPATCH: f64 = 26.0e-6;
+pub const SEQUENCE_REQUEST: f64 = 9.0e-6;
+/// The first request's dispatch was already covered by the fresh batch estimate.
+pub const PREPARE_SEQUENCE_BATCH: f64 = 258.681e-6 - SEQUENCE_DISPATCH - SEQUENCE_REQUEST;
 
 #[doc(hidden)]
 pub fn prepare_sequence(keys: usize, poses: usize) -> f64 {
     (113.8 + 2.664583 * keys as f64 + 1.282677 * poses as f64) * 1e-6
 }
 
-/// Caller time for a client's first LoadAnimation of an unprepared registered sequence.
-/// Studio 0.751, 2 to 224 keyframes. This does not include waiting for a positive Length.
+/// Studio 0.751 client, a prepared sequence took 44 us once per frame, then 8 us.
+/// Joining an outstanding load instead took 21 us. Path::SequenceTrack covers the difference
+/// between a frame's first and subsequent uses of the ready path.
+pub const SEQUENCE_TRACK: f64 = 8.0e-6;
+pub const JOIN_SEQUENCE: f64 = 13.0e-6;
+
+/// Preparation beyond track creation. Median residual per pose over 2 to 224 keyframes,
+/// excluding time waiting for a positive Length.
 #[doc(hidden)]
 pub fn first_sequence_track(keys: usize, poses: usize) -> f64 {
-    (396.611 + 1.098607 * keys as f64 + 1.596104 * poses as f64) * 1e-6
+    (396.611 + 1.098607 * keys as f64 + 1.45 * poses as f64) * 1e-6
 }
 
 /// A GUI object's changed write by where it is, as shares of [`write`](super::write)'s price (a client's under a layer collector in the DataModel,
