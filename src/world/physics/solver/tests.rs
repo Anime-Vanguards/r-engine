@@ -1217,3 +1217,27 @@ fn articulated_chain_transmits_support_to_the_hundredth_link() {
         assert!(v.length() < 0.001, "link {i}: {v:?}");
     }
 }
+
+#[test]
+fn articulated_heavy_tip_follows_a_moving_support_on_the_first_step() {
+    let world = InstanceId { index: 0, generation: 1 };
+    let mut bodies = Bodies::default();
+    let mut rows = Vec::new();
+    let step = Vec3::new(0.25, 0.5, -0.75);
+    for i in 0..=16 {
+        let part = InstanceId { index: i as u32 + 1, generation: 1 };
+        let mass = if i == 16 { 1000.0 } else { 1.0 };
+        bodies.add(world, &[part], Body { mass, centre: Vec3::ZERO, inertia: Mat3::IDENTITY }, i == 0);
+        if i == 0 { continue; }
+        bodies.velocity.linear[i] = -3.0 * Vec3::Y;
+        for mut row in Row::pivot([i - 1, i], [Vec3::ZERO; 2]) {
+            row.position_target = Some(if i == 1 { step.dot(row.jacobian[1].linear) } else { 0.0 });
+            rows.push((rows.len(), ExternalEquation::new(row, &bodies, 1.0 / 240.0)));
+        }
+    }
+    solve_joints(&mut bodies, &mut rows);
+    for i in 1..=16 {
+        assert!(bodies.velocity.linear[i].length() < 0.001, "link {i}: {:?}", bodies.velocity.linear[i]);
+        assert!((bodies.correction.linear[i] - step).length() < 0.001, "link {i}: {:?}", bodies.correction.linear[i]);
+    }
+}

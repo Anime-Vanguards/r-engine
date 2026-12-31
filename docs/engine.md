@@ -871,7 +871,7 @@ A universal joint keeps its two secondary axes perpendicular. In the 44-arm `uni
 
 A prismatic rail corrects attachment rotation about the shortest relative rotation axis. With a fixed support, skewed unit cubes turn by the same angle in either attachment order and retain zero angular velocity during this correction.
 
-The solver uses projected Gauss–Seidel sweeps for contacts, friction, motors, stops and bilateral joint rows. Connected bilateral rows take additional sweeps to converge. Set `Row::position_target` to a correction speed for the separate pose pass. Use `Row::pivot` for the three Cartesian rows that keep two points coincident. The solver accounts for rotation of their attachment arms and for tensile load from the previous physical interval.
+The solver uses projected Gauss–Seidel sweeps for contacts, friction, motors, stops and bilateral joint rows. For long chains or large differences in mass, the unbounded rows also use matrix-free conjugate gradients with a diagonal preconditioner. A final sweep applies the remaining velocity error as incremental impulses. Set `Row::position_target` to a correction speed for the separate pose pass. Use `Row::pivot` for the three Cartesian rows that keep two points coincident. The solver accounts for rotation of their attachment arms and for tensile load from the previous physical interval.
 
 Call `Row::use_joint_pose_mass` on a bilateral row to split pose correction by inverse mass raised to 0.3. The angular correction uses 0.05 times the physical inverse inertia scaled by mass raised to 0.7. Physical impulses use the assembly's ordinary mass and inertia.
 

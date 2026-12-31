@@ -1,7 +1,9 @@
-//! Unbounded rows use the ordinary contact sweeps and can take extra sequential
-//! impulses without revisiting settled contacts or unrelated mechanisms.
+//! After the ordinary contact sweeps, finish unbounded rows independently
+//! on each group of bodies. Only the longer or stiff groups need CG.
 use super::{BodyVel, ExternalEquation, Islands, SWEEPS};
 use glam::{Quat, Vec3};
+
+mod cg;
 
 type Rows = [(usize, ExternalEquation)];
 
@@ -12,6 +14,7 @@ pub(super) struct Bilateral {
     groups: Vec<Group>,
     indices: Vec<usize>,
     pins: Vec<Pin>,
+    cg: cg::Scratch,
 }
 
 #[derive(Default)]
@@ -26,22 +29,15 @@ struct Group {
 }
 
 impl Group {
-    // Successive over-relaxation propagates impulses along long chains. A heavy
-    // link between light neighbours can take many sweeps even in a short loop.
-    fn budget(&self, pose: bool) -> (usize, f32) {
+    // A cold chain needs to propagate the first load to the support. Once warm,
+    // a few local sweeps suffice unless neighbouring masses differ greatly.
+    fn use_cg(&self) -> bool { self.coupled && (self.ratio > 100.0 || (!self.warm && self.end - self.start >= 64)) }
+
+    fn sweeps(&self, used_cg: bool, pose: bool) -> (usize, f32) {
+        if used_cg { return (2, 1.0); }
         if !self.coupled { return (if self.pose { SWEEPS } else { 1 }, 1.0); }
-        let n = self.end - self.start;
-        if self.ratio > 100.0 {
-            if n < 24 { return (8192, 1.4); }
-            return (768, 1.985);
-        }
-        // Cold chains need time for the first load to reach the support.
-        // Subsequent steps already applied the previous step's impulses.
-        if n >= 100 {
-            if pose { return (48, 1.9); }
-            return if self.warm { (96, 1.93) } else { (384, 1.97) };
-        }
-        if n >= 24 { (96, 1.5) } else { (64, 1.0) }
+        if self.end - self.start >= 64 { return if pose { (16, 1.85) } else { (48, 1.94) }; }
+        if self.end - self.start >= 24 { (96, 1.5) } else { (64, 1.0) }
     }
 }
 
@@ -102,14 +98,17 @@ impl Bilateral {
         }
     }
 
-    pub(super) fn iterate<const POSE: bool>(&self, rows: &mut Rows, vel: &mut [BodyVel]) {
+    pub(super) fn iterate<const POSE: bool>(&mut self, rows: &mut Rows, vel: &mut [BodyVel]) {
         for g in &self.groups {
             if POSE && !g.pose { continue; }
-            let (sweeps, omega) = g.budget(POSE);
+            let indices = &self.indices[g.start..g.end];
+            let limit = (indices.len() + 4).min(384);
+            let used_cg = g.use_cg() && self.cg.rows::<POSE>(rows, indices, vel, limit);
+            let (sweeps, omega) = g.sweeps(used_cg, POSE);
             for remaining in (0..sweeps).rev() {
                 let omega = if remaining < 4 { 1.0 } else { omega };
                 let mut error = 0.0f32;
-                for &i in &self.indices[g.start..g.end] {
+                for &i in indices {
                     let eq = &mut rows[i].1;
                     let (residual, mass) = if POSE {
                         let Some(target) = eq.row.position_target else { continue };
@@ -140,7 +139,8 @@ impl Bilateral {
                 }
             }
             if self.pins.is_empty() { continue; }
-            let (sweeps, omega) = g.budget(true);
+            let used_cg = (g.use_cg() || self.pins.len() >= 24) && self.cg.pins(&mut self.pins, corr);
+            let (sweeps, omega) = g.sweeps(used_cg, true);
             for remaining in (0..sweeps).rev() {
                 let omega = if remaining < 4 { 1.0 } else { omega };
                 let mut error = 0.0f32;
@@ -165,6 +165,9 @@ struct Pin {
     bodies: [usize; 2],
     target: Vec3,
     share: [f32; 2],
+    weights: [f32; 2],
+    mass: f32,
+    local: [usize; 2],
 }
 
 impl Pin {
@@ -189,6 +192,6 @@ impl Pin {
             - (eq.softness * eq.row.impulse + eq.pose_softness() * eq.position_impulse))) - (speed(1) - speed(0));
         let weights = [0, 1].map(|side| x.pose_response(side).linear.x);
         let denominator = weights[1] - weights[0];
-        (denominator > 0.0).then(|| Self { bodies, target, share: weights.map(|w| w / denominator) })
+        (denominator > 0.0).then(|| Self { bodies, target, share: weights.map(|w| w / denominator), weights, mass: denominator.recip(), local: [0; 2] })
     }
 }
