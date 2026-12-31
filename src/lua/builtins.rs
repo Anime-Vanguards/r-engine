@@ -288,12 +288,15 @@ pub const BRIDGED_STRING_MIN: usize = 256;
 pub unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         ffi::lua_settop(state, TARGET);
+        let api = require_api(state);
+        let engine = api.engine();
+        if super::actors::in_parallel(engine, state as usize) {
+            super::raw::raise(state, "require can not be used during the parallel phase".into(), 0);
+        }
         // Fast path: cached `require(ModuleScript)` returns straight from C (no stack walk in Game/Studio VMs, no RequireBegin call).
         if ffi::lua_type(state, TARGET) == ffi::LUA_TUSERDATA
             && let Some(module) = super::raw::stack_instance(state, TARGET)
         {
-            let api = require_api(state);
-            let engine = api.engine();
             // (a module of the harness's own tree has a record per realm: lua/modules.rs private_realm, by the slow path)
             if super::modules::harness_owned(engine, module) {
                 return require_ask(state);

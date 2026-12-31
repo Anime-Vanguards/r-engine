@@ -11162,6 +11162,54 @@ fn a_parallel_part_refuses_the_methods_the_reference_does_not_mark_safe() {
     assert_eq!(log.split('|').collect::<Vec<_>>(), expected);
 }
 
+#[test]
+fn require_refuses_cached_and_new_modules_only_in_the_parallel_part() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let output = run(&lua, &engine, r##"
+        local Actor = Instance.new("Actor")
+        local Warm = Instance.new("ModuleScript")
+        Warm.Name = "Warm"
+        __setSource(Warm, "return {}")
+        Warm.Parent = Actor
+        local Cold = Instance.new("ModuleScript")
+        Cold.Name = "Cold"
+        __setSource(Cold, "_G.Loads = (_G.Loads or 0) + 1 return {}")
+        Cold.Parent = Actor
+        local Worker = Instance.new("LocalScript")
+        __setSource(Worker, [==[
+            local Actor = script.Parent
+            local Warm, Cold = Actor.Warm, Actor.Cold
+            local Cached = require(Warm)
+            local function Refused(F, Target)
+                local Ok, Message = pcall(F, Target)
+                assert(not Ok and Message == "require can not be used during the parallel phase", tostring(Message))
+            end
+            task.desynchronize()
+            Refused(require, Warm)
+            Refused(require, Cold)
+            Refused(require, "./Warm")
+            Refused(function() return require(Cold) end)
+            Refused(require, nil)
+            task.synchronize()
+            assert(_G.Loads == nil)
+            assert(require(Warm) == Cached)
+            assert(require(Cold) == require("./Cold") and _G.Loads == 1)
+            Actor:SetAttribute("Done", true)
+        ]==])
+        Worker.Parent = Actor
+        Actor.Parent = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerScripts")
+        for _ = 1, 4 do
+            task.wait()
+            if Actor:GetAttribute("Done") then break end
+        end
+        print("Actor finished", Actor:GetAttribute("Done"))
+        assert(require(Warm) == require(Warm))
+    "##);
+    assert!(output.iter().any(|line| line == "print: Actor finished true"), "{output:?}");
+    assert!(!output.iter().any(|line| line.starts_with("error")), "{output:?}");
+}
+
 /// Actor messages as a 0.747 playing client delivers them (lua/actors.rs; tools/parity/probes/actor_messages.luau): a serial
 /// binding's handler one deferred step after the send (sent at a resumption point, after the Heartbeat handlers, ahead of what
 /// that point's pass left queued), a parallel binding's and a ConnectParallel handler's at the event's parallel point after its
