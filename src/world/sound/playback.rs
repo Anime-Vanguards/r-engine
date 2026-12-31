@@ -184,6 +184,35 @@ fn sweep(engine: &Rc<Engine>) {
     }
 }
 
+/// A loopback client has taken its server's messages of a frame (loopback/mod.rs `receive_due`): the copies that play on are heard anew where
+/// those ended their voice or started them over ([`replicated_event`]), as a Play after a Played, else as a Resume. A Played that left its
+/// copy playing on from where it was says nothing, and one whose copy does not play once they are in is over.
+#[doc(hidden)]
+pub fn hear_called(engine: &Engine) {
+    let state = &mut *engine.state.borrow_mut();
+    state.sounds.rested.clear();
+    if state.sounds.called.is_empty() {
+        return;
+    }
+    let Some(names) = names(state) else { return };
+    let mut called = std::mem::take(&mut state.sounds.called);
+    for copy in called.drain(..) {
+        let playing = state.dom.get(copy).is_some() && playing(state, &names, copy);
+        let Some(kept) = state.sounds.kept.get_mut(&copy) else { continue };
+        let (anew, play) = (std::mem::take(&mut kept.anew), std::mem::take(&mut kept.replayed));
+        (kept.sought, kept.to_play) = (false, false);
+        if !kept.advancing {
+            // (one whose new asset loads yet: its start is that Played's)
+            kept.pending_play = playing && (kept.pending_play || play);
+            continue;
+        }
+        if anew {
+            report(state, copy, if play { Change::Play } else { Change::Resume });
+        }
+    }
+    state.sounds.called = called;
+}
+
 /// The frame's sound step (services/mod.rs: at the frame's start, before PreAnimation): due loads complete, unloaded Sounds that
 /// left the DataModel let go, playing ones end or go round. Whether it fired anything (the caller flushes then). Nothing to do
 /// costs one look at an empty list.

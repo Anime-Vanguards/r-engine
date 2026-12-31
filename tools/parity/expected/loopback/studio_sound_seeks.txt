@@ -1,0 +1,40 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording studio_sound_seeks-2026-12-30
+# frame time: server / client, over 3 seconds just after the lines: 99.4 fps (mean 10.1 ms, sd 1.8 ms, 4.7-20.1 ms) / 108.0 fps (mean 9.3 ms, sd 1.5 ms, 6.0-15.9 ms), 86.3 fps (mean 11.6 ms, sd 1.9 ms, 8.0-27.0 ms) / 73.0 fps (mean 13.7 ms, sd 6.4 ms, 8.2-89.4 ms), 79.8 fps (mean 12.5 ms, sd 1.8 ms, 9.0-24.8 ms) / 84.0 fps (mean 11.9 ms, sd 1.4 ms, 8.8-17.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: long, Play: Played Playing=1 | true 0.5
+server: long, Play again: TimePosition=0 | true 0.5
+server: long, TimePosition 3: TimePosition=3 | true 3.5
+server: long, TimePosition 3 again: TimePosition=3 | true 3.5
+server: long, Play from there: TimePosition=3 | true 3.5
+server: long, Stop: Stopped Playing=0 TimePosition=0 | false 0
+server: long, Play after it: Played Playing=1 | true 0.5
+server: looped, Play: Played Playing=1 DidLoop 1 DidLoop 2 | true
+server: looped, Play again: TimePosition=0 DidLoop 1 DidLoop 2 | true
+server: looped, TimePosition 0: TimePosition=0 DidLoop 3 DidLoop 4 | true
+server: looped, Pause: Paused Playing=0 | false
+server: looped, Resume from 0: TimePosition=0 Resumed Playing=1 DidLoop 5 DidLoop 6 | true
+server: looped, Pause again: Paused Playing=0 | false
+server: looped, Play from 0: TimePosition=0 Played Playing=1 DidLoop 1 DidLoop 2 | true
+server: looped, Stop: Stopped Playing=0 TimePosition=0 | false
+server: looped, Playing on after it: Playing=1 DidLoop 1 DidLoop 2 | true
+server: looped, Stop again: Stopped Playing=0 TimePosition=0 | false
+server: looped, Play after it: Played Playing=1 DidLoop 1 DidLoop 2 | true
+client: long, Play: Played Playing=1 | true 0.5
+client: long, Play again: TimePosition=0 | true 0.5
+client: long, TimePosition 3: TimePosition=3 | true 3.5
+client: long, TimePosition 3 again: TimePosition=3 | true 3.5
+client: long, Play from there: TimePosition=3 | true 3.5
+client: long, Stop: Stopped Playing=0 TimePosition=0 | false 0
+client: long, Play after it: Played Playing=1 | true 0.5
+client: looped, Play: Played Playing=1 DidLoop 1 DidLoop 2 | true
+client: looped, Play again: TimePosition=0 DidLoop 3 DidLoop 4 | true
+client: looped, TimePosition 0: TimePosition=0 DidLoop 5 DidLoop 6 | true
+client: looped, Pause: Paused Playing=0 | false
+client: looped, Resume from 0: TimePosition=0 Resumed Playing=1 DidLoop 7 DidLoop 8 | true
+client: looped, Pause again: Paused Playing=0 | false
+client: looped, Play from 0: TimePosition=0 Played Playing=1 DidLoop 1 DidLoop 2 | true
+client: looped, Stop: Stopped Playing=0 TimePosition=0 | false
+client: looped, Playing on after it: Playing=1 DidLoop 1 DidLoop 2 | true
+client: looped, Stop again: Stopped Playing=0 TimePosition=0 | false
+client: looped, Play after it: Played Playing=1 DidLoop 1 DidLoop 2 | true

@@ -71,7 +71,7 @@ fn lines_of(name: &str, context: &str, source: &str) -> Vec<String> {
 }
 
 /// [`lines_of`] with `files` (name, text) written into the run's folder first and `words` added to the command line (`{dir}` in a
-/// word is that folder): a `--mount` of a model file, say.
+/// word is that folder): a `--mount` of a model file, say, or other `--seconds` than 6.
 fn lines_with(name: &str, context: &str, source: &str, files: &[(&str, &str)], extra: &[&str]) -> Vec<String> {
     let dir = scratch(&format!("sound-{name}"));
     cache_tones(&dir, &TONES);
@@ -81,7 +81,10 @@ fn lines_with(name: &str, context: &str, source: &str, files: &[(&str, &str)], e
     }
     let at = dir.to_string_lossy().to_string();
     let extra: Vec<String> = extra.iter().map(|word| word.replace("{dir}", &at)).collect();
-    let mut words = vec!["--repo", &at, "--offline", "--seconds", "6"];
+    let mut words = vec!["--repo", &at, "--offline"];
+    if !extra.iter().any(|word| word == "--seconds") {
+        words.extend(["--seconds", "6"]);
+    }
     // (an edit run is `--mode edit --run-context edit`)
     if context == "edit" {
         words.extend(["--mode", "edit"]);
@@ -695,6 +698,69 @@ return {
         "client: client event Played rbxassetid://9100000006",
         "client: client event Stopped rbxassetid://9100000006",
     ]);
+}
+
+/// A playing Sound the server takes back to where it last put it (a Play again, the same TimePosition again) goes back there on its
+/// client too, and a Played and a Stopped start the client's count of loops again, which a Play of a playing Sound does not
+/// (Studio 0.751: tools/parity/probes/loopback/studio_sound_seeks.luau)
+#[test]
+fn a_sound_the_server_takes_back_goes_back_on_its_client() {
+    // (ten steps of about 0.8 s)
+    let lines = lines_with("loopback-seeks", "loopback", r#"
+local Steps = {
+	function(S) S:Play() end,
+	function(S) S:Play() end,
+	function(S) S.TimePosition = 0.2 end,
+	function(S) S.TimePosition = 0.2 end,
+	function(S) S:Pause() end,
+	function(S) S.TimePosition = 0.2 S:Resume() end,
+	function(S) S:Stop() end,
+	function(S) S.Playing = true end,
+	function(S) S:Stop() end,
+	function(S) S:Play() end,
+}
+local function Follow(Long, Short, Began)
+	local Loops = {}
+	Short.DidLoop:Connect(function(_, Count)
+		table.insert(Loops, Count)
+	end)
+	for Step, Act in Steps do
+		Began(Step, Act)
+		table.clear(Loops)
+		task.wait(0.65)
+		Say(Step, Long.Playing and math.floor(Long.TimePosition * 10), "loops", table.concat(Loops, " "))
+	end
+end
+return {
+	Server = function(Context)
+		local Long, Short = Instance.new("Sound"), Instance.new("Sound")
+		Long.Name, Long.SoundId, Long.Parent = "Long", TWO, workspace
+		Short.Name, Short.SoundId, Short.Looped, Short.Parent = "Short", HALF, true, workspace
+		task.wait(0.5)
+		Follow(Long, Short, function(Step, Act)
+			task.wait(0.1)
+			Act(Long)
+			Act(Short)
+			workspace:SetAttribute("Step", Step)
+		end)
+		task.wait(0.1)
+	end,
+	Client = function(Context)
+		local Long, Short = workspace:WaitForChild("Long"), workspace:WaitForChild("Short")
+		Follow(Long, Short, function(Step)
+			while workspace:GetAttribute("Step") ~= Step do
+				task.wait()
+			end
+		end)
+		print("@done")
+	end,
+}
+"#, &[], &["--seconds", "12"]);
+    let told = |side: &str| lines.iter().filter(|line| line.contains(" loops ")).filter_map(|line| line.strip_prefix(side)).collect::<Vec<_>>();
+    assert_eq!(told("server: "), ["1 6 loops 1", "2 6 loops 1", "3 8 loops 2", "4 8 loops 3", "5 false loops ", "6 8 loops 4", "7 false loops ", "8 6 loops 1",
+        "9 false loops ", "10 6 loops 1"], "{lines:#?}");
+    assert_eq!(told("client: "), ["1 6 loops 1", "2 6 loops 2", "3 8 loops 3", "4 8 loops 4", "5 false loops ", "6 8 loops 5", "7 false loops ", "8 6 loops 1",
+        "9 false loops ", "10 6 loops 1"], "{lines:#?}");
 }
 
 /// Ancestor moves out of and back into the DataModel still unload/reload a Sound even after unrelated leaf moves advance

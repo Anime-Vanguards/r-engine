@@ -933,6 +933,847 @@ return {{
     assert_eq!(brief(&rows(&server)), ["play 1 FromServer", "stop 1 FromServer"]);
 }
 
+/// A loopback server that plays its Sound again in the frame it stopped or paused it: the client's copy is Playing all along, and is
+/// heard anew from where the server's starts (Studio 0.751: tools/parity/probes/loopback/studio_sound_again.luau)
+#[test]
+fn a_loopback_client_hears_a_sound_stopped_and_played_in_one_frame() {
+    let source = format!(
+        r#"{PRELUDE}
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local A = New(TWO, "Tone")
+		Frames(2)
+		A:Play()
+		Frames(12)
+		A:Stop() A:Play()
+		Frames(12)
+		A:Pause() A:Play()
+		Frames(12)
+		A:Stop()
+	end,
+}}
+"#
+    );
+    let (client, _) = record_file("loopback-again", &source, 1.0, &["--run-context", "loopback"]);
+    let rows = rows(&serde_json::from_str(&client).unwrap());
+    assert_eq!(brief(&rows), ["play 1 Tone", "stop 1 Tone", "play 2 Tone", "play 2 Tone", "stop 2 Tone"]);
+    assert_eq!([number(&rows[2], "timePosition"), number(&rows[3], "timePosition")], [0.0, 0.0]);
+    assert_eq!(rows[1]["time"], rows[2]["time"]);
+}
+
+/// The other ways a loopback server's calls of one frame leave its client's copy Playing all along: each closed voice is opened again
+/// once, as it closed (in a playback region too), a new Sound's copy that comes in Playing is heard once, and a Play that moves nothing
+/// is not heard: the client's own seeks before and after it stay seeks.
+#[test]
+fn a_loopback_client_hears_each_start_of_a_playing_copy_once() {
+    let source = format!(
+        r#"{PRELUDE}
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local Resumed, Set, Held, Own = New(TWO, "Resumed"), New(TWO, "Set"), New(TWO, "Held"), New(TWO, "Own")
+		local Region = New(TWO, "Region")
+		Region.PlaybackRegionsEnabled, Region.PlaybackRegion = true, NumberRange.new(0.5, 1.5)
+		Held.PlaybackSpeed = 0
+		Frames(6)
+		for _, S in {{ Resumed, Set, Held, Region }} do
+			S:Play()
+		end
+		Frames(6)
+		local Once, Twice = New(TWO, "Once"), New(TWO, "Twice")
+		Once:Play()
+		Twice:Play() Twice:Stop() Twice:Play()
+		Resumed:Stop() Resumed:Resume()
+		Set:Stop() Set.Playing = true
+		Held:Stop() Held:Play()
+		Region:Stop() Region:Play()
+		Own:Play()
+		Frames(6)
+		Region.Volume = 0.25
+		Own.TimePosition = 1
+		Frames(6)
+	end,
+	Client = function(Context)
+		local Own = workspace:WaitForChild("Own")
+		Frames(2)
+		Own:Play()
+		Own.Played:Connect(function()
+			Own.TimePosition = 0.5
+		end)
+		for _ = 1, 16 do
+			Frames(1)
+			Own.TimePosition = 1
+		end
+	end,
+}}
+"#
+    );
+    let (client, _) = record_file("loopback-anew", &source, 0.6, &["--run-context", "loopback"]);
+    let all = rows(&serde_json::from_str(&client).unwrap());
+    let of = |name: &str| all.iter().filter(|row| row["sound"].as_str().unwrap().ends_with(name)).cloned().collect::<Vec<_>>();
+    let events = |name: &str| of(name).iter().map(|row| row["event"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let mut own = events("Own");
+    assert!(own.len() > 17, "{own:?}");
+    own.dedup();
+    let heard = ["Resumed", "Set", "Held", "Region", "Once", "Twice"].map(|name| events(name).join(" "));
+    assert_eq!((heard.each_ref().map(String::as_str), own.join(" ").as_str()),
+        (["play stop resume", "play stop resume", "play stop play", "play stop play set", "resume", "resume stop play"], "play set"));
+    for (name, from) in [("Resumed", 0.0), ("Set", 0.0), ("Held", 0.0), ("Region", 0.5)] {
+        let rows = of(name);
+        assert_eq!((number(&rows[2], "timePosition"), &rows[2]["time"]), (from, &rows[1]["time"]), "{name}");
+        assert_ne!(rows[2]["voice"], rows[1]["voice"], "{name}");
+    }
+    let region = of("Region");
+    let passed = |key: &str| number(&region[3], key) - number(&region[2], key);
+    assert!((passed("timePosition") - passed("time")).abs() < 0.001, "{region:?}");
+}
+
+/// Each named Sound's rows as `event voice`, its voices numbered from 1 in the order they come.
+fn events_and_voices(rows: &[Json], names: &[&str]) -> Vec<String> {
+    names.iter()
+        .map(|name| {
+            let mut voices = Vec::new();
+            let of = rows.iter().filter(|row| row["sound"].as_str().unwrap().rsplit('.').next() == Some(name));
+            let heard: Vec<String> = of
+                .map(|row| {
+                    let voice = &row["voice"];
+                    if !voices.contains(&voice) {
+                        voices.push(voice);
+                    }
+                    format!("{} {}", row["event"].as_str().unwrap(), voices.iter().position(|known| *known == voice).unwrap() + 1)
+                })
+                .collect();
+            format!("{name}: {}", heard.join(", "))
+        })
+        .collect()
+}
+
+/// A client's scripts that run among its server's messages, in an OnClientInvoke of the same delivery: what they do to a copy that plays is
+/// heard as their own, though the server's Play from rest reached the copy just before and moved nothing. A copy whose voice the
+/// server's Stop and Play ended is heard anew once, from where the script put it, and one that loads yet starts as the server's Play.
+#[test]
+fn a_clients_calls_among_its_servers_messages_are_heard_as_its_own() {
+    let source = format!(
+        r#"{PRELUDE}
+local OWN = {{ "Seek", "Before", "Told", "Speed", "Again", "Paused", "Stopped", "Written", "Asset", "Away" }}
+local function Looped(Name)
+	local S = New(HALF, Name)
+	S.Looped = true
+	return S
+end
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local Ask, Tell = Instance.new("RemoteFunction"), Instance.new("RemoteEvent")
+		Ask.Name, Tell.Name = "Ask", "Tell"
+		Ask.Parent, Tell.Parent = workspace, workspace
+		local Own = {{}}
+		for _, Name in OWN do
+			table.insert(Own, Looped(Name))
+		end
+		local Reopened, Restarted = Looped("Reopened"), Looped("Restarted")
+		Frames(6)
+		Reopened:Play()
+		Restarted:Play()
+		Frames(34)
+		local Player = game:GetService("Players"):GetPlayers()[1]
+		task.spawn(Ask.InvokeClient, Ask, Player, "before")
+		for _, S in Own do
+			S:Play()
+		end
+		Reopened:Stop() Reopened:Play()
+		Restarted:Pause() Restarted:Play()
+		-- (no Sound has loaded this one: it loads at the next step)
+		New(TWO, "Late"):Play()
+		Tell:FireClient(Player)
+		task.spawn(Ask.InvokeClient, Ask, Player, "after")
+		Frames(8)
+	end,
+	Client = function(Context)
+		local S = {{}}
+		for _, Name in {{ "Ask", "Tell", "Reopened", "Restarted", unpack(OWN) }} do
+			S[Name] = workspace:WaitForChild(Name)
+		end
+		S.Ask.OnClientInvoke = function(When)
+			if When == "before" then
+				S.Before.TimePosition = 0.25
+				return
+			end
+			S.Seek.TimePosition = 0.25
+			S.Speed.PlaybackSpeed = 0
+			S.Speed.TimePosition = 0.25
+			S.Speed.PlaybackSpeed = 1
+			S.Again:Play()
+			S.Paused:Pause() S.Paused:Resume()
+			S.Stopped:Stop()
+			S.Written.Playing = false S.Written.Playing = true
+			S.Asset.SoundId = TWO
+			local Away = S.Away
+			Away.Parent = nil Away.Parent = workspace
+			S.Reopened.TimePosition = 0.25
+			S.Restarted.TimePosition = 0.25
+			workspace.Late.TimePosition = 0.25
+		end
+		S.Tell.OnClientEvent:Connect(function()
+			S.Told.TimePosition = 0.25
+		end)
+		for _, Name in OWN do
+			S[Name]:Play()
+		end
+	end,
+}}
+"#
+    );
+    let (client, summary) = record_file("loopback-own-calls", &source, 0.9, &["--run-context", "loopback"]);
+    assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
+    let rows = rows(&serde_json::from_str(&client).unwrap());
+    let names = ["Seek", "Before", "Told", "Speed", "Again", "Paused", "Stopped", "Written", "Asset", "Away", "Reopened", "Restarted", "Late"];
+    assert_eq!(events_and_voices(&rows, &names), [
+        "Seek: play 1, set 1",
+        "Before: play 1, set 1",
+        "Told: play 1, set 1",
+        "Speed: play 1, set 1, set 1, set 1",
+        "Again: play 1, play 1",
+        "Paused: play 1, pause 1, resume 1",
+        "Stopped: play 1, stop 1",
+        "Written: play 1, pause 1, resume 1",
+        "Asset: play 1, pause 1, resume 1",
+        "Away: play 1, pause 1, resume 1",
+        "Reopened: play 1, stop 1, play 2",
+        "Restarted: play 1, play 1, set 1",
+        "Late: play 1",
+    ]);
+    for name in ["Seek", "Before", "Told", "Reopened", "Restarted", "Late"] {
+        let last = rows.iter().rfind(|row| row["sound"].as_str().unwrap().ends_with(name)).unwrap();
+        assert_eq!(number(last, "timePosition"), 0.25, "{name}");
+    }
+}
+
+/// A server that plays its Sound and writes Playing = false in one frame starts nothing on its client, whose copy is at rest all along. What the
+/// client's scripts start in an OnClientInvoke right after that is their own start: a `resume` for a Resume() or a write of Playing, in the
+/// voice a pause has held, or a new one after a stop, and a `play` only for a Play(). Also where the asset loads a moment later, where the
+/// script comes a frame later, where the server's Play() follows it, and for a Sound made in that frame. A server that plays it on in that
+/// same frame is heard as before.
+#[test]
+fn a_servers_play_that_ends_at_rest_is_no_play_of_its_clients_start() {
+    let source = format!(
+        r#"{PRELUDE}
+local RESUMED = {{ "Fresh", "Held", "Stopped", "Written", "Loading", "Later", "Reloaded", "Cut" }}
+local OTHERS = {{ "Played", "Untouched", "Again", "Twice", "Paused", "OwnPaused", "OwnStopped" }}
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local Ask = Instance.new("RemoteFunction")
+		Ask.Name, Ask.Parent = "Ask", workspace
+		local S = {{}}
+		for _, Names in {{ RESUMED, OTHERS }} do
+			for _, Name in Names do
+				S[Name] = New(TWO, Name)
+			end
+		end
+		Frames(6)
+		for Name, Sound in S do
+			if Name ~= "Fresh" then
+				Sound:Play()
+			end
+		end
+		Frames(10)
+		for Name, Sound in S do
+			if Name == "Stopped" then
+				Sound:Stop()
+			else
+				Sound:Pause()
+			end
+		end
+		Frames(10)
+		local Player = game:GetService("Players"):GetPlayers()[1]
+		for Name, Sound in S do
+			Sound:Play()
+			Sound.Playing = Name == "Cut"
+		end
+		S.Paused:Play() S.Paused:Pause()
+		local Made, MadeLoading = New(TWO, "Made"), New(HALF, "MadeLoading")
+		Made:Play()
+		MadeLoading:Play()
+		task.spawn(Ask.InvokeClient, Ask, Player, "now")
+		S.Cut:Stop() S.Cut:Play() S.Cut.Playing = false
+		Made:Stop() Made:Play() Made.Playing = false
+		S.Reloaded:Play() S.Reloaded.Playing = false
+		MadeLoading.Playing = false MadeLoading:Play() MadeLoading.Playing = false
+		S.OwnPaused:Play() S.OwnPaused:Pause()
+		S.OwnStopped:Play() S.OwnStopped:Stop()
+		S.Twice:Play() S.Twice.Playing = false
+		S.Again:Play()
+		task.spawn(Ask.InvokeClient, Ask, Player, "last")
+		Frames(1)
+		task.spawn(Ask.InvokeClient, Ask, Player, "later")
+		Frames(10)
+	end,
+	Client = function(Context)
+		local S = {{}}
+		workspace:WaitForChild("Ask").OnClientInvoke = function(When)
+			if When == "later" then
+				S.Later:Resume()
+			elseif When == "last" then
+				S.Twice:Resume()
+			else
+				S.Fresh:Resume()
+				S.Held:Resume()
+				S.Stopped:Resume()
+				S.Written.Playing = true
+				-- (no Sound has loaded this one: it loads at the next step)
+				for _, Sound in {{ S.Loading, S.Reloaded }} do
+					Sound.SoundId = HALF
+					Sound:Resume()
+				end
+				for _, Sound in {{ S.OwnPaused, S.OwnStopped }} do
+					Sound.SoundId = HALF
+					Sound:Play()
+				end
+				workspace.Made:Resume()
+				workspace.MadeLoading:Resume()
+				S.Cut:Resume()
+				S.Played:Play()
+				S.Paused:Resume()
+			end
+		end
+		for _, Names in {{ RESUMED, OTHERS }} do
+			for _, Name in Names do
+				S[Name] = workspace:WaitForChild(Name)
+			end
+		end
+	end,
+}}
+"#
+    );
+    let (client, summary) = record_file("loopback-play-at-rest", &source, 0.8, &["--run-context", "loopback"]);
+    assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
+    let rows = rows(&serde_json::from_str(&client).unwrap());
+    let names = ["Fresh", "Held", "Stopped", "Written", "Loading", "Later", "Reloaded", "Cut", "Played", "Untouched", "Again", "Twice", "Paused", "OwnPaused", "OwnStopped", "Made", "MadeLoading"];
+    assert_eq!(events_and_voices(&rows, &names), [
+        "Fresh: resume 1",
+        "Held: play 1, pause 1, set 1, resume 1",
+        "Stopped: play 1, stop 1, resume 2",
+        "Written: play 1, pause 1, set 1, resume 1",
+        "Loading: play 1, pause 1, set 1, set 1, resume 1",
+        "Later: play 1, pause 1, set 1, resume 1",
+        "Reloaded: play 1, pause 1, set 1, set 1, resume 1",
+        "Cut: play 1, pause 1, set 1, resume 1, stop 1, resume 2",
+        "Played: play 1, pause 1, set 1, play 1",
+        "Untouched: play 1, pause 1, set 1",
+        "Again: play 1, pause 1, set 1, play 1",
+        "Twice: play 1, pause 1, set 1, resume 1",
+        "Paused: play 1, pause 1, set 1, resume 1",
+        "OwnPaused: play 1, pause 1, set 1, set 1, play 1",
+        "OwnStopped: play 1, pause 1, set 1, set 1, stop 1, play 2",
+        "Made: resume 1, stop 1, resume 2",
+        "MadeLoading: resume 1",
+    ]);
+}
+
+/// A server that puts its Sound where its client's copy, playing by itself, is already, then plays it from rest: the copy did not move, so
+/// nothing is heard, though its next Play starts there. One the server does move starts over from there, in the voice it has.
+#[test]
+fn a_servers_seek_to_where_the_copy_is_starts_nothing() {
+    let source = format!(
+        r#"{PRELUDE}
+local NAMES = {{ "Equal", "After", "Faster", "Moved", "Exact", "ExactAfter" }}
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local Reached = Instance.new("RemoteEvent")
+		Reached.Name = "Reached"
+		Reached.Parent = workspace
+		local S = {{}}
+		for _, Name in NAMES do
+			S[Name] = New(TWO, Name)
+		end
+		local _, At = Reached.OnServerEvent:Wait()
+		S.Equal.TimePosition = At
+		S.Equal:Play()
+		S.After:Play()
+		S.After.TimePosition = At
+		S.Faster.TimePosition = At
+		S.Faster:Play()
+		S.Faster.PlaybackSpeed = 2
+		S.Moved.TimePosition = At + 0.5
+		S.Moved:Play()
+		S.Exact.TimePosition = 1.2345
+		S.Exact:Play()
+		S.ExactAfter:Play()
+		S.ExactAfter.TimePosition = 0.1 + 0.2
+		Frames(6)
+		workspace:SetAttribute("Again", true)
+	end,
+	Client = function(Context)
+		local Reached = workspace:WaitForChild("Reached")
+		local S = {{}}
+		for _, Name in NAMES do
+			S[Name] = workspace:WaitForChild(Name)
+		end
+		Frames(2)
+		for _, Name in NAMES do
+			S[Name]:Play()
+		end
+		Frames(8)
+		for _, Name in NAMES do
+			S[Name].PlaybackSpeed = 0
+		end
+		-- (where a read gives whole milliseconds, the server's value is still the one the copy is at)
+		S.Exact.TimePosition = 1.2345
+		S.ExactAfter.TimePosition = 0.1 + 0.2
+		assert(S.Equal.TimePosition > 0.05)
+		Reached:FireServer(S.Equal.TimePosition)
+		workspace:GetAttributeChangedSignal("Again"):Wait()
+		S.Equal:Play()
+	end,
+}}
+"#
+    );
+    let (client, summary) = record_file("loopback-same-place", &source, 0.9, &["--run-context", "loopback"]);
+    assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
+    let rows = rows(&serde_json::from_str(&client).unwrap());
+    assert_eq!(events_and_voices(&rows, &["Equal", "After", "Faster", "Moved", "Exact", "ExactAfter"]), [
+        "Equal: play 1, set 1, play 1",
+        "After: play 1, set 1",
+        "Faster: play 1, set 1, set 1",
+        "Moved: play 1, set 1, set 1, play 1",
+        "Exact: play 1, set 1, set 1",
+        "ExactAfter: play 1, set 1, set 1",
+    ]);
+    let places = |name: &str| rows.iter().filter(|row| row["sound"].as_str().unwrap().ends_with(name)).map(|row| number(row, "timePosition")).collect::<Vec<_>>();
+    let (equal, moved) = (places("Equal"), places("Moved"));
+    assert!(equal[1] > 0.05 && (equal[2] - equal[1]).abs() < 0.001, "a Play starts where the server put it: {equal:?}");
+    assert!((moved[3] - moved[1] - 0.5).abs() < 0.001, "{moved:?}");
+}
+
+/// The server's calls of one frame don't start over a copy that was heard starting among their messages, whoever started it: its `Play()` is a
+/// `set` from there, also after the `resume` of a new asset, of a return or of the client's own. The client's own start a frame before doesn't
+/// count. What the server took back in the frame it was called, or a new asset or parent after it, leaves no Play for a later start.
+#[test]
+fn a_copy_is_heard_starting_once_among_its_servers_messages() {
+    let source = format!(
+        r#"{PRELUDE}
+local NAMES = {{ "Twice", "Resumed", "Asked", "FrameBefore", "Halted", "Moved", "Asset", "LateAsset", "NewVoice", "Sought" }}
+local HEARD = {{ "AssetAgain", "ReturnAgain", "OwnAgain", "StopAsset", "StopReturn" }}
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local Ask, Tell = Instance.new("RemoteFunction"), Instance.new("RemoteEvent")
+		Ask.Name, Tell.Name = "Ask", "Tell"
+		Ask.Parent, Tell.Parent = workspace, workspace
+		local S = {{}}
+		for _, Names in {{ NAMES, HEARD }} do
+			for _, Name in Names do
+				S[Name] = New(TWO, Name)
+			end
+		end
+		local Player = Tell.OnServerEvent:Wait()
+		Frames(4)
+		S.Twice:Play() S.Twice:Pause() S.Twice:Play()
+		S.Twice.TimePosition = 1
+		task.spawn(Ask.InvokeClient, Ask, Player, "Asked")
+		S.Asked:Play()
+		S.Asked.TimePosition = 1
+		S.Halted:Play()
+		S.Halted.Playing = false
+		S.Resumed:Play()
+		S.NewVoice:Play()
+		for _, Name in HEARD do
+			S[Name]:Play()
+		end
+		Frames(4)
+		Tell:FireClient(Player, "Resumed")
+		Frames(4)
+		S.Resumed:Pause() S.Resumed:Play()
+		S.Halted:Resume()
+		S.Moved:Play()
+		S.Moved.Parent = nil S.Moved.Parent = workspace
+		-- (no Sound has loaded this asset yet: it loads at the next step)
+		S.LateAsset:Play()
+		S.LateAsset.SoundId = HALF
+		S.NewVoice:Stop() S.NewVoice:Play()
+		S.NewVoice.SoundId = HALF
+		S.Sought.TimePosition = 1
+		task.spawn(Ask.InvokeClient, Ask, Player, "Sought")
+		S.Sought:Play()
+		Frames(4)
+		S.Asset:Play()
+		S.Asset.SoundId = HALF
+		S.AssetAgain.SoundId = HALF
+		S.AssetAgain:Pause() S.AssetAgain:Play()
+		S.ReturnAgain.Parent = nil S.ReturnAgain.Parent = workspace
+		S.ReturnAgain:Pause() S.ReturnAgain:Play()
+		task.spawn(Ask.InvokeClient, Ask, Player, "OwnAgain")
+		S.OwnAgain:Pause() S.OwnAgain:Play()
+		S.StopAsset:Stop()
+		S.StopAsset.SoundId = HALF
+		S.StopAsset:Play()
+		S.StopReturn:Stop()
+		S.StopReturn.Parent = nil S.StopReturn.Parent = workspace
+		S.StopReturn:Play()
+		Tell:FireClient(Player, "FrameBefore")
+		task.wait()
+		S.FrameBefore.TimePosition = 1
+		S.FrameBefore:Play()
+		Frames(4)
+	end,
+	Client = function(Context)
+		local S = {{}}
+		for _, Names in {{ {{ "Ask", "Tell" }}, NAMES, HEARD }} do
+			for _, Name in Names do
+				S[Name] = workspace:WaitForChild(Name)
+			end
+		end
+		Frames(2)
+		S.Ask.OnClientInvoke = function(Name)
+			if Name == "Asked" then
+				S.Asked:Play()
+			elseif Name == "OwnAgain" then
+				S.OwnAgain:Pause() S.OwnAgain:Resume()
+			else
+				S.Sought.TimePosition = 0.5
+			end
+		end
+		S.Tell.OnClientEvent:Connect(function(Name)
+			if Name == "Resumed" then
+				S.Resumed:Pause()
+			else
+				game:GetService("RunService").Heartbeat:Once(function()
+					S.FrameBefore:Play()
+				end)
+			end
+		end)
+		for _, Name in {{ "Moved", "Asset", "LateAsset", "Sought" }} do
+			S[Name]:Play()
+		end
+		S.Tell:FireServer()
+	end,
+}}
+"#
+    );
+    let (client, summary) = record_file("loopback-one-start", &source, 0.6, &["--run-context", "loopback"]);
+    assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
+    let rows = rows(&serde_json::from_str(&client).unwrap());
+    let names = ["Twice", "Asked", "Resumed", "FrameBefore", "Halted", "Moved", "Asset", "LateAsset", "NewVoice", "Sought", "AssetAgain", "ReturnAgain", "OwnAgain", "StopAsset", "StopReturn"];
+    assert_eq!(events_and_voices(&rows, &names), [
+        "Twice: play 1, set 1",
+        "Asked: play 1, set 1",
+        "Resumed: play 1, pause 1, resume 1, set 1",
+        "FrameBefore: play 1, set 1, play 1",
+        "Halted: resume 1",
+        // (copies the client plays itself, where the server's Play from rest moves nothing. One that leaves and returns gets its server's
+        // TimePosition with it and resumes there; one with a new asset goes on from where it was)
+        "Moved: play 1, pause 1, set 1, resume 1",
+        "Asset: play 1, pause 1, resume 1, end 1",
+        "LateAsset: play 1, pause 1, resume 1",
+        "NewVoice: play 1, stop 1, play 2",
+        // (the client's own seek is where it is then, not the server's)
+        "Sought: play 1, set 1, set 1",
+        "AssetAgain: play 1, pause 1, resume 1, set 1",
+        "ReturnAgain: play 1, pause 1, set 1, resume 1",
+        "OwnAgain: play 1, pause 1, resume 1, set 1",
+        // (after the Stop the copy starts with the new asset, or as it returns, before the Play)
+        "StopAsset: play 1, stop 1, resume 2",
+        "StopReturn: play 1, stop 1, resume 2",
+    ]);
+    let places = |name: &str| rows.iter().filter(|row| row["sound"].as_str().unwrap().rsplit('.').next() == Some(name)).map(|row| number(row, "timePosition")).collect::<Vec<_>>();
+    for (name, place) in [("Sought", 0.5), ("Moved", 0.0), ("Resumed", 0.0), ("AssetAgain", 0.0), ("ReturnAgain", 0.0), ("OwnAgain", 0.0), ("StopAsset", 0.0), ("StopReturn", 0.0)] {
+        near(*places(name).last().unwrap(), place, name);
+    }
+    for (name, start) in [("Asset", 2), ("LateAsset", 2), ("AssetAgain", 2), ("OwnAgain", 2)] {
+        let places = places(name);
+        assert!(places[1] > 0.05 && places[start] == places[1], "{name} starts where it was held: {places:?}");
+    }
+}
+
+/// The random orders below: how many recordings, Sounds in each, and steps of a Sound
+const RANDOM_RUNS: u32 = 6;
+const RANDOM_SOUNDS: u32 = 40;
+const RANDOM_STEPS: usize = 10;
+
+/// A Sound's calls in a random order (xorshift from `seed`): for each step the server's and the client's own. `Ask` runs its calls in the
+/// client's OnClientInvoke, among the server's messages; `Halt` and `Run` write Playing, and `Flick` is a Play() and a `Halt`. Some draws
+/// are several calls in a row, which would seldom come together: a client's Resume() among a server's calls that end at rest.
+fn random_calls(seed: u32) -> [Vec<Vec<String>>; 2] {
+    let mut x = (seed.wrapping_mul(2_654_435_761) ^ 0x9E37_79B9).max(1);
+    let mut next = move |below: u32| {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x % below
+    };
+    fn call(next: &mut impl FnMut(u32) -> u32, ask: bool) -> String {
+        match next(if ask { 26 } else { 21 }) {
+            0..7 => "Play".into(),
+            7..9 => "Pause".into(),
+            9 => "Resume".into(),
+            10 => "Stop".into(),
+            // (a part below a millisecond: a playing Sound reads whole ones)
+            11..14 => format!("Seek {:.4}", f64::from(1 + next(7)) / 5.0 + 0.0004),
+            14..16 => format!("Speed {}", next(2)),
+            16 => "Id".into(),
+            17 => "Away".into(),
+            18 => "Halt".into(),
+            19 => "Run".into(),
+            20 => "Flick".into(),
+            21 | 22 => "Flick;Ask Resume".into(),
+            23 => "Play;Ask Resume;Stop;Flick".into(),
+            _ => {
+                let calls: Vec<String> = (0..1 + next(2)).map(|_| call(next, false).replace(' ', "=")).collect();
+                format!("Ask {}", calls.join("+"))
+            }
+        }
+    }
+    [true, false].map(|server| {
+        (0..RANDOM_STEPS)
+            .map(|_| {
+                let count = if server { next(5).saturating_sub(1) } else { next(6).saturating_sub(3) };
+                (0..count).flat_map(|_| call(&mut next, server).split(';').map(String::from).collect::<Vec<_>>()).collect()
+            })
+            .collect()
+    })
+}
+
+/// What is wrong with the client's rows of a Sound that was called as `calls` say, or None. `rows` has its marker's too (`M` and its name: in
+/// each client frame, once its server's messages are in and once its own calls are done, its TimePosition is the copy's, and its Volume tells
+/// which of the two it is, the server's step that has arrived and whether the copy is Playing); `played` are the server's calls that fired Played, as `step/place`.
+fn wrong_in(calls: &[Vec<Vec<String>>; 2], rows: &[&Json], played: &[&str]) -> Option<String> {
+    #[derive(Clone, Copy)]
+    struct Voice {
+        id: u64,
+        runs: bool,
+        place: f64,
+        time: f64,
+        speed: f64,
+        length: f64,
+    }
+    impl Voice {
+        fn at(&self, time: f64) -> f64 {
+            if self.runs { self.place + (time - self.time) * self.speed } else { self.place }
+        }
+    }
+    let (mut voice, mut last, mut arrived, mut frame, mut open): (Option<Voice>, u64, usize, usize, Vec<&Json>) = (None, 0, 0, 0, Vec::new());
+    for &row in rows {
+        if !row["sound"].as_str().unwrap().rsplit('.').next().unwrap().starts_with('M') {
+            open.push(row);
+            continue;
+        }
+        let told = (number(row, "volume") * 1000.0).round() as usize;
+        let (step, playing, server) = (told / 100, told % 100 >= 50, told % 50);
+        if step <= frame {
+            continue;
+        }
+        frame = step;
+        // what the server and the client called for these rows
+        let came: Vec<(&str, bool)> = (arrived..server)
+            .flat_map(|step| calls[0][step].iter().enumerate().map(move |(place, call)| (call.as_str(), played.contains(&format!("{}/{}", step + 1, place + 1).as_str()))))
+            .collect();
+        let steps = server - arrived;
+        arrived = server;
+        let own_step = if step % 2 == 0 { calls[1].get(step / 2 - 1) } else { None };
+        let own: Vec<&str> = own_step.into_iter().flatten().map(String::as_str).chain(came.iter().filter_map(|(call, _)| call.strip_prefix("Ask ")).flat_map(|calls| calls.split('+'))).collect();
+        let own_plays = own.iter().filter(|call| matches!(**call, "Play" | "Flick")).count();
+        let server_plays = came.iter().filter(|(_, played)| *played).count();
+        let ran = voice.is_some_and(|voice| voice.runs);
+        let (mut plays, mut started, mut moved, mut may_have_moved, mut stopped) = (0, false, false, false, false);
+        for row in open.drain(..) {
+            let (event, id, time, place) = (row["event"].as_str().unwrap(), row["voice"].as_u64().unwrap(), number(row, "time"), number(row, "timePosition"));
+            let length = if row["soundId"] == "rbxassetid://9100000006" { 0.5 } else { 2.0 };
+            let same = voice.is_none_or(|voice| (voice.at(time) - place).abs() < 2e-5);
+            // (a row's place is held to the asset's end: one there may have moved)
+            let (moves, may_move) = (!same, !same || place >= length);
+            let wrong = match (event, voice) {
+                ("resume", Some(voice)) if voice.runs => "a resume of a voice that plays",
+                ("play", Some(voice)) if voice.runs && own_plays == 0 && started => "a second start among the same messages",
+                ("play", Some(voice)) if voice.runs && own_plays == 0 && !may_have_moved && !may_move => "a play that moved nothing",
+                ("play" | "resume", Some(voice)) if voice.id != id => "a new voice beside an open one",
+                ("play" | "resume", None) if id <= last => "a start of a closed voice",
+                ("play" | "resume", _) => "",
+                (_, voice) if voice.is_none_or(|voice| voice.id != id) => "a row of no open voice",
+                ("pause", Some(voice)) if !voice.runs => "a pause of a held voice",
+                _ => "",
+            };
+            if !wrong.is_empty() {
+                return Some(format!("client step {step}: {wrong}: {row}"));
+            }
+            let now = Voice { id, runs: voice.is_some_and(|voice| voice.runs), place, time, speed: number(row, "playbackSpeed"), length };
+            if voice.is_some() && matches!(event, "play" | "resume" | "set") {
+                (moved, may_have_moved) = (moved || moves, may_have_moved || may_move);
+            }
+            match event {
+                "play" | "resume" => {
+                    plays += usize::from(event == "play");
+                    (started, last) = (true, last.max(id));
+                    voice = Some(Voice { runs: true, ..now });
+                }
+                "pause" => (started, voice) = (false, Some(Voice { runs: false, ..now })),
+                "set" => voice = Some(now),
+                _ => (started, stopped, voice) = (false, stopped || event == "stop", None),
+            }
+        }
+        if plays > own_plays + server_plays {
+            return Some(format!("client step {step}: {plays} plays of {server_plays} of the server's and {own_plays} of its own"));
+        }
+        if voice.is_some_and(|voice| voice.runs) != playing {
+            return Some(format!("client step {step}: the copy {}, not so its voice", if playing { "plays" } else { "is at rest" }));
+        }
+        if let Some(voice) = voice {
+            let end = voice.length.min(1.99);
+            let (heard, read) = (voice.at(number(row, "time")).min(end), number(row, "timePosition").min(end));
+            // (a client's playhead is read up to a frame after its row's time)
+            if (heard - read).abs() > 0.018 * voice.speed + 0.0011 {
+                return Some(format!("client step {step}: heard at {heard}, the copy is at {read}"));
+            }
+        }
+        let last = came.iter().rfind(|(call, _)| matches!(*call, "Play" | "Pause" | "Resume" | "Stop" | "Halt" | "Run" | "Flick"));
+        // a server's Play that ends at rest starts no copy that was at rest: a start there is the client's own
+        if !ran && plays > 0 && own_plays == 0 && steps == 1 && last.is_some_and(|(call, _)| matches!(*call, "Pause" | "Stop" | "Halt" | "Flick")) {
+            return Some(format!("client step {step}: a play where the server's Play ended at rest"));
+        }
+        // the server's Play as the last word on a copy that ran and was moved or stopped, where nothing among the messages may have started it
+        // or been a move of the client's
+        let others = came.iter().any(|(call, _)| matches!(*call, "Id" | "Away")) || own.iter().any(|call| !call.starts_with("Speed"));
+        if ran && plays == 0 && !others && (moved || stopped) && last.is_some_and(|(call, played)| *call == "Play" && *played) {
+            return Some(format!("client step {step}: the server's Play is not heard"));
+        }
+    }
+    (frame < 2 * RANDOM_STEPS).then(|| format!("{frame} steps seen"))
+}
+
+/// Short random orders of the server's and the client's calls on one Sound, a few of each a frame and some of the client's among the
+/// server's messages: whatever the order, a voice starts once for what started it, no `play` is without a `Play()`, and the rows add up to where
+/// the copy is and whether it plays, once a frame's messages are in and once the client's own calls are done. That a server's `Play()` which
+/// starts a playing copy over is a `play` is judged only for messages with no new asset, no reparent and no call of the client's but a speed: a
+/// start of those makes it a `set`. A server's `Play()` that ends at rest in its frame is no `play` of a copy at rest. A failure names its calls.
+#[test]
+fn a_loopback_clients_rows_add_up_in_any_order_of_calls() {
+    let list = |steps: &[Vec<String>]| steps.iter().map(|calls| format!("{{{}}}", calls.iter().map(|call| format!("{call:?}")).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>().join(", ");
+    let mut wrong = Vec::new();
+    for run in 0..RANDOM_RUNS {
+        let orders: Vec<_> = (0..RANDOM_SOUNDS).map(|sound| random_calls((run + 1) * 1000 + sound)).collect();
+        let table: String = orders.iter().enumerate().map(|(sound, [server, client])| format!("\tS{sound} = {{ Server = {{ {} }}, Client = {{ {} }} }},\n", list(server), list(client))).collect();
+        let source = format!(
+            r#"{PRELUDE}
+local ORDERS = {{
+{table}}}
+local function Do(S, Call)
+	local Name, To = string.match(Call, "^(%a+)[ =]?(.*)$")
+	if Name == "Seek" then
+		S.TimePosition = tonumber(To)
+	elseif Name == "Speed" then
+		S.PlaybackSpeed = tonumber(To)
+	elseif Name == "Id" then
+		S.SoundId = if S.SoundId == TWO then HALF else TWO
+	elseif Name == "Away" then
+		S.Parent = nil
+		S.Parent = workspace
+	elseif Name == "Halt" or Name == "Run" then
+		S.Playing = Name == "Run"
+	elseif Name == "Flick" then
+		S:Play()
+		S.Playing = false
+	else
+		S[Name](S)
+	end
+end
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		-- (both assets stay loaded)
+		New(TWO, "Long") New(HALF, "Short")
+		local Ask, S, Played = Instance.new("RemoteFunction"), {{}}, {{}}
+		Ask.Name = "Ask"
+		Ask.Parent = workspace
+		for Name in ORDERS do
+			S[Name] = New(TWO, Name)
+		end
+		Frames(5)
+		local Player = game:GetService("Players"):GetPlayers()[1]
+		for Step = 1, {RANDOM_STEPS} do
+			workspace:SetAttribute("Step", Step)
+			for Name, Order in ORDERS do
+				for Place, Call in Order.Server[Step] do
+					if string.sub(Call, 1, 3) == "Ask" then
+						task.spawn(Ask.InvokeClient, Ask, Player, Name, string.sub(Call, 5))
+						continue
+					end
+					if (Call == "Play" or Call == "Flick") and not S[Name].Playing then
+						table.insert(Played, `{{Name}}/{{Step}}/{{Place}}`)
+					end
+					Do(S[Name], Call)
+				end
+			end
+			task.wait()
+		end
+		print("Played " .. table.concat(Played, " "))
+		Frames(4)
+	end,
+	Client = function(Context)
+		local Ask = workspace:WaitForChild("Ask")
+		local S, Marks = {{}}, {{}}
+		for Name in ORDERS do
+			S[Name] = workspace:WaitForChild(Name)
+			local Mark = New(TWO, "M" .. Name)
+			Mark.PlaybackSpeed, Mark.Volume = 0, 0
+			Marks[Name] = Mark
+		end
+		Ask.OnClientInvoke = function(Name, Calls)
+			for _, Call in string.split(Calls, "+") do
+				Do(S[Name], Call)
+			end
+		end
+		Frames(2)
+		for _, Mark in Marks do
+			Mark:Play()
+		end
+		local function Tell(Name, At)
+			Marks[Name].TimePosition = math.min(S[Name].TimePosition, 1.99)
+			Marks[Name].Volume = At / 10 + workspace:GetAttribute("Step") / 1000 + (if S[Name].Playing then 0.05 else 0)
+		end
+		while not workspace:GetAttribute("Step") do
+			task.wait()
+		end
+		for Step = 1, {RANDOM_STEPS} + 2 do
+			for Name, Order in ORDERS do
+				Tell(Name, 2 * Step - 1)
+				for _, Call in Order.Client[Step] or {{}} do
+					Do(S[Name], Call)
+				end
+				Tell(Name, 2 * Step)
+			end
+			task.wait()
+		end
+	end,
+}}
+"#
+        );
+        let (client, summary) = record_file(&format!("loopback-random-{run}"), &source, 0.6, &["--run-context", "loopback"]);
+        assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
+        let client: Json = serde_json::from_str(&client).unwrap();
+        let rows = rows(&client);
+        let played = client["output"].as_array().unwrap().iter().find_map(|line| line["message"].as_str()?.strip_prefix("Played ")).unwrap();
+        for (sound, calls) in orders.iter().enumerate() {
+            let (name, mark) = (format!("S{sound}"), format!("MS{sound}"));
+            // (out of the DataModel its path is its name)
+            let own: Vec<&Json> = rows.iter().filter(|row| row["sound"].as_str().unwrap().rsplit('.').next().is_some_and(|last| last == name || last == mark)).collect();
+            let played: Vec<&str> = played.split(' ').filter_map(|call| call.strip_prefix(&name)?.strip_prefix('/')).collect();
+            if let Some(what) = wrong_in(calls, &own, &played) {
+                wrong.push(format!("seed {}: {what}\n  server: {}\n  client: {}", (run + 1) * 1000 + sound as u32, list(&calls[0]), list(&calls[1])));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} of {} orders:\n{}", wrong.len(), RANDOM_RUNS * RANDOM_SOUNDS, wrong.join("\n"));
+}
+
 /// The audio graph's helpers for a harness body: a node of a class in a parent with properties, a wire from one to another
 const GRAPH: &str = r#"
 local function Node(Class, Name, Parent, Props)

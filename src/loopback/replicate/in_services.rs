@@ -689,6 +689,13 @@ pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::dis
         return;
     }
     let Some(value) = crate::dispatch::world::ownership::buffer_write(state, reflection, copy, name, value, moved) else { return };
+    if (name == state.sounds.time_position_name || name == state.sounds.playing_name) && state.dom.at(copy).class == state.sounds.sound_class {
+        if name == state.sounds.playing_name {
+            crate::dispatch::world::sound::replicated_playing(&mut state.sounds, copy, matches!(value, Value::Bool(true)));
+        } else {
+            crate::dispatch::world::sound::replicated_seek(state, reflection, copy, &value);
+        }
+    }
     state.ownership.writing_replica_property = true;
     if told != Told::Changed {
         // (a model's stored pivot, which its server's PivotTo or ScaleTo wrote with no Changed of its own: its client hears WorldPivot,

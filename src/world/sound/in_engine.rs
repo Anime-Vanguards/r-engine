@@ -3,7 +3,7 @@
 use super::*;
 use crate::sound_wave::Wave;
 use crate::luau::prelude::*;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -40,6 +40,17 @@ pub struct Sounds {
     /// Those the step looks at: a load due or waiting, or playing and loaded
     #[doc(hidden)]
     pub stepped: Vec<InstanceId>,
+    /// The copies of a recorded loopback client that their server's Played reached, or its Stopped or TimePosition while they played, until
+    /// the frame's messages are in ([`super::replicated_event`])
+    #[doc(hidden)]
+    pub called: Vec<InstanceId>,
+    /// The copies of a recorded loopback client that their server's Playing left at rest, until the frame's messages are in: a server that
+    /// ends at rest has no Played left in that frame, before or after its Playing ([`super::replicated_playing`])
+    #[doc(hidden)]
+    pub rested: FxHashSet<InstanceId>,
+    /// How many times a loopback client has begun to take its server's messages of a frame ([`Playback::delivery`])
+    #[doc(hidden)]
+    pub delivery: u32,
     /// A transport change of this module's own is being stored: the property hook leaves it alone
     #[doc(hidden)]
     pub writing: bool,
@@ -106,6 +117,9 @@ impl Default for Sounds {
             names: None,
             kept: FxHashMap::default(),
             stepped: Vec::new(),
+            called: Vec::new(),
+            rested: FxHashSet::default(),
+            delivery: 0,
             writing: false,
             lengths: Default::default(),
             waves: Default::default(),

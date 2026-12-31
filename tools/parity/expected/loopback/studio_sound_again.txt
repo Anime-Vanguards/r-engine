@@ -1,0 +1,21 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_sound_again-2026-12-30
+# frame time: server / client, over 3 seconds just after the lines: 88.9 fps (mean 11.2 ms, sd 0.9 ms, 8.0-14.0 ms) / 91.3 fps (mean 11.0 ms, sd 0.9 ms, 8.9-14.9 ms), 96.7 fps (mean 10.3 ms, sd 0.9 ms, 7.3-14.3 ms) / 98.4 fps (mean 10.2 ms, sd 0.9 ms, 6.6-14.0 ms), 99.1 fps (mean 10.1 ms, sd 1.2 ms, 3.0-20.0 ms) / 99.7 fps (mean 10.0 ms, sd 0.9 ms, 6.9-13.2 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# left out: whether the client heard it then (PlaybackLoudness over a tenth of a second), which the probe also printed as it was recorded: it did in every line that ends in "true 0.5", and in no other. An engine without Studio's sound files has nothing to hear
+# captured: 2026-12-30
+server: Play: Played | true 0.5
+server: Stop and Play: Stopped Played | true 0.5
+server: Stop and Play again: Stopped Played | true 0.5
+server: Pause and Play: Paused Played | true 0.5
+server: Stop, Play, Stop and Play: Stopped Played Stopped Played | true 0.5
+server: Play and Stop: Stopped | false 0
+server: Play, Stop and Play: Played Stopped Played | true 0.5
+server: Stop: Stopped | false 0
+client: Play: Played | true 0.5
+client: Stop and Play: Stopped Played | true 0.5
+client: Stop and Play again: Stopped Played | true 0.5
+client: Pause and Play: Paused Played | true 0.5
+client: Stop, Play, Stop and Play: Stopped Played Stopped Played | true 0.5
+client: Play and Stop: Stopped | false 0
+client: Play, Stop and Play: Played Stopped Played | true 0.5
+client: Stop: Stopped | false 0
