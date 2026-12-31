@@ -765,8 +765,8 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     shared.raw_put("utf8", exports.lookup("Utf8")?)?;
     shared.raw_put("debug", exports.lookup("Debug")?)?;
 
-    // Virtual clocks (scheduler.luau): os.clock() and elapsedTime() stand still within a frame
-    // phase; time() and DistributedGameTime are 0 in edit mode; tick() is Unix time plus the
+    // Virtual clocks (scheduler.rs): os.clock() and elapsedTime() include charged work.
+    // time() and DistributedGameTime are 0 in edit mode; tick() is Unix time plus the
     // standard zone offset; the wall clock starts at the current whole hour.
     let os: LuaTable = exports.read("Os")?;
     let native_os: LuaTable = globals.read("os")?;

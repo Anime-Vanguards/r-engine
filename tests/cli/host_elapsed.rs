@@ -1,5 +1,5 @@
 //! `Context.HostElapsedSeconds` (`run --host-clock`, src/record/run.rs `context_table`) through the built `r-engine`: two reads give the real time
-//! between them before the first frame, the run's own clocks unmoved; a batch's jobs still run side by side; game scripts never
+//! between them before the first frame, independently of the work clock; a batch's jobs still run side by side; game scripts never
 //! get it; a run without `--host-clock` has none, and a recording refuses the flag.
 
 #[allow(unused_imports)]
@@ -35,7 +35,7 @@ fn run(root: &Path, file: &str, extra: &[&str]) -> Vec<String> {
     messages(&summary)
 }
 
-/// Before the first frame, work between two reads takes real time on it while `os.clock` stands; reads never go backwards, and
+/// Before the first frame, work between two reads takes real time on it. In play the client's work clock advances too. Reads never go backwards, and
 /// some of them in a row differ by less than a millisecond but more than nothing
 #[test]
 fn two_reads_give_the_real_time_between_them_before_the_first_frame() {
@@ -48,7 +48,7 @@ fn two_reads_give_the_real_time_between_them_before_the_first_frame() {
 	local X = 0
 	for I = 1, 3_000_000 do X += I end
 	local Took = Context.HostElapsedSeconds() - Start
-	print('took', type(Start) == 'number' and Start >= 0, Took > 0.0005 and Took < 600, os.clock() == Clock)
+	print('took', type(Start) == 'number' and Start >= 0, Took > 0.0005 and Took < 600, os.clock() > Clock)
 	local Last, Backwards, Fine = Context.HostElapsedSeconds(), 0, 0
 	for I = 1, 20_000 do
 		local Now = Context.HostElapsedSeconds()
@@ -62,6 +62,7 @@ fn two_reads_give_the_real_time_between_them_before_the_first_frame() {
 end",
     );
     assert_eq!(run(&root, &file, &[]), ["took true true true", "steps 0 true", "later true"]);
+    assert_eq!(run(&root, &file, &["--mode", "edit"]), ["took true true false", "steps 0 true", "later true"]);
 }
 
 /// The run's clocks are the same whatever the machine's clock says: after the first frame a read costs them what a call of

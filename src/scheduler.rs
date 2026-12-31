@@ -182,9 +182,9 @@ pub struct Scheduler {
     /// What the Heartbeat handlers get for their dt where it is not the frame's length (run_timers to heartbeat_handlers)
     #[doc(hidden)]
     pub beat: Option<f64>,
-    /// Whether work is charged: from the first frame on
+    /// Whether work is charged: from play harness entry on a client, otherwise from the first frame on
     charging: bool,
-    /// R_ENGINE_FROZEN_CLOCK=1: os.clock and elapsedTime follow the frames only, as before the first frame. Work moves no clock reading,
+    /// R_ENGINE_FROZEN_CLOCK=1: os.clock and elapsedTime follow the frames only, as in an untimed build. Work moves no clock reading,
     /// so a code change that is faster or slower leaves what a script writes from the time it reads as it was. Nor do the reads:
     /// they count against the allowance only in a row within one resumption, so only a busy loop moves the clock, and a frame's
     /// threads that each read it (copies timed on os.clock) all read the frame's time, as the bench's frame-locked clock gives
@@ -526,7 +526,7 @@ impl Scheduler {
     // Clocks: within one phase the clock advances only by the script work charged in it (what the
     // engine calls a script makes cost Studio, crate::cost), and never falls behind the frame's
     // virtual time. A clock that stands still (a loop that only reads it, a clock that takes no
-    // charges: before the first frame, a recorded replay) advances by `CLOCK_CALL_QUANTUM` for each
+    // charges: an untimed build, a recorded replay) advances by `CLOCK_CALL_QUANTUM` for each
     // read past `CLOCK_CALL_ALLOWANCE` in a row, so a busy loop ends; a clock that moves between reads
     // needs none. A frozen clock counts the reads in a row of one outermost resumption, not of the phase
     // (frozen_clock). A recorded clock replays Studio's values and takes no charges.
@@ -762,11 +762,23 @@ impl Scheduler {
         self.taped(work)
     }
 
+    /// A playing client's harness is already running live script work before its first Heartbeat.
+    /// Discard mount work from elapsed time only. Seed cpu here so the first read includes work
+    /// since entry, and the next frame and timer deadlines use the same timeline.
+    #[doc(hidden)]
+    pub fn start_client_work(&mut self) {
+        if self.charging || self.edit_mode || self.frozen_clock || self.build_clock || self.recorded.is_some() {
+            return;
+        }
+        self.begin_frame_work();
+        self.cpu = self.now + self.stretch;
+    }
+
     /// A frame begins: its first read starts from its own time, unless the work before it ran past
     /// that; then the clock is stretched by as much from there on (Studio's frame would have lasted
     /// that long; the frames themselves stay at their fixed or replayed times), so it never runs
     /// backwards. A running game's frame takes it in at its start ([`Self::open_frame`]), an edit-mode one at its first read.
-    /// Work before the first frame (a story's or harness's build) is not charged: Studio's build
+    /// Work before charging starts (a story's build or the mount) is not charged: Studio's build
     /// takes time r-engine does not model (a recorded clock's build placement does).
     #[doc(hidden)]
     pub fn begin_frame_work(&mut self) {
@@ -831,7 +843,7 @@ impl Scheduler {
 
     /// When a call made now is made, on the timers' time: in a running game the clock os.clock reads, so a wait lasts what the clock
     /// says, whatever a frame's work; edit mode's timers run on the frames' time (its clock's lead over it left out). A clock that takes
-    /// no charges (recorded, frozen, before the first frame, a placed build) gives the frame's time.
+    /// no charges (recorded, frozen, an untimed or placed build) gives the frame's time.
     #[doc(hidden)]
     pub fn call_time(&mut self) -> f64 {
         if self.build_clock {

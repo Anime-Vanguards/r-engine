@@ -1099,7 +1099,7 @@ fn a_timing_check_probes_faster_and_slower_clients() {
     };
     // how long the work reads on os.clock as modelled (the work clock's prices, whatever they are)
     let work = "local Start = os.clock() local X = 0 for I = 1, 20000 do X += I % 7 end local Elapsed = os.clock() - Start";
-    // (in a frame: work before the first frame, a harness's build, is not charged)
+    // Measure the same in-frame loop as the probes below.
     let (_, out) = record(&format!("return function(Context) task.wait() {work} print(string.format('%.9f', Elapsed)) end"), "measure", false);
     let events: Json = serde_json::from_str(&std::fs::read_to_string(out.join("events.json")).unwrap()).unwrap();
     let modelled: f64 = events["output"].as_array().unwrap().iter().find_map(|line| line["message"].as_str()?.parse().ok()).expect("the elapsed time printed");
@@ -4952,6 +4952,33 @@ fn a_burst_or_a_write_after_the_render_belongs_to_the_next_frame() {
 /// `r-engine run` of `harness` (a server run when `server`) with `extra` arguments: the printed lines
 fn harness_lines(name: &str, harness: &str, server: bool, extra: &[&str]) -> Vec<String> {
     harness_lines_with(name, harness, &[], server, extra)
+}
+
+#[test]
+fn play_client_prices_setup_before_the_first_heartbeat() {
+    let code = r#"
+        local function measure(ctx)
+            local frame = time()
+            local start = os.clock()
+            local work = ctx.WorkSeconds()
+            local total = 0
+            for i = 1, 4000000 do total += i % 7 end
+            local cost = ctx.WorkSeconds() - work
+            local stop = os.clock()
+            assert(total > 0 and cost > 1/60 and math.abs(stop - start - cost) < 0.00001)
+            assert(time() == frame)
+            local waited = task.wait(0.01)
+            assert(os.clock() >= stop + 0.01 and waited >= 0.01)
+            print("priced")
+        end
+    "#;
+    for (entry, extra) in [
+        ("return measure", &[][..]),
+        ("return { Client = measure }", &["--run-context", "loopback"][..]),
+        ("return { Prepare = function() end, Run = measure }", &[][..]),
+    ] {
+        assert_eq!(harness_lines("client-setup", &format!("{code}{entry}"), false, extra), ["priced"], "{entry}");
+    }
 }
 
 /// [`harness_lines`] with files mounted under the harness as its children (`Harness/<file>`: a module, a `.server.luau` Script, a

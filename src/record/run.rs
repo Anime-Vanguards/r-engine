@@ -1492,6 +1492,9 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
             let split = LuaValue::argument::<bool>(input, 0)?;
             checkpoint.split.set(split);
             let context = context_table(lua, &engine, &checkpoint, split)?;
+            if engine.options.mode == "play" && !engine.options.server() && !split {
+                engine.state.borrow_mut().sched.start_client_work();
+            }
             if split {
                 // (HostCall is r-engine's without a host too, where it is nil)
                 let host_call = std::iter::once(Ok("HostCall".to_string()));
@@ -1502,9 +1505,12 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
         .map_err(lua_error)?
     };
     let fill = {
-        let checkpoint = checkpoint.clone();
+        let (engine, checkpoint) = (engine.clone(), checkpoint.clone());
         lua.create_action(c"", move |lua, input| {
             let context = LuaValue::argument::<LuaTable>(input, 0)?;
+            if engine.options.mode == "play" && !engine.options.server() {
+                engine.state.borrow_mut().sched.start_client_work();
+            }
             fill_context(lua, &context, &checkpoint.late.borrow(), &checkpoint.members.borrow())
         }).map_err(lua_error)?
     };
@@ -2228,8 +2234,8 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     let e = engine.clone();
     context.put("WorkSeconds", lua.create_scalar(c"", move |_, _| Ok(e.state.borrow().sched.work_total()))?)?;
     // Context.HostElapsedSeconds(), in a run with `--host-clock` alone: the machine's own monotonic clock, in seconds from
-    // the batch or process origin ([`host_start`]). Two reads give the real time between them, also before the first frame, where every clock
-    // of the run's stands still. A read moves none of those clocks: it is charged as any call of the Context's, however much time
+    // the batch or process origin ([`host_start`]). Two reads give the real time between them, also before the first frame.
+    // The work clock charges a read as any call of the Context's, however much time
     // passed. A run whose clocks are kept or given back for a replay refuses it, so that both come out the same. Without the flag
     // nothing is made for it, not even its name: the string and the objects would be priced as the harness's work and move the
     // collector, and the run would no longer read what it did.
