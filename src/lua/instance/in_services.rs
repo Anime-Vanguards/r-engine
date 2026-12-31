@@ -1073,8 +1073,8 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
         if !engine.options.edit_mode() && &*engine.reflection.class(state.dom.at(id).class).name == "Player" {
             return None;
         }
-        // (the template's root was touched by the call itself: whether that touch found it cold)
-        state.sched.touched.borrow_mut().take_last_cold()
+        // Instance.fromExisting has no receiver touch. Let cloned_source mark the source itself.
+        (!alone).then(|| state.sched.touched.borrow_mut().take_last_cold())
     };
     project::materialize_deep(engine, id);
     let mut state = engine.state.borrow_mut();
@@ -1118,7 +1118,8 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             let mut warm_emitters = 0;
             let root = state.dom.at(id);
             // Folder reads are included above. Still mark the source and pay for first use of the class.
-            work += touched.cloned_source(id.index, root.class, Some(root_cold && Some(root.class) != folder), &mut warm_emitters);
+            let cold = root_cold.map(|cold| cold && Some(root.class) != folder);
+            work += touched.cloned_source(id.index, root.class, cold, &mut warm_emitters);
             if matches!(mode, CopyMode::ScriptClone) && client_leaf_emitter(engine, root) {
                 work += crate::dispatch::cost::CLONE_LEAF_EMITTER;
             }

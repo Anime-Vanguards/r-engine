@@ -12747,6 +12747,97 @@ fn loose_emitter_prices_apply_to_direct_client_clones_and_mounts_from_nil() {
 }
 
 #[test]
+fn from_existing_prices_only_its_own_source() {
+    for jit in [false, true] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        if !jit {
+            engine_lua::modules::interpret_all(&lua, &engine);
+        }
+        let env = test_script::environment(&lua, &engine);
+        let cases = test_script::compile(&lua, r#"
+            local Source, Prime = Instance.new("MeshPart"), Instance.new("MeshPart")
+            Source.Archivable = false
+            local Child = Instance.new("MeshPart", Source)
+            local Warm, Cold = Instance.new("Folder"), Instance.new("Folder")
+            return {
+                Prime = function() return Instance.fromExisting(Prime) end,
+                Copy = function() return Instance.fromExisting(Source) end,
+                Warm = function() return Warm.Name end,
+                Cold = function() return Cold.Name end,
+                Child = Child,
+            }
+        "#, env).call_one(&[]).unwrap().read::<LuaTable>().unwrap();
+        let [prime, copy, warm, cold] = ["Prime", "Copy", "Warm", "Cold"].map(|key| cases.read::<LuaFunction>(key).unwrap());
+        let child = engine_lua::instance_id(&cases.read::<LuaValue>("Child").unwrap()).unwrap();
+        let step = || scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        let take = || engine.state.borrow().sched.touched.borrow_mut().take_last_cold();
+        // Only engine charges, excluding the VM and the unrelated property read.
+        let measure = || {
+            let work = engine.state.borrow().sched.work.clone();
+            let cloned = || engine.state.borrow().sched.touched.borrow().ops().cloned;
+            let count = cloned();
+            let before = work.get();
+            let result = copy.call_one(&[]).unwrap();
+            let ns = ((work.get() - before) * 1e9).round() as i64;
+            assert_eq!(cloned() - count, 1);
+            let id = engine_lua::instance_id(&result).unwrap();
+            let state = engine.state.borrow();
+            assert!(state.dom.at(id).children.is_empty());
+            assert!(!state.sched.touched.borrow_mut().mark(id.index));
+            (ns, take())
+        };
+        let pair = |first: &LuaFunction, second: &LuaFunction| {
+            step();
+            prime.call_one(&[]).unwrap();
+            warm.call_one(&[]).unwrap();
+            first.call_one(&[]).unwrap();
+            let a = measure();
+            second.call_one(&[]).unwrap();
+            let b = measure();
+            assert!(engine.state.borrow().sched.touched.borrow_mut().mark(child.index));
+            [a, b]
+        };
+        let swapped = [pair(&warm, &cold), pair(&cold, &warm)];
+        step();
+        take();
+        // Without priming, the first copy also pays 25 us for Clone and 55 us for MeshPart.
+        let isolated = [measure(), measure()];
+        assert_eq!((swapped, isolated), (
+            [[(9830, false), (5830, true)], [(9830, true), (5830, false)]],
+            [(89830, false), (5830, false)],
+        ), "jit={jit}");
+    }
+}
+
+#[test]
+fn clone_uses_the_receivers_first_touch_for_colon_and_saved_calls() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    for call in ["src:Clone()", "clone(src)"] {
+        let env = test_script::environment(&lua, &engine);
+        let copy = test_script::compile(&lua, &format!(r#"
+            local prime, source = Instance.new("MeshPart"), Instance.new("MeshPart")
+            local clone = source.Clone
+            return function(warmup)
+                local src = if warmup then prime else source
+                return {call}
+            end
+        "#), env).call_one(&[]).unwrap().read::<LuaFunction>().unwrap();
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        for _ in 0..2 {
+            copy.call_one(&[true.into()]).unwrap();
+        }
+        let work = engine.state.borrow().sched.work.clone();
+        let measure = || {
+            let before = work.get();
+            copy.call_one(&[false.into()]).unwrap();
+            ((work.get() - before) * 1e9).round() as i64
+        };
+        // The first receiver pays its own 120 ns touch and the 4 us template read.
+        assert_eq!([measure(), measure()], [10008, 5888], "{call}");
+    }
+}
+
+#[test]
 fn internal_emitter_copies_keep_the_class_price() {
     let (lua, engine) = start();
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
