@@ -102,6 +102,27 @@ fn simulation_event_delta(remainder: &Cell<f64>, length: f64, delta: f64) -> f64
     f64::from(ticks.floor() as f32 * (1.0 / 240.0))
 }
 
+/// Advance just this interval. The frame hook delivers summaries and flushes pending signals once.
+fn step_motion(engine: &Engine, at: f64, delta: f64, fixed: bool) -> bool {
+    crate::startup::luau_profile::engine_step("joints", || crate::startup::world::joints::step_transforms(engine));
+    crate::startup::luau_profile::engine_step("joints", || crate::startup::world::joints::step_motors(engine, at, delta));
+    crate::startup::luau_profile::engine_step("physics", || {
+        if engine.options.physics {
+            // New bodies use the interval start to find their first 60 Hz boundary. A frame's
+            // DistributedGameTime can already be at its end. Restore it before any more callbacks.
+            let previous = fixed.then(|| engine.state.borrow_mut().sched.game_time.replace(at - delta));
+            let signals = crate::startup::world::physics::step(engine, delta);
+            if let Some(time) = previous {
+                engine.state.borrow_mut().sched.game_time = time;
+            }
+            signals
+        } else {
+            crate::startup::world::gravity::step(engine, delta);
+            false
+        }
+    })
+}
+
 pub(super) fn post_simulation(lua: &Lua, engine: &Rc<Engine>, event_delta: f64) -> LuaResult<()> {
     // (the flush the hook's caller would run next, here so it shares PostSimulation's resumption point)
     let _point = super::super::scheduler::resumption_point(engine);
@@ -459,58 +480,69 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             super::super::scheduler::flush_deferred(lua, engine)?;
             super::super::lua::actors::parallel_point(lua, engine)?;
             drop(point);
-            // (the step bindings, for each simulation step this frame reaches: StepBindings)
-            {
-                let due = steps_due(now);
-                if active {
-                    if event_delta > 0.0 {
-                        set_game_time(engine, engine.world().workspace, event_time, server);
-                    }
-                    prediction::reconcile(lua, engine, &sim_bindings)?;
+            if active {
+                if event_delta > 0.0 {
+                    set_game_time(engine, engine.world().workspace, event_time, server);
                 }
-                let mut all = sim_bindings.borrow_mut();
-                if !active && all.animation.is_empty() && all.simulation.is_empty() {
-                    all.steps = due;
-                } else {
-                    drop(all);
-                    // Render frames can already have consumed part of a predicted step. Both peers
-                    // must read its start tick, including when a client reaches it over several frames.
-                    let mut next = engine.state.borrow().sched.fixed_ticks.map(|ticks| {
-                        if active && !server { sim_bindings.borrow().steps * 4 } else { ticks.div_ceil(4) * 4 }
-                    });
-                    while sim_bindings.borrow().steps < due {
-                        if let (Some(tick), Some(end)) = (&mut next, end) {
-                            engine.state.borrow_mut().sched.fixed_ticks = Some((*tick).min(end));
-                            *tick += 4;
-                        }
-                        let delivered = active && r_engine_guiserv::InputSnapshot::advance(engine, sim_bindings.borrow().steps + 1);
-                        let inputs = active.then(|| prediction::before_step(engine));
-                        run_step_bindings(lua, engine, &sim_bindings, true)?;
-                        // Input signals run between the fixed phases, even without animation bindings.
-                        if delivered {
-                            super::super::scheduler::flush_deferred(lua, engine)?;
-                        }
-                        run_step_bindings(lua, engine, &sim_bindings, false)?;
-                        sim_bindings.borrow_mut().steps += 1;
-                        if let Some(inputs) = inputs {
-                            prediction::after_step(lua, engine, &sim_bindings, inputs)?;
-                        }
-                    }
-                }
+                prediction::reconcile(lua, engine, &sim_bindings)?;
             }
-            engine.state.borrow_mut().sched.fixed_ticks = end;
-            // Motor6D.Transform: applied in a batch after PreSimulation (Roblox's Motor6D docs)
-            crate::startup::luau_profile::engine_step("joints", || crate::startup::world::joints::step_transforms(engine));
-            // (the legacy motors turn toward their DesiredAngle: world/joints.rs step_motors)
-            crate::startup::luau_profile::engine_step("joints", || crate::startup::world::joints::step_motors(engine, now, delta));
-            let physics_signals = crate::startup::luau_profile::engine_step("physics", || {
-                if engine.options.physics {
-                    crate::startup::world::physics::step(engine, delta)
+            let mut physics_signals = false;
+            let mut all = sim_bindings.borrow_mut();
+            if !active && all.animation.is_empty() && all.simulation.is_empty() {
+                all.steps = steps_due(now);
+                drop(all);
+                engine.state.borrow_mut().sched.fixed_ticks = end;
+                physics_signals = step_motion(engine, now, delta, false);
+            } else {
+                // The authoritative server and its loopback predictor advance matching complete
+                // steps. Other worlds move for the signal batch, even when time() uses the frame clock.
+                let paired = engine.loopback().is_some();
+                let (start, stop) = if active && (server || paired) {
+                    let count = steps_due(now).saturating_sub(all.steps).min(steps_due(LONGEST_GAME_STEP));
+                    (all.steps * 4, (all.steps + count) * 4)
                 } else {
-                    crate::startup::world::gravity::step(engine, delta);
-                    false
+                    let stop = end.unwrap_or_else(|| (now * 240.0 - event_remainder.get()).round() as u64);
+                    (stop.saturating_sub((event_delta * 240.0).round() as u64), stop)
+                };
+                // Bindings start at multiples of four in [start, stop). Ordinary loopback joins
+                // count completed steps instead. Keep that phase without moving any tick twice.
+                let (first, due) = if paired && !active {
+                    (all.steps, steps_due(now))
+                } else {
+                    (start.div_ceil(4), stop.div_ceil(4))
+                };
+                all.steps = first;
+                drop(all);
+                let mut cursor = start;
+                let mut advance_to = |through: u64| {
+                    let to = through.min(stop);
+                    if to > cursor {
+                        physics_signals |= step_motion(engine, to as f64 / 240.0, (to - cursor) as f64 / 240.0, true);
+                        cursor = to;
+                    }
+                };
+                // Finish any tail of the preceding step before the first binding.
+                advance_to(if first == due { stop } else { first * 4 });
+                for step in first..due {
+                    if end.is_some() {
+                        engine.state.borrow_mut().sched.fixed_ticks = Some(step * 4);
+                    }
+                    let delivered = active && r_engine_guiserv::InputSnapshot::advance(engine, step + 1);
+                    let inputs = active.then(|| prediction::before_step(engine));
+                    run_step_bindings(lua, engine, &sim_bindings, true)?;
+                    // Input signals run between the fixed phases, even without animation bindings.
+                    if delivered {
+                        super::super::scheduler::flush_deferred(lua, engine)?;
+                    }
+                    run_step_bindings(lua, engine, &sim_bindings, false)?;
+                    sim_bindings.borrow_mut().steps += 1;
+                    advance_to(if step + 1 == due { stop } else { (step + 1) * 4 });
+                    if let Some(inputs) = inputs {
+                        prediction::after_step(lua, engine, &sim_bindings, inputs)?;
+                    }
                 }
-            });
+                engine.state.borrow_mut().sched.fixed_ticks = end;
+            }
             crate::startup::world::joints::unread::all_read(engine);
             crate::startup::world::broadphase::index_parts(engine);
             // BindToCollisionSummaries: "Once per frame, after the simulation has stepped" (Roblox's BasePart reference)

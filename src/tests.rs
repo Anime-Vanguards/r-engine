@@ -21068,6 +21068,121 @@ fn step_bindings_run_sixty_times_a_second_at_any_frame_rate() {
     }
 }
 
+/// A loose part with no contacts. Positions below are in quarter studs, one tick at 60 studs/s.
+fn motion_game(physics: bool, fixed: u8, authority: bool, run_context: super::RunContext) -> (Lua, Rc<Engine>) {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context, physics, ..Options::default() });
+    let mode = if authority { r#"<token name="AuthorityMode">0</token>"# } else { "" };
+    let place = crate::project::decode_scene(format!(r#"<roblox version="4">
+        <Item class="Workspace" referent="W"><Properties>
+            <token name="UseFixedSimulation">{fixed}</token>{mode}
+        </Properties></Item>
+    </roblox>"#).as_bytes()).unwrap();
+    crate::project::instantiate_snapshot(&engine, engine.world().game, &place);
+    engine.state.borrow_mut().sched.freeze_wall_clock();
+    run(&lua, &engine, r#"
+        local R = game:GetService("RunService")
+        local p = Instance.new("Part")
+        p.CanCollide = false
+        p.Position = Vector3.new(0, 100, 0)
+        p.Parent = workspace
+        p.AssemblyLinearVelocity = Vector3.new(60, 0, 0)
+        local rows = {}
+        local function note(tag)
+            table.insert(rows, tag .. math.round(p.Position.X * 4))
+        end
+        R.PreSimulation:Connect(function() note("pre") end)
+        R.PostSimulation:Connect(function() note("post") end)
+        shared.Control = function()
+            local n = 0
+            R:BindToAnimation(function() note("a") end)
+            R:BindToSimulation(function()
+                note("s")
+                n += 1
+                p.AssemblyLinearVelocity = Vector3.new(60 * (1 + n % 3), 0, 0)
+            end)
+        end
+        shared.Check = function(expected)
+            local actual = table.concat(rows, " ")
+            assert(actual == expected, actual .. " expected " .. expected)
+            table.clear(rows)
+        end
+        shared.Part = p
+    "#);
+    (lua, engine)
+}
+
+fn check_motion(lua: &Lua, engine: &Rc<Engine>, ticks: f64, expected: &str) {
+    scheduler::step(lua, engine, Some(ticks / 240.0)).unwrap();
+    run(lua, engine, &format!(r#"shared.Check("{expected}")"#));
+}
+
+#[test]
+fn step_bindings_advance_motion_between_callbacks() {
+    for physics in [true, false] {
+        for fixed in [0, 1, 2] {
+            let (lua, engine) = motion_game(physics, fixed, false, super::RunContext::Client);
+            run(&lua, &engine, "shared.Control()");
+            check_motion(&lua, &engine, 8.0, "pre0 a0 s0 a8 s8 post20");
+            check_motion(&lua, &engine, 4.0, "pre20 a20 s20 post24");
+        }
+    }
+}
+
+#[test]
+fn step_bindings_start_after_unbound_motion() {
+    for physics in [true, false] {
+        let (lua, engine) = motion_game(physics, 2, false, super::RunContext::Server);
+        check_motion(&lua, &engine, 8.0, "pre0 post8");
+        run(&lua, &engine, "shared.Control()");
+        check_motion(&lua, &engine, 8.0, "pre8 a8 s8 a16 s16 post28");
+    }
+}
+
+#[test]
+fn step_bindings_split_partial_frames_at_the_binding_tick() {
+    for physics in [true, false] {
+        for (fixed, authority) in [(0, false), (1, false), (2, false), (2, true)] {
+            let (lua, engine) = motion_game(physics, fixed, authority, super::RunContext::Client);
+            run(&lua, &engine, "shared.Control()");
+            check_motion(&lua, &engine, 0.5, "");
+            check_motion(&lua, &engine, 1.5, "pre0 a0 s0 post4");
+            check_motion(&lua, &engine, 10.0, "pre4 a8 s8 a20 s20 post24");
+            check_motion(&lua, &engine, 0.5, "");
+            check_motion(&lua, &engine, 3.5, "pre24 a24 s24 post32");
+        }
+    }
+}
+
+#[test]
+fn step_bindings_accumulate_the_same_distance_at_fractional_rates() {
+    for physics in [true, false] {
+        for (fixed, frames, dt) in [(0, 125, 1001.0 / 30000.0), (1, 600, 1.0 / 144.0), (2, 125, 1001.0 / 30000.0), (2, 600, 1.0 / 144.0)] {
+            let (lua, engine) = motion_game(physics, fixed, false, super::RunContext::Client);
+            run(&lua, &engine, "workspace.Gravity = 0 shared.Control()");
+            for _ in 0..frames {
+                scheduler::step(&lua, &engine, Some(dt)).unwrap();
+            }
+            // Finish on tick 1004. 251 steps at 2, 3, 1 studs per step.
+            scheduler::step(&lua, &engine, Some((1004.0 - f64::from(frames) * dt * 240.0) / 240.0)).unwrap();
+            run(&lua, &engine, "local x = shared.Part.Position.X assert(math.abs(x - 503) < 0.001, tostring(x))");
+        }
+    }
+}
+
+#[test]
+fn step_bindings_authority_server_waits_for_a_complete_step_with_or_without_a_controller() {
+    for physics in [true, false] {
+        let (lua, engine) = motion_game(physics, 2, true, super::RunContext::Server);
+        check_motion(&lua, &engine, 2.0, "");
+        run(&lua, &engine, "assert(shared.Part.Position.X == 0)");
+        check_motion(&lua, &engine, 2.0, "pre0 post4");
+        run(&lua, &engine, "shared.Control()");
+        check_motion(&lua, &engine, 8.0, "pre4 a4 s4 a12 s12 post24");
+        check_motion(&lua, &engine, 1.0, "");
+        check_motion(&lua, &engine, 3.0, "pre24 a24 s24 post28");
+    }
+}
+
 /// A fixed place reads the start of each binding step and the completed 240 Hz ticks after the batch.
 /// Both mounts of a saved Workspace must select the clock even with physics off.
 #[test]
