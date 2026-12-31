@@ -471,7 +471,9 @@ pub fn lead(lua: &Lua, server: &Rc<Engine>, bridge: &Bridge, frame: f64, stop: &
 pub fn start_clocks(client_lua: &Lua, client: &Rc<Engine>, start: Option<crate::session::scheduler::ClockStart>) {
     let Some(start) = start else { return };
     for (_, engine) in session_clients(client_lua, client) {
-        engine.state.borrow_mut().sched.start_beside(start);
+        let sched = &mut engine.state.borrow_mut().sched;
+        sched.start_beside(start);
+        crate::startup::services::in_motion::start_step_bindings(&engine, sched.time());
     }
 }
 

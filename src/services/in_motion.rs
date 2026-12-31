@@ -6,6 +6,17 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use super::super::scheduler::{IdleHook, f32r, in_base::LONGEST_GAME_STEP};
 
+// The frame hook owns the bindings. A loopback join needs them once, before the client's first frame.
+struct ClientStepBindings(std::rc::Weak<RefCell<StepBindings>>);
+
+impl crate::Extension for ClientStepBindings {}
+
+pub(crate) fn start_step_bindings(engine: &Engine, now: f64) {
+    if let Some(bindings) = engine.extension::<ClientStepBindings>().and_then(|client| client.0.upgrade()) {
+        bindings.borrow_mut().steps = steps_due(now);
+    }
+}
+
 /// Installs the service behaviours (Services.Install) and the RunService frame hooks.
 #[inline(never)]
 pub fn install(engine: &Rc<Engine>) {
@@ -166,6 +177,9 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // Parallel ones refuse outside an Actor as ConnectParallel does, in its words ("Function RunService:BindToSimulationParallel
         // can only be used inside scripts" where no script calls; inside an Actor not emulated)
         let step_bindings: Rc<RefCell<StepBindings>> = Rc::new(RefCell::new(StepBindings { idle: steps.borrow().idle.clone(), ..StepBindings::default() }));
+        if !server && !mode_edit {
+            engine.extension_or_insert_with(|| ClientStepBindings(Rc::downgrade(&step_bindings)));
+        }
         for (member, animation) in [("BindToSimulation", false), ("BindToAnimation", true)] {
             let Some(n) = name(reflection, member) else { continue };
             let bindings = step_bindings.clone();

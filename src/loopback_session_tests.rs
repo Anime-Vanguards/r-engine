@@ -155,6 +155,52 @@ return {
     }
 }
 
+/// A client starts at the server's game time after its lead, or at zero on a held or later join.
+/// Only the steps crossed since then belong to its bindings, including on a partial first step.
+#[test]
+fn step_bindings_start_at_each_clients_join() {
+    let source = r##"
+local Run = game:GetService("RunService")
+local function Check(Context, Start)
+	assert(math.abs(time() - Start) < 1e-6, "join clock " .. time())
+	local First = math.floor(Start * 60 + 1e-6)
+	local Simulation, Animation, Slow = 0, 0, 0
+	Run:BindToSimulation(function() Simulation += 1 end)
+	Run:BindToAnimation(function() Animation += 1 end)
+	Run:BindToSimulation(function() Slow += 1 end, Enum.StepFrequency.Hz30)
+	for Frame = 1, 16 do
+		Run.Heartbeat:Wait()
+		local End = math.floor((Start + Frame / Context.Fps) * 60 + 1e-6)
+		assert(Simulation == End - First and Animation == End - First,
+			("frame %d expected %d, simulation %d animation %d"):format(Frame, End - First, Simulation, Animation))
+		assert(Slow == math.ceil(End / 2) - math.ceil(First / 2), "30 Hz phase")
+	end
+	print("steps checked")
+end
+return {
+	Server = function(Context)
+		--JOIN--
+		Check(Context, 0)
+	end,
+	Client = function(Context)
+		local Late = game:GetService("Players").LocalPlayer.UserId == 3
+		Check(Context, if Late then 0 else --LEAD-- / Context.Fps)
+	end,
+}
+"##;
+    let roster = r#"[{"identity":{"userId":1}},{"identity":{"userId":2}},{"identity":{"userId":3},"joinAt":0.3}]"#;
+    for fps in ["30", "60", "240"] {
+        for (join, lead) in [("", crate::loopback::JOIN_LEAD_FRAMES), ("Context.HoldJoin() Context.Join()", 0)] {
+            let harness = source.replace("--JOIN--", join).replace("--LEAD--", &lead.to_string());
+            let summary = run_pair("join-steps", &harness, None, &["--client-profile", roster, "--fps", fps, "--seconds", "1"]);
+            let output = lines(&summary);
+            for side in ["server", "client[1]", "client[2]", "client[3]"] {
+                assert!(has(&output, &format!("{side} print: steps checked")), "{fps} fps, lead {lead}, {side}: {output:?}");
+            }
+        }
+    }
+}
+
 /// Each roster entry is a client of its own: the server's harness runs once and each client's once; each client's player is its
 /// entry's (its user id, an unset one the lowest free, an unset name `Player<n>`); each client's lines carry its user id, and the
 /// summary lists each client's counts in roster order
