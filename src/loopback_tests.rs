@@ -220,6 +220,77 @@ return { Server = Check, Client = Check }
     }
 }
 
+/// Server Authority recordings in docs/engine.md: only the server groups signals by 60 Hz
+/// steps. A Heartbeat with no batch still fires and leaves DistributedGameTime untouched.
+#[test]
+fn server_authority_batches_simulation_events_only_on_the_server() {
+    let dir = scratch("authority-events");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+local function Check(Context)
+	local Server = Run:IsServer()
+	if Server then Context.HoldJoin() Context.Join() end
+	local Order, Delta, End, Calls = "", 0, 0, 0
+	local Previous = workspace.DistributedGameTime
+	local function Ticks(t) return math.round(t * 240) end
+	local function Float(N) return (string.unpack("f", string.pack("f", N))) end
+	Run.PreAnimation:Connect(function(dt)
+		assert(workspace.DistributedGameTime == Previous and Ticks(time()) == Ticks(Previous))
+		Order ..= "A"
+		Delta = dt
+	end)
+	Run.Stepped:Connect(function(at, dt)
+		assert(dt == Delta and at == Float(Previous + dt))
+		End = Previous + dt
+		Order ..= "S"
+	end)
+	Run.PreSimulation:Connect(function(dt)
+		assert(dt == Delta and workspace.DistributedGameTime == Previous and Ticks(time()) == Ticks(Previous))
+		Order ..= "P"
+	end)
+	local Bound = pcall(function()
+		Run:BindToSimulation(function()
+			assert(not Run:IsResimulating() and Order == "ASP")
+			assert(workspace.DistributedGameTime == End)
+			if Server then assert(Ticks(time()) == Ticks(Previous) + 4 * Calls) end
+			Calls += 1
+		end)
+	end)
+	Run.PostSimulation:Connect(function(dt)
+		assert(dt == Delta and workspace.DistributedGameTime == End and Ticks(time()) == Ticks(End))
+		Order ..= "T"
+	end)
+	local i = 0
+	Run.Heartbeat:Connect(function(Beat)
+		i += 1
+		local FPS = math.round(1/Beat)
+		local Rate = if Server then 60 else 240
+		local Count = math.floor(i*Rate/FPS) - math.floor((i-1)*Rate/FPS)
+		assert(Order == (if Count == 0 then "" else "ASPT"), `frame {i} {Order}`)
+		assert(Delta == Float(Count * Float(1/Rate)), `frame {i} {Delta}`)
+		assert(workspace.DistributedGameTime == Previous + Delta and Ticks(time()) == Ticks(Previous + Delta))
+		local Steps = math.floor(i*60/FPS) - math.floor((i-1)*60/FPS)
+		assert(Calls == (if Bound then Steps else 0))
+		Previous = workspace.DistributedGameTime
+		Order, Delta, Calls = "", 0, 0
+		if i == 12 then print("cadence", Bound) end
+	end)
+end
+return { Server = Check, Client = Check }
+"#;
+    for fps in ["240", "144", "30"] {
+        for mode in ["report", "error"] {
+            let summary = run_pair("cadence", harness, None, &["--snapshot", &place.to_string_lossy(), "--fps", fps, "--unemulated", mode, "--seconds", "0.5"]);
+            let output = lines(&summary);
+            for side in ["client", "server"] {
+                assert!(has(&output, &format!("{side} print: cadence {}", mode == "report")), "{fps} {mode}: {output:#?}");
+            }
+            assert!(!output.iter().any(|line| line.contains(" error: ")), "{fps} {mode}: {output:#?}");
+        }
+    }
+}
+
 #[test]
 fn server_authority_replays_only_unconfirmed_client_steps_after_an_attribute_mismatch() {
     let dir = scratch("authority-replay");
@@ -250,8 +321,17 @@ return {
 		assert(Run:GetPredictionStatus(State) == Enum.PredictionStatus.Predicted)
 		local N, Rollbacks, Replays, Before, After = 0, 0, 0, 0, 0
 		local Times, Previous, Order = {}, {}, ""
+		local Button = Instance.new("InputAction", Storage)
+		local Axis = Instance.new("InputAction")
+		Axis.Type = Enum.InputActionType.Direction1D
+		Axis.Parent = Storage
+		local Changes = 0
+		Button.StateChanged:Connect(function() Changes += 1 end)
 		Run:BindToAnimation(function()
-			if Run:IsResimulating() then Order ..= "A" end
+			if Run:IsResimulating() then
+				assert(Axis:GetState() == 3 + Replays)
+				Order ..= "A"
+			end
 		end, Enum.StepFrequency.Hz60)
 		State:GetAttributeChangedSignal("Count"):Connect(function()
 			if Run:IsResimulating() then Order ..= "C" end
@@ -259,9 +339,12 @@ return {
 		Run.PreSimulation:Connect(function()
 			assert(not Run:IsResimulating())
 			Before += 1
+			Button:Fire(Before == 3)
+			Axis:Fire(Before)
 		end)
 		Run.PostSimulation:Connect(function()
 			assert(not Run:IsResimulating() and Before == After + 1)
+			assert(Axis:GetState() == Before and Button:GetState() == (Before == 3))
 			After += 1
 		end)
 		Run.Rollback:Connect(function(Target)
@@ -277,6 +360,7 @@ return {
 				Replays += 1
 				assert(Rollbacks == 1 and math.abs(time() - Times[2 + Replays]) < 1e-6)
 				assert(workspace.DistributedGameTime == Previous[2 + Replays])
+				assert(Button:GetState() == (Replays == 1) and Axis:GetState() == 2 + Replays)
 			else
 				N += 1
 				Times[N], Previous[N] = time(), workspace.DistributedGameTime
@@ -286,6 +370,7 @@ return {
 		end, Enum.StepFrequency.Hz60)
 		task.wait(0.25)
 		assert(Order == "ASCASC", Order)
+		assert(Changes == 2 and not Button:GetState() and Axis:GetState() == Before)
 		print("correction", Rollbacks, Replays, State:GetAttribute("Count") == N + 9, Before == After, not Run:IsResimulating())
 		Run:SetPredictionMode(State, Enum.PredictionMode.Off)
 		assert(Run:GetPredictionStatus(State) == Enum.PredictionStatus.None)

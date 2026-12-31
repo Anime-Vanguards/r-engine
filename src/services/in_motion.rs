@@ -90,7 +90,8 @@ pub fn install(engine: &Rc<Engine>) {
 }
 
 /// Studio 0.751 play (docs/engine.md, Frame phase order): the four simulation signals share a batch of whole
-/// 240 Hz ticks. Keep the fractional tick across frames. Counting from absolute time every frame would shift
+/// 240 Hz ticks, except on a Server Authority server which uses the binding steps below. Keep the fractional
+/// tick across frames. Counting from absolute time every frame would shift
 /// a tick to the next frame once the rounding errors in the game clock add up. After an idle skip, resume
 /// with just the fraction at the start of this frame.
 fn simulation_event_delta(remainder: &Cell<f64>, length: f64, delta: f64) -> f64 {
@@ -359,9 +360,25 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             })),
         };
         state.sched.add_idle_hook(Phase::Simulation, Rc::new(move |lua, engine, delta| {
-            let (now, event_delta) = {
-                let state = engine.state.borrow();
-                (state.sched.time(), simulation_event_delta(&event_remainder, state.sched.frame_length, delta))
+            let active = prediction::enabled(engine);
+            let (now, event_delta, event_time) = {
+                let mut state = engine.state.borrow_mut();
+                let now = state.sched.time();
+                // A Server Authority server waits for a complete binding step. The client can
+                // still render and receive simulation events between two such steps.
+                let batch = if active && server {
+                    let count = steps_due(now).saturating_sub(sim_bindings.borrow().steps);
+                    f64::from(count.min(steps_due(LONGEST_GAME_STEP)) as f32 * (1.0 / 60.0))
+                } else {
+                    simulation_event_delta(&event_remainder, state.sched.frame_length, delta)
+                };
+                let end = if active {
+                    let previous = state.sched.game_time.get_or_insert_with(|| (now - delta).max(0.0));
+                    *previous + batch
+                } else {
+                    now
+                };
+                (now, batch, end)
             };
             // The sound step: loads due, natural ends and loops, their events at a resumption point of their own before PreAnimation's
             // handlers (measured, a 0.747 headless client: Ended and DidLoop after the PreRender handlers, before PreAnimation's; a
@@ -418,7 +435,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 if !frame_events_idle(engine, &[K::Stepped as NameId]) {
                     freeze_frame_event(engine, K::PreSimulation as NameId);
                 }
-                fire_frame_event(lua, engine, K::Stepped as NameId, &[Value::Number(f32r(now)), Value::Number(event_delta)])?;
+                fire_frame_event(lua, engine, K::Stepped as NameId, &[Value::Number(f32r(event_time)), Value::Number(event_delta)])?;
                 fire_frame_event(lua, engine, K::PreSimulation as NameId, &[Value::Number(event_delta)])?;
             }
             // The deferred handlers of what Stepped and PreSimulation handlers did (a Changed or ChildAdded handler of a write)
@@ -431,8 +448,10 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             // (the step bindings, for each simulation step this frame reaches: StepBindings)
             {
                 let due = steps_due(now);
-                let active = prediction::enabled(engine);
                 if active {
+                    if event_delta > 0.0 {
+                        set_game_time(engine, engine.world().workspace, event_time, server);
+                    }
                     prediction::reconcile(lua, engine, &sim_bindings)?;
                 }
                 let mut all = sim_bindings.borrow_mut();
@@ -446,11 +465,12 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                             engine.state.borrow_mut().sched.fixed_ticks = Some((*tick).min(end));
                             *tick += 4;
                         }
+                        let inputs = active.then(|| prediction::before_step(engine));
                         run_step_bindings(lua, engine, &sim_bindings, true)?;
                         run_step_bindings(lua, engine, &sim_bindings, false)?;
                         sim_bindings.borrow_mut().steps += 1;
-                        if active {
-                            prediction::after_step(lua, engine, &sim_bindings)?;
+                        if let Some(inputs) = inputs {
+                            prediction::after_step(lua, engine, &sim_bindings, inputs)?;
                         }
                     }
                 }
@@ -477,9 +497,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 super::super::scheduler::flush_deferred(lua, engine)?;
                 super::super::lua::actors::parallel_point(lua, engine)?;
             }
-            // Workspace.DistributedGameTime takes the frame's game time after the step, before PostSimulation; a server fires its
+            // Outside Server Authority, DistributedGameTime takes the frame's time before PostSimulation. A server fires its
             // Changed for it every frame, a playing client none (Studio 0.747, tools/parity/probes/distributed_game_time.luau)
-            set_game_time(engine, engine.world().workspace, now, engine.options.server());
+            if !active {
+                set_game_time(engine, engine.world().workspace, now, server);
+            }
             // (the flush the hook's caller would run next, here so it shares PostSimulation's resumption point)
             let _point = super::super::scheduler::resumption_point(engine);
             if event_delta > 0.0 {

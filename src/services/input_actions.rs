@@ -257,6 +257,29 @@ fn extension(engine: &Engine) -> &Rc<InputActions> {
     &engine.extension_or_insert_with(InputActionsExt::default).0
 }
 
+// Shared with the startup crate only. Replay the state seen by GetState, without
+// replaying device delivery, changing held keys or firing synthetic action events.
+pub(crate) mod history {
+    use super::*;
+
+    #[derive(Default)]
+    pub struct InputSnapshot(FxHashMap<InstanceId, ActionState>);
+
+    impl InputSnapshot {
+        pub fn capture(engine: &Engine) -> Self {
+            Self(extension(engine).states.borrow().clone())
+        }
+
+        pub fn replay<T>(&self, engine: &Engine, run: impl FnOnce() -> T) -> T {
+            let states = &extension(engine).states;
+            let live = states.replace(self.0.clone());
+            let result = run();
+            states.replace(live);
+            result
+        }
+    }
+}
+
 fn names(engine: &Engine) -> Option<Rc<Names>> {
     extension(engine)
         .names

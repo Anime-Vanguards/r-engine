@@ -7,6 +7,7 @@ use super::{StepBindings, fire_frame_event, run_step_bindings};
 use crate::{Engine, InstanceId, Str, Value, reflection::EnumItemId};
 use crate::loopback::{Side, replicate, wire};
 use mlua::prelude::*;
+use r_engine_guiserv::InputSnapshot;
 use std::{cell::{Cell, RefCell}, collections::VecDeque, rc::Rc};
 
 pub(super) fn enabled(engine: &Engine) -> bool {
@@ -18,7 +19,7 @@ pub(super) fn check(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
         return Ok(false);
     }
     let limit = if engine.loopback().is_some_and(|end| !end.bridge.split()) {
-        "AuthorityMode (Server automatic prediction and replay of physics, animations and inputs)"
+        "AuthorityMode (Server automatic prediction, property, physics and animation replay, and input delivery to the server)"
     } else {
         "AuthorityMode (Server prediction and rollback replay)"
     };
@@ -49,6 +50,7 @@ struct Frame {
     time: f64,
     fixed_ticks: Option<u64>,
     game_time: Option<f64>,
+    inputs: InputSnapshot,
     values: Snapshot,
 }
 
@@ -155,7 +157,17 @@ fn confirm(server: &Engine, step: u64) {
     }
 }
 
-pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>) -> LuaResult<()> {
+/// Save the local action states before either binding runs, including steps that read
+/// no inputs on the original path but can read them after an authoritative correction.
+pub(super) fn before_step(engine: &Engine) -> InputSnapshot {
+    if !engine.options.server() && engine.extension::<Prediction>().is_some_and(|p| !p.copies.borrow().is_empty()) {
+        InputSnapshot::capture(engine)
+    } else {
+        InputSnapshot::default()
+    }
+}
+
+pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>, inputs: InputSnapshot) -> LuaResult<()> {
     let step = bindings.borrow().steps;
     if engine.options.server() {
         confirm(engine, step);
@@ -166,6 +178,7 @@ pub(super) fn after_step(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
             time: state.sched.time(),
             fixed_ticks: state.sched.fixed_ticks,
             game_time: state.sched.game_time,
+            inputs,
             values: sample(engine, prediction),
         };
         drop(state);
@@ -246,8 +259,10 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
                 state.sched.fixed_ticks = frame.fixed_ticks;
                 state.sched.game_time = frame.game_time;
             }
-            run_step_bindings(lua, engine, bindings, true)?;
-            run_step_bindings(lua, engine, bindings, false)?;
+            frame.inputs.replay(engine, || {
+                run_step_bindings(lua, engine, bindings, true)?;
+                run_step_bindings(lua, engine, bindings, false)
+            })?;
             frame.values = sample(engine, prediction);
             Ok::<_, LuaError>(())
         });
