@@ -36,6 +36,14 @@ test("an asset refused as asked too often is asked for again until it comes", as
 	assert.deepEqual(files, ["font 11", "font 12"]);
 });
 
+test("only an explicit missing asset becomes the provider's not-found warning", async () => {
+	const server = 'url => Response.json({ errors: [{ code: url.endsWith("/31") ? 404 : 403, message: "Request asset was not found", customErrorCode: 14 }] })';
+	const { out, files } = await replies(server, [31, 32]);
+	assert.equal(out[0].error, "rbxassetid://31: Request asset was not found");
+	assert.match(out[1].error, /asset delivery gave no location/);
+	assert.deepEqual(files, [null, null]);
+});
+
 test("one refused for a whole minute is an error, and one that is not public is an error at once", async () => {
 	const server = `(url, n) => url.endsWith("/21") ? new Response("", { status: 429 }) : n > 1 ? new Response("", { status: 500 }) : new Response("", { status: 403 })`;
 	const { out, files } = await replies(server, [21, 22]);

@@ -718,7 +718,7 @@ impl ModelPlan {
     /// Instantiates only the children (and descendants) of the plan's single root directly under
     /// `parent` using shared [`PlanProps`].
     pub(crate) fn instantiate_root_children_shared(self: &Arc<Self>, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
-        self.instantiate_root_children_with_table(engine, parent, Some(Rc::new(PlanProps::new_with(self.clone(), engine.reflection.clone()))))
+        self.instantiate_root_children_with_table(engine, parent, Some(Rc::new(PlanProps::new_with(self.clone(), engine.reflection.clone()))), false)
     }
 
     /// Instantiates only the children (and descendants) of the plan's single root directly under
@@ -726,17 +726,30 @@ impl ModelPlan {
     /// matching converting `source.children()` into an existing service root.
     #[doc(hidden)]
     pub fn instantiate_root_children(&self, engine: &Engine, parent: InstanceId) -> Vec<InstanceId> {
-        self.instantiate_root_children_with_table(engine, parent, None)
+        self.instantiate_root_children_with_table(engine, parent, None, false)
     }
 
-    fn instantiate_root_children_with_table(&self, engine: &Engine, parent: InstanceId, table: Option<Rc<PlanProps>>) -> Vec<InstanceId> {
-        if self.nodes.len() <= 1 {
+    /// Put a decoded sequence into the instance that a second caller already received.
+    /// Keep the caller's name, parent, attributes and tags, and resolve references to it.
+    #[doc(hidden)]
+    pub fn fill_bare_root(&self, engine: &Engine, root: InstanceId) -> Vec<InstanceId> {
+        if self.root_count() == 1 && engine.state.borrow().dom.get(root).is_some_and(|instance| {
+            instance.class == self.nodes[0].class && !instance.has(flags::DESTROYED)
+        }) {
+            self.instantiate_root_children_with_table(engine, root, None, true)
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn instantiate_root_children_with_table(&self, engine: &Engine, parent: InstanceId, table: Option<Rc<PlanProps>>, fill_root: bool) -> Vec<InstanceId> {
+        if !fill_root && self.nodes.len() <= 1 {
             return Vec::new();
         }
         let reflection = &engine.reflection;
         let mut texts = Texts::default();
         let mut ids: Vec<InstanceId> = Vec::with_capacity(self.nodes.len());
-        ids.push(UNMADE);
+        ids.push(if fill_root { parent } else { UNMADE });
         let mut result = Vec::new();
         {
             let mut state = engine.state.borrow_mut();
@@ -757,6 +770,20 @@ impl ModelPlan {
             engine.warn(warning.clone());
         }
         let mut state = engine.state.borrow_mut();
+        if fill_root {
+            let node = &self.nodes[0];
+            let root = state.dom.at_mut(parent);
+            for &Prop { name, value } in &self.props[node.props.range()] {
+                if name != K::Name as NameId && name != K::Parent as NameId {
+                    let value = if value & NODE_REF == 0 { self.value(reflection, &mut texts, value) } else { made_or_nil(ids[(value & !NODE_REF) as usize]) };
+                    root.store(name, value);
+                }
+            }
+            if node.refs != 0 { root.flags |= flags::HOLDS_REFS; }
+            if node.unmodeled.len > 0 {
+                root.cold_mut().unmodeled = Some(Unmodeled { table: self.unmodeled.clone(), span: node.unmodeled });
+            }
+        }
         for (index, &id) in ids.iter().enumerate().skip(1) {
             fill(&mut state, reflection, self, index as u32, id, &mut texts, table.as_ref(), |target| ids[target as usize]);
         }

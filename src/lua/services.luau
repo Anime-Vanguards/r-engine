@@ -987,7 +987,13 @@ Method("AssetService", "CreateEditableImageAsync", function(_, Source, Settings)
 		elseif typeof(Source) == "Content" and Source.SourceType == Enum.ContentSourceType.Opaque then R.OpaqueUri(Source) else nil
 	local Width, Height, Pixels, Problem = R.CopiedImage(Source) -- ("... or as an object within the place")
 	if Uri then
-		if R.LiveFetches then R.AwaitAsset("image", Uri) end Width, Height, Pixels, Problem = R.LoadImage(Uri)
+		if R.LiveFetches then
+			local _, Failed = R.WaitEditableFile("image", Uri)
+			Problem = Failed
+		end
+		if not Problem then
+			Width, Height, Pixels, Problem = R.LoadImage(Uri)
+		end
 		if not Pixels then
 			warn(`EditableImage: {Problem}; it starts blank`)
 		end
@@ -1217,14 +1223,11 @@ end)
 
 local ContentIdArg -- ContentProvider (ContentIdArg, a method's ContentId argument, is defined at this file's end: it moves no line)
 -- Preload each Animation and Sound among the items and their descendants, the images and meshes others name, and direct content ids.
--- Poll live downloads before waiting out any first-fetch latency. Publish status before notifying callbacks.
 Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
-	local Wait, Assets, Never, Ready, Separate, ResponseFrame, Image = R.PreloadAssets(Items, true, Callback and coroutine.isyieldable())
+	if type(Callback) ~= "function" then Callback = nil end -- Some arguments convert to a null function.
+	local Wait, Assets, Never, Ready, Separate, ResponseFrame, Image, Pending, Detached, Number, Direct = R.PreloadAssets(Items, Callback and coroutine.isyieldable())
+	if Pending and (Detached or coroutine.isyieldable()) then return R.AwaitPreload(Pending, Callback, Detached, Number, Direct) end
 	if Never and not coroutine.isyieldable() then error("thread is not yieldable", 0) end
-	while Wait == nil and coroutine.isyieldable() do
-		task.wait()
-		Wait, Assets, Never = R.PreloadAssets(Items, false)
-	end
 	if Image and coroutine.isyieldable() then return R.WaitImage(Assets, Callback, Image) elseif ResponseFrame and coroutine.isyieldable() then return R.WaitRegistered(Items, Assets, Callback, Ready, ResponseFrame) end
 	if Ready then
 		task.defer(coroutine.running())
@@ -1236,14 +1239,14 @@ Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
 	end
 	if Wait and Wait > 0 then
 		if ResponseFrame then R.WaitPreload() else task.wait(Wait) end
-	elseif coroutine.isyieldable() and (function() for _, Item in Items do if type(Item) == "string" then return true end end return false end)() then
+	elseif coroutine.isyieldable() and Direct then
 		task.wait() -- (a content id is fetched: a frame here, not measured. With nothing to load, an empty list or instances, a 0.747 client and
 	end -- server return at once, where the thread can yield or not: no frame passes, a task.defer before has not run; yield_refused.luau)
-	for Index in Items do
-		local Held = Assets[Index]
-		if not Held then continue end
+	-- The caller can change Items during the wait. The asset lists already
+	-- contain the ids in this request, including repeated ids.
+	for _, Held in Assets do
 		for _, Entry in Held do
-			R.FinishPreload(Entry[1], Entry[2])
+			R.FinishPreload(Entry[1], Entry[2], Number)
 			local Final = if Entry[2] then "Success" else "Failure"
 			if Callback then
 				local Status = EnumItem("AssetFetchStatus", Final)
@@ -1260,10 +1263,8 @@ Method("ContentProvider", "GetAssetFetchStatus", function(_, ContentId)
 	return EnumItem("AssetFetchStatus", R.FetchStatus(ContentIdArg(ContentId)))
 end)
 
--- KeyframeSequenceProvider:GetKeyframeSequenceAsync: after a yield, a copy of the KeyframeSequence the id names,
--- found as AnimationTracks find theirs, and that copy again from then on, at once (animation/source.rs). An id that
--- does not load raises after the yield, without a position (the message is not measured). (RegisterKeyframeSequence
--- is Rust: animation/mod.rs)
+-- Numeric requests publish a sequence root before the file arrives (animation/source).
+-- The first call waits for the file. Other calls can already read that same root.
 Method("KeyframeSequenceProvider", "GetKeyframeSequenceAsync", function(_, AssetId)
 	if type(AssetId) ~= "string" then
 		ContentIdArg(AssetId)
@@ -1271,10 +1272,8 @@ Method("KeyframeSequenceProvider", "GetKeyframeSequenceAsync", function(_, Asset
 	local Sequence, Message, BeforeAnimation = R.KeyframeSequence(tostring(AssetId), true)
 	if BeforeAnimation then
 		R.WaitPreload()
-	elseif Sequence == nil then
-		task.wait()
-		if R.LiveFetches then R.AwaitAsset("animation", tostring(AssetId)) end
-		Sequence, Message = R.KeyframeSequence(tostring(AssetId))
+	elseif Sequence == nil and not Message then
+		Sequence, Message = R.WaitProviderFile(tostring(AssetId), true)
 	end
 	if not Sequence then
 		error(Message, 0)
@@ -1295,10 +1294,8 @@ Method("AnimationClipProvider", "GetAnimationClipAsync", function(_, AssetId)
 	local Clip, Message, BeforeAnimation = R.AnimationClip(AssetId, true)
 	if BeforeAnimation then
 		R.WaitPreload()
-	elseif Clip == nil then
-		task.wait()
-		if R.LiveFetches then R.AwaitAsset("animation", AssetId) end
-		Clip, Message = R.AnimationClip(AssetId)
+	elseif Clip == nil and not Message then
+		Clip, Message = R.WaitProviderFile(AssetId, false)
 	end
 	if Clip == false then
 		-- (measured: the id of a registered instance that is no clip never answers)
@@ -3724,18 +3721,79 @@ R.AwaitAsset = function(Kind, Uri)
 		repeat task.wait() until not R.AssetFetching(Kind, Uri, false)
 	end
 end
+-- A request for an asset is independent of the calling thread. Callers asking for
+-- the same clip share its reply. The sequence provider can already return its root.
+do
+	local Clips = {}
+	R.WaitProviderFile = function(Uri, Sequence)
+		local Key = R.BeginProviderFile(Uri, Sequence)
+		if not Key then
+			task.wait()
+			if R.LiveFetches then R.AwaitAsset("animation", Uri) end
+			if Sequence then return R.KeyframeSequence(Uri) end
+			return R.AnimationClip(Uri)
+		end
+		-- The download may have failed before this worker got a turn. In that case
+		-- only the original readers still belong to it, and a retry starts a new group.
+		local Group = if Sequence then nil else Clips[Key]
+		if not Group or (Group.Request and R.ProviderFileFailed(Group.Request)) then
+			local Request = if R.LiveFetches then R.SubmitProviderFile(Key) else nil
+			Group = { Request = Request, Readers = {} }
+			if not Sequence then Clips[Key] = Group end
+			R.StartAssetRequest(function()
+				local Result, Message, Done
+				repeat
+					task.wait()
+					if not Request then break end
+					Done, Message = R.PollProviderFile(Request, Key)
+				until Done
+				if not Message then
+					if Sequence then
+						Result, Message = R.KeyframeSequence(Key, false)
+					else
+						Result, Message = R.AnimationClip(Key)
+					end
+				end
+				if Clips[Key] == Group then Clips[Key] = nil end
+				for _, Reader in Group.Readers do
+					local Thread = Reader[1]
+					if Thread then R.ResumeAssetWaiter(Thread, Result, Message) end
+				end
+			end)
+		end
+		if not coroutine.isyieldable() then error("thread is not yieldable", 0) end
+		local Reader = { coroutine.running() }
+		table.insert(Group.Readers, Reader)
+		local Item, Message = coroutine.yield()
+		Reader[1] = nil -- An earlier resume can have reached another yield before the file arrives.
+		return Item, Message
+	end
+end
+
+-- The host may deliver a failure and retry the file before this reader
+-- resumes. The receipt belongs to the original request, not the filename.
+R.WaitEditableFile = function(Kind, Uri)
+	local Request = R.BeginEditableFile(Kind, Uri)
+	if not Request or not coroutine.isyieldable() then return nil end
+	while true do
+		task.wait()
+		local Done, Problem = R.PollEditableFile(Request)
+		if Done then return Request, Problem end
+	end
+end
+
 -- The mesh members (meshes.rs, Rust) wait for their mesh's file before they run
 if R.LiveFetches then
 	for _, Name in { "CreateEditableMeshAsync", "CreateMeshPartAsync" } do
 		local Inner = R.RustMethod("AssetService", Name)
 		if Inner then
-			Method("AssetService", Name, function(Self, Source, ...)
+			Method("AssetService", Name, function(Self, Source, Options)
 				local Uri = if type(Source) == "string" then Source
 					elseif type(Source) == "number" then `rbxassetid://{Source}`
 					elseif typeof(Source) == "Content" and Source.SourceType == Enum.ContentSourceType.Uri then Source.Uri
 					else nil
-				if Uri then R.AwaitAsset("mesh", Uri) end
-				return Inner(Self, Source, ...)
+				local Request = if Uri then R.WaitEditableFile("mesh", Uri) else nil
+				return Inner(Self, Source, Options, Request)
 			end)
 		end
 	end
@@ -5675,6 +5733,42 @@ R.ScaleMembers = function(Model, Self, Old, Scale)
 		end
 		R.KeepAtScaleOne(Model, Self, Index, RawGet(Self, Name), First.X, First.Y, if Kind == "Vector2" then 0 else First.Z)
 	end
+end
+
+-- A submitted file can outlive a cancelled or non-yieldable caller. Its callback can
+-- yield without holding up the caller (api_direct_request_lifetime).
+R.AwaitPreload = function(Pending, Callback, Detached, Number, Direct)
+	local Maker = coroutine.running()
+	local Caller = if coroutine.isyieldable() then Maker else nil
+	local function Complete()
+		local Wait, Entries, Never
+		repeat
+			task.wait()
+			Wait, Entries, Never = R.PollPreload(Pending)
+		until Wait ~= nil
+		if Wait > 0 then task.wait(Wait) elseif not Detached and Direct then task.wait() end
+		for _, Entry in Entries do
+			R.FinishPreload(Entry[1], Entry[2], Number)
+			if Callback then
+				local Final = EnumItem("AssetFetchStatus", if Entry[2] then "Success" else "Failure")
+				if Detached then
+					R.RunAssetHandler(Callback, Maker, Entry[1], Final)
+				else
+					Callback(Entry[1], Final)
+				end
+			end
+		end
+		if not Detached then
+			if Never then coroutine.yield() end
+		elseif Caller and not Never then
+			R.ResumeAssetWaiter(Caller)
+		end
+	end
+	if not Detached then return Complete() end
+	R.StartAssetRequest(Complete)
+	if not Caller then error("thread is not yieldable", 0) end
+	coroutine.yield()
+	Caller = nil
 end
 
 -- Local image requests publish success before the Heartbeat observer. The callback

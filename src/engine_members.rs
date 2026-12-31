@@ -31,7 +31,6 @@ pub mod editable {
     pub(crate) use r_engine_kinds::editable::in_base::PIXEL_BYTES;
     pub(crate) use crate::editable::*;
 }
-#[cfg(any(feature = "meshes", feature = "bundles"))]
 pub(crate) use crate::fetches;
 pub(crate) use crate::files;
 #[doc(hidden)]

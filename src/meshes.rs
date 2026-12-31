@@ -1483,23 +1483,20 @@ fn load_asset(engine: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
     if let Some(mesh) = extension(engine).assets.borrow().get(&key) {
         return Ok(mesh.clone());
     }
-    // a local file (a relative one the project's), else an asset downloaded once: `<state dir>/meshes/<id>`, a pinned
-    // version `<id>-v<version>`
+    // A project file, a locally supplied mesh, then the state dir's cache.
     let path = match engine.options.local_file(uri) {
         Some(path) => path,
         None => {
             let asset = crate::members::content_id::asset(uri).ok_or_else(|| format!("{uri}: not an asset id"))?;
-            let cache = crate::members::state_dir(&engine.options.repo).join("meshes");
-            let cached = cache.join(asset.file_stem());
-            match have(engine, uri, asset, &cache, &cached, false) {
-                Ok(crate::members::fetches::Have::Here) => {}
+            let (path, result) = request(engine, uri, asset, false);
+            match result {
+                Ok(crate::members::fetches::Have::Here) => path,
                 Ok(crate::members::fetches::Have::Fetching) => return Err(crate::fetches::on_its_way(uri)),
                 Err(error) => {
                     files::note_unchecked("a mesh failed to load");
                     return Err(error);
                 }
             }
-            cached
         }
     };
     files::note(&path);
@@ -1508,32 +1505,74 @@ fn load_asset(engine: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
     Ok(mesh)
 }
 
-#[cfg(feature = "meshes")]
-fn have(engine: &Engine, uri: &str, asset: crate::members::content_id::AssetRef, cache: &Path, cached: &Path, again: bool) -> Result<crate::members::fetches::Have, String> {
-    let wanted = crate::members::fetches::Wanted { uri, asset, cached, cache, again, fresh: false };
-    crate::members::fetches::have(engine, &wanted, || {
-        let uri = uri.to_string();
-        Some(Box::new(move |path: &Path| drop(kept_mesh(path, &uri))))
-    })
+fn request(engine: &Engine, uri: &str, asset: crate::members::content_id::AssetRef, again: bool) -> (PathBuf, Result<crate::members::fetches::Have, String>) {
+    let stem = asset.file_stem();
+    if let Some(path) = crate::members::fetches::given_file(engine, &stem, &["mesh"]) {
+        return (path, Ok(crate::members::fetches::Have::Here));
+    }
+    let cache = crate::members::state_dir(&engine.options.repo).join("meshes");
+    let cached = cache.join(stem);
+    let wanted = crate::members::fetches::Wanted { uri, asset, cached: &cached, cache: &cache, again, fresh: false };
+    let result = crate::members::fetches::have(engine, &wanted, || {
+        #[cfg(feature = "meshes")]
+        {
+            let uri = uri.to_string();
+            Some(Box::new(move |path: &Path| drop(kept_mesh(path, &uri))))
+        }
+        #[cfg(not(feature = "meshes"))]
+        None
+    });
+    (cached, result)
+}
+
+/// A mesh property can name a valid id with no asset (Studio 0.751, studio_preload_properties).
+/// Hold the result of the same request as load_asset, including the host's delivery frame.
+#[doc(hidden)]
+pub fn preload(engine: &Engine, uri: &str, again: bool) -> crate::members::fetches::PreloadFile {
+    use crate::members::fetches::PreloadFile;
+    let Some(asset) = crate::members::content_id::asset(uri) else { return PreloadFile::Ready(false) };
+    let (cached, result) = request(engine, uri, asset, again);
+    PreloadFile::submitted(engine, cached, result, "a mesh failed to load")
 }
 
 /// Whether the mesh asset `uri` is on its way (a live engine: [`load_asset`] reads it once it is not). `again`: one that failed
 /// is tried again.
-#[cfg(feature = "meshes")]
 #[doc(hidden)]
 pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
+    reader(engine, uri, again).is_some()
+}
+
+/// An editable mesh and a part can wait on the same transfer. A later
+/// transfer cannot replace its result before their Lua threads get a turn.
+#[cfg(feature = "meshes")]
+#[doc(hidden)]
+pub fn reader(engine: &Engine, uri: &str, again: bool) -> Option<crate::members::fetches::Receipt> {
     if engine.options.local_file(uri).is_some() || asset_seen(engine, &asset_key(engine, uri)) {
-        return false;
+        return None;
     }
-    let Some(asset) = crate::members::content_id::asset(uri) else { return false };
-    let cache = crate::members::state_dir(&engine.options.repo).join("meshes");
-    matches!(have(engine, uri, asset, &cache, &cache.join(asset.file_stem()), again), Ok(crate::members::fetches::Have::Fetching))
+    match preload(engine, uri, again) {
+        crate::members::fetches::PreloadFile::Waiting(receipt, ..) => Some(receipt),
+        _ => None,
+    }
 }
 
 #[cfg(not(feature = "meshes"))]
 #[doc(hidden)]
-pub fn fetching(_: &Engine, _: &str, _: bool) -> bool {
-    false
+pub fn reader(_: &Engine, _: &str, _: bool) -> Option<crate::members::fetches::Receipt> {
+    None
+}
+
+// Only the live wrapper has a receipt. Keep the existing argument checks,
+// error messages, delays and blank fallback in each AssetService method.
+fn read_mesh(engine: &Engine, uri: &str, request: &LuaValue) -> Result<Arc<Mesh>, String> {
+    if let LuaValue::UserData(data) = request
+        && let Ok(reader) = data.borrow::<crate::members::fetches::Receipt>()
+        && let Some(Err(message)) = reader.result()
+    {
+        crate::members::files::note_unchecked("a mesh failed to load");
+        return Err(message.clone());
+    }
+    load_asset(engine, uri)
 }
 
 /// The mesh in file `path`, decoded once per process while the file is unchanged (on any thread)
@@ -2263,7 +2302,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
         // Studio's wait (crate::members::cost): the asset's first fetch in the session, else its decode
         let first = !asset_seen(engine, &asset_key(engine, &uri));
-        let mesh = match load_asset(engine, &uri) {
+        let mesh = match read_mesh(engine, &uri, args.get(3)) {
             Ok(mesh) => (*mesh).clone(),
             Err(problem) => {
                 engine.warn(format!("EditableMesh: {problem}; it starts empty"));
@@ -2286,7 +2325,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         };
         let names = names(engine).ok_or_else(|| err("MeshPart is not available"))?;
         // Studio's error for content it cannot load (measured 2026-11-03), with the reason after it
-        let mesh = match load_asset(engine, &uri) {
+        let mesh = match read_mesh(engine, &uri, args.get(3)) {
             Ok(mesh) => mesh,
             Err(problem) => return Err(Flow::Error(ScriptError::plain(format!("Failed to load mesh asset. {problem}")))),
         };

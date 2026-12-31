@@ -184,11 +184,20 @@ fn integer(text: &str) -> Option<i64> {
 /// - `rbxasset://` (no file of Studio's: r-engine has none), `rbxtemp://` (an id this engine did not give
 ///   out) and `file://` raise; so does anything else (`RBXASSETID://N`, `N`, ` rbxassetid://N`).
 pub fn animation(uri: &str) -> Result<Option<u64>, String> {
+    Ok(animation_digits(uri)?.parse().ok().filter(|id| *id != 0))
+}
+
+/// Getters share a copy across spellings of a URL and across query suffixes,
+/// but not across leading zeroes (Studio 0.751, api_provider_spelling).
+#[doc(hidden)]
+pub fn provider_key(uri: &str) -> Result<String, String> {
+    animation_digits(uri).map(|digits| format!("rbxassetid://{digits}"))
+}
+
+fn animation_digits(uri: &str) -> Result<&str, String> {
     if let Some(rest) = uri.strip_prefix("rbxassetid://") {
-        if rest.is_empty() {
-            return Ok(None);
-        }
-        return leading_id(rest).map(|id| (id != 0).then_some(id)).ok_or_else(|| invalid(STARTS_WITH_NO_NUMBER));
+        let digits = leading_digits(rest);
+        return if digits.is_empty() && !rest.is_empty() { Err(invalid(STARTS_WITH_NO_NUMBER)) } else { Ok(digits) };
     }
     let web = ["http://", "https://"].iter().any(|scheme| uri.get(..scheme.len()).is_some_and(|head| head.eq_ignore_ascii_case(scheme)));
     if web || uri.starts_with("rbxhttp://") {
@@ -197,7 +206,8 @@ pub fn animation(uri: &str) -> Result<Option<u64>, String> {
         };
         let named = leading_id(&uri[at + 3..]).ok_or_else(|| invalid(STARTS_WITH_NO_NUMBER))?;
         let last = uri.rfind('=').expect("an id=");
-        return leading_id(&uri[last + 1..]).map(|id| (id != 0).then_some(id)).ok_or_else(|| invalid(&format!("rbxassetid://{named}")));
+        let digits = leading_digits(&uri[last + 1..]);
+        return (!digits.is_empty()).then_some(digits).ok_or_else(|| invalid(&format!("rbxassetid://{named}")));
     }
     let why = if uri.starts_with("rbxasset://") {
         "<error: rbxasset:// file not found>"
@@ -231,12 +241,32 @@ pub fn invalid(why: &str) -> String {
     format!("{INVALID}{why}': ")
 }
 
-/// The number of `text`'s leading decimal digits, up to 19 of them (a client reads no more); None
-/// when it starts with something else.
-fn leading_id(text: &str) -> Option<u64> {
-    let digits = text.bytes().take_while(u8::is_ascii_digit).take(19).count();
-    if digits == 0 {
-        return None;
+/// The paired Studio server rejects numeric animation provider ids before
+/// dispatch. The message preserves the original digits (including leading zeros)
+/// up to the 19th. Only HTTPS rewrote the id like this in the URL controls.
+#[doc(hidden)]
+pub fn paired_provider_rejection(uri: &str) -> Option<String> {
+    if uri == "rbxassetid://" {
+        return Some(format!("{INVALID}<error:  missing assetid>': Unrecognized scheme"));
     }
-    text[..digits].parse::<u64>().ok()
+    let raw = if let Some(raw) = uri.strip_prefix("rbxassetid://") {
+        raw
+    } else if uri.starts_with("https://") {
+        let start = uri.to_ascii_lowercase().find("id=")?;
+        &uri[start + 3..]
+    } else {
+        return None;
+    };
+    let digits = leading_digits(raw);
+    (!digits.is_empty()).then(|| format!("{INVALID}rbxassetid://{digits}': Unrecognized scheme"))
+}
+
+/// Studio reads at most 19 leading decimal digits.
+fn leading_digits(text: &str) -> &str {
+    let digits = text.bytes().take_while(u8::is_ascii_digit).take(19).count();
+    &text[..digits]
+}
+
+fn leading_id(text: &str) -> Option<u64> {
+    leading_digits(text).parse::<u64>().ok()
 }

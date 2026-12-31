@@ -82,6 +82,7 @@ pub mod fetches {
     pub(crate) use r_engine_engine::in_engine::Engine;
 }
 pub use r_engine_project::files;
+pub(crate) use r_engine_assets::images;
 pub mod gui {
     pub use r_engine_gui::gui::*;
     pub mod hit {

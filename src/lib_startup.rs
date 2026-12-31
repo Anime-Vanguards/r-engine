@@ -9,7 +9,7 @@ pub mod animation {
         pub use crate::behaviors::animation::source::in_services::sequence;
     }
     pub use crate::behaviors::animation::in_services::install;
-    pub(crate) use crate::behaviors::animation::in_services::preload_items;
+    pub(crate) use crate::behaviors::animation::in_services::{PreloadBatch, poll_preload, preload_batch};
     pub use crate::behaviors::animation::in_services::registered_arrivals;
     pub use crate::behaviors::animation::in_services::step;
 }

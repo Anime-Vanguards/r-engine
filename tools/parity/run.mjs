@@ -22,6 +22,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMain } from "../release/script.mjs";
+import { pixelPng } from "../release/bytes.mjs";
 import { headerSource, probeError } from "../parity-page/collect.mjs";
 import { captureCommand } from "./capture-command.mjs";
 
@@ -61,9 +62,27 @@ export const SOURCES_PROJECT = path.join(HERE, "places", "sources.project.json")
 // What a "-- parity: loopback web" probe's client and server get for Roblox's web: a made-up player, groups, badges and events
 const WEB_PROFILE = path.join(HERE, "web-profile.json");
 
-// The asset ids tools/parity/animations stands in for (its `<id>.rbxmx` files)
+// Match tests/parity.rs. A local triangle or one pixel suffices when only the
+// availability of the file is measured. Real-asset runs keep only the original test clips.
+const IMAGE_IDS = JSON.parse(fs.readFileSync(path.join(HERE, "image-ids.json"), "utf8")).map(id => {
+	if (!Number.isSafeInteger(id) || id < 1) throw new Error("expected a positive image id");
+	return String(id);
+});
+
 export function standInIds() {
-	return fs.readdirSync(ANIMATIONS).filter(name => name.endsWith(".rbxmx")).map(name => name.slice(0, -6)).sort();
+	const files = fs.readdirSync(ANIMATIONS).filter(name => /\.(?:rbxmx|mesh)$/.test(name)).map(name => path.parse(name).name);
+	return [...files, ...IMAGE_IDS].sort();
+}
+
+function localAssets(scratch, source, server, real) {
+	if (real) return CLIPS;
+	const paths = [ANIMATIONS, CLIPS];
+	if (!server && IMAGE_IDS.some(id => source.includes(id))) {
+		const pixels = fs.mkdtempSync(path.join(scratch, "pixels-"));
+		for (const id of IMAGE_IDS) fs.writeFileSync(path.join(pixels, id + ".png"), pixelPng());
+		paths.push(pixels);
+	}
+	return paths.join(";");
 }
 
 export function probeNames() {
@@ -419,7 +438,7 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	if (options.studio === "false") context.push("--studio", "false");
 	// ("physics=on": a probe of simulated motion. A real session always simulates; r-engine does when asked)
 	if (options.physics === "on") context.push("--physics", "on");
-	context.push("--animations", realAssets ? CLIPS : `${ANIMATIONS};${CLIPS}`);
+	context.push("--animations", localAssets(scratch, text, server, realAssets));
 	// ("timeout=<seconds>": the script timeout the capture set with ScriptContext:SetTimeout, which a game script may not call;
 	// the run goes on past timeouts, as a client does)
 	if (options.timeout) context.push("--script-timeout", String(options.timeout), "--max-script-timeouts", "0");

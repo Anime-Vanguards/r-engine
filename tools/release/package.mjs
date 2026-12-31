@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
+import { crc32 } from "./bytes.mjs";
 import { BINARY, ROOT, PLATFORMS, args, command, isMain, main, sourceText, version } from "./common.mjs";
 
 // The documents after the binary, in archive order
@@ -28,14 +29,7 @@ const DEFLATED = 8;
 const DOS_DATE = 0x21; // 1980-01-01, so the archive does not depend on the time it was made
 const ZIP32_LIMIT = 0xffffffff;
 
-export function crc32(bytes) {
-	let crc = 0xffffffff;
-	for (const byte of bytes) {
-		crc ^= byte;
-		for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-	}
-	return (crc ^ 0xffffffff) >>> 0;
-}
+export { crc32 };
 
 function localHeader(filename, crc, compressedSize, size) {
 	const header = Buffer.alloc(30);

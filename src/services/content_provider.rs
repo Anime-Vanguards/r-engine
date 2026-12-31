@@ -28,15 +28,25 @@ impl Status {
     }
 }
 
+/// A download can finish before its script-side result is delivered.
+/// Only a failure lets a new preload replace that pending delivery.
+enum AnimationRequest {
+    Download(crate::behaviors::fetches::Receipt),
+    Failed,
+    Pending,
+}
+
 #[derive(Default)]
 struct Request {
+    published: u64,
+    animation: Option<AnimationRequest>,
     status: Option<Status>,
     signal: Option<SignalId>,
     grouped: bool,
 }
 
 /// What PreloadAsync fetches a content property's id as
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Kind {
     Image,
     Mesh,
@@ -83,6 +93,7 @@ type Held = (NameId, Option<NameId>, Kind);
 
 #[derive(Default)]
 struct Requests {
+    submitted: std::cell::Cell<u64>,
     requests: RefCell<crate::behaviors::value::TextMap<String, Request>>,
     /// The [`PROPERTIES`] each class asked of has
     held: RefCell<FxHashMap<ClassId, Rc<[Held]>>>,
@@ -263,10 +274,8 @@ pub(crate) fn is_content_file(uri: &str) -> bool {
     uri.trim().get(..11).is_some_and(|scheme| scheme.eq_ignore_ascii_case("rbxasset://"))
 }
 
-/// Whether content id `uri` loads as a picture, a mesh or a video. An `rbxasset://` picture or mesh does when it is one of `kind` by its
-/// name and is there, and a video file always does, there or not. r-engine draws none of them,
-/// so it downloads none: a well-formed asset id is taken to load. A client fails one that no asset has (Studio 0.751), and those lines of
-/// studio_preload_properties are known differences.
+/// A local picture or mesh must have the right extension and be present. A video file always reports success.
+/// Video ids are checked for spelling. Remote image and mesh properties take the file path in poll_preload.
 pub(crate) fn loads_as(engine: &Engine, uri: &str, kind: Kind) -> bool {
     if !is_content_file(uri) {
         return crate::behaviors::content_id::asset(uri).is_some();
@@ -325,16 +334,70 @@ pub fn signal(engine: &Engine, name: &str) -> SignalId {
 }
 
 /// Never call back into Luau while a source is being resolved. Queue the enum like other engine events.
+/// A clip, a track and a preload can all refer to the same status. A new
+/// Loading transition owns the queue entry until that request completes.
 pub(crate) fn set(engine: &Engine, state: &mut State, uri: &str, status: Status) {
+    publish(engine, state, uri, status, Some(batch_number(engine)));
+}
+
+pub(crate) fn loading(engine: &Engine, uri: &str, batch: u64) {
+    publish(engine, &mut engine.state.borrow_mut(), uri, Status::Loading, Some(batch));
+}
+
+pub(crate) fn animation_download(engine: &Engine, uri: &str, receipt: &crate::behaviors::fetches::Receipt, batch: u64) {
+    animation_request(engine, uri, AnimationRequest::Download(receipt.clone()), batch);
+}
+
+/// A synchronous host still delivers an animation on the script's clock.
+/// Tracks, preloads and provider reads share one queue entry until delivery.
+pub(crate) fn animation_wait(engine: &Engine, uri: &str, batch: u64) {
+    animation_request(engine, uri, AnimationRequest::Pending, batch);
+}
+
+pub(crate) fn animation_failure(engine: &Engine, uri: &str, batch: u64) {
+    animation_request(engine, uri, AnimationRequest::Failed, batch);
+}
+
+/// Readers of the same download leave its first reader in charge. A retry can
+/// start while another file in the old preload is pending, or before a synchronous
+/// failure's callback. It takes over the queue entry without a status transition.
+fn animation_request(engine: &Engine, uri: &str, next: AnimationRequest, batch: u64) {
+    loading(engine, uri, batch);
+    let mut requests = requests(engine).borrow_mut();
+    let request = requests.get_mut(key(uri)).expect("loading created a request");
+    if request.status != Some(Status::Loading) || request.published > batch {
+        return;
+    }
+    match &request.animation {
+        Some(AnimationRequest::Download(old)) if !matches!(old.result(), Some(Err(_))) => return,
+        Some(AnimationRequest::Pending) => return,
+        _ => {}
+    }
+    request.animation = Some(next);
+    request.published = batch;
+}
+
+fn publish(engine: &Engine, state: &mut State, uri: &str, status: Status, number: Option<u64>) {
     let mut requests = requests(engine).borrow_mut();
     let key = key(uri);
     let request = match requests.get_mut(key) {
         Some(request) => request,
         None => requests.entry(key.to_string()).or_default(),
     };
-    if request.status == Some(status) || (status == Status::Loading && request.status == Some(Status::Success)) {
+    // Sharing a pending request does not invalidate its first reader's delivery.
+    if status == Status::Loading && matches!(request.status, Some(Status::Loading | Status::Success)) {
         return;
     }
+    if let Some(number) = number {
+        if request.published > number {
+            return;
+        }
+        request.published = number;
+    }
+    if request.status == Some(status) {
+        return;
+    }
+    request.animation = None;
     request.status = Some(status);
     // The header can already be read when callbacks start. A shared response reports
     // Success just before the last occurrence, even if it has no callback.
@@ -355,6 +418,25 @@ pub(crate) fn set(engine: &Engine, state: &mut State, uri: &str, status: Status)
     }
 }
 
+pub(crate) fn batch_number(engine: &Engine) -> u64 {
+    let next = &extension(engine).submitted;
+    next.set(next.get() + 1);
+    next.get()
+}
+
+/// A failed mesh keeps its status during a retry. Only a published result can
+/// supersede an earlier one. A caller can cancel a cached request before delivery.
+pub(crate) fn start_file(engine: &Engine, uri: &str) {
+    if requests(engine).borrow().get(key(uri)).is_none_or(|request| request.status.is_none()) {
+        publish(engine, &mut engine.state.borrow_mut(), uri, Status::Loading, None);
+    }
+}
+
+#[doc(hidden)]
+pub fn finish_delivery(engine: &Engine, uri: &str, loaded: bool, batch: u64) {
+    publish(engine, &mut engine.state.borrow_mut(), uri, if loaded { Status::Success } else { Status::Failure }, Some(batch));
+}
+
 #[doc(hidden)]
 pub fn finish(engine: &Engine, uri: &str, loaded: bool) {
     set(engine, &mut engine.state.borrow_mut(), uri, if loaded { Status::Success } else { Status::Failure });
@@ -370,7 +452,7 @@ pub fn group_registered(engine: &Engine, uri: &str) {
 #[doc(hidden)]
 pub fn start_registered(engine: &Engine, uri: &str, ordered: bool) -> bool {
     if !ordered {
-        set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+        publish(engine, &mut engine.state.borrow_mut(), uri, Status::Loading, None);
         return false;
     }
     let mut requests = requests(engine).borrow_mut();
@@ -422,28 +504,30 @@ pub fn report_registered(lua: &mlua::Lua, engine: &Rc<Engine>, uri: &str, warm: 
 /// A direct URI has no property to identify its type. Reuse an existing typed cache, otherwise request
 /// the bytes without putting a possibly non-animation file in the clip cache. A client fetches it as an image: an `rbxasset://` sound
 /// or mesh that is there fails (tools/parity/probes/studio_preload_files.luau).
-pub(crate) fn preload_uri(engine: &Engine, uri: &str, again: bool) -> Option<bool> {
-    use crate::behaviors::{fetches::{Have, Wanted}, files};
+/// The second result says the request went to the downloader. Even a synchronous
+/// host's answer reaches the caller through a separate callback.
+pub(crate) fn preload_uri(engine: &Engine, uri: &str, again: bool) -> (crate::behaviors::fetches::PreloadFile, bool) {
+    use crate::behaviors::{fetches::{self, PreloadFile, Wanted}, files};
     if is_content_file(uri) {
-        return Some(loads_as(engine, uri, Kind::Image));
+        return (PreloadFile::Ready(loads_as(engine, uri, Kind::Image)), false);
     }
-    let Some(asset) = crate::behaviors::content_id::asset(uri) else { return Some(false) };
+    let Some(asset) = crate::behaviors::content_id::asset(uri) else { return (PreloadFile::Ready(false), false) };
     let state = crate::behaviors::state_dir(&engine.options.repo);
     let stem = asset.file_stem();
-    for kind in ["sounds", "images", "meshes"] {
-        let file = state.join(kind).join(&stem);
-        files::note(&file);
-        if files::is_file(&file) {
-            return Some(true);
-        }
+    if let Some(path) = fetches::given_file(engine, &stem, &["mesh", "png"]) {
+        files::note(&path);
+        return (PreloadFile::Ready(true), false);
     }
     let cache = state.join("content");
-    let cached = cache.join(stem);
-    files::note(&cached);
-    let wanted = Wanted { uri, asset, cache: &cache, cached: &cached, again, fresh: false };
-    match crate::behaviors::fetches::have(engine, &wanted, || None) {
-        Ok(Have::Fetching) => None,
-        Ok(Have::Here) => Some(files::is_file(&cached)),
-        Err(_) => Some(false),
+    let cached = cache.join(&stem);
+    for kind in ["sounds", "images", "meshes", "content"] {
+        let file = state.join(kind).join(&stem);
+        if fetches::available(engine, &file, Some(&cached)) {
+            files::note(&file);
+            return (PreloadFile::Ready(true), false);
+        }
     }
+    let wanted = Wanted { uri, asset, cache: &cache, cached: &cached, again, fresh: false };
+    let result = fetches::have(engine, &wanted, || None);
+    (PreloadFile::submitted(engine, cached, result, "a content file failed to load"), true)
 }

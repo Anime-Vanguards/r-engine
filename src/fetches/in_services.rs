@@ -11,13 +11,13 @@ pub fn take(engine: &Engine) -> Vec<Arrival> {
         let mut arrived = Vec::new();
         let files = &mut live.files;
         live.waiting.retain(|name| {
-            let Some(Known::Fetching(Some(fetch))) = files.get(name) else { return false };
+            let Some(Known::Fetching(fetch, _)) = files.get(name) else { return false };
             let Some(result) = fetch.result() else { return true };
             arrived.push(Arrival { file: name.clone(), error: result.err() });
             false
         });
         for arrival in &arrived {
-            live.files.insert(arrival.file.clone(), arrival.known());
+            live.deliver(&arrival.file, arrival.known());
         }
         arrived
     };
@@ -38,7 +38,7 @@ pub fn give(engine: &Engine, arrivals: &[Arrival]) -> Result<(), String> {
         let Some(fetches) = engine.extension::<Fetches>() else { return Err("this run fetches nothing beside its frames".into()) };
         for arrival in arrivals {
             let found = fetches.live.borrow_mut().as_mut().and_then(|live| match live.files.get(&arrival.file) {
-                Some(Known::Fetching(fetch)) => Some(fetch.clone()),
+                Some(Known::Fetching(fetch, _)) => Some(fetch.clone()),
                 _ => None,
             });
             let Some(fetch) = found else {
@@ -47,14 +47,14 @@ pub fn give(engine: &Engine, arrivals: &[Arrival]) -> Result<(), String> {
             };
             let mut known = arrival.known();
             if arrival.error.is_none()
-                && let Some(Err(error)) = fetch.map(|fetch| fetch.wait())
+                && let Err(error) = fetch.wait()
             {
                 problem.get_or_insert_with(|| format!("{} arrived in the run and could not be had here: {error}", arrival.file));
                 known = Known::Failed(error);
             }
             if let Some(live) = fetches.live.borrow_mut().as_mut() {
                 live.waiting.retain(|name| *name != arrival.file);
-                live.files.insert(arrival.file.clone(), known);
+                live.deliver(&arrival.file, known);
             }
         }
     }

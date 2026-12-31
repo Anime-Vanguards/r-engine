@@ -34,6 +34,68 @@ fn lines(summary: &serde_json::Value) -> Vec<String> {
         .collect()
 }
 
+/// Both animation getters reject the numeric scheme in the Studio test server paired with
+/// a client, before the first yield (api_provider_messages and api_provider_id_forms).
+#[test]
+fn paired_studio_server_rejects_animation_provider_ids_before_fetching() {
+    let dir = scratch("server-animation-scheme");
+    let file = dir.join("warm.luau");
+    let roots = dir.join("empty");
+    let cache = crate::state_dir(&dir).join("animations");
+    assert!(cache.starts_with(&dir), "test must use a private cache");
+    std::fs::create_dir_all(&roots).unwrap();
+    std::fs::create_dir_all(&cache).unwrap();
+    std::fs::write(cache.join("737771.rbxm"), attack_clip()).unwrap();
+    std::fs::write(
+        &file,
+        r##"
+return {
+    Server = function()
+        local K = game:GetService("KeyframeSequenceProvider")
+        local A = game:GetService("AnimationClipProvider")
+        local CP = game:GetService("ContentProvider")
+        local function check(uri, id)
+            local name = if id == "" then "<error:  missing assetid>" else "rbxassetid://" .. id
+            local expected = "Invalid animation id '" .. name .. "': Unrecognized scheme"
+            local before = CP:GetAssetFetchStatus(uri)
+            local function call(method, provider)
+                local ok, message = pcall(method, provider, uri)
+                assert(not ok and message == expected, tostring(message))
+            end
+            table.sort({ 2, 1 }, function(a, b)
+                call(K.GetKeyframeSequenceAsync, K)
+                call(A.GetAnimationClipAsync, A)
+                return a < b
+            end)
+            assert(CP:GetAssetFetchStatus(uri) == before)
+        end
+        check("rbxassetid://1", "1")
+        check("rbxassetid://0", "0")
+        check("rbxassetid://007?version=1", "007")
+        check("https://www.roblox.com/asset/?id=0065", "0065")
+        check("rbxassetid://", "")
+        check("rbxassetid://737771", "737771")
+        local url = "http://www.roblox.com/asset/?id=737771"
+        assert(K:GetKeyframeSequenceAsync(url):IsA("KeyframeSequence"))
+        assert(A:GetAnimationClipAsync(url):IsA("KeyframeSequence"))
+        check("rbxassetid://737771", "737771")
+        check("https://www.roblox.com/asset/?id=737771", "737771")
+        print("providers refused numeric ids")
+    end,
+    Client = function() end,
+}
+"##,
+    ).unwrap();
+    let words = [
+        "--harness", &file.to_string_lossy(), "--roots", &roots.to_string_lossy(),
+        "--run-context", "loopback", "--studio", "true", "--offline", "--seconds", "2",
+    ].map(str::to_string);
+    let args = run::parse(&words, false).unwrap();
+    let summary = run::run_only(&args, &Host { repo: dir.to_path_buf(), ..Host::default() }).unwrap();
+    let output = lines(&summary);
+    assert!(has(&output, "server print: providers refused numeric ids"), "{output:#?}");
+}
+
 /// Adding a second focus to one player must leave the other player's view alone. The streamed
 /// copy loses its parent on removal and returns with the same identity and current attributes.
 #[test]

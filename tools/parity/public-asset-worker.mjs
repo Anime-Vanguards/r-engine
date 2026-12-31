@@ -41,6 +41,10 @@ async function download(uri) {
 	if (answer.status === 401 || answer.status === 403) throw new Error(`${uri}: not public (asset delivery answered ${answer.status})`);
 	if (!answer.ok) throw new Error(`${uri}: asset delivery answered ${answer.status}`);
 	const located = await answer.json();
+	if (!located.location && Array.isArray(located.errors) && located.errors.length === 1
+		&& located.errors[0]?.code === 404 && located.errors[0].message === "Request asset was not found") {
+		throw new Error(`${uri}: Request asset was not found`);
+	}
 	if (!located.location) throw new Error(`${uri}: asset delivery gave no location (${JSON.stringify(located.errors ?? located)})`);
 	const file = await polite(located.location);
 	if (!file.ok) throw new Error(`${uri}: its file's server answered ${file.status}`);

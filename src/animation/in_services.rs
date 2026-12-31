@@ -33,10 +33,12 @@ fn animator_of(engine: &Engine, names: &Names, owner: InstanceId, make: bool) ->
 
 enum Asset {
     Animation(String),
+    Downloading(String, crate::behaviors::fetches::Receipt),
     Sound(Str),
     /// An image's or a mesh's, which another property names (content_provider.rs `held`)
     Held(String, content_provider::Kind),
     Uri(String),
+    File(String, crate::behaviors::fetches::PreloadFile),
 }
 
 /// ContentProvider:PreloadAsync's animations: every Animation among `items` and their descendants
@@ -58,61 +60,89 @@ pub fn preload_items(
     again: bool,
     after_ready: Option<&mut Vec<String>>,
 ) -> (Option<f64>, Vec<Preloaded>, bool, bool) {
-    let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()], false, false) };
-    let server = engine.options.server();
-    let uris = {
-        let state = engine.state.borrow();
-        let mut uris = Vec::new();
-        let (mut looked, mut images, mut emitters, mut meshes, mut sounds) = (0usize, 0usize, 0usize, 0usize, 0usize);
-        for item in items {
-            let item = match item {
-                PreloadItem::Instance(id) => *id,
-                PreloadItem::Uri(uri) => {
-                    images += usize::from(!uri.is_empty());
-                    uris.push(Some(vec![Asset::Uri(uri.clone())]));
-                    continue;
-                }
-            };
-            let mut held = Vec::new();
-            let mut others = Vec::new();
-            if state.dom.get(item).is_some() {
-                for id in std::iter::once(item).chain(state.dom.descendants(item)) {
-                    looked += 1;
-                    let class = state.dom.at(id).class;
-                    if class == names.animation_class {
-                        held.push(Asset::Animation(animation_uri(&state, &names, id)));
-                    } else if let Some(uri) = crate::behaviors::world::sound::preload_uri(&state, id) {
-                        sounds += usize::from(!uri.is_empty());
-                        held.push(Asset::Sound(uri));
-                    } else {
-                        content_provider::held(engine, &state, id, &mut others);
-                        let shown = others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Image).count();
-                        images += shown;
-                        emitters += usize::from(shown > 0 && class == names.emitter_class);
-                        meshes += others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Mesh).count();
-                        held.extend(others.drain(..).map(|(uri, kind)| Asset::Held(uri, kind)));
-                    }
+    let mut batch = preload_batch(engine, items, again);
+    poll_preload(engine, &mut batch, again, after_ready)
+}
+
+/// An instance tree can change or disappear while its first fetch is on the way. Studio 0.751
+/// reports the ids it saw at submission, including when a caller changes a MeshId or clears the list.
+#[doc(hidden)]
+pub struct PreloadBatch {
+    items: Vec<Option<Vec<Asset>>>,
+    #[doc(hidden)]
+    pub number: u64,
+    #[doc(hidden)]
+    pub detached: bool,
+}
+
+#[doc(hidden)]
+pub fn preload_batch(engine: &Engine, items: &[PreloadItem], again: bool) -> PreloadBatch {
+    let Some((_, names)) = extension(engine).state.borrow().clone() else {
+        return PreloadBatch { items: (0..items.len()).map(|_| None).collect(), number: 0, detached: false };
+    };
+    let state = engine.state.borrow();
+    let mut uris = Vec::with_capacity(items.len());
+    let (mut looked, mut images, mut emitters, mut meshes, mut sounds) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for item in items {
+        let item = match item {
+            PreloadItem::Instance(id) => *id,
+            PreloadItem::Uri(uri) => {
+                images += usize::from(!uri.is_empty());
+                uris.push(Some(vec![Asset::Uri(uri.clone())]));
+                continue;
+            }
+        };
+        let mut held = Vec::new();
+        let mut others = Vec::new();
+        if state.dom.get(item).is_some() {
+            for id in std::iter::once(item).chain(state.dom.descendants(item)) {
+                looked += 1;
+                let class = state.dom.at(id).class;
+                if class == names.animation_class {
+                    held.push(Asset::Animation(animation_uri(&state, &names, id)));
+                } else if let Some(uri) = crate::behaviors::world::sound::preload_uri(&state, id) {
+                    sounds += usize::from(!uri.is_empty());
+                    held.push(Asset::Sound(uri));
+                } else {
+                    content_provider::held(engine, &state, id, &mut others);
+                    let shown = others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Image).count();
+                    images += shown;
+                    emitters += usize::from(shown > 0 && class == names.emitter_class);
+                    meshes += others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Mesh).count();
+                    held.extend(others.drain(..).map(|(uri, kind)| Asset::Held(uri, kind)));
                 }
             }
-            uris.push((!held.is_empty()).then_some(held));
         }
-        // (the call's own work, once: a call that waits asks again each frame; cost::PRELOAD_CALL and after)
-        if again {
-            let first = state.sched.touched.borrow_mut().first_path(crate::behaviors::cost::Path::Preload);
-            let seconds = first
-                + crate::behaviors::cost::PRELOAD_CALL
-                + looked as f64 * crate::behaviors::cost::PRELOAD_LOOKED
-                + if images + meshes + sounds > 0 { crate::behaviors::cost::PRELOAD_FETCH } else { 0.0 }
-                + images as f64 * crate::behaviors::cost::PRELOAD_IMAGE
-                + emitters as f64 * crate::behaviors::cost::PRELOAD_EMITTER
-                + meshes as f64 * crate::behaviors::cost::PRELOAD_MESH
-                + sounds as f64 * crate::behaviors::cost::PRELOAD_SOUND
-                + if sounds > 0 { crate::behaviors::cost::PRELOAD_FIRST_SOUND } else { 0.0 };
-            state.sched.charge(seconds);
-            crate::behaviors::boundary::add_cost(seconds);
-        }
-        uris
-    };
+        uris.push((!held.is_empty()).then_some(held));
+    }
+    // (charge for walking the tree once, even when downloads take several frames)
+    if again {
+        let first = state.sched.touched.borrow_mut().first_path(crate::behaviors::cost::Path::Preload);
+        let seconds = first
+            + crate::behaviors::cost::PRELOAD_CALL
+            + looked as f64 * crate::behaviors::cost::PRELOAD_LOOKED
+            + if images + meshes + sounds > 0 { crate::behaviors::cost::PRELOAD_FETCH } else { 0.0 }
+            + images as f64 * crate::behaviors::cost::PRELOAD_IMAGE
+            + emitters as f64 * crate::behaviors::cost::PRELOAD_EMITTER
+            + meshes as f64 * crate::behaviors::cost::PRELOAD_MESH
+            + sounds as f64 * crate::behaviors::cost::PRELOAD_SOUND
+            + if sounds > 0 { crate::behaviors::cost::PRELOAD_FIRST_SOUND } else { 0.0 };
+        state.sched.charge(seconds);
+        crate::behaviors::boundary::add_cost(seconds);
+    }
+    PreloadBatch { items: uris, number: content_provider::batch_number(engine), detached: false }
+}
+
+/// Poll the original batch without re-reading instances or charging for a second walk.
+#[doc(hidden)]
+pub fn poll_preload(
+    engine: &Rc<Engine>,
+    batch: &mut PreloadBatch,
+    again: bool,
+    after_ready: Option<&mut Vec<String>>,
+) -> (Option<f64>, Vec<Preloaded>, bool, bool) {
+    let uris = &mut batch.items;
+    let server = engine.options.server();
     let now = engine.state.borrow().sched.now;
     let mut wait: f64 = 0.0;
     let (mut fetching, mut never) = (false, false);
@@ -135,6 +165,7 @@ pub fn preload_items(
     let mut registered = playing;
     let mut has_ready = false;
     let mut reports = Vec::with_capacity(uris.len());
+    let mut files = rustc_hash::FxHashMap::default();
     for held in uris {
         let Some(held) = held else {
             reports.push(None);
@@ -142,26 +173,81 @@ pub fn preload_items(
         };
         let mut report = Vec::new();
         for asset in held {
-            let uri = match &asset {
-                Asset::Animation(uri) | Asset::Held(uri, _) | Asset::Uri(uri) => uri.as_str(),
+            // A provider property and a direct id can name the same number but wait
+            // for different files. Bind to the submitted request, not the current cache.
+            let mut detach = false;
+            let mut publish_loading = true;
+            let file = match &*asset {
+                Asset::Held(uri, content_provider::Kind::Image) if !server && !uri.is_empty() && !content_provider::is_content_file(uri) => {
+                    // In three sessions a numeric image request kept its previous status until the
+                    // callback. It did not publish Loading like a mesh (api_client_image_signals).
+                    publish_loading = false;
+                    crate::behaviors::content_id::asset(uri).map(|id| {
+                        detach = again;
+                        let file = files.entry((content_provider::Kind::Image, id)).or_insert_with(|| crate::behaviors::images::preload(engine, uri, id, again));
+                        (uri.clone(), file.clone())
+                    })
+                }
+                Asset::Held(uri, content_provider::Kind::Mesh) if !uri.is_empty() => {
+                    let file = if content_provider::is_content_file(uri) {
+                        detach = again;
+                        let (loads, _) = content_provider::fetch(engine, uri, content_provider::Kind::Mesh);
+                        crate::behaviors::fetches::PreloadFile::Ready(loads)
+                    } else if let Some(asset) = crate::behaviors::content_id::asset(uri) {
+                        detach = again;
+                        files.entry((content_provider::Kind::Mesh, asset)).or_insert_with(|| crate::behaviors::meshes::preload(engine, uri, again)).clone()
+                    } else {
+                        crate::behaviors::fetches::PreloadFile::Ready(false)
+                    };
+                    Some((uri.clone(), file))
+                }
+                Asset::Uri(uri) if !server && !uri.is_empty() && !source::known_animation(engine, uri) => {
+                    let (file, submitted) = content_provider::preload_uri(engine, uri, again);
+                    publish_loading = false;
+                    detach = again && submitted;
+                    Some((uri.clone(), file))
+                }
+                _ => None,
+            };
+            if let Some((uri, file)) = file {
+                batch.detached |= detach;
+                if publish_loading && detach {
+                    content_provider::start_file(engine, &uri);
+                }
+                *asset = Asset::File(uri, file);
+            }
+            if let Asset::File(uri, file) = asset {
+                registered = false;
+                fetching |= detach;
+                if let Some(loads) = file.poll() {
+                    report.push((uri.clone(), loads));
+                } else {
+                    fetching = true;
+                }
+                continue;
+            }
+            let item = &*asset;
+            let uri = match item {
+                Asset::File(..) => unreachable!(),
+                Asset::Animation(uri) | Asset::Downloading(uri, _) | Asset::Held(uri, _) | Asset::Uri(uri) => uri.as_str(),
                 Asset::Sound(uri) => &uri.to_str_lossy(),
             };
             if uri.is_empty() {
                 continue;
             }
             // (a text id is fetched as an image, but one of a clip r-engine has: a script's AnimationId)
-            let image = match &asset {
+            let image = match item {
                 Asset::Held(_, kind) => *kind == content_provider::Kind::Image,
                 Asset::Uri(uri) => !source::known_animation(engine, uri),
-                Asset::Animation(_) | Asset::Sound(_) => false,
+                Asset::Animation(_) | Asset::Downloading(..) | Asset::Sound(_) | Asset::File(..) => false,
             };
             if server && image {
                 never = true;
                 continue;
             }
-            let first_clip = playing && engine.options.studio && matches!(asset, Asset::Animation(_)) && !source::is_loaded(engine, uri);
+            let first_clip = playing && engine.options.studio && matches!(item, Asset::Animation(_)) && !source::is_loaded(engine, uri);
             // (every one is asked for before the first is waited for)
-            let result = match &asset {
+            let result = match item {
                 // (a Sound's file of Roblox's own reads Success on a client and a server, there or not)
                 Asset::Sound(_) if content_provider::is_content_file(uri) => Some((false, true)),
                 Asset::Sound(sound) => crate::behaviors::world::sound::length_of(engine, sound).map(|result| (false, result.is_ok())),
@@ -173,28 +259,63 @@ pub fn preload_items(
                     }
                     Some((false, loads))
                 }
-                Asset::Uri(uri) if !source::known_animation(engine, uri) => content_provider::preload_uri(engine, uri, again).map(|loads| (false, loads)),
-                _ => source::preloaded(engine, uri, again),
+                // Use the ordinary clip decoder for a delivery that arrived. Never
+                // consult the retry's cache entry for a delivery that failed.
+                Asset::Downloading(_, receipt) if receipt.result().is_none() => None,
+                Asset::Downloading(_, receipt) if matches!(receipt.result(), Some(Err(_))) => {
+                    crate::behaviors::files::note_unchecked("an animation failed to load");
+                    Some((false, false))
+                }
+                _ => match source::preloaded(engine, uri, again) {
+                    Ok(result) => Some(result),
+                    Err(receipt) => {
+                        batch.detached = true;
+                        content_provider::animation_download(engine, uri, &receipt, batch.number);
+                        *asset = Asset::Downloading(uri.to_owned(), receipt);
+                        fetching = true;
+                        continue;
+                    }
+                },
             };
             let Some((fetched, loads)) = result else {
-                content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                content_provider::loading(engine, uri, batch.number);
                 fetching = true;
                 continue;
             };
+            // The first response still arrives asynchronously for scripts when the
+            // host did the download before returning. Keep the queue alive independently
+            // of the caller until then. Registered and malformed ids have no download.
+            if again && !loads && !fetched && matches!(item, Asset::Animation(_))
+                && crate::behaviors::content_id::animation(uri).ok().flatten().is_some()
+                && crate::behaviors::fetches::loading(engine).is_some_and(|loading| loading.download)
+                && !source::is_registered(engine, uri)
+            {
+                content_provider::animation_failure(engine, uri, batch.number);
+                batch.detached = true;
+                fetching = true;
+            }
             if fetched {
                 let remaining = source::arrival(engine, uri) - now;
                 if remaining > 0.0 {
-                    content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                    if !again {
+                        content_provider::loading(engine, uri, batch.number);
+                    } else if loads {
+                        content_provider::animation_wait(engine, uri, batch.number);
+                    } else {
+                        content_provider::animation_failure(engine, uri, batch.number);
+                    }
+                    batch.detached = true;
+                    fetching |= again;
                     wait = wait.max(remaining);
                 }
-            } else if loads && !server && !engine.options.edit_mode() && matches!(asset, Asset::Animation(_)) {
+            } else if loads && !server && !engine.options.edit_mode() && matches!(item, Asset::Animation(_)) {
                 if first_clip {
                     charge_sequence(engine, uri, crate::behaviors::cost::prepare_sequence);
                     if source::pending_preload(engine, uri) {
                         if let Some(later) = after_ready.as_deref_mut().filter(|_| has_ready && registered) {
                             later.push(uri.to_owned());
                         } else {
-                            content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                            content_provider::loading(engine, uri, batch.number);
                         }
                     }
                 }
@@ -203,8 +324,13 @@ pub fn preload_items(
                 // yields on a playing client (Studio 0.751). services.luau selects the resumption point.
                 wait = wait.max(f64::MIN_POSITIVE);
             }
-            registered &= !fetched && loads && matches!(asset, Asset::Animation(_));
+            registered &= !fetched && loads && matches!(item, Asset::Animation(_));
             report.push((uri.to_owned(), loads));
+            // Preserve a completed item while its neighbours wait. In particular,
+            // fetching a missing local file again would log once per frame.
+            if !fetched {
+                *asset = Asset::File(uri.to_owned(), crate::behaviors::fetches::PreloadFile::Ready(loads));
+            }
         }
         reports.push(Some(report));
     }
@@ -358,7 +484,12 @@ fn load_track(
     let mut animations = shared.borrow_mut();
     if wait.is_waiting() {
         if !registered {
-            content_provider::set(engine, &mut engine.state.borrow_mut(), &uri, Status::Loading);
+            if let Wait::File { file, .. } = &wait {
+                let receipt = crate::behaviors::fetches::Receipt::pending(engine, file);
+                content_provider::animation_download(engine, &uri, &receipt, content_provider::batch_number(engine));
+            } else {
+                content_provider::animation_wait(engine, &uri, content_provider::batch_number(engine));
+            }
         }
     } else if clip.is_some() && !registered {
         content_provider::finish(engine, &uri, true);

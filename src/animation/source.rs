@@ -494,9 +494,20 @@ pub fn known_animation(engine: &Engine, uri: &str) -> bool {
     if !matches!(local_clip(engine, &loading, id), Ok(None)) {
         return true;
     }
-    let cached = crate::state_dir(&engine.options.repo).join("animations").join(format!("{id}.rbxm"));
+    let state = crate::state_dir(&engine.options.repo);
+    let cached = state.join("animations").join(format!("{id}.rbxm"));
     files::note(&cached);
-    files::is_file(&cached)
+    // Animation ids accept suffixes that a bare content request rejects.
+    // Either way the clip is invisible until its recorded arrival.
+    let direct = content_id::asset(uri).map(|asset| state.join("content").join(asset.file_stem()));
+    crate::fetches::available(engine, &cached, direct.as_deref())
+}
+
+/// The caller supplied this clip explicitly. The download cache, possibly warmed
+/// by another side of a loopback session, never exempts a server from validation.
+#[doc(hidden)]
+pub fn supplied_clip(engine: &Engine, id: u64) -> bool {
+    crate::fetches::loading(engine).is_some_and(|loading| matches!(local_clip(engine, &loading, id), Ok(Some(_))))
 }
 
 fn local_clip(engine: &Engine, loading: &Loading, id: u64) -> Result<Option<Found>, String> {
@@ -715,7 +726,8 @@ pub fn changed_since(engine: &Engine, uri: &str, registered: InstanceId) -> bool
 /// The copy one of the two Get...Async members gave of id `uri` before, if it did: each gives the same instance every time, also
 /// after a script renamed, emptied or destroyed it, and the two members' copies are two, for a registered id and for an asset's (a
 /// Studio 0.751 play test's client and server: studio_anim_provider_copies.luau). That an asset's id in any of its forms is one is
-/// only in captures of 0.747 (animation_clips.luau). The Luau stubs ask first: a copy given before comes back without a yield.
+/// in captures of 0.747 (animation_clips.luau), except that leading zeroes distinguish copies (0.751, api_provider_spelling).
+/// The Luau stubs ask first: a copy given before comes back without a yield.
 #[doc(hidden)]
 pub fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
     provider_copy(engine, uri, sequences).map(|(copy, _)| copy)
@@ -912,10 +924,7 @@ pub fn loaded(engine: &Engine, uri: &str) {
 /// What the copies are kept by: an asset's id (its forms are one asset), or an id this engine gave out as written; none for
 /// text that names neither (no copy is kept of it).
 fn copy_key(engine: &Engine, uri: &str) -> Option<String> {
-    match content_id::animation(uri) {
-        Ok(Some(id)) => Some(format!("rbxassetid://{id}")),
-        _ => is_registered(engine, uri).then(|| uri.trim().to_string()),
-    }
+    content_id::provider_key(uri).ok().or_else(|| is_registered(engine, uri).then(|| uri.trim().to_string()))
 }
 
 /// Keeps `copy` as the one [`earlier_copy`] returns for `uri` from now on (kept alive without script references).
@@ -974,16 +983,16 @@ pub fn arrival(engine: &Engine, uri: &str) -> f64 {
 /// the clip loaded. Use the same decoder and cache as the Animator: a file that cannot play is not a successful load.
 /// Measured in Studio 0.747's client (2026-11-24): an id the Animator cannot read fails, so does one that names no
 /// asset or one not found, and so does `rbxassetid://N#x`, whose track still loads.
-/// `again`: as [`locate`]'s. None while it is on its way (a live engine).
+/// `again`: as [`locate`]'s. While waiting, keep the receipt of the actual download.
 #[doc(hidden)]
-pub fn preloaded(engine: &Engine, uri: &str, again: bool) -> Option<(bool, bool)> {
+pub fn preloaded(engine: &Engine, uri: &str, again: bool) -> Result<(bool, bool), crate::fetches::Receipt> {
     let fetched = match resolve(engine, uri, again) {
-        Ok(Plays::Fetching(_)) => return None,
+        Ok(Plays::Fetching(name)) => return Err(crate::fetches::Receipt::pending(engine, &name)),
         Ok(Plays::Clip(_)) => !is_registered(engine, uri),
-        Ok(Plays::Nothing) | Err(_) => return Some((false, false)),
+        Ok(Plays::Nothing) | Err(_) => return Ok((false, false)),
     };
     loaded(engine, uri);
-    Some((fetched, !uri.contains('#')))
+    Ok((fetched, !uri.contains('#')))
 }
 
 /// Whether the AnimationId `uri` names a file that is on its way (the `...Async` members wait for it). `again`: as [`locate`]'s.

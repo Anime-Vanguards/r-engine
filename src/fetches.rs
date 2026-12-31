@@ -13,7 +13,8 @@
 //! whatever its caches hold and however long its downloads take: there [`give`] waits.
 
 use std::{
-    cell::RefCell,
+    cell::{OnceCell, RefCell},
+    rc::Rc,
     collections::{HashMap, VecDeque},
     path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex, OnceLock},
@@ -62,7 +63,11 @@ pub fn loading(engine: &Engine) -> Option<Loading> {
 pub fn given_file(engine: &Engine, stem: &str, extensions: &[&str]) -> Option<PathBuf> {
     let slot = engine.downloads.borrow();
     let directories = &slot.loading.as_ref()?.directories;
-    directories.iter().find_map(|directory| extensions.iter().map(|extension| directory.join(format!("{stem}.{extension}"))).find(|file| file.is_file()))
+    directories.iter().find_map(|directory| extensions.iter().map(|extension| directory.join(format!("{stem}.{extension}"))).find(|file| {
+        // A newly supplied file earlier in the search order supersedes a cached download.
+        crate::files::note(file);
+        crate::files::is_file(file)
+    }))
 }
 
 /// Stop the synchronous worker. Another request can start one with the same loading settings.
@@ -131,10 +136,117 @@ pub struct Live {
 
 #[doc(hidden)]
 pub enum Known {
-    /// Its download, None in a replay whose run never got it or failed to
-    Fetching(Option<Arc<Fetch>>),
+    /// The shared worker result and this engine's own delivery.
+    Fetching(Arc<Fetch>, Receipt),
     Here,
     Failed(String),
+}
+
+/// The result delivered to this engine for one request. The host can complete an
+/// in-flight download between frames and start a retry before its first caller polls.
+#[derive(Clone, Default)]
+#[doc(hidden)]
+pub struct Receipt(Rc<OnceCell<Result<(), String>>>);
+
+impl Receipt {
+    /// Hold this particular delivery even if another request starts before the next poll.
+    #[doc(hidden)]
+    pub fn pending(engine: &Engine, name: &str) -> Self {
+        let fetches = engine.extension::<Fetches>().expect("a live fetch");
+        let live = fetches.live.borrow();
+        let Some(Known::Fetching(_, receipt)) = live.as_ref().and_then(|live| live.files.get(name)) else {
+            unreachable!("only a pending request returns Fetching");
+        };
+        receipt.clone()
+    }
+
+    #[doc(hidden)]
+    pub fn result(&self) -> Option<&Result<(), String>> {
+        self.0.get()
+    }
+}
+
+impl Live {
+    #[doc(hidden)]
+    pub fn deliver(&mut self, file: &str, result: Known) {
+        if let Some(Known::Fetching(_, receipt)) = self.files.get(file) {
+            let outcome = match &result {
+                Known::Here => Ok(()),
+                Known::Failed(message) => Err(message.clone()),
+                Known::Fetching(..) => unreachable!("a delivery has a result"),
+            };
+            let _ = receipt.0.set(outcome);
+        }
+        self.files.insert(file.to_owned(), result);
+    }
+}
+
+/// A preload holds its original file until delivery. A replay may already have the
+/// bytes at submission, and a live worker may write them before the host takes them.
+#[derive(Clone)]
+#[doc(hidden)]
+pub enum PreloadFile {
+    Ready(bool),
+    Waiting(Receipt, PathBuf, &'static str),
+}
+
+impl PreloadFile {
+    #[doc(hidden)]
+    pub fn submitted(engine: &Engine, cached: PathBuf, result: Result<Have, String>, failure: &'static str) -> Self {
+        match result {
+            Ok(Have::Fetching) => {
+                Self::Waiting(Receipt::pending(engine, &name_of(&cached)), cached, failure)
+            }
+            result => Self::Ready(Self::record(&cached, result.is_ok(), failure)),
+        }
+    }
+
+    fn record(cached: &Path, loaded: bool, failure: &'static str) -> bool {
+        if loaded && crate::files::is_file(cached) {
+            crate::files::note(cached);
+            true
+        } else {
+            crate::files::note_unchecked(failure);
+            false
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn poll(&mut self) -> Option<bool> {
+        match self {
+            Self::Ready(loaded) => Some(*loaded),
+            Self::Waiting(receipt, path, failure) => {
+                let loaded = Self::record(path, receipt.result()?.is_ok(), failure);
+                *self = Self::Ready(loaded);
+                Some(loaded)
+            }
+        }
+    }
+}
+
+/// A bare request can reuse a delivered typed file. A file left on disk after
+/// recording cannot replace its own arrival or that of the optional direct id.
+#[doc(hidden)]
+pub fn available(engine: &Engine, cached: &Path, direct: Option<&Path>) -> bool {
+    if let Some(fetches) = engine.extension::<Fetches>()
+        && let Some(live) = fetches.live.borrow().as_ref().filter(|live| live.begun)
+    {
+        let name = name_of(cached);
+        let original = direct.map(name_of);
+        match live.files.get(&name) {
+            Some(Known::Here) => {}
+            Some(_) => return false,
+            // After asking for content, retry that request until this engine
+            // has actually received an alternative. An unrelated cache write
+            // between frames is not an arrival that a replay can reproduce.
+            None if original.as_ref().is_some_and(|id| live.files.contains_key(id)) => return false,
+            None if live.replay.as_ref().is_some_and(|files| files.contains(&name) || original.as_ref().is_some_and(|id| files.contains(id))) => return false,
+            None => {}
+        }
+        !live.fetchers.running(cached) && crate::files::is_file(cached)
+    } else {
+        !process_fetchers().running(cached) && crate::files::is_file(cached)
+    }
 }
 
 /// One download, shared by every engine of the process that wants the file
@@ -256,24 +368,27 @@ pub fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> Option<P
     let fetchers = live.fetchers.clone();
     let name = name_of(wanted.cached);
     match live.files.get(&name) {
-        Some(Known::Fetching(_)) => return Ok(Have::Fetching),
+        Some(Known::Fetching(..)) => return Ok(Have::Fetching),
         Some(Known::Here) if !(wanted.fresh && wanted.again) => return Ok(Have::Here),
         Some(Known::Failed(error)) if !wanted.again => return Err(error.clone()),
         _ => {}
     }
     // (a replay asks where its run asked, though the file is here by now)
     let asked_then = live.replay.as_ref().map(|files| files.contains(&name));
-    if asked_then != Some(true) && there(&fetchers) {
-        return Ok(Have::Here);
-    }
-    if !downloads(engine) {
-        return Err(format!("{}: this run downloads no assets", wanted.uri));
-    }
-    let fetch = if live.replay.is_some() && there(&fetchers) {
+    // After a failure a file another engine supplied is a new arrival. Record
+    // it like a worker result, so replay can deliver it at the same frame and
+    // readers that hold the failed receipt still get the original failure.
+    let fetch = if there(&fetchers) {
+        if asked_then != Some(true) && !matches!(live.files.get(&name), Some(Known::Failed(_))) {
+            return Ok(Have::Here);
+        }
         let fetch = Arc::new(Fetch::default());
         fetch.end(Ok(()));
         fetch
     } else {
+        if !downloads(engine) {
+            return Err(format!("{}: this run downloads no assets", wanted.uri));
+        }
         let request = Request {
             uri: wanted.asset.worker_uri(),
             cached: wanted.cached.to_path_buf(),
@@ -289,7 +404,7 @@ pub fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> Option<P
         // (its run had the file at this call)
         return fetch.wait().map(|()| Have::Here);
     }
-    live.files.insert(name.clone(), Known::Fetching(Some(fetch)));
+    live.files.insert(name.clone(), Known::Fetching(fetch, Receipt::default()));
     live.waiting.push(name.clone());
     live.asked.push(name);
     Ok(Have::Fetching)

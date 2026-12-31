@@ -622,6 +622,7 @@ A `Sound` loads its `SoundId` while it is in the DataModel and plays on r-engine
   external asset worker (`asset` command).
   Missing IDs warn once and load with `Length = 0`.
 - **Sounds there too:** an `<id>.ogg` or `<id>.mp3` in an `--animations` folder is that sound asset's file, looked for before the sound cache, so a `Sound` or an `AudioPlayer` of your own sounds has its length with no fetch.
+- **Meshes and images:** the same folders can supply `<id>.mesh` and `<id>.png` for preloading and editing without downloading the originals. A request for a specific version looks for `<id>-v<version>` with the same extension. The files are read in place. A mesh does not satisfy an image property with the same number.
   - A directory holds `<id>.rbxm`, `<id>.rbxmx` or `<id>.rbx` files. It can also be a read-only shared asset cache. A sharded `.bin` is used only if its `.json` sidecar matches the canonical URI, model kind and byte count.
   - A model file can supply several clips. Assign an `AssetId` attribute to a KeyframeSequence or CurveAnimation, or place the clip directly under an Animation with the matching AnimationId. Duplicate matches within the file fail.
   - For clips with no id, pass a JSON file such as `{"42":{"file":"Moves.rbxm","path":["Moves","Jump"]}}`. Paths name the model root through the exact clip. Relative filenames start at the JSON file's directory. A missing or ambiguous path fails instead of playing the first clip.

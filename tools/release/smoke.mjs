@@ -12,11 +12,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { deflateSync } from "node:zlib";
+import { pixelPng } from "./bytes.mjs";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { ROOT, PLATFORMS, args, command, isMain, main, realPath, version } from "./common.mjs";
-import { checkArchive, crc32 } from "./package.mjs";
+import { checkArchive } from "./package.mjs";
 
 // Environment variables with these prefixes steer r-engine and its helpers, so a run starts without them
 const STEERING_VARIABLES = /^(R_INTERFACE_|R_ENGINE_|R_OBJECT_)/i;
@@ -37,25 +37,7 @@ function fileHashes(directory, ignored = []) {
 	return hashes;
 }
 
-// A 1x1 RGBA PNG for the harness to read as content relative to the project
-export function pixelPng() {
-	const chunk = (type, data) => {
-		const body = Buffer.concat([Buffer.from(type), data]);
-		const length = Buffer.alloc(4);
-		const checksum = Buffer.alloc(4);
-		length.writeUInt32BE(data.length);
-		checksum.writeUInt32BE(crc32(body));
-		return Buffer.concat([length, body, checksum]);
-	};
-	const header = Buffer.alloc(13);
-	header.writeUInt32BE(1, 0); // width
-	header.writeUInt32BE(1, 4); // height
-	header[8] = 8; // bits per channel
-	header[9] = 6; // RGBA
-	const row = Buffer.from([0, 0, 0, 0, 255]); // filter byte 0, then red, green, blue and alpha of the one pixel
-	const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-	return Buffer.concat([signature, chunk("IHDR", header), chunk("IDAT", deflateSync(row)), chunk("IEND", Buffer.alloc(0))]);
-}
+export { pixelPng };
 
 function thisPlatform() {
 	if (process.platform === "win32") return PLATFORMS.windows;

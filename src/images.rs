@@ -34,31 +34,51 @@ pub fn load(engine: &Engine, uri: &str) -> Result<Pixels, String> {
         Some(path) => path,
         None => {
             let asset = crate::content_id::asset(uri).ok_or_else(|| format!("{uri}: not an asset id"))?;
-            let cache = crate::state_dir(&engine.options.repo).join("images");
-            let cached = cache.join(asset.file_stem());
-            if have(engine, uri, asset, &cache, &cached, false)? == Have::Fetching {
+            let (path, result) = request(engine, uri, asset, false);
+            if result? == Have::Fetching {
                 return Err(r_engine_engine::fetches::on_its_way(uri));
             }
-            cached
+            path
         }
     };
     let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     decode(&bytes).map_err(|error| format!("{uri}: {error}"))
 }
 
-fn have(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, cache: &Path, cached: &Path, again: bool) -> Result<Have, String> {
-    crate::fetches::have(engine, &Wanted { uri, asset, cached, cache, again, fresh: false }, || None)
+fn request(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, again: bool) -> (PathBuf, Result<Have, String>) {
+    let stem = asset.file_stem();
+    if let Some(path) = crate::fetches::given_file(engine, &stem, &["png"]) {
+        return (path, Ok(Have::Here));
+    }
+    let cache = crate::state_dir(&engine.options.repo).join("images");
+    let cached = cache.join(stem);
+    let wanted = Wanted { uri, asset, cached: &cached, cache: &cache, again, fresh: false };
+    let result = crate::fetches::have(engine, &wanted, || None);
+    (cached, result)
+}
+
+/// The same file and host delivery the editable image will read, without decoding it twice.
+#[doc(hidden)]
+pub fn preload(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, again: bool) -> crate::fetches::PreloadFile {
+    let (path, result) = request(engine, uri, asset, again);
+    crate::fetches::PreloadFile::submitted(engine, path, result, "an image failed to load")
 }
 
 /// Whether image `uri` is on its way (a live engine: [`load`] reads it once it is not). `again`: one that failed is tried again.
 #[doc(hidden)]
 pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
+    reader(engine, uri, again).is_some()
+}
+
+/// The delivery this reader should wait for, even if a later request retries it.
+#[doc(hidden)]
+pub fn reader(engine: &Engine, uri: &str, again: bool) -> Option<crate::fetches::Receipt> {
     if engine.options.local_file(uri).is_some() {
-        return false;
+        return None;
     }
-    let Some(asset) = crate::content_id::asset(uri) else { return false };
-    let cache = crate::state_dir(&engine.options.repo).join("images");
-    matches!(have(engine, uri, asset, &cache, &cache.join(asset.file_stem()), again), Ok(Have::Fetching))
+    let asset = crate::content_id::asset(uri)?;
+    let (path, result) = request(engine, uri, asset, again);
+    matches!(result, Ok(Have::Fetching)).then(|| crate::fetches::Receipt::pending(engine, &crate::fetches::name_of(&path)))
 }
 
 /// A PNG's pixels as RGBA (every PNG colour type and depth).

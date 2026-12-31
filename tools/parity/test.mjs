@@ -22,6 +22,8 @@ test("only r-engine's frames of the probe itself take the capture's script and l
 	assert.equal(asRecorded(lines, "p", null), lines);
 });
 
+const runnerModules = ["../release/script.mjs", "../release/bytes.mjs"];
+
 // The diff as it was: the table over all the lines of both
 function tableDiff(expected, actual) {
 	const n = expected.length, m = actual.length;
@@ -245,7 +247,7 @@ test("--capture writes no recording that stopped at its probe's own error, and k
 	const source = path.dirname(fileURLToPath(import.meta.url));
 	try {
 		for (const folder of ["animations", "expected/server", "probes", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
-		for (const file of ["run.mjs", "studio-play.json", "capture-command.mjs", "prelude.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		for (const file of ["run.mjs", "studio-play.json", "capture-command.mjs", "prelude.luau", "image-ids.json", ...runnerModules]) fs.copyFileSync(path.join(source, file), path.join(here, file));
 		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		const file = name => path.join(here, "expected", "server", `${name}.txt`);
 		for (const name of ["stops", "ends"]) {
@@ -289,7 +291,7 @@ test("a paired probe with no expected file fails the run, which names the file; 
 	const source = path.dirname(fileURLToPath(import.meta.url));
 	try {
 		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
-		for (const file of ["run.mjs", "studio-play.json", "capture-command.mjs", "prelude.luau", "loopback.luau", "../release/script.mjs"]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		for (const file of ["run.mjs", "studio-play.json", "capture-command.mjs", "prelude.luau", "loopback.luau", "image-ids.json", ...runnerModules]) fs.copyFileSync(path.join(source, file), path.join(here, file));
 		// (and what run.mjs reads a recording's source with: the whole folder, since collect.mjs loads other files of it)
 		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		for (const file of ["known.json", "known-loopback.json"]) fs.writeFileSync(path.join(here, file), "{}\n");
@@ -420,12 +422,36 @@ test("a profile field an engine doesn't know is left out of its runs, and nothin
 	assert.equal(withoutFields(preset, [field]), preset);
 });
 
+function checkPreloadFixtures(scratch) {
+	const sources = (server, real) => {
+		const { args } = rEngineRun("studio_preload_properties", scratch, server, real);
+		return args[args.indexOf("--animations") + 1].split(";");
+	};
+	const file = (paths, name) => paths.map(dir => path.join(dir, name)).find(p => fs.existsSync(p));
+	for (const server of [false, true]) {
+		const local = sources(server, false);
+		const actual = sources(server, true);
+		for (const name of ["2903918852.mesh", "7430070991.mesh"]) {
+			assert.ok(file(local, name));
+			assert.equal(file(actual, name), undefined);
+		}
+		for (const name of ["1266170131.png", "4965945816.png"]) {
+			const image = file(local, name);
+			if (server) assert.equal(image, undefined);
+			else assert.equal(fs.readFileSync(image).subarray(1, 4).toString(), "PNG");
+			assert.equal(file(actual, name), undefined);
+		}
+		for (const name of ["987654321012351.png", "987654321012352.png", "987654321012353.mesh"]) assert.equal(file(local, name), undefined);
+	}
+}
+
 test("probes read from one batch as from a process each, and the batch writes no file", { skip: rEngine ? false : "R_ENGINE_TEST_BINARY names no r-engine" }, () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-test-"));
 	const [batchScratch, aloneScratch] = [path.join(root, "batch"), path.join(root, "alone")];
 	for (const folder of [batchScratch, aloneScratch]) fs.mkdirSync(folder);
 	const restoreState = redirectState(root);
 	try {
+		checkPreloadFixtures(root);
 		// The first probe with each option that changes a run's arguments, and three with none. (Not the script timeout's:
 		// its probe spends 17 s in timeouts, and tests/parity.rs holds it, as a batch's job, to what a client printed.)
 		const names = probeNames();

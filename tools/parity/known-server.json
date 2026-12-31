@@ -2,19 +2,13 @@
 	"arg_checks": [
 		{
 			"line": "loaders-logged [ContentId: rbxassetid://1 failed due to: Request asset was not found] [ContentId: rbxassetid://1 failed due to: Request asset was not found]",
-			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
+			"why": "The standalone server logs both warnings when asset delivery confirms the id is missing. Offline runs, transport errors and access refusals do not establish that the asset is missing."
 		}
 	],
 	"studio_humanoid_standing": [
 		{
 			"line": "mixed hip 0, starts standing: walks, fell through, Freefall",
 			"why": "A mixed rig with zero HipHeight now keeps exact standing contact. When it starts walking and turns it can lose that contact in Studio but stays on the floor here."
-		}
-	],
-	"studio_preload_properties": [
-		{
-			"line": "SpecialMesh.MeshId of no asset ",
-			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
 		}
 	],
 	"stand_ins": [

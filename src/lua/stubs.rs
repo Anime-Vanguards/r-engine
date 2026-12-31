@@ -37,6 +37,9 @@ pub static SERVER: &str = include_str!("server.luau");
 pub static RIGS_SOURCE: &str = include_str!("rigs.luau");
 
 fn cached_clip(lua: &Lua, engine: &Engine, uri: &str, sequences: bool) -> LuaResult<(LuaValue, Option<String>, bool)> {
+    if let Err(message) = crate::startup::animation::source::in_services::validate_provider(engine, uri) {
+        return Ok((LuaValue::Nil, Some(message), false));
+    }
     match crate::startup::animation::source::in_services::request_copy(engine, uri, sequences) {
         Some((copy, waiting)) => Ok((instance_value(lua, engine, copy)?, None, waiting)),
         None => Ok((LuaValue::Nil, None, false)),
@@ -1177,9 +1180,28 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let height = values.len() + 1;
         super::bindable::copied(lua, &e, values, height, true)
     })?)?;
-    // A live engine's downloads (crate::startup::fetches): R.AssetFetching(kind, uri, again) whether the file of an animation, an image, a
-    // mesh, or an InsertService asset ("asset" / "version" and its number) is on its way; R.RustMethod a Rust method as a function,
-    // for the Luau that waits before it (services.luau)
+    // A live engine's downloads. Editable assets keep the exact delivery they
+    // requested. The Luau wrapper waits for it before invoking the Rust method.
+    let e = engine.clone();
+    r.set("BeginEditableFile", super::lua_fn(lua, move |lua, (kind, uri): (String, String)| {
+        let request = match kind.as_str() {
+            "image" => crate::startup::images::reader(&e, &uri, true),
+            "mesh" => crate::startup::meshes::reader(&e, &uri, true),
+            _ => None,
+        };
+        request.map(|receipt| lua.create_any_userdata(receipt)).transpose()
+    })?)?;
+    r.set("PollEditableFile", super::lua_fn(lua, |_, data: LuaAnyUserData| {
+        let reader = data.borrow::<crate::startup::fetches::Receipt>()?;
+        Ok(match reader.result() {
+            None => (false, None),
+            Some(Ok(())) => (true, None),
+            Some(Err(message)) => {
+                crate::startup::files::note_unchecked("an editable asset failed to load");
+                (true, Some(message.clone()))
+            }
+        })
+    })?)?;
     if crate::startup::fetches::prepared(engine) {
         r.set("LiveFetches", true)?;
     }
@@ -1189,14 +1211,44 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |_, (kind, uri, again): (String, String, bool)| {
             Ok(match kind.as_str() {
                 "animation" => crate::startup::animation::source::fetching(&e, &uri, again),
-                "image" => crate::startup::images::fetching(&e, &uri, again),
-                "mesh" => crate::startup::meshes::fetching(&e, &uri, again),
                 #[cfg(feature = "bundles")]
                 "asset" | "version" => uri.parse::<f64>().is_ok_and(|id| crate::startup::project::model_assets::fetching_asset(&e, &kind, id, again)),
                 _ => false,
             })
         })?,
     )?;
+    // File delivery belongs to the engine. A handler, unlike the delivery task,
+    // inherits the requesting script's lifetime and globals.
+    let waiting = engine.clone();
+    // Delivering an engine response isn't a script's call to task.spawn. Resume the
+    // reader with its original script identity and without billing a task creation.
+    r.set("ResumeAssetWaiter", super::lua_fn(lua, move |lua, (caller, args): (LuaThread, LuaMultiValue)| {
+        // A script can have put the reader in task.delay or task.defer during the fetch.
+        if crate::startup::scheduler::can_resume(&waiting, &caller) && waiting.state.borrow().sched.task_state(&caller).is_none() {
+            crate::startup::scheduler::resume_ready(lua, &waiting, &caller, args);
+        }
+        Ok(())
+    })?)?;
+    // Preload's measured price includes starting delivery. Going through task.spawn
+    // also charges the script for creating a thread and assigns it as the owner.
+    let requests = engine.clone();
+    r.set("StartAssetRequest", super::lua_fn(lua, move |lua, body: LuaFunction| {
+        let thread = lua.create_thread(body)?;
+        crate::startup::scripts::adopt_if(lua, &thread, None);
+        super::globals::memory_category_from(lua, &thread, None);
+        crate::startup::scheduler::resume(lua, &requests, &thread, LuaMultiValue::new());
+        Ok(())
+    })?)?;
+    let callbacks = engine.clone();
+    r.set("RunAssetHandler", super::lua_fn(lua, move |lua, (body, maker, args): (LuaFunction, LuaThread, LuaMultiValue)| {
+        if crate::startup::scripts::may_resume(&callbacks.state.borrow(), &maker) {
+            let thread = lua.create_thread(body)?;
+            crate::startup::scripts::adopt_if(lua, &thread, Some(&maker));
+            super::globals::memory_category_from(lua, &thread, Some(&maker));
+            crate::startup::scheduler::resume(lua, &callbacks, &thread, args);
+        }
+        Ok(())
+    })?)?;
     let e = engine.clone();
     r.set(
         "RustMethod",
@@ -1216,6 +1268,23 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             })?))
         })?,
     )?;
+    let provider = engine.clone();
+    r.set("BeginProviderFile", super::lua_fn(lua, move |_, (uri, sequences): (String, bool)| {
+        Ok(crate::startup::animation::source::in_services::begin_provider_file(&provider, &uri, sequences))
+    })?)?;
+    let provider = engine.clone();
+    r.set("SubmitProviderFile", super::lua_fn(lua, move |lua, key: String| {
+        crate::startup::animation::source::in_services::submit_provider_file(&provider, &key)
+            .map(|receipt| lua.create_any_userdata(receipt)).transpose()
+    })?)?;
+    r.set("ProviderFileFailed", super::lua_fn(lua, |_, request: LuaAnyUserData| {
+        Ok(request.borrow::<crate::startup::animation::source::in_services::ProviderDownload>()?.failed())
+    })?)?;
+    let provider = engine.clone();
+    r.set("PollProviderFile", super::lua_fn(lua, move |_, (request, key): (LuaAnyUserData, String)| {
+        let download = request.borrow::<crate::startup::animation::source::in_services::ProviderDownload>()?;
+        Ok(download.poll(&provider, &key))
+    })?)?;
     // KeyframeSequenceProvider:GetKeyframeSequenceAsync's copy of an animation, else nil and the error; with `kept`, the copy it
     // gave before or nil (animation::source::earlier_copy)
     let e = engine.clone();
@@ -1223,7 +1292,11 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "KeyframeSequence",
         super::lua_fn(lua, move |lua, (uri, kept): (String, Option<bool>)| match kept {
             Some(true) => cached_clip(lua, &e, &uri, true),
-            _ => match crate::startup::animation::source::sequence(&e, &uri) {
+            _ => match if kept == Some(false) {
+                crate::startup::animation::source::in_services::finish_provider_sequence(&e, &uri)
+            } else {
+                crate::startup::animation::source::sequence(&e, &uri)
+            } {
                 Ok(sequence) => Ok((instance_value(lua, &e, sequence)?, None, false)),
                 // (an `active://` id's error is Studio's own text, measured, and so are the one for what is no clip and those
                 // for an id no client can read: content_id::animation)
@@ -1265,8 +1338,12 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         signal_value(lua, &e, crate::startup::services::content_provider::signal(&e, &key))
     })?)?;
     let e = engine.clone();
-    r.set("FinishPreload", super::lua_fn(lua, move |_, (uri, loads): (String, bool)| {
-        crate::startup::services::content_provider::finish(&e, &uri, loads);
+    r.set("FinishPreload", super::lua_fn(lua, move |_, (uri, loads, number): (String, bool, Option<u64>)| {
+        if let Some(number) = number {
+            crate::startup::services::content_provider::finish_delivery(&e, &uri, loads, number);
+        } else {
+            crate::startup::services::content_provider::finish(&e, &uri, loads);
+        }
         Ok(())
     })?)?;
     // ContentProvider waits for the longest fetch and reports each item's assets in tree order.
@@ -1287,23 +1364,39 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             crate::startup::services::content_provider::report_registered(lua, &engine, &uri, warm)
         })?)?;
     }
+    let polling = engine.clone();
+    r.set("PollPreload", super::lua_fn(lua, move |lua, request: LuaAnyUserData| {
+        let mut batch = request.borrow_mut::<crate::startup::animation::PreloadBatch>()?;
+        let (wait, reports, never, _) = crate::startup::animation::poll_preload(&polling, &mut batch, false, None);
+        if wait.is_none() { return Ok((wait, None, never)); }
+        let entries = lua.create_table()?;
+        for (uri, loads) in reports.into_iter().flatten().flatten() {
+            entries.raw_push(lua.create_sequence_from([LuaValue::String(lua.create_string(&uri)?), LuaValue::Boolean(loads)])?)?;
+        }
+        Ok((wait, Some(entries), never))
+    })?)?;
     r.set(
         "PreloadAssets",
-        super::lua_fn(lua, move |lua, (items, again, report_early): (LuaTable, Option<bool>, Option<bool>)| {
+        super::lua_fn(lua, move |lua, (items, report_early): (LuaTable, Option<bool>)| {
             let mut ids = Vec::new();
+            let mut direct = false;
             for (index, item) in items.sequence_values::<LuaValue>().enumerate() {
                 let item = item?;
                 if let Ok(id) = instance_of(&item) {
                     ids.push((index + 1, crate::startup::animation::PreloadItem::Instance(id)));
                 } else if let LuaValue::String(uri) = item {
+                    direct = true;
                     ids.push((index + 1, crate::startup::animation::PreloadItem::Uri(uri.to_string_lossy())));
                 }
             }
             let (indices, items): (Vec<_>, Vec<_>) = ids.into_iter().unzip();
             let mut loading = Vec::new();
             let later = (report_early == Some(true) && e.options.studio).then_some(&mut loading);
-            let (wait, reports, never, separate) = crate::startup::animation::preload_items(&e, &items, again.unwrap_or(true), later);
-            let image = if e.options.studio && !e.options.server() && !e.options.edit_mode() && again != Some(false) && wait == Some(0.0) && !never {
+            let mut batch = crate::startup::animation::preload_batch(&e, &items, true);
+            let (wait, reports, never, separate) = crate::startup::animation::poll_preload(&e, &mut batch, true, later);
+            let (detached, number) = (batch.detached, batch.number);
+            let pending = if wait.is_none() { Some(lua.create_any_userdata(batch)?) } else { None };
+            let image = if e.options.studio && !e.options.server() && !e.options.edit_mode() && wait == Some(0.0) && !never {
                 crate::startup::services::content_provider::image_beats(&e, &reports)
             } else {
                 None
@@ -1346,7 +1439,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             // An earlier provider can resume and issue another request before the old
             // response's callback worker runs. Those requests belong to different frames.
             let response_frame = before_animation.then(|| e.state.borrow().sched.heartbeat_count + 1);
-            Ok((wait, found, never, ready, separate, response_frame, image))
+            Ok((wait, found, never, ready, separate, response_frame, image, pending, detached, number, direct))
         })?,
     )?;
     if engine.state.borrow().editable.is_some() {

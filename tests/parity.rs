@@ -4,7 +4,7 @@
 //! to remove. The server's set (expected/server, known-server.json) runs the same way with `--run-context server`, and the
 //! paired set (probes/loopback: a server and its client in one play session; expected/loopback, known-loopback.json) with
 //! `--run-context loopback`, each probe's two sides as its harness's Server and Client. The animation ids probes load play
-//! the stand-in clips in tools/parity/animations (`--animations`), so no run needs asset access; where this machine fetches
+//! locally authored files (`--animations`), as do the successful image and mesh fetches. Where this machine fetches
 //! the real assets, the probes that load them are also checked on those.
 
 #[allow(unused_imports)]
@@ -306,15 +306,89 @@ fn animations_arg(real_assets: bool) -> String {
     if real_assets { clips } else { format!("{};{clips}", animations_dir().to_string_lossy()) }
 }
 
-/// The asset ids tools/parity/animations stands in for (its `<id>.rbxmx` files)
+/// A one-pixel image is enough for the positive image tests, which check the
+/// result of the fetch. Keep all generated PNGs in the test's own directory.
+fn image_ids() -> &'static [String] {
+    static IDS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    IDS.get_or_init(|| {
+        let data = std::fs::read_to_string(parity_dir().join("image-ids.json")).unwrap();
+        serde_json::from_str::<Vec<u64>>(&data).unwrap().into_iter().map(|id| id.to_string()).collect()
+    })
+}
+
+fn local_assets(scratch: &Path, source: &str, server: bool, real: bool) -> String {
+    let mut locations = animations_arg(real);
+    if !real && !server && image_ids().iter().any(|id| source.contains(id)) {
+        let directory = scratch.join("pixels");
+        std::fs::create_dir_all(&directory).unwrap();
+        for id in image_ids() {
+            let path = directory.join(format!("{id}.png"));
+            let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), 1, 1);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder.write_header().unwrap().write_image_data(&[0, 0, 0, 255]).unwrap();
+        }
+        locations.push(';');
+        locations.push_str(&directory.to_string_lossy());
+    }
+    locations
+}
+
+/// Asset id to the real file the worker writes. The recorded standalone server
+/// leaves image properties pending and never requests their bytes.
 #[cfg(feature = "cli")]
-fn stand_in_ids() -> Vec<String> {
-    let mut ids: Vec<String> = std::fs::read_dir(animations_dir())
-        .unwrap()
-        .filter_map(|entry| entry.ok()?.file_name().to_str()?.strip_suffix(".rbxmx").map(str::to_owned))
-        .collect();
-    ids.sort();
-    ids
+fn stand_in_files(server: bool) -> std::collections::BTreeMap<String, PathBuf> {
+    let mut files = std::collections::BTreeMap::new();
+    for entry in std::fs::read_dir(animations_dir()).unwrap() {
+        let path = entry.unwrap().path();
+        let id = path.file_stem().unwrap().to_string_lossy();
+        let cached = match path.extension().and_then(|ext| ext.to_str()) {
+            Some("rbxmx") => Path::new("animations").join(format!("{id}.rbxm")),
+            Some("mesh") => Path::new("meshes").join(id.as_ref()),
+            _ => continue,
+        };
+        files.insert(id.into_owned(), cached);
+    }
+    if !server {
+        files.extend(image_ids().iter().map(|id| (id.clone(), Path::new("images").join(id))));
+    }
+    files
+}
+
+/// Stand-ins supply only files the probe successfully fetched. They must be
+/// decodable too, even though studio_preload_properties reads no geometry or pixels.
+#[cfg(all(feature = "cli", feature = "meshes"))]
+#[test]
+fn preload_assets_are_local_only_in_the_stand_in_run() {
+    let scratch = scratch_dir("preload-assets");
+    let source = std::fs::read_to_string(parity_dir().join("probes/studio_preload_properties.luau")).unwrap();
+    let local = local_assets(&scratch, &source, false, false);
+    let server = local_assets(&scratch, &source, true, false);
+    let real = local_assets(&scratch, &source, false, true);
+    let file = |folders: &str, name: &str| folders.split(';').map(|dir| Path::new(dir).join(name)).find(|path| path.is_file());
+    assert_eq!(real, animations_arg(true));
+    for id in ["2903918852", "7430070991"] {
+        let name = format!("{id}.mesh");
+        assert_eq!(stand_in_files(true)[id], Path::new("meshes").join(id));
+        let path = file(&local, &name).unwrap();
+        assert_eq!(file(&server, &name), Some(path.clone()));
+        assert!(file(&real, &name).is_none());
+        r_object_mesh::decode_mesh(&std::fs::read(path).unwrap()).expect("test triangle");
+    }
+    for id in ["1266170131", "4965945816"] {
+        let name = format!("{id}.png");
+        assert_eq!(stand_in_files(false)[id], Path::new("images").join(id));
+        assert!(!stand_in_files(true).contains_key(id));
+        assert!(file(&real, &name).is_none() && file(&server, &name).is_none());
+        let bytes = std::fs::read(file(&local, &name).unwrap()).unwrap();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().unwrap();
+        let mut pixel = [0; 4];
+        reader.next_frame(&mut pixel).expect("test pixel");
+        assert_eq!(pixel, [0, 0, 0, 255]);
+    }
+    for missing in ["987654321012351.png", "987654321012352.png", "987654321012353.mesh"] {
+        assert!(file(&local, missing).is_none());
+    }
 }
 
 /// The text both engines run (tools/parity/run.mjs `body`).
@@ -610,7 +684,7 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &s
         "--max-wall-seconds".into(),
         "60".into(),
     ];
-    args.extend(["--animations".into(), animations_arg(!stand_ins)]);
+    args.extend(["--animations".into(), local_assets(scratch, source, server, !stand_ins)]);
     if bare {
         args.extend(["--snapshot".into(), parity_dir().join("places").join("bare.rbxlx").to_string_lossy().into_owned()]);
     }
@@ -864,7 +938,7 @@ fn probes_print_on_a_server_what_a_real_server_printed() {
     check(true, false);
 }
 
-/// The probes that load an asset tools/parity/animations stands in for, run on the real asset instead (no `--animations`),
+/// The probes that load an asset with a stand-in, run on the real asset instead (only our original clips in `--animations`),
 /// on a client and on a server, where this machine fetches it (the download worker wrote it into the run's cache): what
 /// keeps each stand-in true to its asset. Where it is not fetched (no worker or no network, as on a CI runner) such a probe
 /// is not compared, and the test says so on stderr.
@@ -875,7 +949,7 @@ fn probes_print_with_the_real_animation_assets_what_they_print_with_the_stand_in
     check(true, true);
 }
 
-/// A probe whose run [`check`] waits for: its expected lines, the script its capture ran it as ([`probe_script`]) and the animation
+/// A probe whose run [`check`] waits for: its expected lines, the script its capture ran it as ([`probe_script`]) and the
 /// assets it loads that have stand-ins
 #[cfg(feature = "cli")]
 struct Queued<'a> {
@@ -886,7 +960,7 @@ struct Queued<'a> {
 }
 
 /// Runs the probes with a captured output and fails on any expected line r-engine does not print that the known list does not
-/// allow: with the stand-in animation clips, or (`real_assets`) only the probes that name a stand-in's id, without them.
+/// allow: with the stand-ins, or (`real_assets`) only the probes that name a stand-in's id, without them.
 #[cfg(feature = "cli")]
 fn check(server: bool, real_assets: bool) {
     let dir = parity_dir();
@@ -904,7 +978,7 @@ fn check(server: bool, real_assets: bool) {
         .filter_map(|entry| entry.ok()?.file_name().to_str()?.strip_suffix(".luau").map(str::to_owned))
         .collect();
     names.sort();
-    let stand_ins = stand_in_ids();
+    let stand_ins = stand_in_files(server);
     let mut queued: Vec<Queued> = Vec::new();
     let mut jobs = Vec::new();
     for name in &names {
@@ -912,7 +986,7 @@ fn check(server: bool, real_assets: bool) {
         let script = probe_script(&capture);
         let expected = expected_lines(&capture);
         let probe = std::fs::read_to_string(dir.join("probes").join(format!("{name}.luau"))).unwrap();
-        let assets: Vec<&str> = stand_ins.iter().map(String::as_str).filter(|id| probe.contains(id)).collect();
+        let assets: Vec<&str> = stand_ins.keys().map(String::as_str).filter(|id| probe.contains(id)).collect();
         if real_assets && assets.is_empty() {
             continue;
         }
@@ -924,8 +998,7 @@ fn check(server: bool, real_assets: bool) {
     let mut failures = Vec::new();
     let mut unfetched = Vec::new();
     let checked = queued.len();
-    // (the download cache of the batch's state dir: animation/source.rs)
-    let fetched = |id: &str| probes.state.join("animations").join(format!("{id}.rbxm")).is_file();
+    let fetched = |id: &str| probes.state.join(&stand_ins[id]).is_file();
     let mut rows = Vec::new();
     for ((Queued { name, expected, script, assets }, result), job) in queued.into_iter().zip(&results).zip(&jobs) {
         assert_eq!(result["id"].as_str(), Some(name));
@@ -933,7 +1006,7 @@ fn check(server: bool, real_assets: bool) {
         let summary = &result["summary"];
         assert_eq!(summary["done"], true, "{name}: the probe did not finish: {result}");
         if real_assets && !assets.iter().all(|id| fetched(id)) {
-            unfetched.push(format!("{name} ({})", assets.join(", ")));
+            unfetched.push(format!("{name} ({})", assets.into_iter().filter(|id| !fetched(id)).collect::<Vec<_>>().join(", ")));
             continue;
         }
         let player = recorded_player(job, server);
@@ -944,14 +1017,14 @@ fn check(server: bool, real_assets: bool) {
         record(side, &rows);
     }
     if !unfetched.is_empty() {
-        eprintln!("{side}: not compared on the real animation assets, which this machine did not fetch (they ran on the stand-ins in tools/parity/animations): {}", unfetched.join(", "));
+        eprintln!("{side}: not compared on the real assets (unfetched ids below, tested separately with local stand-ins): {}", unfetched.join(", "));
     }
     assert!(checked > 0, "{}", if real_assets { "no probe with an expected output loads an asset tools/parity/animations stands in for" } else { "no probe has an expected output" });
     let command = match (server, real_assets) {
         (false, false) => "node tools/parity/run.mjs --diff",
         (true, false) => "node tools/parity/run.mjs --server --diff",
-        (false, true) => "on the real animation assets: node tools/parity/run.mjs --real-assets --diff",
-        (true, true) => "on the real animation assets: node tools/parity/run.mjs --real-assets --server --diff",
+        (false, true) => "on the real assets: node tools/parity/run.mjs --real-assets --diff",
+        (true, true) => "on the real assets: node tools/parity/run.mjs --real-assets --server --diff",
     };
     assert!(failures.is_empty(), "{} new differences from the real engine ({command}):\n{}", failures.len(), failures.join("\n"));
 }
