@@ -1,6 +1,7 @@
 //! The `lua::instance` operations compiled in `r-engine-engine`.
 
 use super::*;
+use crate::runtime::lua::simulation;
 use crate::dispatch::lua::arguments::in_anim::SignatureInAnim as _;
 use crate::dispatch::lua::stand_ins::in_anim::StandInInAnim as _;
 use crate::dispatch::lua::stand_ins::in_script::StandInInScript as _;
@@ -110,6 +111,7 @@ fn method_function_uncached(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name
     let function = wrapped(lua, &label, move |lua, args| {
         thread_safety::check(lua, &e, &parallel)?;
         permitted(&permit, lua, &e)?;
+        simulation::check_method(lua, &e, owner, name)?;
         let args = Args::new(args);
         let Some(id) = args.instance(0) else {
             return raise(format!("Expected ':' not '.' calling member function {method_name}"));
@@ -174,7 +176,9 @@ pub fn lua_method(lua: &Lua, engine: &Rc<Engine>, owner: ClassId, name: NameId, 
         } else {
             let e = engine.clone();
             Some(super::super::create_boxed_fn(lua, Box::new(move |lua, _| {
-                let refused = thread_safety::check(lua, &e, &parallel).and_then(|_| permitted(&permit, lua, &e));
+                let refused = thread_safety::check(lua, &e, &parallel)
+                    .and_then(|_| permitted(&permit, lua, &e))
+                    .and_then(|_| simulation::check_method(lua, &e, owner, name));
                 super::super::encode(lua, refused.map(|_| super::super::none()))
             }))?)
         };
@@ -219,6 +223,7 @@ pub fn unimplemented_function(lua: &Lua, engine: &Rc<Engine>, class: ClassId, na
     let function = super::super::library_function(lua, &label, move |lua, args| {
         thread_safety::check(lua, &e, &parallel)?;
         permitted(&permit, lua, &e)?;
+        simulation::check_method(lua, &e, class, name)?;
         // (a method no table lists: its calls are not looked at)
         if signature.is_none() && permit.is_none() {
             e.missing(lua, &class_label, &member)?;

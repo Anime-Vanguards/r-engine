@@ -106,6 +106,8 @@ pub mod lua {
         pub(crate) use r_engine_vm::signal::in_base::SignalId;
         pub(crate) use crate::in_engine::Engine;
     }
+    #[doc(hidden)]
+    pub mod simulation;
     pub mod thread_safety;
     pub mod types;
     pub mod users;

@@ -20635,6 +20635,100 @@ fn primary_parts_go_with_their_part_and_step_bindings_run_in_the_simulation_step
     assert!(lines(&engine).contains(&"print: ok".to_string()), "{:?}", lines(&engine));
 }
 
+/// Both kinds of step binding, in an ordinary place (0.751, our automation tool, client and server).
+#[test]
+fn step_bindings_check_simulation_access_only_during_the_call() {
+    for run_context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
+        let lines = run(&lua, &engine, r#"
+            local RS = game:GetService("RunService")
+            local Part = Instance.new("Part", workspace)
+            Part.Anchored = true
+            local Callback = Instance.new("BindableFunction")
+            local Get, Destroy, Signal = game.GetService, Part.Destroy, Part.GetPropertyChangedSignal
+            local function Denied(Member, Fn, ...)
+                local Ok, Error = pcall(Fn, ...)
+                local Tail = if Member:sub(1, 7) == "Writing" then " on Instances in the DataModel" else ""
+                assert(not Ok and Error == Member .. " is not allowed for simulation callbacks" .. Tail, Member .. " got " .. tostring(Error))
+            end
+            local function Nested()
+                Denied("Function ServiceProvider.GetService", Get, game, "RunService")
+                Denied("Function Instance.Destroy", Destroy, Part)
+            end
+            local function Ordinary()
+                assert(Get(game, "RunService") == RS)
+                Part.Name = "outside"
+                assert(Part.Changed and Signal(Part, "Name"))
+            end
+            for _, Kind in {"BindToAnimation", "BindToSimulation"} do
+                local Connection
+                local Spawned, Deferred, Resumed, Post
+                Connection = RS[Kind](RS, function()
+                    Connection:Disconnect()
+                    Nested()
+                    coroutine.wrap(Nested)()
+                    task.spawn(function() Nested() Spawned = true end)
+                    Denied("Function Instance.Destroy", function() return Part.Destroy end)
+                    Denied("Function Instance.Destroy", function() Part:Destroy() end)
+                    Denied("Function Object.GetPropertyChangedSignal", function() Part:GetPropertyChangedSignal("Name") end)
+                    Denied("Function Object.GetPropertyChangedSignal", Signal, Part, "Name")
+                    Denied("Function RunService.IsRunning", function() RS:IsRunning() end)
+                    Denied("Event Object.Changed", function() return Part.Changed end)
+                    Denied("Event RunService.Heartbeat", function() return RS.Heartbeat end)
+                    Denied("Callback BindableFunction.OnInvoke", function() Callback.OnInvoke = Nested end)
+                    Denied("Writing to Instance.Parent", function() Part.Parent = nil end)
+                    Denied("Writing to BasePart.Color", function() Part.Color = Color3.new() end)
+                    assert(Part.Parent == workspace and Part.Color and Part:IsA("BasePart"))
+                    assert(game:FindService("RunService") == RS)
+                    Part:SetAttribute("Step", Kind)
+                    assert(Part:GetAttribute("Step") == Kind)
+                    Part.CFrame = CFrame.new(1, 2, 3)
+                    Part.Size = Vector3.one
+                    local Copy = Part:Clone()
+                    Copy.Name = "copy"
+                    Copy.Parent = workspace
+                    assert(workspace:FindFirstChild("copy") == Copy)
+                    Denied("Writing to Instance.Name", function() Copy.Name = "other" end)
+                    assert(Copy.Name == "copy")
+                    task.defer(function() Ordinary() Copy:Destroy() Deferred = true end)
+                    task.wait()
+                    Ordinary()
+                    Resumed = true
+                end)
+                RS.PostSimulation:Once(function() Ordinary() Post = true end)
+                for _ = 1, 6 do task.wait() end
+                assert(Spawned and Deferred and Resumed and Post, Kind)
+                Ordinary()
+            end
+        "#);
+        assert!(!lines.iter().any(|line| line.starts_with("error")), "{lines:?}");
+    }
+}
+
+/// An uncaught refusal ends only that call. Later phases and unrelated callbacks can use the same members.
+#[test]
+fn step_bindings_restore_access_after_an_uncaught_error() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    let lines = run(&lua, &engine, r#"
+        local RS = game:GetService("RunService")
+        local Part = Instance.new("Part", workspace)
+        local Binding
+        Binding = RS:BindToSimulation(function()
+            Binding:Disconnect()
+            Part:Destroy()
+        end)
+        RS.Heartbeat:Connect(function()
+            if not Binding.Connected and Part.Parent then
+                Part.Name = "changed"
+                Part:Destroy()
+            end
+        end)
+        for _ = 1, 5 do task.wait() end
+        assert(Part.Name == "changed" and not Part.Parent)
+    "#);
+    assert_eq!(lines.iter().filter(|line| line.contains("Function Instance.Destroy is not allowed for simulation callbacks")).count(), 1, "{lines:?}");
+}
+
 /// RunService's bindings run on the simulation's 60 steps a second whatever the frame rate ("at a fixed frequency which is
 /// independent of the frame rate": Roblox's reference): one frame in four at 240 frames a second, as in a Studio 0.751 play test
 /// (tools/parity/probes/engine_data_methods.luau), and twice in a frame of 1/30 s, each step's animation binding before its

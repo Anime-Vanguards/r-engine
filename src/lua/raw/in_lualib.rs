@@ -1,6 +1,7 @@
 //! What the crate `lualib` has of `lua::raw`, which itself is in `engine`
 
 use super::*;
+use r_engine_engine::runtime::lua::simulation::{self, Access};
 use crate::instance::Member as Resolved;
 use crate::value::Str;
 use mlua::ffi;
@@ -93,6 +94,9 @@ unsafe fn namecall_fast(state: *mut ffi::lua_State, replaced: bool) -> Out {
             class = engine.state.borrow().dom.at(id).class;
         }
         let Some((name, member, lower_first)) = method_member(api, class, key, exact) else { return Out::NotMethod };
+        if let Some(message) = simulation::refusal(state, engine, class, name, Access::Method) {
+            return Out::Raise(message, 0);
+        }
         if replaced && let Some(slot) = api.replacement(id, class, name) {
             return Out::Replaced(slot);
         }

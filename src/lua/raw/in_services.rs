@@ -1,6 +1,7 @@
 //! The `lua::raw` operations compiled in `r-engine-engine`.
 
 use super::*;
+use crate::runtime::lua::simulation::{self, Access};
 use crate::dispatch::instance::Member as Resolved;
 use crate::dispatch::instance::WriteGate;
 use crate::dispatch::lua::instance::in_services::materialize_named;
@@ -429,6 +430,12 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             api.charge(first);
         }
         api.cross(crate::dispatch::boundary::Kind::Get, class, name, matches!(read.read, Read::Child), id, cost + lower_first + first, true);
+        if matches!(read.read, Read::Event | Read::Method) {
+            let access = if matches!(read.read, Read::Event) { Access::Event } else { Access::Method };
+            if let Some(message) = simulation::refusal(state, engine, class, read.name, access) {
+                return Out::Raise(message, 0);
+            }
+        }
         // (an event or an Unsafe property a parallel part may not read: lua/thread_safety.rs)
         if read.parallel_read && super::super::actors::in_parallel(engine, state as usize) && !super::super::thread_safety::engine_frame(state) {
             let use_ = if matches!(read.read, Read::Event) { super::super::thread_safety::Use::Access } else { super::super::thread_safety::Use::Read };

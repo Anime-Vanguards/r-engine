@@ -422,6 +422,13 @@ While a script holds an instance, looking it up again returns the same Luau obje
 - **AncestryDeferred.** On a Parent write the waiting threads wake in event order, then the connections run. A handler that fires another signal queues its callbacks behind those of the move. They all run before the write returns. The group includes `Changed` for Parent and the Parent property signal. A Name write and `Destroying` still deliver their own handlers immediately. With Deferred the events wait for a resumption point.
 ### Frame phase order
 
+In an ordinary play session, `BindToAnimation` and `BindToSimulation` both check [Simulation Access](https://create.roblox.com/docs/projects/server-authority#simulation-access).
+In a 0.751 client and server run by our automation tool, property reads and methods marked Safe also worked. Other methods without
+Simulation Access fail on lookup or call, including calls through saved functions. Reading events and assigning callbacks also fail.
+Scripts can [set up unparented instances](https://create.roblox.com/docs/projects/server-authority/techniques#instance-stitching).
+Once in the DataModel, a property write needs Simulation Access. For example, a part's `CFrame` can change but its `Name` cannot.
+These checks cover synchronous calls, including `task.spawn`, and end on return, error or yield, before deferred work runs.
+
 **Play mode (`--mode play`, measured in client):**
 1. The frame's start: in a loopback run what the other side sent (`RemoteFunction` callbacks and answers), then the pathfinding calls a step answers ("Pathfinding"), then the `WaitForChild` threads whose waits ended since the last ones (in the order they ended) and the due legacy `wait` / `delay` / `spawn` resumptions → full deferred flush (remote events and replicated changes among it). All of it reads the last frame's `time()`, equal to `Workspace.DistributedGameTime`, on a client and a server alike (`resumption_time`, loopback `remote_time`, Studio 0.747); the frame's own clock (`os.clock`, the timers' deadlines) has already moved on
 2. The sound step (`time()` moves to the frame's time here; loads due, natural ends and loops, their events at a flush of their own: "Sounds") → `PreAnimation` → `Animator` step (when enabled) → its parallel point (Actors' parallel work, then a flush)

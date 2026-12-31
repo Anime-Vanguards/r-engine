@@ -1,6 +1,7 @@
 //! The `lua::raw` operations compiled in `r-engine`.
 
 use super::*;
+use r_engine_engine::runtime::lua::simulation::{self, Access};
 use crate::startup::lua::raw::in_services::ApiInServices as _;
 use crate::startup::reflection::ScriptType;
 use mlua::ffi;
@@ -281,6 +282,9 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
             class = engine.state.borrow().dom.at(id).class;
         }
         let member = api.member(class, name);
+        if let Some(message) = simulation::refusal(state, engine, class, member.name, Access::Write(id)) {
+            return Out::Raise(message, 0);
+        }
         // (a property a parallel part may not write, before its value is looked at: lua/thread_safety.rs)
         if member.parallel_write && super::super::actors::in_parallel(engine, state as usize) && !super::super::thread_safety::engine_frame(state) {
             return Out::Raise(super::super::thread_safety::message(engine, super::super::thread_safety::Use::Write, class, member.name), 0);

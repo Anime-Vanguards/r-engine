@@ -528,6 +528,8 @@ pub struct Engine {
     /// (lua/thread_safety.rs)
     #[doc(hidden)]
     pub parallel_phases: Cell<u32>,
+    /// During a RunService step binding's synchronous execution (lua/simulation.rs).
+    pub(crate) simulation_callback: Cell<bool>,
     /// Roblox's default player scripts this run's server put in (player_scripts.rs): the default Animate's code comes from them
     #[doc(hidden)]
     pub player_animate: RefCell<Option<Arc<player_scripts::Defaults>>>,
@@ -637,6 +639,7 @@ impl Engine {
             has_actor_vm: Cell::new(false),
             has_parallel_pending: Cell::new(false),
             parallel_phases: Cell::new(0),
+            simulation_callback: Cell::new(false),
             player_animate: RefCell::new(None),
             default_sounds: Cell::new(false),
             gamepad_brand: Cell::new(None),

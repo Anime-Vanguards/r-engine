@@ -13,6 +13,7 @@
 // It prints how many members of each kind carry each level (untagged ones as "none"), and fails on a level the table does not
 // follow (Local Safe, "Can be called within the same Actor"; Read Parallel on a method or an event): such a member may not fall
 // into the default.
+// Also write the members tagged simulationAccess for RunService bindings (src/lua/simulation.rs).
 // --check fails when a file differs from what the checkout gives.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -31,6 +32,7 @@ export function safeMethods(docs) {
 	const root = join(docs, 'content', 'en-us', 'reference', 'engine', 'classes');
 	if (!existsSync(root)) throw new Error(`thread-safety: ${root} not found: --docs takes a creator-docs checkout`);
 	const safe = [];
+	const simulation = [];
 	const unsafe = [];
 	const levels = {};
 	for (const file of readdirSync(root).filter((name) => name.endsWith('.yaml')).sort()) {
@@ -43,33 +45,35 @@ export function safeMethods(docs) {
 			counts[level] = (counts[level] ?? 0) + 1;
 			if (!followed.includes(level)) throw new Error(`thread-safety: ${file}: ${item.name} is ${level}, a level this table does not follow`);
 			const unreadable = level === 'Unsafe' && item.section === 'properties';
-			if (level !== 'Safe' && !unreadable) continue;
+			if (level !== 'Safe' && !unreadable && !item.simulationAccess) continue;
 			const [owner, member, rest] = item.name.split(item.section === 'methods' ? ':' : '.');
 			if (owner !== ref.name || !member || rest !== undefined) throw new Error(`thread-safety: ${file}: ${item.name} is not one of ${ref.name}'s ${item.section}`);
-			(unreadable ? unsafe : safe).push([owner, member]);
+			if (item.simulationAccess) simulation.push([owner, member]);
+			if (unreadable || level === 'Safe') (unreadable ? unsafe : safe).push([owner, member]);
 		}
 	}
 	const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 	const sorted = (list) => list.sort(([a, b], [c, d]) => order(a, c) || order(b, d));
-	return { safe: sorted(safe), unsafe: sorted(unsafe), levels };
+	return { safe: sorted(safe), unsafe: sorted(unsafe), simulation: sorted(simulation), levels };
 }
 
 function main(argv) {
 	const docs = argv[argv.indexOf('--docs') + 1];
 	if (!argv.includes('--docs') || !docs) throw new Error('usage: thread-safety.mjs --docs <creator-docs checkout> [--check]');
 	const sha = spawnSync('git', ['-C', docs, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim() || 'unknown';
-	const { safe, unsafe, levels } = safeMethods(docs);
+	const { safe, unsafe, simulation, levels } = safeMethods(docs);
 	for (const [section, counts] of Object.entries(levels).sort()) console.log(`thread-safety: ${section} by level: ${Object.entries(counts).sort().map(([level, count]) => `${level} ${count}`).join(', ')}`);
-	const table = (what, members) => [
+	const table = (what, members, module = 'thread_safety') => [
 		`// Written by tools/thread-safety.mjs from https://github.com/Roblox/creator-docs/tree/${sha}/content/en-us/reference/engine/classes:`,
 		`// ${what}, by the class that declares each`,
-		'// (src/lua/thread_safety.rs).',
+		`// (src/lua/${module}.rs).`,
 		'&[',
 		...members.map(([owner, member]) => `    (${JSON.stringify(owner)}, ${JSON.stringify(member)}),`),
 		']',
 		'',
 	].join('\n');
 	const tables = [
+		['simulation_members.rs', simulation, table('the members whose reference pages give simulationAccess true', simulation, 'simulation')],
 		['thread_safe_members.rs', safe, table('the methods, properties and events whose reference pages give thread_safety Safe', safe)],
 		['thread_unsafe_properties.rs', unsafe, table('the properties whose reference pages give thread_safety Unsafe', unsafe)],
 	];

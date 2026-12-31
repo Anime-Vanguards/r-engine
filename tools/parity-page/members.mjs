@@ -84,7 +84,7 @@ export function readReference(text, file) {
 			continue;
 		}
 		if (!item) continue;
-		const own = /^ {4}([a-z_]+):(.*)$/.exec(line);
+		const own = /^ {4}([a-zA-Z_]+):(.*)$/.exec(line);
 		if (own) {
 			field = own[1];
 			const value = own[2].trim();
@@ -94,6 +94,7 @@ export function readReference(text, file) {
 			else if (field === 'type_a') item.a = unquote(value);
 			else if (field === 'type_b') item.b = unquote(value);
 			else if (field === 'thread_safety') item.threadSafety = value;
+			else if (field === 'simulationAccess') item.simulationAccess = value === 'true';
 			continue;
 		}
 		const sub = /^ {6}(?:- (.+)|([a-z]+): (.+))$/.exec(line);

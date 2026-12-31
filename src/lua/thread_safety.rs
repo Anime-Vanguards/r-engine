@@ -48,7 +48,7 @@ pub enum Use {
 }
 
 /// The class that declares `class`'s member `name` (there or in a superclass), and the member's name
-fn declared(engine: &Engine, class: ClassId, name: NameId) -> (&str, &str) {
+pub(super) fn declared(engine: &Engine, class: ClassId, name: NameId) -> (&str, &str) {
     let reflection = &engine.reflection;
     (&*reflection.class(reflection.declaring_class(class, name)).name, reflection.name(name))
 }

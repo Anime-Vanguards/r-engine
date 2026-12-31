@@ -872,7 +872,10 @@ pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
         let delta = f64::from(binding.every) / 60.0;
         let thread = binding_thread(lua, &idle, &binding.callback, binding.binder.as_ref())?;
         super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::dispatch::cost::RENDER_STEP_DISPATCH, 0);
-        super::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Number(delta)]));
+        {
+            let _scope = crate::runtime::lua::simulation::enter(engine);
+            super::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Number(delta)]));
+        }
         binding_ran(&idle, thread);
     }
     if ran_any {
