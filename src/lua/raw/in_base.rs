@@ -9,8 +9,8 @@ pub const INSTANCE_TAG: c_int = 73;
 #[doc(hidden)]
 pub struct WritePlan {
     /// Changed-write price by where the instance is ([`write_place`]): `[out of the DataModel, in it, out of it under a layer
-    /// collector, in it under one]`, a part's and a Camera's third its price in the Workspace (cost.rs write_by_place), scaled by
-    /// `place_write_scale`.
+    /// collector, in it under one]`. A part's and a Camera's third slot is its Workspace price (cost.rs write_by_place).
+    /// Only a part's Workspace geometry writes take the match place scale.
     #[doc(hidden)]
     pub price: [f64; 4],
     /// Server replicated write extra `[no_client, clients]` when `SERVER_REPLICATED`, else `[0.0, 0.0]`.

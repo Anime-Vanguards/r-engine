@@ -16947,6 +16947,26 @@ fn place_write_prices(place_id: f64, parts: usize, prices: crate::cost::PlacePri
     line.split(' ').map(|number| number.parse::<f64>().unwrap()).collect::<Vec<f64>>()
 }
 
+#[test]
+fn match_geometry_scale_applies_only_to_workspace_parts() {
+    let prices = |place_id| {
+        let (_lua, engine) = start_with(Options {
+            profile: crate::client_profile::ClientProfile { game: crate::client_profile::Game { place_id: Some(place_id), ..Default::default() }, ..Default::default() },
+            place_prices: priced_places(),
+            mode: "play".into(),
+            ..Options::default()
+        });
+        let r = &engine.reflection;
+        let plan = |class, property| engine_lua::instance::write_plan(&engine, r.class_id(class).unwrap(), r.name_id(property).unwrap()).price;
+        [plan("Frame", "Position"), plan("ImageLabel", "Rotation"), plan("Camera", "CFrame"), plan("Part", "Size"), plan("MeshPart", "Position")]
+    };
+    let normal = prices(LOBBY);
+    let matched = prices(MATCH);
+    assert_eq!(matched[..4], normal[..4]);
+    assert_eq!(matched[4][..2], normal[4][..2]);
+    assert_eq!(matched[4][2], normal[4][2] * crate::cost::MATCH_GEOMETRY_SCALE);
+}
+
 /// A listed place pays its own lookup (a place_size_writes probe, a match place's playtest client, five sessions: a one-letter text
 /// 56-59 us a write), and a listed match place scales a part's geometry write in the workspace (`R_ENGINE_MATCH_PLACES`: Studio playtests
 /// read 1.69-1.83 us there against a lobby's 1.10; the parity bench's match-place client 1.43, r-engine's default price). A part count or a GUI

@@ -669,10 +669,9 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
         None
     };
     let (place, price) = by_name.unwrap_or_else(|| {
-        let unplaced = crate::dispatch::cost::write(reflection, class, property, true, false, server)
-            * crate::dispatch::cost::place_write_scale(&engine.options.place_prices, place_id, property, false);
+        let unplaced = crate::dispatch::cost::write(reflection, class, property, true, false, server);
         let placed = crate::dispatch::cost::write(reflection, class, property, true, true, server)
-            * crate::dispatch::cost::place_write_scale(&engine.options.place_prices, place_id, property, true);
+            * crate::dispatch::cost::place_write_scale(&engine.options.place_prices, place_id, property, is_part);
         crate::dispatch::cost::write_by_place(reflection, class, property, server, [unplaced, placed])
     });
     match place {
