@@ -192,7 +192,7 @@ impl rows::Source for Motors {
         let start = rows.len();
         let mut controls = self.controls.borrow_mut();
         controls.bind(step);
-        let Controllers { names, rigs, slots, activity, changed, steady, translation, walkers, pushes, .. } = &mut *controls;
+        let Controllers { names, rigs, slots, activity, changed, steady, translation, walkers, pushes, landings, .. } = &mut *controls;
         let mut last = (None, None);
         for row in rows.iter() {
             // (the solver leaves such a row out, a BodyThrust's whose Location is not a number: it pushes nobody, where Studio's sends the
@@ -379,6 +379,16 @@ impl rows::Source for Motors {
                 let material_floor = observation.floor.filter(|s| pose.pos.y - s.height <= drive.material_reach(previous_floor.is_some()));
                 r.sensed_floor = material_floor.map(|s| s.part);
                 r.floor = material_floor.filter(|_| drive.state != DEAD).and_then(|s| s.material);
+                // A Humanoid sits down on the seat it senses as its floor, as high above it as that is, so before its feet get there
+                // (Studio 0.751: tools/parity/probes/loopback/studio_seat_touch_floor.luau, which reads SeatPart). No Touched is
+                // fired for it. CanTouch counts as the seat becomes the floor: switched on later, it seats nobody.
+                let seat = r.sensed_floor.filter(|&part| [names.seat, names.vehicle_seat].contains(&step.state.dom.at(part).class)
+                    && matches!(drive.state, RUNNING | LANDED | FREEFALL));
+                if seat != r.seat_below {
+                    r.seat_below = seat;
+                    let touch = |part| step.state.dom.boolean(part, names.can_touch) != Some(false);
+                    landings.extend(seat.filter(|&seat| touch(seat) && touch(drive.root)).map(|seat| (seat, drive.root, true)));
+                }
                 // In 13 decisive rig-comparison/vertical-reach intervals the
                 // stronger speed brake acted on the first full Running sample
                 // below the target, after Air. Short rises that kept their floor
@@ -781,7 +791,7 @@ fn speed_written(state: &mut State, reflection: &Reflection, part: InstanceId, a
 pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
     seat::install(engine);
     let controls = Rc::new(RefCell::new(Controllers { names: Names::new(&engine.reflection)?, rigs: Vec::new(), slots: Vec::new(),
-        holders: Vec::new(), activity: activity::Activity::default(), changed: Vec::new(), pushes: Vec::new(),
+        holders: Vec::new(), activity: activity::Activity::default(), changed: Vec::new(), pushes: Vec::new(), landings: Vec::new(),
         walkers: walk::Batch::new(),
         steady: steady::Steady::default(), translation: translation::Groups::new(engine),
     }));
@@ -921,13 +931,13 @@ pub(super) fn sensors(state: &State, mut visit: impl FnMut(InstanceId, f32, f32,
     }
 }
 
-/// FloorMaterial is sensed in each world. The server also owns contact seating for remote riders.
+/// FloorMaterial is sensed in each world.
 pub(in crate::world) fn observe_replica(engine: &Engine, state: &mut State, id: InstanceId, root: InstanceId,
-    is_r15: bool, legs: [Option<InstanceId>; 2]) -> Option<InstanceId> {
-    let control = state.humanoids.control.clone()?;
+    is_r15: bool, legs: [Option<InstanceId>; 2]) {
+    let Some(control) = state.humanoids.control.clone() else { return };
     let control = control.borrow();
     let names = &control.names;
-    let pose_name = state.physics.as_deref()?.names.shape.cframe;
+    let Some(pose_name) = state.physics.as_deref().map(|scene| scene.names.shape.cframe) else { return };
     let pose = frame::affine_of(state.dom.raw_get(root, pose_name));
     let pose = Pose { pos: pose.translation.into(), rot: pose.matrix3.into() };
     let size = |part| state.dom.raw_get(part, names.size).and_then(frame::vector_of).unwrap_or(Vec3::ZERO);
@@ -937,21 +947,17 @@ pub(in crate::world) fn observe_replica(engine: &Engine, state: &mut State, id: 
     let reach = material_reach(is_r15, tracking, clearance, root_size.y);
     let State { physics, terrain, .. } = &mut *state;
     if let Some(scene) = physics { scene.terrain.ask(terrain, root, pose.pos, reach, Footprint::radius(root_size * 0.5)); }
-    let scene = state.physics.as_deref()?;
+    let Some(scene) = state.physics.as_deref() else { return };
     let schedule = rows::Schedule { first: scene.clock.next, count: 0, slice: 0, frame_dt: 0.0 };
     let step = Step::new(state, &scene.bodies, &scene.broad, &scene.sources.world_clock, &scene.sources.invalid_rotations, schedule);
-    let body = step.body(root)?;
+    let Some(body) = step.body(root) else { return };
     let sensor = Sensor { pair_margin: false, group: super::group_index(state, root, names.group).map_or(0, |g| 1 << g),
         material_name: names.material, truss: names.truss };
     let footprint = Footprint::from_pose(pose, root_size, reach, 0.0);
     let floor = footprint.sense(&step, body, sensor, Vec3::ZERO, false, false, false).floor;
     let machine = state_machine::state_now(state, &engine.reflection, id);
     let material = floor.filter(|_| machine != Some(DEAD)).and_then(|s| s.material).unwrap_or(names.air);
-    let seat = floor.filter(|s| pose.pos.y - s.height <= clearance + 0.00001
-        && matches!(machine, Some(RUNNING | LANDED | FREEFALL))
-        && [names.seat, names.vehicle_seat].contains(&state.dom.at(s.part).class)).map(|s| s.part);
     set_floor_material(state, &engine.reflection, id, names.floor, material);
-    seat
 }
 
 fn set_floor_material(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId, material: EnumItemId) {
@@ -986,6 +992,7 @@ pub(super) fn publish(engine: &Engine) {
     let mut controls = handle.borrow_mut();
     if let Some(scene) = &mut state.physics {
         controls.publish_resting(scene, engine.world().workspace);
+        scene.events.boarded.append(&mut controls.landings);
     }
     let (floor_name, air) = (controls.names.floor, controls.names.air);
     while let Some(id) = controls.changed.pop() {

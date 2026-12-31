@@ -1,0 +1,54 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_seat_touch_again-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines: 237.8 fps (mean 4.2 ms, sd 1.6 ms, 0.0-10.0 ms) / 237.0 fps (mean 4.2 ms, sd 1.8 ms, 0.0-10.9 ms), 89.9 fps (mean 11.1 ms, sd 1.0 ms, 8.9-14.0 ms) / 89.0 fps (mean 11.2 ms, sd 1.1 ms, 8.0-14.8 ms), 89.5 fps (mean 11.2 ms, sd 1.5 ms, 7.4-17.0 ms) / 117.3 fps (mean 8.5 ms, sd 1.4 ms, 5.4-13.1 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: the server takes a player's Dummy back, an anchored seat: no, then sits. Owners and places as set: true
+server: the server takes a player's Dummy back, an anchored seat, the server hears its Touched: before true, after false
+server: the server takes a player's Dummy back, a loose seat of the server's: no, then no. Owners and places as set: true
+server: the server takes a player's Dummy back, a loose seat of the server's, the server hears its Touched: before true, after false
+server: the server takes a player's Dummy back, a loose seat of the server's, held by a force: no, then no. Owners and places as set: true
+server: the server takes a player's Dummy back, a loose seat of the server's, held by a force, the server hears its Touched: before true, after false
+server: the server takes a player's Dummy back, a loose seat of the player's: no, then sits. Owners and places as set: true
+server: the server takes a player's Dummy back, a loose seat of the player's, the server hears its Touched: before true, after false
+server: the server takes a player over whose client has Seated off, an anchored seat: no, then sits. Owners and places as set: true
+server: the server takes a player over whose client has Seated off, an anchored seat, the server hears its Touched: before true, after false
+server: the server takes a player over whose client has Seated off, a loose seat of the server's: no, then no. Owners and places as set: true
+server: the server takes a player over whose client has Seated off, a loose seat of the server's, the server hears its Touched: before true, after false
+server: the server takes a player over whose client has Seated off, a loose seat of the player's: no, then sits. Owners and places as set: true
+server: the server takes a player over whose client has Seated off, a loose seat of the player's, the server hears its Touched: before true, after false
+server: a client gets its player back, Seated is off on the server, an anchored seat: no, then sits. Owners and places as set: true
+server: a client gets its player back, Seated is off on the server, an anchored seat, the server hears its Touched: before true, after false
+server: a client gets its player back, Seated is off on the server, a loose seat of the server's: no, then sits. Owners and places as set: true
+server: a client gets its player back, Seated is off on the server, a loose seat of the server's, the server hears its Touched: before true, after true
+server: a client gets its player back, Seated is off on the server, a loose seat of the player's: no, then no. Owners and places as set: true
+server: a client gets its player back, Seated is off on the server, a loose seat of the player's, the server hears its Touched: before true, after false
+server: in a seat, a Dummy, 3 up and back: no
+server: in a seat, a player, by its client, 3 up and back: no
+server: in a seat, a Dummy, 500 up and back: sits
+server: in a seat, a player, by its client, 500 up and back: sits
+server: in a seat, a Dummy, a listener,3 up and back: no
+server: in a seat, a player, by its client, a listener,3 up and back: no
+server: in a seat, a Dummy, a listener,500 up and back: sits
+server: in a seat, a player, by its client, a listener,500 up and back: sits
+server: in a seat, a Dummy, 500 up and back,a listener: sits
+server: in a seat, a player, by its client, 500 up and back,a listener: sits
+server: in a seat, a Dummy, CanTouch off and on: sits
+server: in a seat, a player, by its client, CanTouch off and on: sits
+server: in a seat, a Dummy, a listener,CanTouch off and on: sits
+server: in a seat, a player, by its client, a listener,CanTouch off and on: sits
+server: a floor becomes a seat at the same height under a player, try 1: sits
+server: a floor becomes a seat at the same height under a player, try 2: sits
+server: a floor becomes a seat at the same height under a player who is still, try 3: sits
+server: a floor becomes a seat at the same height under a player who is still, try 4: sits
+server: a seat comes into the floor under a Dummy, its top 0 under the floor's: sits
+server: a seat comes into the floor under a Dummy, its top 0.0002 under the floor's: no
+server: a seat comes into the floor under a Dummy, its top 0.001 under the floor's: no
+server: on a seat, CanTouch goes off for 0.3 seconds: no, then sits
+server: on a seat, the server turns CanTouch off and on in one callback: no, then no
+server: on a seat, its client turns CanTouch off and on in one callback: no, then sits
+server: on a seat, CanCollide goes off: no, then sits
+server: on a seat, CanCollide goes off, the server had Seated off before: no, then sits
+server: a player sits down while the server has Seated off: sits
+server: on a seat, CanCollide goes off, it sat while the server had Seated off: no, then no
+server: it touches a new seat after that: no
+server: Sit() after that: sits

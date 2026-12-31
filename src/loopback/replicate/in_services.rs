@@ -188,7 +188,7 @@ pub fn copy_values(
     } else {
         let mut props: Vec<(NameId, Value)> = Vec::with_capacity(source.props().len());
         for (name, value) in source.props().iter() {
-            if !filter.replicates(reflection, class, name) {
+            if !filter.replicates(reflection, class, name) || filter.kept_seat(server, from, name, value) {
                 continue;
             }
             if let Some(target) = value.as_instance() {
@@ -298,6 +298,7 @@ pub fn replicated_props(state: &State, reflection: &Reflection, filter: &Filter,
     let mut props: Vec<(NameId, Value)> = Vec::with_capacity(instance.props().len());
     for (name, value) in instance.props().iter() {
         if filter.replicates(reflection, class, name)
+            && !filter.kept_seat(state, id, name, value)
             && let Some(value) = super::super::wire::portable_property(reflection, class, name, value)
         {
             props.push((name, value));

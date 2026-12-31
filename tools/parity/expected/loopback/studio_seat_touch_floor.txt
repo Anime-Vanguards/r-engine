@@ -1,0 +1,33 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_seat_touch_floor-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines: 79.9 fps (mean 12.5 ms, sd 1.2 ms, 9.9-17.1 ms) / 83.3 fps (mean 12.0 ms, sd 1.1 ms, 9.9-16.6 ms), 99.9 fps (mean 10.0 ms, sd 2.4 ms, 3.3-15.0 ms) / 84.8 fps (mean 11.8 ms, sd 1.0 ms, 9.9-18.1 ms), 87.5 fps (mean 11.4 ms, sd 1.1 ms, 9.0-17.1 ms) / 86.7 fps (mean 11.5 ms, sd 0.9 ms, 9.0-14.1 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: a seat, 0 up: after its first step
+server: a seat, 0.05 up: after its first step
+server: a seat, 0.25 up: after its first step
+server: a seat, 0.5 up: after its first step
+server: a seat, 1 up: after its first step
+server: a seat, 1.5 up: later
+server: a seat, 3 up: later
+server: a VehicleSeat, 0.5 up: after its first step
+server: the root's CanTouch off, 1 up: later
+server: the legs' CanTouch off, 1 up: after its first step
+server: all but the root's CanTouch off, 1 up: after its first step
+server: the root's and the legs' CanTouch off, 1 up: no
+server: every part's CanTouch off, 1 up: no
+server: the seat's CanTouch off, then on, 1 up: no, then yes
+server: the same, the legs' off, 1 up: no, then no
+server: the seat's CanCollide off, 1 up: later
+server: the seat Disabled, then not, 1 up: no, then no
+server: PlatformStand, 1 up: later
+server: EvaluateStateMachine off, 1 up: later
+server: Seated off, then on, 1 up: no, then no
+server: the root anchored, 0.5 up: no
+server: the root anchored on it, 0 up: no
+server: the root anchored, then not, 0.5 up: no, then yes
+server: stands on it, Disabled goes off, lifted 0.8, 0 up: no, then yes
+server: the same, lifted 3, 0 up: no, then yes
+server: the same, lifted 0.8, the legs' CanTouch off, 0 up: no, then no
+server: the same, lifted 3, the legs' CanTouch off, 0 up: no, then yes
+server: the root's CanTouch off, then on, the legs' off, 0 up: no, then no
+server: over a part beside a seat, carried over the seat, 1 up: no, then yes

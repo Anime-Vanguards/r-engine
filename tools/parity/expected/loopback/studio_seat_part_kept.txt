@@ -1,0 +1,49 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_seat_part_kept-2026-12-31
+# frame time: server / client, over 3 seconds just after each session's lines: 97.3 fps (mean 10.3 ms, sd 1.4 ms, 7.0-14.1 ms) / 88.2 fps (mean 11.3 ms, sd 0.9 ms, 8.9-13.4 ms), 91.5 fps (mean 10.9 ms, sd 1.1 ms, 8.2-21.1 ms) / 92.6 fps (mean 10.8 ms, sd 0.8 ms, 8.1-13.2 ms), 92.0 fps (mean 10.9 ms, sd 0.8 ms, 9.0-13.1 ms) / 91.1 fps (mean 11.0 ms, sd 0.9 ms, 8.9-14.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-31
+server: Sit is written false, Seated off on the server: sits, its state there another, SeatPart: server true, client true
+server: Sit is written false, off the seat: Sit false, SeatPart: server true, client false
+server: Sit is written false, Seated on again, it touches a seat: no
+server: Sit is written false, it touches one more: no
+server: Sit is written false, after both: SeatPart: server true, client false
+server: the seat is destroyed, Seated off on the server: sits, its state there another, SeatPart: server true, client true
+server: the seat is destroyed, off the seat: Sit false, SeatPart: server true, client false
+server: the seat is destroyed, Seated on again, it touches a seat: no
+server: the seat is destroyed, it touches one more: no
+server: the seat is destroyed, after both: SeatPart: server true, client false
+server: the weld is destroyed, Seated off on the server: sits, its state there another, SeatPart: server true, client true
+server: the weld is destroyed, off the seat: Sit false, SeatPart: server true, client false
+server: the weld is destroyed, Seated on again, it touches a seat: no
+server: the weld is destroyed, it touches one more: no
+server: the weld is destroyed, after both: SeatPart: server true, client false
+server: Disabled goes on, Seated off on the server: sits, its state there another, SeatPart: server true, client true
+server: Disabled goes on, off the seat: Sit false, SeatPart: server true, client false
+server: Disabled goes on, Seated on again, it touches a seat: no
+server: Disabled goes on, it touches one more: no
+server: Disabled goes on, after both: SeatPart: server true, client false
+server: then Sit() on a new seat, Seated off on the server: sits, its state there another, SeatPart: server true, client true
+server: then Sit() on a new seat, off the seat: Sit false, SeatPart: server true, client false
+server: then Sit() on a new seat: sits, SeatPart: server true, client true
+server: then Sit() on a new seat, off it: SeatPart: server false, client false
+server: then Sit() on a new seat, off it, it touches a seat: sits
+server: then Sit() on the seat it left, Seated off on the server: sits, its state there another, SeatPart: server true, client true
+server: then Sit() on the seat it left, off the seat: Sit false, SeatPart: server true, client false
+server: then Sit() on the seat it left: no, SeatPart: server true, client false
+server: then Sit() on the seat it left, off it: SeatPart: server true, client false
+server: then Sit() on the seat it left, off it, it touches a seat: no
+server: then the server moves it, Seated off on the server: sits, its state there another, SeatPart: server true, client true
+server: then the server moves it, off the seat: Sit false, SeatPart: server true, client false
+server: then the server moves it, it touches a seat: sits
+server: then the server moves it, off the seat: SeatPart: server false, client false
+server: then Sit is written, Seated off on the server: sits, its state there another, SeatPart: server true, client true
+server: then Sit is written, off the seat: Sit false, SeatPart: server true, client false
+server: then Sit is written true: SeatPart: server true, client false
+server: then Sit is written false: SeatPart: server false, client false
+server: then Sit is written, it touches a seat: sits
+server: the server switches Seated on while it sits: sits, SeatPart: server true, client true
+server: the server switches Seated on while it sits, off the seat: SeatPart: server false, client false
+server: the server switches Seated on while it sits, it touches a seat after that: sits
+server: the server switches Seated off while it sits: sits, SeatPart: server true, client true
+server: the server switches Seated off while it sits, off the seat: SeatPart: server false, client false
+server: the server switches Seated off while it sits, it touches a seat after that: sits

@@ -631,7 +631,7 @@ fn decides_corpse(engine: &Engine, state: &mut State, names: &Names, id: Instanc
 fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> bool {
     let reflection = &engine.reflection;
     let copied = crate::loopback::is_copy(engine, id);
-    let (frame, chair) = {
+    let frame = {
         let mut state = engine.state.borrow_mut();
         let state = &mut *state;
         if state.dom.get(id).is_none() || !in_workspace(state, reflection, names, id) {
@@ -657,15 +657,12 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
             if let Some(control) = state.humanoids.control.clone() { control.borrow_mut().release(state, id); }
             return true;
         }
-        let chair = if engine.options.physics && remote && let Some(root) = root {
+        if engine.options.physics && remote && let Some(root) = root {
             let (r15, legs) = rig_parts(state, reflection, names, id);
-            super::physics::humanoid::observe_replica(engine, state, id, root, r15, legs)
-        } else { frame.physical.and_then(|f| f.seat) };
-        (frame, chair)
+            super::physics::humanoid::observe_replica(engine, state, id, root, r15, legs);
+        }
+        frame
     };
-    if frame.server && let Some(chair) = chair {
-        super::physics::humanoid::seat::attach(engine, chair, id, true);
-    }
     if !frame.server && leave_seat(engine, names, id, &frame) {
         return true;
     }
@@ -746,7 +743,7 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
         // (a jump off a seat its client asked for is the client's own when it still moves the character now that the seat let go:
         // receive_leave_seat)
         let drops = frame.server && state.humanoids.kept.get(&id).is_some_and(|kept| kept.jump)
-            && state.dom.boolean(id, names.jump) != Some(true) && super::physics::humanoid::seat::part(state, id).is_none();
+            && state.dom.boolean(id, names.jump) != Some(true) && !super::physics::humanoid::seat::sits(state, id);
         let Some(kept) = state.humanoids.kept.get_mut(&id) else { return Next::Stay };
         kept.jump &= !drops;
         kept.left_seat &= sent == Some(SEATED);
@@ -778,7 +775,7 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
     };
     let sit = state.dom.boolean(id, names.sit) == Some(true);
     let platform = state.dom.boolean(id, names.platform_stand) == Some(true);
-    let mounted = frame.server && super::physics::humanoid::seat::part(state, id).is_some();
+    let mounted = frame.server && super::physics::humanoid::seat::sits(state, id);
     let surfaced = state.humanoids.kept.get(&id).is_some_and(|kept| kept.state == SWIMMING && kept.jump)
         && frame.root.is_some_and(|root| super::physics::humanoid::swim::at_surface(state, names.cframe, root));
     let starts_wet = state.humanoids.control.is_some() && state.humanoids.kept.get(&id).is_some_and(|kept| kept.fresh)
@@ -894,6 +891,9 @@ fn go(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame, to: u8)
             }
         }
         jump_taken(engine, names, id);
+    }
+    if frame.server && (from == SEATED || to == SEATED) {
+        super::physics::humanoid::seat::turned(engine, &mut engine.state.borrow_mut(), id, to == SEATED);
     }
     if frame.server || !frame.remote {
         if to == DEAD {
@@ -1079,6 +1079,20 @@ fn release_controller(state: &mut State, id: InstanceId) {
     if let Some(control) = state.humanoids.control.clone() {
         control.borrow_mut().release(state, id);
     }
+}
+
+/// Whether a Humanoid sits down on a seat it touches where this side decides (seat.rs `met`): it lives, Seated is switched on here, and on
+/// a client (`player`) it is not told to PlatformStand (where the server decides it sits down then too: studio_seat_touch, and an
+/// anchored player's: studio_seat_touch_sides). EvaluateStateMachine doesn't matter.
+pub(super) fn may_sit(state: &State, id: InstanceId, player: bool) -> bool {
+    let Some(names) = &state.humanoids.names else { return false };
+    state.humanoids.kept.get(&id).is_some_and(|kept| kept.placed && kept.state != DEAD && kept.enabled(SEATED))
+        && !(player && state.dom.boolean(id, names.platform_stand) == Some(true))
+}
+
+/// Whether the Humanoid is in the state Seated on this side, and whether that is switched on here
+pub(super) fn seated(state: &State, id: InstanceId) -> (bool, bool) {
+    state.humanoids.kept.get(&id).map_or((false, true), |kept| (kept.state == SEATED, kept.enabled(SEATED)))
 }
 
 pub(super) fn root_part(state: &State, reflection: &Reflection, id: InstanceId) -> Option<InstanceId> {

@@ -142,7 +142,7 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Views;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Withheld;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::mark;
-        #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::tell_quietly;
+        #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::tell;
         #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;

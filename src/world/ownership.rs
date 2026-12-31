@@ -77,7 +77,7 @@ const AUTO_RADIUS_MAX: f32 = 1000.0;
 /// player can get it at that frame's end
 const AUTO_DELAY: u64 = 6;
 
-fn character(state: &State, engine: &Engine, player: InstanceId) -> Option<InstanceId> {
+pub(super) fn character(state: &State, engine: &Engine, player: InstanceId) -> Option<InstanceId> {
     state.dom.get(player)?.stored(engine.reflection.name_id("Character")?)?.as_instance()
 }
 
@@ -609,6 +609,24 @@ pub(super) fn leave_seat(engine: &Engine, state: &State, id: InstanceId) -> bool
     own
 }
 
+/// Client: the grant under which it says that `model` touches `seat`, with the copy of the body's root, if `model` is the local player's
+/// character. `mover` is the root here of the body that decides it, the character's or an anchored one's seat's.
+pub(super) fn board_under(engine: &Engine, state: &mut State, mover: InstanceId, model: InstanceId, seat: InstanceId) -> Option<(InstanceId, u64)> {
+    if engine.world().local_player.and_then(|player| character(state, engine, player)) != Some(model) { return None; }
+    // (what only this client welded on can be the root here, or a body of another grant: the character's own part or the seat goes first)
+    let parts = joints::assembly_parts(state, &engine.reflection, mover);
+    let first = |part: &&InstanceId| state.dom.at(**part).parent == Some(model) || **part == seat;
+    let local = &state.ownership.local;
+    parts.iter().filter(first).chain([&mover]).chain(parts.iter()).find_map(|part| Some((*part, *local.get(part)?)))
+}
+
+/// Client: tells the server that its character `model` touched a seat. The server only goes by it under the grant of now.
+pub(super) fn board(engine: &Engine, model: InstanceId, word: u64, told: &super::physics::humanoid::seat::Told) {
+    let Some(endpoint) = engine.loopback().filter(|endpoint| endpoint.side == Side::Client) else { return };
+    let (root, serial) = told.under;
+    send(&endpoint.bridge, Side::Client, Packet::Board { root, serial, character: model, humanoid: told.humanoid, seat: told.seat, word });
+}
+
 #[doc(hidden)]
 pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
     if !engine.options.physics || bridge.cut.get() || bridge.left.get() {
@@ -621,6 +639,10 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
         } else if side == Side::Client {
             state.ownership.relayed.remove(&root);
         }
+        return;
+    }
+    if let Packet::Heard { word } = *msg {
+        if side == Side::Client { super::physics::humanoid::seat::heard(&mut state, word); }
         return;
     }
     if let Packet::Grant { root, serial, motion } = *msg {
@@ -720,6 +742,14 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
                 super::humanoid::receive_leave_seat(&mut state, h);
             }
         }
+        Packet::Board { root, serial, character, humanoid: id, seat, word } => {
+            let Some(root) = ids.to_server.get(root) else { return };
+            // (it was the client's to decide only under the grant it still has. Under a new one it says it again if it still is so.)
+            if state.ownership.granted(root) != Some((player, serial)) { return; }
+            send(bridge, Side::Server, Packet::Heard { word });
+            let (Some(character), Some(humanoid), Some(seat)) = (ids.to_server.get(character), ids.to_server.get(id), ids.to_server.get(seat)) else { return };
+            super::physics::humanoid::seat::board(&mut state, super::physics::humanoid::seat::Asked { seat, humanoid, character, player });
+        }
         Packet::Touch { root, serial, began, parts: [a, b], ends } => {
             let Some(root) = ids.to_server.get(root) else { return };
             if state.ownership.granted(root) == Some((player, serial)) {
@@ -732,6 +762,6 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
                 super::physics::events::reports::receive_known(engine, &mut state, root, serial);
             }
         }
-        Packet::Grant { .. } | Packet::Relayed { .. } => {}
+        Packet::Grant { .. } | Packet::Relayed { .. } | Packet::Heard { .. } => {}
     }
 }

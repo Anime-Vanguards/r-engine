@@ -69,7 +69,7 @@ impl ControllersInMotion for Controllers {
                 self.add_holder(holder);
                 self.rigs.push(Rig { id: input.id, holder, drive, sensor, feedback: Feedback::default(), launch_pending: drive.state == JUMPING,
                     jumped_from_climb: false, floor, material_frame: None, walk_plane: None, saw_air: false, touchdown_brake: false,
-                    in_range: false, floor_part: None, sensed_floor: None, floor_offset: Vec3::ZERO, floor_velocity: Vec3::ZERO, planar_floor_velocity: Vec3::ZERO,
+                    in_range: false, floor_part: None, sensed_floor: None, seat_below: None, floor_offset: Vec3::ZERO, floor_velocity: Vec3::ZERO, planar_floor_velocity: Vec3::ZERO,
                     relative: Vec3::ZERO, changed: false, reported_speed: 0.0, pushed: None, root_arm: Vec3::ZERO,
                     binding: activity::Binding::default(), first_observation: None,
                     parts_frame: None,

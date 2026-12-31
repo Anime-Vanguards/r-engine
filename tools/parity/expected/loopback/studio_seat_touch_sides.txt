@@ -1,0 +1,57 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording studio_seat_touch_sides-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines: 239.4 fps (mean 4.2 ms, sd 1.2 ms, 0.0-9.0 ms) / 240.0 fps (mean 4.2 ms, sd 0.9 ms, 1.6-7.9 ms), 124.3 fps (mean 8.0 ms, sd 1.6 ms, 5.0-14.0 ms) / 183.8 fps (mean 5.4 ms, sd 1.0 ms, 2.1-12.0 ms), 140.8 fps (mean 7.1 ms, sd 1.8 ms, 2.8-17.1 ms) / 142.8 fps (mean 7.0 ms, sd 1.7 ms, 4.0-13.1 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: a Dummy touches a seat under a player: no, Touched heard: true
+server: the server takes it over: sits, Touched heard: false
+server: it got up and stays there: no
+server: it goes and comes back: sits
+server: a Dummy, Seated comes on after it touched: no
+server: a player takes it over: no
+server: the server takes it back: sits
+server: a player whose client switched Seated off: no
+server: the server takes the player over: sits
+server: a player the server moves, Seated off there: no
+server: its client takes it back: sits
+server: in a seat, a Dummy: a listener: no, the server's: true
+server: in a seat, a Dummy: out and back: sits, the server's: true
+server: in a seat, a Dummy: a listener, out and back: sits, the server's: true
+server: in a seat, a Dummy: out and back, a listener: sits, the server's: true
+server: in a seat, a Dummy: a listener, into a Folder: no, the server's: true
+server: in a seat, a player, by the server: a listener, out and back: sits
+server: in a seat, a player, by its client: a listener: no
+server: in a seat, a player, by its client: out and back: sits
+server: in a seat, a player, by its client: a listener, out and back: sits
+server: a Dummy with EvaluateStateMachine off: sits, FallingDown, a weld: true
+server: a Dummy, EvaluateStateMachine back on: sits, Seated
+server: a player with EvaluateStateMachine off: sits, FallingDown, a weld: true
+server: a player, EvaluateStateMachine back on: sits, Seated
+server: a seat 300 away that only the client moves to its player: sits, there: true
+server: a Dummy, touched by a part in its Tool: no, Touched heard: true, it is in there and off the body: true, the server's: true
+server: a player, touched by a part in its Tool: no, Touched heard: true, it is in there and off the body: true
+server: a Dummy, touched by a part in its Accessory: no, Touched heard: true, it is in there and off the body: true, the server's: true
+server: a player, touched by a part in its Accessory: no, Touched heard: true, it is in there and off the body: true
+server: a Dummy, touched by a part in its Model: no, Touched heard: true, it is in there and off the body: true, the server's: true
+server: a player, touched by a part in its Model: no, Touched heard: true, it is in there and off the body: true
+server: a Dummy sits, try 1: at its Touched true, at PostSimulation true
+server: a Dummy sits, try 2: at its Touched true, at PostSimulation true
+server: a Dummy sits, try 3: at its Touched true, at PostSimulation true
+server: a player sits, read by its client, try 1: at its Touched false, at PostSimulation false, on the server soon after: true
+server: a player sits, read by its client, try 2: at its Touched false, at PostSimulation false, on the server soon after: true
+server: a player sits, read by its client, try 3: at its Touched false, at PostSimulation false, on the server soon after: true
+server: an anchored player, the server's seat comes, Seated off on the server: no
+server: an anchored player, the server's seat comes, Seated off on its client: sits
+server: an anchored player, the server's seat comes, PlatformStand: sits
+server: an anchored player, the server's seat comes, Disabled on its client: sits
+server: an anchored player, the server's seat comes, Disabled on the server: no
+server: a player, the server's seat comes, Seated off on the server: sits
+server: a player, the server's seat comes, Seated off on its client: no
+server: an anchored player, its own seat comes, Seated off on the server: sits
+server: an anchored player, its own seat comes, Seated off on its client: no
+server: an anchored player, its own seat comes, PlatformStand: no
+server: an anchored player, its own seat comes, Disabled on its client: no
+server: an anchored player, its own seat comes, Disabled on the server: sits
+server: a player, its own seat comes, Seated off on the server: sits
+server: a player, its own seat comes, Seated off on its client: no
+server: an anchored player, an anchored seat is put there by the server: no
+server: an anchored player, an anchored seat is put there by its client: no

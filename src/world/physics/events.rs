@@ -47,6 +47,8 @@ pub(super) enum InterestChange {
     Copied,
     /// The part became a part of a listening Humanoid's character (`Some`, with the Humanoid) or stopped being one ([`refresh_limbs`])
     Limb(Option<InstanceId>),
+    /// The part became a seat in the Workspace or stopped being one ([`refresh_seats`])
+    Seat(bool),
 }
 
 /// Studio 0.747 events/touch-lifecycle: the first listener creates TouchInterest, and the last
@@ -78,21 +80,24 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     // endpoint. Only the part whose CanTouch returned to true receives the second Touched.
     if change == InterestChange::CanTouch && !can_touch { owned.events.mute_part(part); }
     let changed = if enabled { owned.events.interested.insert(part) } else { owned.events.interested.remove(&part) };
-    // (a part of a listening Humanoid's character is watched as a listened part is, and makes no TouchInterest: only its own
-    // listeners do)
+    // (a part of a listening Humanoid's character and a seat are watched as a listened part is, and make no TouchInterest: only their
+    // own listeners do)
     let limb_changed = match change {
         InterestChange::Limb(Some(humanoid)) => owned.events.limbs.insert(part, humanoid).is_none(),
         InterestChange::Limb(None) => owned.events.limbs.remove(&part).is_some(),
+        InterestChange::Seat(true) => owned.events.seats.insert(part),
+        InterestChange::Seat(false) => owned.events.seats.remove(&part),
         _ => false,
     };
-    let limb = owned.events.limbs.contains_key(&part);
+    let limb = owned.events.held(part);
     let watched = enabled || can_touch && limb;
     // (one the part's own listener watches already is no change)
     let limb_watch = limb_changed && !enabled && can_touch;
     // The server's listener on a loose Handle shares the part's TouchInterest, but is not a script's contact subscription.
     let loose = state.collection.accessories.loose.holds(part);
     let retouch = loose && change == InterestChange::CanTouch;
-    if !changed && !limb_watch && !retouch && (change != InterestChange::CanTouch || !was_listening) {
+    // (the first seat, one with CanTouch off too, has the other parts' shapes made: they are what it touches once CanTouch is on)
+    if !changed && !limb_watch && !retouch && was_listening == owned.events.listening() && (change != InterestChange::CanTouch || !was_listening) {
         state.physics = Some(owned);
         return Ok(());
     }
@@ -101,7 +106,9 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     // (the copy of a TouchInterest made anew as CanTouch came back finds the muted contact, and goes on with it; a Humanoid's
     // listener is taken as a listener on each part of its character)
     let renewed = change == InterestChange::Copied && owned.events.touches.muted(part);
-    let connected = matches!(change, InterestChange::Connect | InterestChange::Copied) || limb_changed && limb;
+    // (a seat's touches are watched from the start, so its own first listener joins them as they are: Studio 0.751,
+    // tools/parity/probes/loopback/studio_seat_touch_listener.luau)
+    let connected = matches!(change, InterestChange::Connect | InterestChange::Copied) && !owned.events.seats.contains(&part) || limb_changed && limb;
     if connected && !renewed { owned.events.reset_part(part); } else { owned.events.invalidate(part); }
     if let Some((_, body, index)) = owned.bodies.slot(part) {
         owned.events.changed_parts.push(part);
@@ -131,7 +138,7 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
                     meta.resized_asleep |= owned.sleep.sleeping(body);
                     owned.pending.add(part);
                 } else if listening {
-                    let interested = owned.events.interested.contains(&part) || can_touch && owned.events.limbs.contains_key(&part);
+                    let interested = owned.events.interested.contains(&part) || can_touch && owned.events.held(part);
                     for collider in &mut b.shapes[shapes] {
                         collider.can_touch = can_touch;
                         collider.interested = interested;
@@ -211,8 +218,65 @@ pub(super) fn refresh_limbs(engine: &Engine) {
     update_limbs(engine, &mut state, &names);
 }
 
+/// Before a step: the seats in the Workspace, from those that came or went ([`seats_moved`]); all are looked at once.
+pub(super) fn refresh_seats(engine: &Engine) {
+    let mut state = engine.state.borrow_mut();
+    let state = &mut *state;
+    let Some(events) = state.physics.as_mut().map(|scene| &mut scene.events) else { return };
+    let Some(names) = events.names else { return };
+    if !std::mem::replace(&mut events.seats_listed, true) {
+        for class in names.seats { events.seats_moved.extend(state.dom.instances_of_class(class)); }
+    }
+    if events.seats_moved.is_empty() { return; }
+    let mut moved = std::mem::take(&mut events.seats_moved);
+    for seat in moved.drain(..) {
+        if state.dom.get(seat).is_none() { continue; }
+        let there = joints::world_root(state, &engine.reflection, seat) == Some(engine.world().workspace);
+        if state.physics.as_ref().expect("installed physics state").events.seats.contains(&seat) != there {
+            let _ = sync_interest(engine, state, seat, InterestChange::Seat(there));
+        }
+    }
+    state.physics.as_mut().expect("installed physics state").events.seats_moved = moved;
+}
+
+/// `id` moved from `old` to `new`: the seats in it are looked at before the next step, if that took them into another world or out of one.
+fn seats_moved(state: &mut State, reflection: &Reflection, names: &TouchNames, id: InstanceId, old: Option<InstanceId>, new: Option<InstanceId>) {
+    if names.seats.iter().all(|&class| state.dom.tracked_count(class) == 0) || !state.physics.as_ref().is_some_and(|scene| scene.events.seats_listed) { return; }
+    let node = state.dom.at(id);
+    if node.children.is_empty() && !names.seats.contains(&node.class) { return; }
+    // (the world a child of `at` is in)
+    let world = |at: Option<InstanceId>| at.and_then(|at| {
+        if reflection.class(state.dom.get(at)?.class).is_a(names.world_root) { Some(at) } else { joints::world_root(state, reflection, at) }
+    });
+    if world(old) == world(new) { return; }
+    // (the list is its own queue of what is still to look through)
+    let State { dom, physics: Some(scene), .. } = state else { return };
+    let list = &mut scene.events.seats_moved;
+    let (first, mut at) = (list.len(), list.len());
+    list.push(id);
+    let mut kept = first;
+    while let Some(&next) = list.get(at) {
+        let node = dom.at(next);
+        list.extend(node.children.iter());
+        if names.seats.contains(&node.class) {
+            list[kept] = next;
+            kept += 1;
+        }
+        at += 1;
+    }
+    list.truncate(kept);
+}
+
 pub(super) fn install(engine: &std::rc::Rc<crate::Engine>) {
     install_explosions(engine);
+    if let Some(names) = TouchNames::resolve(&engine.reflection) {
+        {
+            let dom = &mut engine.state.borrow_mut().dom;
+            for class in names.seats { dom.count_of_class(class); }
+        }
+        let r = engine.reflection.clone();
+        engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(move |state, id, old, new| seats_moved(state, &r, &names, id, old, new)));
+    }
     engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(|state, _, _, _| {
         if state.ownership.client.is_some() && let Some(scene) = &mut state.physics { scene.events.reports.moved = true; }
     }));

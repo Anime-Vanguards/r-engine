@@ -372,11 +372,13 @@ pub fn step(engine: &Engine, delta: f64) -> bool {
     super::super::ownership::restore_velocities(&mut engine.state.borrow_mut(), &engine.reflection);
     events::reports::watch_copies(engine);
     events::refresh_limbs(engine);
+    events::refresh_seats(engine);
     controllers::before_step(engine);
     constraints::reel(engine, delta);
     let (skipped, mut signals_pending) = simulate(engine, delta);
     if delta > 0.0 { super::super::gravity::drop_held_impulses(&mut engine.state.borrow_mut(), &engine.reflection); }
     humanoid::publish(engine);
+    humanoid::seat::touched(engine);
     super::super::ownership::finish_step(engine);
     signals_pending |= events::reports::settle(engine);
     if let Some((start, first_fine_tick)) = start {

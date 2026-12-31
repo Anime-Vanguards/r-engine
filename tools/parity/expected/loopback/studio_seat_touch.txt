@@ -1,0 +1,54 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_seat_touch-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 103.1 fps (mean 9.7 ms, sd 1.2 ms, 6.4-13.0 ms) / 92.8 fps (mean 10.8 ms, sd 1.2 ms, 8.0-15.9 ms), 138.0 fps (mean 7.2 ms, sd 1.1 ms, 4.0-10.0 ms) / 155.6 fps (mean 6.4 ms, sd 1.2 ms, 3.5-10.2 ms), 96.9 fps (mean 10.3 ms, sd 0.8 ms, 8.0-14.0 ms) / 96.6 fps (mean 10.3 ms, sd 0.9 ms, 8.1-15.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: Seat at the root: sits
+server: Seat at the head, on its side: sits
+server: Seat with CanTouch off: no
+server: Seat with Disabled on: no
+server: VehicleSeat at the root: sits
+server: VehicleSeat at the head, on its side: sits
+server: VehicleSeat with CanTouch off: no
+server: VehicleSeat with Disabled on: no
+server: a seat with CanQuery off: sits
+server: a seat moved to the root: sits
+server: a seat 8 high, walked against: sits
+server: touched by a part in the character: sits
+server: touched by a part in a Folder in the character: no
+server: touched by a part outside, welded to the character: no
+server: on a seat, Disabled goes off: no
+server: on a seat, the server listens to its Touched: no
+server: on a seat, the seat goes into a Folder: no
+server: on a seat, the seat leaves the Workspace and is back: sits
+server: on a seat, CanCollide goes off: sits
+server: on a seat, Sit(): sits
+server: a first time: sits
+server: stays where it is for 4 seconds: no
+server: goes and comes back: sits
+server: comes back 1 second after it left: no
+server: Sit() soon after it left: sits
+server: Sit() 0.1 seconds after it left: sits
+server: comes back 4 seconds after it left: sits
+server: a player walks from a floor onto a seat level with it: sits
+server: a seat 60 away that only the client moves to its player: sits
+server: its player is where the server has the seat: true
+server: CanTouch off, on for the client: sits
+server: CanTouch on, off for the client: no
+server: Disabled on, off for the client: sits
+server: Disabled off, on for the client: no
+server: an anchored player, the server's seat comes: sits
+server: an anchored player, the player's seat comes: sits
+server: a player whose client switched Seated off: no
+server: the same player, its client switched Seated on again: sits
+server: a player in PlatformStand: no
+server: the same player, PlatformStand off again: sits
+server: a player whose server switched Seated off: sits
+server: a Dummy, the server's: sits
+server: a Dummy, a player's: no
+server: a Dummy, Seated switched off: no
+server: an anchored Dummy, the server's seat comes: sits
+server: an anchored Dummy, a player's seat comes: no
+server: a Dummy walks from a floor onto a seat level with it: sits
+server: a Dummy, Disabled goes off as its touch is heard: no
+server: a Dummy, in PlatformStand: sits
+server: a Dummy, dead: no

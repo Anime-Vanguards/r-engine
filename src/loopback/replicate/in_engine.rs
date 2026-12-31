@@ -419,13 +419,14 @@ impl Log {
     }
 }
 
-/// Logs a property the engine wrote on the server with no hook run, for the clients to hear of with no Changed.
+/// Logs a property for the clients to hear of though the server ran no hook for it: one the engine wrote there quietly (`quiet`: with no
+/// Changed on the clients either), or one whose value the clients have to hear of anew.
 #[doc(hidden)]
-pub fn tell_quietly(state: &mut State, id: InstanceId, name: NameId) {
+pub fn tell(state: &mut State, id: InstanceId, name: NameId, quiet: bool) {
     if state.dom.at(id).flags & flags::REPLICATED != 0
         && let Some(log) = state.loopback_log.as_mut()
     {
-        log.push(Change::Prop(id, name, true));
+        log.push(Change::Prop(id, name, quiet));
     }
 }
 
@@ -454,6 +455,9 @@ pub struct Filter {
     pub player: Option<ClassId>,
     #[doc(hidden)]
     pub gui: Option<ClassId>,
+    /// Humanoid.SeatPart and Seat.Occupant ([`Filter::kept_seat`])
+    #[doc(hidden)]
+    pub seat: [Option<NameId>; 2],
     /// PartOperation, whose copies take their mesh ([`solid_values`])
     #[doc(hidden)]
     pub solid: Option<ClassId>,
@@ -468,6 +472,15 @@ pub struct Filter {
 }
 
 impl Filter {
+    /// Whether `value` is the seat a Humanoid left and still has in its `SeatPart` on the server (world/physics/humanoid/seat.rs
+    /// `release`). No client reads that one, however the Humanoid gets to it.
+    #[doc(hidden)]
+    pub fn kept_seat(&self, state: &State, id: InstanceId, name: NameId, value: &Value) -> bool {
+        let [Some(seat_part), Some(occupant)] = self.seat else { return false };
+        name == seat_part && value.as_instance().is_some_and(|seat|
+            state.dom.get(seat).is_none() || state.dom.raw_get(seat, occupant).and_then(Value::as_instance) != Some(id))
+    }
+
     /// The server's: a session's, made at its join
     #[doc(hidden)]
     pub fn of_server(server: &Engine) -> Filter {
@@ -482,6 +495,7 @@ impl Filter {
         let mut filter = Filter {
             animator: reflection.class_id("Animator"),
             player: reflection.class_id("Player"),
+            seat: ["SeatPart", "Occupant"].map(|name| reflection.name_id(name)),
             gui: reflection.class_id("PlayerGui"),
             solid: reflection.class_id("PartOperation"),
             velocities: ["AssemblyLinearVelocity", "AssemblyAngularVelocity"].map(|name| reflection.name_id(name)),

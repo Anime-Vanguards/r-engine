@@ -45,6 +45,7 @@ pub mod loopback {
         pub(crate) use r_engine_engine::in_engine::State;
         pub(crate) use r_engine_engine::loopback::replicate::in_engine::Change;
         pub(crate) use r_engine_engine::loopback::replicate::in_engine::Log;
+        pub(crate) use r_engine_engine::loopback::replicate::in_engine::tell;
     }
     pub(crate) use r_engine_engine::loopback::bridge::Bridge;
     pub(crate) use r_engine_kinds::loopback::in_kinds::Side;

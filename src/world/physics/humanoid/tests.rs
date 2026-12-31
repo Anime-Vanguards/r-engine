@@ -3255,6 +3255,460 @@ fn humanoid_seat_weld_and_release_follow_authority() {
     check(RunContext::Client, case);
 }
 
+/// A Humanoid sits down on the seat it senses as its floor before anything of it gets there, by what its root and the seat say of CanTouch as
+/// the seat becomes that floor (tools/parity/probes/loopback/studio_seat_touch_floor.luau).
+#[test]
+fn a_humanoid_sits_down_on_a_seat_it_is_about_to_land_on() {
+    check(RunContext::Server, r#"
+        local x = -56
+        local function limbs(value)
+            for _, limb in model:GetChildren() do
+                if limb:IsA("BasePart") and limb ~= root then limb.CanTouch = value end
+            end
+        end
+        local function lands(what, up, set, wanted, set_later, then_wanted)
+            h.Sit = false
+            root.CanTouch = true
+            limbs(true)
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(x, 3, 20), Vector3.zero
+            frames(20)
+            assert(h:GetState() == Enum.HumanoidStateType.Running, `{what}: {h:GetState()} at first`)
+            local seat = Instance.new("Seat")
+            seat.Anchored, seat.Size, seat.Position = true, Vector3.new(4, 1, 4), Vector3.new(x, 0.5, -20)
+            if set then set(seat) end
+            seat.Parent = workspace
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(x, 4 + up, -20), Vector3.zero
+            frames(2)
+            local says = if h.SeatPart == seat then "at once" else nil
+            frames(60)
+            says = says or if h.SeatPart == seat then "later" else "no"
+            assert(says == wanted, `{what}: {says}, not {wanted}`)
+            if set_later then
+                set_later(seat)
+                frames(30)
+                assert((h.SeatPart == seat) == then_wanted, `{what}, then: {h.SeatPart}`)
+            end
+            h.Sit = false
+            seat:Destroy()
+            x += 8
+        end
+        lands("one stud over it", 1, nil, "at once")
+        lands("three studs over it", 3, nil, "later")
+        lands("the root's CanTouch off", 1, function() root.CanTouch = false end, "later")
+        lands("all but the root's CanTouch off", 1, function() limbs(false) end, "at once")
+        lands("every part's CanTouch off", 1, function() root.CanTouch = false limbs(false) end, "no")
+        lands("CanTouch goes on under it", 1, function(seat) seat.CanTouch = false limbs(false) end, "no", function(seat) seat.CanTouch = true end, false)
+        lands("Disabled goes off under it", 1, function(seat) seat.Disabled = true end, "no", function(seat) seat.Disabled = false end, false)
+    "#);
+}
+
+/// A seat is touched as any other part is: one that lets a loose block through hears nothing of a block flush with it.
+#[test]
+fn a_seat_is_touched_by_no_part_that_is_only_flush_with_it() {
+    check(RunContext::Server, r#"
+        workspace.Gravity = 0
+        local x = 200
+        for _, class in { "Part", "Seat", "VehicleSeat" } do
+            for _, case in { { 0, 0 }, { 0.00005, 0 }, { -0.001, 1 } } do
+                x += 8
+                local gap, wanted = case[1], case[2]
+                local other = Instance.new(class)
+                other.Anchored, other.CanCollide, other.Size, other.Position = true, false, Vector3.new(1, 1, 20), Vector3.new(x + 1, 20, 0)
+                other.Parent = workspace
+                local block, began = Instance.new("Part"), 0
+                block.Size, block.Position = Vector3.one, Vector3.new(x - gap, 20, 0)
+                block.Touched:Connect(function(by) began += if by == other then 1 else 0 end)
+                block.Parent = workspace
+                block.AssemblyLinearVelocity = Vector3.new(0, 0, 2)
+                frames(10)
+                assert(began == wanted, `a block {gap} from a {class}: Touched {began} times`)
+            end
+        end
+    "#);
+}
+
+/// Who sits down by touch: a Humanoid that begins to touch a seat, from any side and one it goes through too, not one that is on it
+/// already, and not on a seat whose CanTouch is off or that it left less than three seconds ago, which binds `Sit()` never
+/// (tools/parity/probes/loopback/studio_seat_touch.luau).
+#[test]
+fn a_humanoid_sits_down_on_a_seat_it_begins_to_touch() {
+    check(RunContext::Server, r#"
+        local x = 0
+        local function seat(props)
+            local it = Instance.new("Seat")
+            it.Anchored, it.Size, it.Position = true, Vector3.new(4, 1, 4), Vector3.new(x, 0.5, 0)
+            for key, value in props or {} do it[key] = value end
+            it.Parent = workspace
+            return it
+        end
+        local function place(offset)
+            h.Sit = false
+            frames(2)
+            x += 8
+            if x > 56 then x = -56 end
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(x + (offset or 0), 3, 0), Vector3.zero
+            frames(20)
+        end
+        local function ends(what, it, wanted, wait)
+            frames(wait or 10)
+            local sits = it.Occupant == h and h.SeatPart == it
+            assert(sits == wanted, `{what}: Occupant {it.Occupant}, SeatPart {h.SeatPart}`)
+            it:Destroy()
+        end
+        place() ends("made around it", seat({ CanCollide = false, Position = root.Position }), true)
+        place() ends("at its head", seat({ CanCollide = false, Size = Vector3.one, Position = root.Position + Vector3.new(0, 1.5, 0) }), true)
+        place(-5)
+        do
+            local it = seat({ Size = Vector3.new(4, 6, 4), Position = Vector3.new(x, 3, 0) })
+            h:Move(Vector3.xAxis)
+            ends("walked against its side", it, true, 40)
+            h:Move(Vector3.zero)
+        end
+        place() ends("CanTouch off", seat({ CanCollide = false, CanTouch = false, Position = root.Position }), false)
+        place()
+        do
+            local it = seat({ CanCollide = false, Disabled = true, Position = root.Position })
+            frames(10)
+            it.Disabled = false
+            ends("Disabled goes off", it, false, 30)
+        end
+        place()
+        h:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+        ends("Seated switched off", seat({ CanCollide = false, Position = root.Position }), false)
+        h:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+        place()
+        do
+            -- (nothing else is listened to: the character's own parts are watched from here on)
+            local it = seat({ CanCollide = false, CanTouch = false, Position = Vector3.new(0, 60, 0) })
+            frames(2)
+            it.CanTouch = true
+            frames(2)
+            it.CFrame = root.CFrame
+            ends("CanTouch on after it came", it, true)
+        end
+        place()
+        local it = seat({ CanCollide = false, Position = root.Position })
+        frames(10)
+        assert(it.Occupant == h, "sat first")
+        h.Sit = false
+        frames(230)
+        assert(it.Occupant == nil, "it stays on the seat it left and sits down again")
+        local spot = root.CFrame
+        local function again(away)
+            -- (off the seat first: a write of the root moves the seat it is welded to as well)
+            frames(2)
+            root.CFrame = spot + Vector3.new(0, 0, 20)
+            frames(away)
+            root.CFrame, root.AssemblyLinearVelocity = spot, Vector3.zero
+            frames(10)
+            return it.Occupant == h
+        end
+        assert(again(10), "a new touch, long after")
+        h.Sit = false
+        assert(not again(60), "a new touch a second after")
+        it:Sit(h)
+        assert(it.Occupant == h, "Sit() a second after")
+        h.Sit = false
+        assert(again(200), "a new touch three seconds after")
+        it:Destroy()
+        -- a seat in the floor, level with it: the feet are on both
+        place()
+        h.Sit = false
+        frames(200)
+        local slabs = {}
+        for _, side in { -8, 8 } do
+            local slab = Instance.new("Part")
+            slab.Anchored, slab.Size, slab.Position, slab.Parent = true, Vector3.new(12, 2, 12), Vector3.new(side, 19, 0), workspace
+            table.insert(slabs, slab)
+        end
+        root.CFrame, root.AssemblyLinearVelocity = CFrame.new(-8, 23, 0), Vector3.zero
+        frames(40)
+        local level = seat({ Size = Vector3.new(4, 2, 12), Position = Vector3.new(0, 19, 0) })
+        h:Move(Vector3.xAxis)
+        frames(60)
+        h:Move(Vector3.zero)
+        assert(level.Occupant == h, "walked onto a seat level with the floor")
+        h.Sit = false
+        level:Destroy()
+        for _, slab in slabs do slab:Destroy() end
+        -- what the seat says as the touch begins counts: the script's turn after the step is too late
+        local service = game:GetService("RunService")
+        local function turn(what, before, after, wanted)
+            frames(200)
+            place()
+            local it = seat({ CanCollide = false, Disabled = before, Position = Vector3.new(0, 60, 0) })
+            frames(2)
+            it.CFrame = root.CFrame
+            local touched, seen = false, false
+            local link = service.PostSimulation:Connect(function()
+                if touched then return end
+                touched = true
+                seen = it.Occupant == h
+                it.Disabled = after
+            end)
+            frames(20)
+            link:Disconnect()
+            assert(touched and seen == (not before) and (it.Occupant == h) == wanted, `{what}: {seen}, {it.Occupant}`)
+            it:Destroy()
+        end
+        turn("Disabled goes off after the touch", true, false, false)
+        turn("Disabled goes on after the touch", false, true, false)
+    "#);
+}
+
+/// `Disabled` throws the rider off at once, all but its SeatPart, and nobody sits down by touch on a seat somebody left less than three
+/// seconds ago. `Sit()` seats the next one right away, with a weld and an Occupant the first one's leaving doesn't touch
+/// (tools/parity/probes/loopback/studio_seat_next_rider.luau).
+#[test]
+fn a_seat_that_threw_its_rider_off_has_one_rider_at_a_time() {
+    check(RunContext::Server, r#"
+        local service = game:GetService("RunService")
+        local other = model:Clone()
+        local h2, root2 = other.Humanoid, other.HumanoidRootPart
+        other.Parent = workspace
+        local it
+        local function reads()
+            local welds = 0
+            for _, child in it:GetChildren() do if child:IsA("Weld") then welds += 1 end end
+            local function of(who) return `{if who.SeatPart == it then "SeatPart" else "none"} {who.Sit}` end
+            local rider = if it.Occupant == h then "first" elseif it.Occupant == h2 then "second" elseif it.Occupant then "?" else "nobody"
+            return `{rider}, welds {welds}, first {of(h)}, second {of(h2)}`
+        end
+        local function comes() root2.CFrame, root2.AssemblyLinearVelocity = it.CFrame, Vector3.zero end
+        -- the first one sits; `act` runs in `phase`, and what is there is read at once, after that frame's step, after the next two and later
+        local x = -56
+        local function case(what, phase, act, wanted)
+            x += 8
+            root.CFrame, root2.CFrame = CFrame.new(x, 3, 0), CFrame.new(x, 3, 30)
+            it = Instance.new("Seat")
+            it.Anchored, it.CanCollide, it.Size, it.CFrame, it.Parent = true, false, Vector3.one, root.CFrame, workspace
+            frames(20)
+            assert(reads() == "first, welds 1, first SeatPart true, second none false", `{what}, before: {reads()}`)
+            local seen = {}
+            local started = false
+            local acting = service[phase]:Connect(function()
+                if started then return end
+                started = true
+                act()
+                table.insert(seen, reads())
+            end)
+            local reading = service.PostSimulation:Connect(function() if started and #seen < 4 then table.insert(seen, reads()) end end)
+            frames(40)
+            acting:Disconnect() reading:Disconnect()
+            table.insert(seen, reads())
+            assert(#seen == 5, `{what}: {#seen} readings`)
+            for at, line in seen do
+                local want = wanted[math.min(at, #wanted)]
+                assert(line == want, `{what} in {phase}, reading {at}: {line}, not {want}`)
+            end
+            it:Destroy()
+            h.Sit, h2.Sit = false, false
+            frames(2)
+        end
+        local function toggle() it.Disabled = true it.Disabled = false end
+        local thrown, nobody = "nobody, welds 0, first SeatPart false, second none false", "nobody, welds 0, first none false, second none false"
+        local both, second = "second, welds 1, first SeatPart false, second SeatPart true", "second, welds 1, first none false, second SeatPart true"
+        for _, phase in { "PreSimulation", "Heartbeat" } do
+            -- (in Heartbeat that frame's step is over: the next reading is after the next one)
+            local inside = phase == "PreSimulation"
+            local empty, taken = if inside then { thrown, thrown, nobody } else { thrown, nobody }, if inside then { both, both, second } else { both, second }
+            case("Disabled on and off", phase, toggle, empty)
+            case("Disabled on and off, the second comes", phase, function() toggle() comes() end, empty)
+            case("the second comes, Disabled on and off", phase, function() comes() toggle() end, empty)
+            case("Disabled on and off, Sit(second)", phase, function() toggle() it:Sit(h2) end, taken)
+            case("Disabled on, Sit(second)", phase, function() it.Disabled = true it:Sit(h2) end, taken)
+            case("Disabled on and off, Sit(first)", phase, function() toggle() it:Sit(h) end, empty)
+        end
+        -- the pause is the seat's: it holds for one who never sat there
+        local function later(what, leave, wait, wanted)
+            root.CFrame, root2.CFrame = CFrame.new(0, 3, 0), CFrame.new(0, 3, 30)
+            it = Instance.new("Seat")
+            it.Anchored, it.CanCollide, it.Size, it.CFrame, it.Parent = true, false, Vector3.one, root.CFrame, workspace
+            frames(20)
+            assert(it.Occupant == h, what)
+            leave()
+            frames(2)
+            root.CFrame = CFrame.new(0, 3, -30)
+            frames(wait)
+            comes()
+            frames(20)
+            assert((it.Occupant == h2) == wanted, `{what}, {wait} frames later: {reads()}`)
+            it:Destroy()
+            h2.Sit = false
+            frames(2)
+        end
+        later("Disabled on and off", toggle, 160, false)
+        later("Disabled on and off", toggle, 190, true)
+        later("Sit off", function() h.Sit = false end, 160, false)
+        later("Sit off", function() h.Sit = false end, 190, true)
+    "#);
+}
+
+/// A seat that leaves the Workspace and comes back takes who touches it, and so does one that goes far off and back or turns CanTouch off
+/// and on, also when the callback listened to its Touched for the first time just before, which alone seats nobody
+/// (tools/parity/probes/loopback/studio_seat_touch_sides.luau and studio_seat_touch_again.luau).
+#[test]
+fn a_seat_that_comes_back_is_touched_anew_whoever_listens() {
+    check(RunContext::Server, r#"
+        local extra = Instance.new("Part")
+        extra.Name, extra.Size, extra.Massless, extra.CanCollide = "Extra", Vector3.one, true, false
+        local weld = Instance.new("Weld")
+        weld.Part0, weld.Part1, weld.C0, weld.Parent = root, extra, CFrame.new(0, 0, -5), extra
+        extra.Parent = model
+        local function listen(it) it.Touched:Connect(function() end) end
+        local function back(it) it.Parent = nil it.Parent = workspace end
+        local function up(by) return function(it) local at = it.CFrame it.CFrame = at + Vector3.new(0, by, 0) it.CFrame = at end end
+        local far, near = up(500), up(3)
+        local function mute(it) it.CanTouch = false it.CanTouch = true end
+        -- (14 cases, 8 apart on a floor 128 wide)
+        local x = -64
+        local function case(what, wanted, ...)
+            h.Sit = false
+            frames(2)
+            x += 8
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(x, 3, 0), Vector3.zero
+            frames(10)
+            local it = Instance.new("Seat")
+            it.Anchored, it.CanCollide, it.Disabled, it.Size, it.CFrame, it.Parent = true, false, true, Vector3.one * .5, extra.CFrame, workspace
+            frames(10)
+            it.Disabled = false
+            for _, act in { ... } do act(it) end
+            frames(10)
+            assert((it.Occupant == h) == wanted, `{what}: {it.Occupant}`)
+            h.Sit = false
+            frames(2)
+            it:Destroy()
+        end
+        case("switched on", false)
+        case("a listener", false, listen)
+        case("out and back", true, back)
+        case("a listener, out and back", true, listen, back)
+        case("out and back, a listener", true, back, listen)
+        case("near and back", false, near)
+        case("a listener, near and back", false, listen, near)
+        case("far and back", true, far)
+        case("a listener, far and back", true, listen, far)
+        case("far and back, a listener", true, far, listen)
+        case("CanTouch off and on", true, mute)
+        case("a listener, CanTouch off and on", true, listen, mute)
+        case("CanTouch off and on, a listener", true, mute, listen)
+        extra.Touched:Connect(function() end)
+        case("CanTouch off for a while, the part is listened to", true, function(it) it.CanTouch = false frames(10) it.CanTouch = true end)
+    "#);
+}
+
+/// A server's own Humanoid sits down on a seat it falls through while EvaluateStateMachine is off: Occupant, SeatPart, Sit and the
+/// weld are there, and its state follows once it is on again (tools/parity/probes/loopback/studio_seat_touch_sides.luau).
+#[test]
+fn a_humanoid_whose_state_machine_is_off_sits_down_by_touch() {
+    check(RunContext::Server, r#"
+        h.EvaluateStateMachine = false
+        frames(5)
+        local it = Instance.new("Seat")
+        it.Anchored, it.CanCollide, it.Size, it.Position, it.Parent = true, false, Vector3.new(4, 1, 4), Vector3.new(0, 14, 0), workspace
+        frames(5)
+        root.CFrame, root.AssemblyLinearVelocity = CFrame.new(0, 24, 0), Vector3.zero
+        frames(90)
+        assert(it.Occupant == h and h.SeatPart == it and h.Sit and it:FindFirstChildOfClass("Weld"), `off: {it.Occupant} {h.SeatPart} {h.Sit}`)
+        assert(h:GetState() == Enum.HumanoidStateType.FallingDown, h:GetState().Name)
+        h.EvaluateStateMachine = true
+        frames(10)
+        assert(it.Occupant == h and h:GetState() == Enum.HumanoidStateType.Seated, `on: {it.Occupant} {h:GetState().Name}`)
+    "#);
+}
+
+/// Many parts under one parent begin to touch seats at one step: the parent's children are searched for a Humanoid once at that step, and anew
+/// at the next, when a part can have come to another parent and a Humanoid into it or out of it. The touches count in their order.
+#[test]
+fn a_parent_is_searched_for_a_humanoid_once_a_step() {
+    use r_engine::world::physics::humanoid::seat::in_kinds::SEARCHES;
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, &format!("{RIG}\nframes(75)\n{}", r#"
+        shared.model, shared.h, shared.root = model, h, root
+        local crowd = Instance.new("Folder", workspace)
+        shared.crowd, shared.seats, shared.parts, shared.began = crowd, {}, {}, 0
+        for index = 1, 12 do
+            local seat = Instance.new(if index % 2 == 0 then "Seat" else "VehicleSeat")
+            seat.Anchored, seat.CanCollide, seat.Size = true, false, Vector3.new(2, 1, 2)
+            seat.Position, seat.Parent = Vector3.new(index * 10, 40, 60), workspace
+            seat.Touched:Connect(function() shared.began += 1 end)
+            shared.seats[index] = seat
+            local loose = Instance.new("Part")
+            loose.Name, loose.CanCollide, loose.Size = "Loose", false, Vector3.one
+            loose.Position, loose.Parent = Vector3.new(index * 10, 60, 60), crowd
+            shared.parts[index] = loose
+        end
+        -- parts first to last to their seats, or clear of them
+        function shared.put(first, last, on)
+            for index = first, last do
+                local loose = shared.parts[index]
+                loose.CFrame = CFrame.new(index * 10, if on then 40 else 60, 60)
+                loose.AssemblyLinearVelocity = Vector3.zero
+            end
+        end
+        function shared.sits(index)
+            for other, seat in shared.seats do
+                assert(seat.Occupant == (if other == index then h else nil), `seat {other}: {seat.Occupant}, not on seat {index}`)
+            end
+            assert(h.SeatPart == shared.seats[index], `on {h.SeatPart}, not on seat {index}`)
+        end
+        frames(5)
+    "#));
+    let step = |code: &str, searched: u32, began: u32, sits: &str| {
+        SEARCHES.set(0);
+        run(&lua, &engine, &format!("shared.began = 0 {code} game:GetService('RunService').PostSimulation:Wait() shared.sits({sits})"));
+        assert_eq!(SEARCHES.get(), searched, "searches after {code}");
+        run(&lua, &engine, &format!("assert(shared.began == {began}, `{{shared.began}} touches after {code}`)"));
+    };
+    step("shared.put(1, 8, true)", 1, 8, "nil");
+    step("shared.put(1, 8, false)", 0, 0, "nil");
+    step("shared.put(1, 4, true)", 1, 4, "nil");
+    // (the very next steps, both with touches: the character without its Humanoid and with it again, and parts that come into it)
+    step("shared.h.Parent = nil shared.parts[5].Parent = shared.model shared.put(5, 6, true)", 2, 2, "nil");
+    // (the first of its two sits it down, and what that changed isn't known: both parents are searched after it)
+    step("shared.h.Parent = shared.model shared.parts[7].Parent = shared.model shared.parts[8].Parent = shared.model shared.put(7, 9, true)", 3, 3, "7");
+}
+
+/// The seats whose touches are watched follow what moves: with a folder, into a WorldModel in the Workspace and out of it, and gone
+/// ones. A move that brings none is not looked at again.
+#[test]
+fn only_the_seats_that_move_are_looked_at() {
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, RIG);
+    run(&lua, &engine, r#"
+        function shared.frames(n) for _ = 1, n do game:GetService("RunService").PostSimulation:Wait() end end
+        shared.Holder = Instance.new("Folder")
+        for index = 1, 3 do
+            local seat = Instance.new(if index == 2 then "VehicleSeat" else "Seat")
+            seat.Anchored, seat.Position, seat.Parent = true, Vector3.new(200 + index * 10, 0, 0), shared.Holder
+        end
+        shared.World = Instance.new("WorldModel")
+        shared.World.Parent = workspace
+        shared.Bare = Instance.new("Folder")
+        Instance.new("Part").Parent = shared.Bare
+        shared.frames(2)
+    "#);
+    let look = |code: &str, queued: usize, watched: usize| {
+        run(&lua, &engine, code);
+        let count = |engine: &Engine| {
+            let state = engine.state.borrow();
+            let events = &state.physics.as_ref().unwrap().events;
+            (events.seats_moved.len(), events.seats.len())
+        };
+        assert_eq!(count(&engine).0, queued, "queued after {code}");
+        run(&lua, &engine, "shared.frames(1)");
+        assert_eq!(count(&engine), (0, watched), "watched after {code}");
+    };
+    look("shared.Holder.Parent = workspace", 3, 3);
+    look("shared.Bare.Parent = workspace", 0, 3);
+    look("shared.Holder.Parent = shared.Bare", 0, 3);
+    look("shared.Holder.Parent = shared.World", 3, 0);
+    look("shared.Holder.Parent = workspace", 3, 3);
+    look("shared.Holder:FindFirstChildOfClass('VehicleSeat').Parent = nil", 1, 2);
+    look("shared.Bare.Parent = nil", 0, 2);
+    look("shared.Holder:Destroy()", 2, 0);
+}
+
 /// A Humanoid sits on the seat's top, whatever the seat's height: R6 by its assembly's root part, R15 by its left hip and thigh
 /// (tools/parity/probes/loopback/studio_seat_weld.luau).
 #[test]

@@ -118,5 +118,11 @@
 			"line": "client: wrong original values, other heights: still turns a little as it rests on the floor: true",
 			"why": "Studio's floor goes on giving a rig that dropped onto it small turns, mostly below 0.003 rad/s (0.2 in one of three sessions) and either way. r-engine's gives it none, so what the bounce left has died out by then"
 		}
+	],
+	"studio_seat_touch_again": [
+		{
+			"line": "server: a client gets its player back, Seated is off on the server, a loose seat of the server's, the server hears its Touched: before true, after true",
+			"why": "Studio's server hears the seat's Touched again when the client has its character back; r-engine's doesn't"
+		}
 	]
 }
