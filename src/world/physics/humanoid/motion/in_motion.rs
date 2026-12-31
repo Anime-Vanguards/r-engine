@@ -128,6 +128,26 @@ pub(in crate::world::physics::humanoid) fn settled_rise(y: f32) -> f32 {
     spring_acceleration(y.next_up() - y, 0.0) / -spring_acceleration(0.0, 1.0)
 }
 
+/// Recover a write that stays within one float step of rest. Farther away, the actual motion of
+/// the rider and its floor takes over. The force, weight and impulse each round to f32.
+/// (Studio 0.751, api_jump_floor_ticks, api_jump_floor_return and api_jump_floor_varied.)
+pub(in crate::world::physics::humanoid) fn rise_after_write(y: f32, mut speed: f32, ticks: usize, mass: f32, gravity: f32, dt: f32) -> Option<f32> {
+    let unit = y.next_up() - y;
+    let mut offset = 0.0;
+    // At 240 Hz the difference in speed at a fixed height shrinks by 13/24 per tick.
+    // Bound the work even when the last write was many frames ago.
+    for _ in 0..ticks.min(32) {
+        let force = mass * (spring_acceleration(unit - offset, speed) + gravity) - mass * gravity;
+        let next = speed + force * dt * mass.recip();
+        let delta = (y + next * dt) - y;
+        offset += delta;
+        if offset.abs() > unit { return None; }
+        if next == speed && delta == 0.0 { break; }
+        speed = next;
+    }
+    Some(speed)
+}
+
 /// Whether Studio's launch from vertical speed `v` ends below `launch`, by the rounding of its floats alone. The force that gives the
 /// launch speed in one tick against gravity, and the speed it makes, worked out in this order in f32, give all 169 pairs of launch
 /// speed and mass recorded from exact rest (66 of them short), and the end speed of each to the last digit. A shortfall of one step

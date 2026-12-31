@@ -324,6 +324,12 @@ impl rows::Source for Motors {
             let loaded = motion::spring_acceleration(lift, drive_relative.y) >= -drive.gravity;
             let previous_support = r.support_speed;
             let retained = previous_support.is_some() && floor.is_some_and(|s| Some(s.part) == r.floor_part);
+            // After a loose floor sinks under its rider the support still pushes up by one float step, even
+            // when the two positions round to exact contact. Keep that history while the rider stays on it.
+            if !retained { r.written_speed = None; }
+            r.floor_dipped = retained && (r.floor_dipped || floor.is_some_and(|s| {
+                r.floor_velocity.y < 0.0 && step.inverse_mass(s.body) > 0.0 && s.height + r.floor_velocity.y * step.dt < s.height
+            }));
             // state-transitions/disable-Landed sensed Brick in Freefall and fell
             // below 1.7 studs of clearance. The other two disabled-state controls
             // settled at three studs in Running or Landed on the same catch floor.
@@ -526,17 +532,39 @@ impl rows::Source for Motors {
                     rows.push(single_linear(body, axis, target, [impulse, impulse]));
                     r.launch_pending = false;
                 } else {
-                    let target = drive.launch + r.floor_velocity.y + (v.y - drive_v.y);
+                    // When a jump falls short of its speed the motor repeats it on the next tick.
+                    // A settled platform adds no speed even if it is awake and still has a velocity
+                    // too small to change its height (Studio 0.751, api_jump_floor_writes).
+                    let free = retained && incoming.is_none() && !acted.pushed;
+                    let y = pose.pos.y;
+                    let resting = previous_support.is_some_and(|speed| {
+                        y + speed * step.dt == y && (r.floor_dipped || lift > 0.0 && speed > 0.0)
+                    });
+                    // A fixed conveyor's velocity is authored, even if it would not move the
+                    // surface one float step. Only a loose floor can have residual drift.
+                    let settled = r.floor_velocity.y == 0.0 || floor.is_some_and(|s| {
+                        step.inverse_mass(s.body) > 0.0 && s.height + r.floor_velocity.y * step.dt == s.height
+                    });
+                    let launch_mass = step.mass(body);
+                    let mut target = drive.launch + r.floor_velocity.y + (v.y - drive_v.y);
+                    let mut before = v.y;
+                    if free && resting && settled && y + v.y * step.dt == y {
+                        let written = r.written_speed.take();
+                        let residual = written.and_then(|(tick, speed)| {
+                            let elapsed = step.fine_tick().saturating_sub(tick);
+                            motion::in_motion::rise_after_write(y, speed, elapsed, launch_mass, drive.gravity, step.dt)
+                        });
+                        // Discard a write that moved the body out of this range. Use the steady
+                        // rise again once both published velocities have gone to zero.
+                        let stopped = v.y == 0.0 && r.floor_velocity.y == 0.0;
+                        if written.is_none() || residual.is_some() || stopped {
+                            target = drive.launch;
+                            before = residual.unwrap_or_else(|| motion::in_motion::settled_rise(y));
+                        }
+                    }
                     rows.push(single_linear(body, Vec3::Y, target, [0.0, f32::INFINITY]));
                     r.launch_pending = false;
-                    // A launch that ends short of its speed is made again in the next tick, which so has no gravity. How a mover or a floor
-                    // that moves as one with the character enters into it isn't measured, nor a jump from a seat or in the air.
-                    let before = if v.y == 0.0 && r.floor_velocity.y == 0.0 && lift > 0.0
-                        && previous_support.is_some_and(|speed| speed > 0.0 && pose.pos.y + speed * step.dt == pose.pos.y) {
-                        motion::in_motion::settled_rise(pose.pos.y)
-                    } else { v.y };
-                    let short = retained && incoming.is_none() && !acted.pushed
-                        && motion::launch_falls_short(target, before, step.mass(body), drive.gravity, step.dt);
+                    let short = free && motion::launch_falls_short(target, before, launch_mass, drive.gravity, step.dt);
                     r.weightless = short.then(|| step.fine_tick() + 1);
                 }
             } else if r.weightless.take() == Some(step.fine_tick()) {
@@ -726,6 +754,28 @@ fn torque(rows: &mut Vec<Row>, step: &Step<'_>, body: BodyId, change: Vec3) {
     }
 }
 
+// A write to any part sets the assembly's speed for the next tick. Even writing zero to a sleeping
+// character overrides its small rise on that tick. A spin write keeps the center's speed.
+fn speed_written(state: &mut State, reflection: &Reflection, part: InstanceId, assembly_velocity: NameId) {
+    let Some(tick) = state.physics.as_deref().map(|scene| scene.clock.next) else { return };
+    let Some(control) = state.humanoids.control.clone() else { return };
+    if control.borrow().rigs.is_empty() { return; }
+    // Gravity has republished the motion. Legacy Velocity includes this part's rotation
+    // around the center, not just the rise that sets up the jump (api_jump_floor_limb).
+    let Some(speed) = state.dom.raw_get(part, assembly_velocity).and_then(frame::vector_of) else { return };
+    // A weld can join or leave between physics steps. Use the same current assembly as
+    // gravity::assign, including massless accessories (Studio 0.751, api_jump_floor_weld).
+    let parts = joints::assembly_parts(state, reflection, part);
+    let Controllers { activity, slots, rigs, .. } = &mut *control.borrow_mut();
+    for &root in parts.iter() {
+        let Some(riders) = activity.by_root.get(root.index as usize) else { continue };
+        for id in riders {
+            let rig = &mut rigs[slots[id.index as usize]];
+            if rig.drive.root == root { rig.written_speed = Some((tick, speed.y)); }
+        }
+    }
+}
+
 pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
     seat::install(engine);
     let controls = Rc::new(RefCell::new(Controllers { names: Names::new(&engine.reflection)?, rigs: Vec::new(), slots: Vec::new(),
@@ -755,6 +805,20 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
     rows::register(engine, Motors { controls: controls.clone(), supports: Vec::new(), redundant: Vec::new(), uses: Vec::new(), acted: Vec::new(), walks: Vec::new(), reflection: engine.reflection.clone(), generation: 0 });
     let properties: Vec<_> = ["RigType", "HipHeight", "WalkSpeed", "AutoRotate", "MaxSlopeAngle",
         "UseJumpPower", "JumpPower", "JumpHeight", "Gravity"].iter().filter_map(|s| engine.reflection.name_id(s)).collect();
+    let assembly_velocity = controls.borrow().names.velocity;
+    let linear = [assembly_velocity, engine.reflection.name_id("Velocity")?];
+    let velocity_reflection = engine.reflection.clone();
+    let part = velocity_reflection.class_id("BasePart")?;
+    let observe = move |state: &mut State, id: InstanceId, _: NameId| {
+        if !state.quiet_write && !state.gravity.stepping
+            && let Some(obj) = state.dom.get(id) && velocity_reflection.class(obj.class).is_a(part) {
+            speed_written(state, &velocity_reflection, id, assembly_velocity);
+        }
+    };
+    engine.hooks.borrow_mut().add_non_motion_hook(&linear, Box::new(observe.clone()));
+    engine.hooks.borrow_mut().property_unchanged.push(Box::new(move |state, id, name| {
+        if linear.contains(&name) { observe(state, id, name); }
+    }));
     let gravity = controls.borrow().names.gravity;
     let cache = controls.clone();
     // Both rig observers reject quiet writes.
@@ -768,7 +832,6 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
         }
     }));
     let reflection = engine.reflection.clone();
-    let part = reflection.class_id("BasePart")?;
     let cache = controls.clone();
     let watched: Vec<_> = ["Name", "Size", "CollisionGroup", "CollisionGroupId"]
         .iter().filter_map(|s| reflection.name_id(s)).collect();

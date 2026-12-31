@@ -4566,6 +4566,121 @@ fn humanoid_launch_after_landing_keeps_the_springs_residual_speed() {
     }
 }
 
+/// The floor can settle at what looks like exact contact. Whether the jump gets a second tick depends
+/// on how far up the rider is and when a script last set its speed (Studio 0.751, studio_jump_rest,
+/// api_jump_floor_rest, api_jump_floor_writes, api_jump_floor_ticks, api_jump_floor_return and api_jump_floor_varied).
+#[test]
+fn humanoid_jumps_after_a_platform_settles_and_after_a_velocity_write() {
+    for context in [RunContext::Server, RunContext::Client] {
+        for (height, write, expected) in [
+            (500, "", 1),
+            (600, "", 0),
+            (600, "root.AssemblyLinearVelocity = Vector3.zero", 1),
+            (600, "torso.Velocity = Vector3.zero", 1),
+            (600, "root.AssemblyAngularVelocity = Vector3.zero", 0),
+            (600, "torso.AssemblyLinearVelocity = Vector3.zero frames(1)", 0),
+            (600, "root.Velocity = Vector3.zero frames(2)", 1),
+            (600, "root.Velocity = Vector3.zero frames(4)", 0),
+            (600, "root.AssemblyLinearVelocity = Vector3.xAxis frames(4)", 0),
+            (600, "platform.Anchored = true", 0),
+            (600, "root.AssemblyLinearVelocity = -Vector3.yAxis * 0.05 frames(120)", 0),
+            (1080, "root.AssemblyLinearVelocity = -Vector3.yAxis * 0.05 frames(120)", 1),
+            (350, "root.AssemblyLinearVelocity = -Vector3.yAxis * 0.01 frames(4)", 0),
+            (1560, "h.JumpPower = 41 root.AssemblyLinearVelocity = -Vector3.yAxis * 0.075 frames(89)", 0),
+        ] {
+            let (engine, lua) = scene(context);
+            run(&lua, &engine, &format!(r#"{RIG}
+                local level = {height}
+                floor.Size, floor.Position = Vector3.new(20, 2, 20), Vector3.new(0, level - 3, 0)
+                floor.Material = Enum.Material.Plastic
+                local platform = part(workspace, "Platform", Vector3.new(16, 2, 16), Vector3.new(0, level - 1, 0), true)
+                model.Head.Size = Vector3.one
+                root.CFrame = CFrame.new(0, level + 3, 0)
+                h.UseJumpPower, h.JumpPower = true, 50
+                frames(120)
+                {write}
+                local from = root.Position.Y
+                h.Jump = true
+                frames(1)
+                local speed = root.AssemblyLinearVelocity.Y
+                local extra = 6 - ((root.Position.Y - from) * 240 - 4 * speed) / (workspace.Gravity / 240)
+                assert(math.abs(extra - {expected}) < 0.05, string.format("at %g after '{write}', %.4f extra ticks", level, extra))
+                assert(math.abs(speed - (h.JumpPower * 1.06 - (3 - {expected}) * workspace.Gravity / 240)) < 0.00005, speed)
+            "#));
+        }
+    }
+}
+
+/// A weld can join or leave in the frame of the jump. The write applies to the current
+/// assembly. Its center and a spinning arm can have different vertical speeds
+/// (Studio 0.751, api_jump_floor_weld and api_jump_floor_limb).
+#[test]
+fn humanoid_jump_takes_the_assembly_at_the_velocity_write() {
+    for context in [RunContext::Server, RunContext::Client] {
+        for (start_attached, action, extra) in [
+            (false, "attach() item.AssemblyLinearVelocity = Vector3.zero", 1),
+            (false, "attach()", 0),
+            (true, "item.Velocity = Vector3.zero", 1),
+            (true, "weld:Destroy() item.AssemblyLinearVelocity = Vector3.zero", 0),
+            (true, "weld.Enabled = false item.Velocity = Vector3.zero", 0),
+            (true, "item.AssemblyLinearVelocity = Vector3.zero weld:Destroy()", 1),
+            (false, "spin() model['Right Arm'].Velocity = Vector3.zero unspin()", 1),
+            (false, "spin() model['Left Arm'].Velocity = Vector3.zero unspin()", 1),
+            (false, "spin() model['Right Arm'].Velocity = Vector3.yAxis * 1.5 unspin()", 0),
+        ] {
+            let (engine, lua) = scene(context);
+            run(&lua, &engine, &format!(r#"{RIG}
+                floor.Size, floor.Position = Vector3.new(20, 2, 20), Vector3.new(0, 597, 0)
+                floor.Material = Enum.Material.Plastic
+                part(workspace, "Platform", Vector3.new(16, 2, 16), Vector3.new(0, 599, 0), true)
+                model.Head.Size = Vector3.one
+                root.CFrame = CFrame.new(0, 603, 0)
+                h.UseJumpPower, h.JumpPower = true, 50
+                local item, weld
+                local function attach()
+                    item = part(model, "Accessory", Vector3.one, root.Position, false)
+                    item.Massless, item.CanQuery, item.CanTouch, item.RootPriority = true, false, false, -127
+                    weld = Instance.new("WeldConstraint")
+                    weld.Part0, weld.Part1, weld.Parent = root, item, item
+                end
+                local function spin() root.AssemblyAngularVelocity = Vector3.zAxis end
+                local function unspin() root.AssemblyAngularVelocity = Vector3.zero end
+                if {start_attached} then attach() end
+                frames(120)
+                {action}
+                h.Jump = true
+                frames(1)
+                local speed = root.AssemblyLinearVelocity.Y
+                assert(math.abs(speed - (53 - (3 - {extra}) * workspace.Gravity / 240)) < 0.00005, string.format("after %s, %g", "{action}", speed))
+            "#));
+        }
+    }
+}
+
+/// A small vertical velocity authored on a fixed floor still matters when a tick's travel rounds
+/// to zero (Studio 0.751, api_jump_floor_return and api_jump_floor_motion).
+#[test]
+fn humanoid_jump_preserves_vertical_conveyor_motion() {
+    for context in [RunContext::Server, RunContext::Client] {
+        let (engine, lua) = scene(context);
+        run(&lua, &engine, &format!(r#"{RIG}
+            floor.Size, floor.Position = Vector3.new(16, 2, 16), Vector3.new(0, 359, 0)
+            model.Head.Size = Vector3.one
+            root.CFrame = CFrame.new(0, 363, 0)
+            h.UseJumpPower, h.JumpPower = true, 50
+            frames(90)
+            floor.CFrame -= Vector3.yAxis * 0.0035
+            frames(60)
+            floor.AssemblyLinearVelocity = Vector3.yAxis * 0.0001
+            frames(60)
+            h.Jump = true
+            frames(1)
+            local speed = root.AssemblyLinearVelocity.Y
+            assert(math.abs(speed - 50.547493) < 0.0002, speed)
+        "#));
+    }
+}
+
 /// A BodyThrust whose Location is not a number pushes nobody, so the Humanoid holds against nothing.
 #[test]
 fn humanoid_ignores_a_push_the_solver_leaves_out() {

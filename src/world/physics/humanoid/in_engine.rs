@@ -51,6 +51,11 @@ pub struct Rig {
     #[doc(hidden)]
     pub support_speed: Option<f32>,
     #[doc(hidden)]
+    pub floor_dipped: bool,
+    /// The first fine tick affected by the last scripted linear velocity write, and its vertical speed.
+    #[doc(hidden)]
+    pub written_speed: Option<(usize, f32)>,
+    #[doc(hidden)]
     pub impulse_lift: Option<(usize, Option<InstanceId>, f32)>,
     #[doc(hidden)]
     pub lowering: Option<InstanceId>,

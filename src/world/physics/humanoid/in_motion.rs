@@ -44,7 +44,11 @@ impl ControllersInMotion for Controllers {
                     r.onset = r.lowering.is_some() || drive.clearance > previous.clearance && r.support_speed.is_some();
                 } else { r.onset = false; }
                 r.pair_speed = None;
-                if previous.root != drive.root { r.pushed_pair = None; }
+                if previous.root != drive.root {
+                    r.pushed_pair = None;
+                    r.floor_dipped = false;
+                    r.written_speed = None;
+                }
                 if previous.state != drive.state || previous.root != drive.root {
                     r.change_state(drive.state);
                 }
@@ -69,6 +73,8 @@ impl ControllersInMotion for Controllers {
                     relative: Vec3::ZERO, changed: false, reported_speed: 0.0, pushed: None, root_arm: Vec3::ZERO,
                     binding: activity::Binding::default(), first_observation: None,
                     parts_frame: None,
+                    floor_dipped: false,
+                    written_speed: None,
                     support_speed: None, impulse_lift: None, lowering: None, onset: false, pair_speed: None, pushed_pair: None, weightless: None, turning: motion::Turning::default(),
                     settings_dirty: false, input_frame: state.sched.frame,
                 });
