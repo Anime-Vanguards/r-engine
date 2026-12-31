@@ -688,6 +688,42 @@ fn engine_luau_trace_lines_stay_where_they_were() {
     );
 }
 
+/// The old server query reads badge definitions, not a player's ownership. An empty catalogue and an absent one are distinct.
+#[test]
+fn server_badge_status_uses_the_badge_catalogue() {
+    let harness = r#"return function(Context)
+	local Service = game:GetService("BadgeService")
+	local function Check(Id)
+		local Start = time()
+		local Ok, Value = pcall(function() return Service:IsDisabled(Id) end)
+		print(Ok, if Ok then Value elseif Value == "badgeId is invalid or does not exist." then "missing" else "argument", time() > Start)
+	end
+	Check(712)
+	Check("419")
+	Check(98)
+	Check(nil)
+end
+"#;
+    let read = |profile: &str| run_harness("badge_status", harness, &["--run-context", "server", "--client-profile", profile]);
+    let supplied = read(r#"{"ownership":{"badges":[712,98]},"web":{"badges":{"712":{"IsEnabled":true},"419":{"IsEnabled":false}}}}"#);
+    assert!(every_line(&supplied).iter().all(|line| !line.starts_with("missing ")), "{supplied}");
+    assert_eq!(printed(&supplied), ["true false true", "true true true", "false missing true", "false argument false"]);
+    let empty = read(r#"{"web":{"badges":{}}}"#);
+    assert!(every_line(&empty).iter().all(|line| !line.starts_with("missing ")), "{empty}");
+    assert_eq!(printed(&empty), ["false missing true", "false missing true", "false missing true", "false argument false"]);
+    let absent = read(r#"{"ownership":{"badges":[712]},"web":{"groups":{}}}"#);
+    assert!(every_line(&absent).iter().any(|line| line.starts_with("missing BadgeService.IsDisabled")), "{absent}");
+    assert_eq!(printed(&absent), ["true false false", "true false false", "true false false", "false argument false"]);
+
+    let client = r#"return function(Context)
+	local Start = time()
+	print(game:GetService("BadgeService"):IsDisabled(712), time() > Start)
+end
+"#;
+    let supplied = r#"{"web":{"badges":{"712":{"IsEnabled":true}}}}"#;
+    assert_eq!(printed(&run_harness("badge_status_client", client, &["--run-context", "client", "--client-profile", supplied])), ["true false"]);
+}
+
 /// What Roblox's web answers: with no profile `web` a server's GroupService:GetGroupInfoAsync and
 /// Players:GetHumanoidDescriptionFromUserIdAsync raise the client's connection failure 2 s on, its ConfigService:GetConfigAsync 30 s on,
 /// and a character that takes the avatar's appearance waits 121 frames for it, then is the client's stand-in avatar in the classic

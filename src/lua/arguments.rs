@@ -50,7 +50,7 @@ pub const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("AssetService", "GetAssetIdsForPackageAsync"),
     ("AssetService", "SavePlaceAsync"),
     ("AssetService", "LoadAssetAsync"),
-    ("BadgeService", "GetBadgeInfoAsync"), ("BadgeService", "UserHasBadgeAsync"),
+    ("BadgeService", "GetBadgeInfoAsync"), ("BadgeService", "IsDisabled"), ("BadgeService", "UserHasBadgeAsync"),
     ("Chat", "FilterStringAsync"), ("Chat", "FilterStringForBroadcast"), ("Chat", "FilterStringForPlayerAsync"),
     ("GroupService", "GetGroupInfoAsync"), ("GroupService", "GetGroupsAsync"), ("GroupService", "GetRolesInGroupAsync"),
     ("GuiService", "AddSelectionParent"), ("GuiService", "Select"), ("GuiService", "SetEmotesMenuOpen"),

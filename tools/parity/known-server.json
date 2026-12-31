@@ -11,12 +11,6 @@
 			"why": "A mixed rig with zero HipHeight now keeps exact standing contact. When it starts walking and turns it can lose that contact in Studio but stays on the floor here."
 		}
 	],
-	"stand_ins": [
-		{
-			"line": "BadgeService.IsDisabled: raises badgeId is invalid or does not exist. later",
-			"why": "Roblox's web answers that badge 1 does not exist; r-engine is offline and cannot tell a real badge from a missing one"
-		}
-	],
 	"studio_hip_root_anchor": [
 		{
 			"line": "long-right-high-tall-torsoInRoot 0 -1.05000305 0 1 0 0 0 1 0 0 0 1",

@@ -128,6 +128,7 @@ test("a probe recorded in a Studio play test's client runs under its top bar's 5
 	assert.equal(JSON.parse(profile(rEngineRun("gui_objects_at_position_plain", os.tmpdir(), true).args) ?? "{}").device, undefined, "a server has no top bar");
 	// (a play test's place was never published, on either side: recordings stores_sync)
 	assert.equal(JSON.parse(STUDIO_PLAY_PROFILE).game.published, false);
+	assert.deepEqual(JSON.parse(profile(rEngineRun("stand_ins", os.tmpdir(), true).args)).web.badges, {});
 	assert.equal(JSON.parse(profile(rEngineRun("stores_sync", os.tmpdir(), true).args)).game.published, false);
 	assert.notEqual(profile(rEngineRun("gui_objects_at_position", os.tmpdir()).args), STUDIO_PLAY_PROFILE, "device=desktop rendered keeps its profile");
 	// (a rendered recording whose client had no top bar runs without its inset; the others keep it)

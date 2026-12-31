@@ -759,6 +759,16 @@ R.WebMethods = function(Added)
 			return Function(...)
 		end)
 	end
+	-- IsDisabled checks the badge itself, independently of any player's badges. Only the server asks for that information.
+	if R.Side == "server" then
+		Answer("BadgeService", "IsDisabled", "badges", function(_, BadgeId)
+			local Info = Web("badges")[(R.Int64Argument(BadgeId, 1))]
+			if not Info then
+				error("badgeId is invalid or does not exist.", 0)
+			end
+			return Info.IsEnabled == false
+		end)
+	end
 	-- (a user's avatar as Players:GetCharacterAppearanceInfoAsync's page lays it out, made from the same values as its
 	-- HumanoidDescription: each asset with its AssetType's number and its name in words ("Face Accessory"), the limbs' BrickColor
 	-- numbers, their colours and the six scales. A user the profile gives no avatar raises an error, whose words are ours)
