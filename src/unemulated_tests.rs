@@ -151,6 +151,64 @@ end"#, &["--unemulated", "error"]);
     assert_eq!(other_lines(&summary), ["print: changed 7", "print: ok"]);
 }
 
+/// Studio 0.751, prediction_client and prediction_server: both sides accept the call, including an explicit nil target.
+#[test]
+fn prediction_in_an_ordinary_place_is_idle_on_both_sides() {
+    for side in ["client", "server"] {
+        let summary = run_harness("Prediction", r##"return function()
+	local Run = game:GetService("RunService")
+	local Mode = Enum.PredictionMode
+	local Part = Instance.new("Part")
+	Part.Anchored = true
+	Part.Parent = workspace
+	assert(workspace.AuthorityMode == Enum.AuthorityMode.Automatic)
+	local Fired = 0
+	local Connection = Run.Rollback:Connect(function() Fired += 1 end)
+	assert(typeof(Connection) == "RBXScriptConnection" and Connection.Connected)
+	local Expected = if Run:IsServer() then Enum.PredictionStatus.Authoritative else Enum.PredictionStatus.None
+	assert(Run:GetPredictionStatus(Part) == Expected)
+	for _, Value in { Mode.On, Mode.Off, Mode.Automatic, "On", 2 } do
+		assert(select("#", Run:SetPredictionMode(Part, Value)) == 0)
+		assert(Run:GetPredictionStatus(Part) == Expected)
+	end
+	Run:SetPredictionMode(Instance.new("Folder"), Mode.On)
+	Run:SetPredictionMode(nil, Mode.Off)
+	local function Reject(Message, ...)
+		local Ok, Error = pcall(Run.SetPredictionMode, Run, ...)
+		assert(not Ok and Error == Message, tostring(Error))
+	end
+	Reject("Argument 2 missing or nil", Part)
+	Reject("Argument 2 missing or nil", Part, nil)
+	Reject("Unable to cast string to PredictionMode", false, "on")
+	Reject("Unable to cast Material to PredictionMode", Part, Enum.Material.Plastic)
+	Reject("Unable to cast double to PredictionMode", Part, 99)
+	Reject("Unable to cast value to Object", {}, Mode.On)
+	for _ = 1, 4 do Run.Heartbeat:Wait() end
+	Connection:Disconnect()
+	print(Run:GetPredictionStatus(Part).Name, Fired, Connection.Connected)
+end"##, &["--mode", "play", "--run-context", side, "--unemulated", "error"]);
+        assert!(missing_lines(&summary).is_empty(), "{summary}");
+        let status = if side == "client" { "None" } else { "Authoritative" };
+        assert_eq!(other_lines(&summary), [format!("print: {status} 0 false")], "{summary}");
+    }
+}
+
+#[test]
+fn prediction_under_server_authority_still_reports_missing_members() {
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/parity/places/server-authority.project.json");
+    let summary = run_harness("ServerPrediction", r#"return function()
+	local Run = game:GetService("RunService")
+	assert(workspace.AuthorityMode == Enum.AuthorityMode.Server)
+	local Part = Instance.new("Part")
+	assert(not pcall(function() Run.Rollback:Connect(function() end) end))
+	assert(not pcall(function() Run:SetPredictionMode(Part, Enum.PredictionMode.On) end))
+	print("checked")
+end"#, &["--roots", "", "--rojo", project, "--mode", "play", "--unemulated", "error"]);
+    assert_eq!(other_lines(&summary), ["print: checked"], "{summary}");
+    assert_eq!(summary["unemulated"][0]["member"], "RunService.Rollback", "{summary}");
+    assert_eq!(summary["unemulated"][1]["member"], "RunService.SetPredictionMode", "{summary}");
+}
+
 #[test]
 fn reflected_event_use_keeps_computed_injections() {
     let source = r#"return function(Context)

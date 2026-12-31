@@ -12,12 +12,6 @@ use rbx_dom_weak::types::Variant;
 pub use crate::world::camera_state::in_engine;
 pub use in_engine::{CameraState, CameraStates};
 
-/// Whether the place runs under Server Authority
-fn authority(engine: &Engine) -> bool {
-    let (Some(mode), Some(server)) = (engine.reflection.name_id("AuthorityMode"), engine.reflection.enum_item("AuthorityMode", "Server")) else { return false };
-    matches!(engine.state.borrow().dom.raw_get(engine.world().workspace, mode), Some(Value::EnumItem(item)) if *item == server)
-}
-
 fn current(engine: &Engine) -> Option<CameraState> {
     let camera = super::camera::current(engine)?;
     let viewport = super::camera::viewport_size(engine, camera);
@@ -40,7 +34,7 @@ fn current(engine: &Engine) -> Option<CameraState> {
 #[doc(hidden)]
 pub fn sample(engine: &Engine) {
     let Some(player) = engine.world().local_player else { return };
-    if engine.options.server() || !authority(engine) {
+    if engine.options.server() || !crate::scene::server_authority(engine) {
         return;
     }
     let Some(now) = current(engine) else { return };

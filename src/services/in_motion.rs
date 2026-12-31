@@ -102,7 +102,17 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // (a game script may not ask (lua/capabilities.rs; a playing client and a server, Studio 0.744:
         // tools/parity/probes/run_service_sides.luau); edit mode, where a plugin's story runs, answers)
         behaviors.add_method(run_service, K::IsEdit as NameId, constant(move |_| Ok(LuaValue::Boolean(mode_edit))));
-        // GetPredictionStatus: nothing is predicted (no PredictionMode work), so a playing client answers None for any instance
+        // In an ordinary place both sides accept SetPredictionMode without changing the status (studio_close_run_service).
+        if let Some(n) = name(reflection, "SetPredictionMode") {
+            behaviors.add_method(run_service, n, method(|lua, engine, _, _| {
+                if r_engine_engine::scene::server_authority(engine) {
+                    engine.missing(lua, "RunService", "SetPredictionMode")?;
+                }
+                Ok(none())
+            }));
+            behaviors.check_arguments(run_service, n);
+        }
+        // GetPredictionStatus: nothing is predicted, so a playing client answers None for any instance
         // ("The instance will not be resimulated") and a server, its authority, Authoritative; the arguments cast as an unemulated
         // method's. A Studio 0.751 play test's client reads None for an anchored part of its own, our own automation tool's server
         // Authoritative (tools/parity/probes/studio_run_service_context.luau); an edit run keeps the stand-in's Authoritative.

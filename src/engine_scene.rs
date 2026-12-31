@@ -129,3 +129,10 @@ pub(crate) use r_engine_vm::value::Value;
 pub(crate) use crate::in_engine::Engine;
 pub(crate) use crate::in_engine::Hooks;
 pub(crate) use crate::in_engine::State;
+
+/// Whether the place runs under Server Authority
+#[doc(hidden)]
+pub fn server_authority(engine: &Engine) -> bool {
+    let (Some(mode), Some(server)) = (engine.reflection.name_id("AuthorityMode"), engine.reflection.enum_item("AuthorityMode", "Server")) else { return false };
+    matches!(engine.state.borrow().dom.raw_get(engine.world().workspace, mode), Some(Value::EnumItem(item)) if *item == server)
+}
