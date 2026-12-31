@@ -301,6 +301,30 @@ fn a_saved_place_turns_on_fluid_forces_with_its_air() {
 }
 
 #[test]
+fn fluid_drag_does_not_reverse_a_light_plate_in_still_air() {
+    let (engine, vm) = server_engine();
+    let saved = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/physics-fluid.rbxlx");
+    crate::project::load_snapshot(&engine, &saved, engine.world().game).unwrap();
+    run(&vm, &engine, r#"
+        workspace.Gravity, workspace.GlobalWind = 0, Vector3.zero
+        for i, enabled in {true, false} do
+            local p = Instance.new("Part")
+            p.Name = enabled and "Light" or "Control"
+            p.Size, p.Position = Vector3.new(4, 0.05, 4), Vector3.new(i * 10, 100, 0)
+            p.CustomPhysicalProperties = PhysicalProperties.new(0.01, 0.3, 0.5)
+            p.EnableFluidForces, p.Parent = enabled, workspace
+            p.AssemblyLinearVelocity = Vector3.new(0, 400, 0)
+        end
+    "#);
+    for _ in 0..3 { crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap(); }
+    run(&vm, &engine, r#"
+        local speed = workspace.Light.AssemblyLinearVelocity.Y
+        assert(speed >= -0.0001 and speed < 400, tostring(speed))
+        assert(workspace.Control.AssemblyLinearVelocity.Y == 400)
+    "#);
+}
+
+#[test]
 fn a_place_that_asks_for_the_other_solver_runs_on_the_standard_one_with_one_warning() {
     // physics-fluid.rbxlx saves Workspace.NextGenerationPhysicsSolver as Enabled; physics-fixed.rbxlx doesn't.
     for (place, warnings) in [("physics-fluid.rbxlx", 1), ("physics-fixed.rbxlx", 0)] {

@@ -431,11 +431,8 @@ pub fn flight_steps<const RIGID: bool>(input: Input, body: Option<Body>,
     let inverse = inverse.unwrap_or(Mat3::ZERO);
     let mut momentum = turning.map(|body| body.inertia * spin + twist).unwrap_or(Vec3::ZERO);
     let plain_scalar = part.is_some_and(|p| p.isotropic) && turning.is_some();
-    // A fluid-forced body carries its angular velocity from step to step and takes the aero torque through the
-    // world inverse inertia (unverified in Studio: fitted to recordings removed in 59575c969).
-    // Carrying its world momentum with an explicit turn instead
-    // turns any torque along a thin rod into spin about its tiny long-axis inertia: 0.4x12x0.4 rod-spin reached
-    // 850 rad/s by frame 9.
+    // Apply angular impulses to angular velocity through the rotated inverse inertia. This avoids
+    // projecting a carried world momentum onto a thin part's changing low-inertia axis.
     let scalar_spin = plain_scalar || (aero.is_some() && turning.is_some());
     let mut free_spin = spin;
     let initial_linear = linear;
@@ -455,7 +452,6 @@ pub fn flight_steps<const RIGID: bool>(input: Input, body: Option<Body>,
         rotation * (inverse * (rotation.transpose() * momentum))
     };
     while let Some((h, overlap)) = next(linear, prior_spin) {
-        let step_linear = linear;
         if overlap > 0.0 {
             // Studio interpolates between the two rounded physical poses. The
             // earlier gravity and damping impulses still span the whole old step.
@@ -468,38 +464,26 @@ pub fn flight_steps<const RIGID: bool>(input: Input, body: Option<Body>,
         *drift = FlightDrift { start: position, dt: h };
         let g = gravity(turn, linear);
         linear += gravity_delta(g, h, mass);
-        // Aerodynamics (world/aero.rs): implicit, at the velocities this step ends with.
-        let mut aero_impulse = (Vec3::ZERO, Vec3::ZERO);
-        if let Some(flight) = &aero {
-            let rotation = Mat3::from_quat(turn) * flight.start_rot;
-            let centre = flight.start_centre + (position - origin);
-            let rho = flight.air.density_at(centre.y);
-            let wind = flight.air.wind_at(centre.y);
-            let world_inverse = if turning.is_some() { let r = Mat3::from_quat(turn); r * inverse * r.transpose() } else { Mat3::ZERO };
-            let end_spin = if turning.is_none() { Vec3::ZERO } else if scalar_spin {
-                free_spin + angular_kick
-            } else {
-                let factor = (-SPIN_DECAY * h).exp();
-                spin_at(turn, momentum * factor + blast_twist)
-            };
-            let (buoyancy, lift) = flight.body.buoyancy(rotation, g, rho);
-            let inverse_mass = flight.mass.recip();
-            // Shielding (aero.rs) acts at the step's starting state, outside the implicit solve (unverified, as aero.rs's notes say).
-            let shielded = flight.shield && flight.body.is_shielded();
-            let loss = if shielded {
-                let (f, t) = flight.body.shield_loss(rotation, step_linear, prior_spin, wind, rho);
-                (f * h, t * h)
-            } else { (Vec3::ZERO, Vec3::ZERO) };
-            for _ in 0..12 {
-                let (v, w) = (linear + aero_impulse.0 * inverse_mass, end_spin + world_inverse * aero_impulse.1);
-                let (force, torque) = flight.body.evaluate_unshielded(rotation, v, w, wind, rho);
-                let impulse = ((force + buoyancy) * h + loss.0, (torque + lift) * h + loss.1);
-                let settled = (impulse.0 - aero_impulse.0).length() <= 1e-7 * impulse.0.length().max(1e-12)
-                    && (impulse.1 - aero_impulse.1).length() <= 1e-7 * impulse.1.length().max(1e-12);
-                aero_impulse = impulse;
-                if settled { break; }
-            }
-            linear += aero_impulse.0 * inverse_mass;
+        let mut aero_twist = Vec3::ZERO;
+        if let Some(flight) = &aero && flight.mass > 0.0 {
+            let r = Mat3::from_quat(turn);
+            let rotation = r * flight.start_rot;
+            let y = flight.start_centre.y + (position.y - origin.y);
+            let rho = flight.air.density_at(y);
+            let wind = flight.air.wind_at(y);
+            let world_inverse = r * inverse * r.transpose();
+            let (buoyancy, moment) = flight.body.buoyancy(rotation, g, rho);
+            linear += buoyancy * (h / flight.mass);
+            aero_twist = moment * h;
+            let spin = if turning.is_some() { free_spin + angular_kick + world_inverse * aero_twist } else { Vec3::ZERO };
+            let (force, torque) = flight.body.evaluate(rotation, linear, spin, wind, rho);
+            // Limit an explicit drag step to the minimum of kinetic energy relative to the air
+            // along this impulse. A light, fast part cannot overshoot and accelerate downwind.
+            let power = force.dot(linear - wind) + torque.dot(spin);
+            let rate = force.length_squared() / flight.mass + torque.dot(world_inverse * torque);
+            let dt = if rate > 0.0 { (-power / rate).clamp(0.0, h) } else { h };
+            linear += force * (dt / flight.mass);
+            aero_twist += torque * dt;
         }
         position += linear * h;
         if turning.is_some() {
@@ -519,9 +503,9 @@ pub fn flight_steps<const RIGID: bool>(input: Input, body: Option<Body>,
                     let rotation = Mat3::from_quat(turn);
                     free_spin += rotation * (inverse * (rotation.transpose() * impulse));
                 }
-                if aero_impulse.1 != Vec3::ZERO {
+                if aero_twist != Vec3::ZERO {
                     let r = Mat3::from_quat(turn);
-                    free_spin += r * inverse * r.transpose() * aero_impulse.1;
+                    free_spin += r * inverse * r.transpose() * aero_twist;
                 }
                 free_spin
             } else {
@@ -529,7 +513,6 @@ pub fn flight_steps<const RIGID: bool>(input: Input, body: Option<Body>,
                 if let Some(impulse) = steer { momentum += impulse; }
                 // Studio 0.747 events/explosion-joints: the first impulse enters after damping.
                 if blast_twist != Vec3::ZERO { momentum += std::mem::take(&mut blast_twist); }
-                momentum += aero_impulse.1;
                 spin_at(turn, momentum)
             };
             prior_spin = omega;
