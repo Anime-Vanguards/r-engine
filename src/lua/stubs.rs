@@ -1762,9 +1762,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             })
         })?,
     )?;
+    let e = engine.clone();
     r.put(
         "DrawImage",
-        lua.create_action(c"", |lua, input| {
+        lua.create_action(c"", move |lua, input| {
             let pixels = LuaValue::argument::<crate::luau::Buffer>(input, 0)?;
             let width = LuaValue::argument::<usize>(input, 1)?;
             let kind = LuaValue::argument::<LuaString>(input, 2)?;
@@ -1782,6 +1783,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 let source = crate::startup::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
                 if let (Some(area), Some(source)) = (area, source) {
                     crate::startup::images::draw_image(target, area, crate::startup::images::Blend::named(&kind.bytes().expect("live string")), source, [x0, y0]);
+                    crate::startup::editable::image_work(&e, crate::startup::editable::ImageOp::Draw, area.x2 - area.x1, area.y2 - area.y1);
                 }
             })
         })?,

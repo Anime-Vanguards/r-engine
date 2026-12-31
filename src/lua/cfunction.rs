@@ -45,7 +45,7 @@ use in_engine::{answered, luau_continue, rust_continue};
 pub fn install() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let trampolines = [Lua::host_trampoline(), Kind::Library.trampoline(), Kind::Served.trampoline(), luau_library, luau_served, raw_library, luau_method];
+        let trampolines = [Lua::host_trampoline(), Kind::Library.trampoline(), Kind::Served.trampoline(), luau_library, luau_served, raw_library, luau_method, luau_pixels];
         assert!(
             trampolines.iter().enumerate().all(|(i, a)| trampolines[..i].iter().all(|b| !std::ptr::fn_addr_eq(*a, *b))),
             "engine function trampolines folded together"
@@ -57,6 +57,7 @@ pub fn install() {
             lua_setenginecfunction(Some(luau_served), 1);
             lua_setenginecfunction(Some(raw_library), 0);
             lua_setenginecfunction(Some(luau_method), 1);
+            lua_setenginecfunction(Some(luau_pixels), 1);
         }
     });
 }
@@ -140,7 +141,7 @@ pub unsafe fn is_engine_function(state: *mut ffi::lua_State, index: c_int) -> bo
 
 fn is_trampoline(function: Option<ffi::lua_CFunction>) -> bool {
     let Some(function) = function else { return false };
-    [Kind::Library.trampoline(), Kind::Served.trampoline(), luau_library, luau_served, raw_library, luau_method].iter().any(|&candidate| std::ptr::fn_addr_eq(candidate, function))
+    [Kind::Library.trampoline(), Kind::Served.trampoline(), luau_library, luau_served, raw_library, luau_method, luau_pixels].iter().any(|&candidate| std::ptr::fn_addr_eq(candidate, function))
 }
 
 /// A new closure of the C function `function`: the same C function, name, upvalues and continuation (a Luau function is
@@ -191,6 +192,8 @@ fn continuation_of(function: ffi::lua_CFunction) -> Option<ffi::lua_Continuation
         Some(rust_continue)
     } else if is(luau_library) || is(luau_served) || is(luau_method) {
         Some(luau_continue)
+    } else if is(luau_pixels) {
+        Some(pixels_continue)
     } else if is(raw_library) {
         Some(raw_continue)
     } else {
@@ -241,8 +244,12 @@ pub fn over_luau_method(
         check.map_or(LuaValue::Nil, LuaValue::Function),
         refuse.map_or(LuaValue::Nil, LuaValue::Function),
     ];
+    let (entry, resume): (ffi::lua_CFunction, ffi::lua_Continuation) = match name {
+        "ReadPixelsBuffer" | "WritePixelsBuffer" => (luau_pixels, pixels_continue),
+        _ => (luau_method, luau_continue),
+    };
     let name = std::ffi::CString::new(name).map_err(|_| LuaError::message("invalid method name"))?;
-    unsafe { lua.create_c_function(&name, luau_method, &upvalues, Some(luau_continue)) }
+    unsafe { lua.create_c_function(&name, entry, &upvalues, Some(resume)) }
 }
 
 /// A global or a library's function ([`Kind::Library`]) named `name` whose body runs in its own C frame ([`RawBody`]), over `extras`.
@@ -263,8 +270,57 @@ fn closure(lua: &Lua, name: &str, trampoline: ffi::lua_CFunction, continuation: 
     unsafe { lua.create_c_function(&name, trampoline, &[LuaValue::Function(body)], Some(continuation)) }
 }
 
+// Extra code in the shared service chunk shifts collector work even in runs with no images.
+// Keep Self and Size below the call on this frame instead. The VM may resume the body by
+// continuation even for a synchronous copy. Only a successful return counts.
+#[inline(never)]
+unsafe extern "C-unwind" fn luau_pixels(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        check_method(state);
+        let count = ffi::lua_gettop(state);
+        ffi::lua_rawcheckstack(state, 3);
+        ffi::lua_pushvalue(state, 1);
+        if count >= 3 {
+            ffi::lua_pushvalue(state, 3);
+        } else {
+            ffi::lua_pushnil(state);
+        }
+        ffi::lua_insert(state, 1);
+        ffi::lua_insert(state, 1);
+        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
+        ffi::lua_insert(state, 3);
+        ffi::lua_pcallyieldable(state, count, ffi::LUA_MULTRET, 0)
+    }
+}
+
+unsafe extern "C-unwind" fn pixels_continue(state: *mut ffi::lua_State, status: c_int) -> c_int {
+    use crate::editable::{ImageOp, image_work};
+    use lune_roblox::datatypes::types::Vector2;
+    unsafe {
+        let results = luau_continue(state, status) - 2;
+        // The method checked the bounds and the Vector2 binding owns this tag. Truncating
+        // the nonnegative dimensions gives the same rectangle as services.luau.
+        if let Some((api, _)) = super::raw::this(state)
+            && let Some(size) = crate::luau::UserData::copy_tagged::<Vector2>(state, 2, lune_roblox::tags::VECTOR2)
+        {
+            let method = ffi::lua_tonumber(state, ffi::lua_upvalueindex(4)) as crate::dispatch::NameId;
+            let engine = api.engine();
+            let op = if engine.reflection.name(method) == "WritePixelsBuffer" { ImageOp::Write } else { ImageOp::Read };
+            image_work(engine, op, size.0.x as usize, size.0.y as usize);
+        }
+        results
+    }
+}
+
 #[inline(never)]
 unsafe extern "C-unwind" fn luau_method(state: *mut ffi::lua_State) -> c_int {
+    unsafe {
+        check_method(state);
+        luau_call(state, Kind::Served)
+    }
+}
+
+unsafe fn check_method(state: *mut ffi::lua_State) {
     unsafe {
         if ffi::lua_type(state, ffi::lua_upvalueindex(6)) == ffi::LUA_TFUNCTION {
             answered(state, 6, 0);
@@ -284,6 +340,5 @@ unsafe extern "C-unwind" fn luau_method(state: *mut ffi::lua_State) -> c_int {
         if ffi::lua_type(state, ffi::lua_upvalueindex(5)) == ffi::LUA_TFUNCTION {
             answered(state, 5, ffi::lua_gettop(state));
         }
-        luau_call(state, Kind::Served)
     }
 }

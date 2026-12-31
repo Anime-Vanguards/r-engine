@@ -20342,6 +20342,63 @@ fn a_destroyed_wireframes_lines_go_with_it() {
     assert_eq!(engine.state.borrow().wireframes.iter().count(), 1);
 }
 
+#[test]
+fn image_rectangle_work_counts_the_copied_bytes_and_rows() {
+    let (lua, engine) = start();
+    let ops = || engine.state.borrow().sched.touched.borrow().ops();
+    let rectangles = [(28, 34, 3808), (80, 74, 23680), (148, 40, 23680)];
+    for (width, height, bytes) in rectangles {
+        for (operation, call) in [
+            ("write", "Image:WritePixelsBuffer(Vector2.one, Size, buffer.create(Bytes))"),
+            ("read", "assert(buffer.len(Image:ReadPixelsBuffer(Vector2.one, Size)) == Bytes)"),
+            ("draw", "Image:DrawImage(-Vector2.one, Source)"),
+        ] {
+            let before = ops();
+            run(&lua, &engine, &format!(r#"
+                local Assets = game:GetService("AssetService")
+                local Size, Bytes = Vector2.new({width}, {height}), {bytes}
+                local Image = Assets:CreateEditableImage({{ Size = Size + Vector2.one }})
+                local Source = Assets:CreateEditableImage({{ Size = Size + Vector2.one }})
+                Image:DrawImage(Size + Vector2.one, Source)
+                assert(not pcall(function() Image:WritePixelsBuffer(Vector2.zero, Size, buffer.create(1)) end))
+                assert(not pcall(function() Image:ReadPixelsBuffer(Size, Size) end))
+                {call}
+            "#));
+            let delta = ops().since(&before);
+            assert_eq!(before.plus(&delta), ops());
+            let counts = delta.named();
+            for name in ["write", "read", "draw"] {
+                for (unit, amount) in [("bytes", bytes), ("rows", height)] {
+                    let key = format!("image_{name}_{unit}");
+                    let expected = if name == operation { amount } else { 0 };
+                    assert!(counts.contains(&(key.as_str(), expected)), "{operation} at {width}x{height}: {counts:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn image_rectangle_work_preserves_stored_method_results_and_errors() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r##"
+        local Image = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(8, 8) })
+        local Read, Write = Image.ReadPixelsBuffer, Image.WritePixelsBuffer
+        local Size = Vector2.new(2.75, 3.5)
+        local Data = buffer.create(24)
+        buffer.writeu8(Data, 23, 123)
+        assert(not pcall(Read, Image))
+        assert(not pcall(Write, Image, Vector2.zero, Size))
+        assert(not pcall(Read, Image, Vector2.zero, 1))
+        assert(select("#", Write(Image, Vector2.one, Size, Data)) == 0)
+        local Result = table.pack(Read(Image, Vector2.one, Size))
+        assert(Result.n == 1 and buffer.readu8(Result[1], 23) == 123)
+    "##);
+    let ops = engine.state.borrow().sched.touched.borrow().ops();
+    assert_eq!((ops.image_read.bytes, ops.image_read.rows), (24, 3));
+    assert_eq!(ops.image_write, ops.image_read);
+}
+
 /// EditableImage's Draw methods draw with every ImageCombineType and ImageAlphaType, as Studio 0.751 does
 /// (tools/parity/probes/api_747.luau, client and server; 0.747 refused seven combine types and both locks): the seven combine
 /// each channel, alpha too, as the reference's ImageCombineType page describes, replacing the target's by the source's alpha,

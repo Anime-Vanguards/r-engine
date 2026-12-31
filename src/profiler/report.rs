@@ -4992,6 +4992,11 @@ fn engine_line(scope_label: &str, ops: &crate::cost::EngineOps) -> String {
     }
     groups.extend(count(ops.emits, "emit", "emits"));
     groups.extend(count(ops.queries, "descendant query", "descendant queries"));
+    for (name, work) in [("WritePixelsBuffer", ops.image_write), ("ReadPixelsBuffer", ops.image_read), ("DrawImage", ops.image_draw)] {
+        if work.rows > 0 {
+            groups.push(format!("{name} {} bytes in {} rows", group_digits(work.bytes), group_digits(work.rows)));
+        }
+    }
     // (counted at the engine, so every script's, the harness's too: its scans are most of an attack clip's descendant queries)
     if groups.is_empty() {
         format!("engine operations, {scope_label}: none asked by scripts")

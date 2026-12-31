@@ -98,16 +98,18 @@ pub fn install(engine: &Rc<Engine>) {
             // (the default mode fires every event; Studio: 1.03 us a part, FireCFrameChanged 0.42)
             // (and how many changes each move counts for the children beside a MeshPart a part holds: cost.rs mesh_siblings, one with
             // FireCFrameChanged, a CFrame write's with every event)
-            let (each, changes) = match mode {
-                Some(item) if &*engine.reflection.enum_item_info(item).name == "FireCFrameChanged" => (crate::startup::cost::BULK_MOVED, 1),
-                _ => (crate::startup::cost::BULK_MOVED_ALL_EVENTS, crate::startup::cost::part_changes("CFrame", false)),
+            let cframe_only = mode.is_some_and(|item| &*engine.reflection.enum_item_info(item).name == "FireCFrameChanged");
+            let (each, changes) = if cframe_only {
+                (crate::startup::cost::BULK_MOVED, 1)
+            } else {
+                (crate::startup::cost::BULK_MOVED_ALL_EVENTS, crate::startup::cost::part_changes("CFrame", false))
             };
             // (the frame's first BulkMoveTo runs the engine's code for it cold, and a part the frame had not touched is read cold with
             // the emitters it carries, one the frame before touched too for less: cost.rs Path::BulkMove, BULK_COLD_PART, BULK_AGAIN_CALL)
             let mut cold = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::startup::cost::Path::BulkMove);
             // (its moves carry their assemblies but pay nothing for the joints between assemblies: cost.rs JOINT_ACROSS; lowered when
             // the guard drops, a panic in a move included)
-            let moving = joints::bulk_moving(&engine.state, each == crate::startup::cost::BULK_MOVED);
+            let moving = joints::bulk_moving(&engine.state, cframe_only);
             let mut again = false;
             let cframe = cframe_name(engine);
             for (id, target) in moves {

@@ -436,6 +436,23 @@ pub const FIRST_CALL: f64 = 0.8e-6;
 pub const AGAIN: [f64; 3] = [0.06e-6, 0.07e-6, 0.165e-6];
 pub const AGAIN_CHANGED: f64 = 0.195e-6;
 
+/// The clipped RGBA payload of an EditableImage operation, independent of the image's backing allocation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ImageWork {
+    pub bytes: u64,
+    pub rows: u64,
+}
+
+impl ImageWork {
+    fn since(self, earlier: Self) -> Self {
+        Self { bytes: self.bytes.saturating_sub(earlier.bytes), rows: self.rows.saturating_sub(earlier.rows) }
+    }
+
+    fn plus(self, other: Self) -> Self {
+        Self { bytes: self.bytes + other.bytes, rows: self.rows + other.rows }
+    }
+}
+
 /// What a run's scripts asked the engine to do, counted where the work clock charges it ([`Touched::ops`]): the engine's side of
 /// a cast, whatever the work clock prices it at. A profile's marks carry the counts so far (profiler::Mark::engine), so a
 /// phase's are the difference of two marks'.
@@ -460,11 +477,14 @@ pub struct EngineOps {
     /// ParticleEmitter:Emit calls, and descendant queries (GetDescendants, QueryDescendants)
     pub emits: u64,
     pub queries: u64,
+    pub image_write: ImageWork,
+    pub image_read: ImageWork,
+    pub image_draw: ImageWork,
 }
 
 impl EngineOps {
     /// Each count by name, in the order profile.json and the summary give them
-    pub fn named(&self) -> [(&'static str, u64); 12] {
+    pub fn named(&self) -> [(&'static str, u64); 18] {
         [
             ("cloned", self.cloned),
             ("created", self.created),
@@ -478,6 +498,12 @@ impl EngineOps {
             ("bulk_moved", self.bulk_moved),
             ("emits", self.emits),
             ("queries", self.queries),
+            ("image_write_bytes", self.image_write.bytes),
+            ("image_write_rows", self.image_write.rows),
+            ("image_read_bytes", self.image_read.bytes),
+            ("image_read_rows", self.image_read.rows),
+            ("image_draw_bytes", self.image_draw.bytes),
+            ("image_draw_rows", self.image_draw.rows),
         ]
     }
 
@@ -496,6 +522,9 @@ impl EngineOps {
             bulk_moved: self.bulk_moved.saturating_sub(earlier.bulk_moved),
             emits: self.emits.saturating_sub(earlier.emits),
             queries: self.queries.saturating_sub(earlier.queries),
+            image_write: self.image_write.since(earlier.image_write),
+            image_read: self.image_read.since(earlier.image_read),
+            image_draw: self.image_draw.since(earlier.image_draw),
         }
     }
 
@@ -514,6 +543,9 @@ impl EngineOps {
             bulk_moved: self.bulk_moved + other.bulk_moved,
             emits: self.emits + other.emits,
             queries: self.queries + other.queries,
+            image_write: self.image_write.plus(other.image_write),
+            image_read: self.image_read.plus(other.image_read),
+            image_draw: self.image_draw.plus(other.image_draw),
         }
     }
 }

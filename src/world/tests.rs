@@ -1852,6 +1852,32 @@ fn camera_projections_match_a_client_to_the_bit() {
 }
 
 #[test]
+fn bulk_signals_follow_the_mode() {
+    check_running(
+        "play",
+        r#"
+        local function Check(Mode, Expected)
+            local Part = Instance.new("Part", workspace)
+            Part.Anchored = true
+            local Heard, Positions = {}, 0
+            Part.Changed:Connect(function(Name) table.insert(Heard, Name) end)
+            Part:GetPropertyChangedSignal("Position"):Connect(function() Positions += 1 end)
+            workspace:BulkMoveTo({ Part }, { CFrame.new(2, 3, 4) }, Mode)
+            task.wait()
+            assert(table.concat(Heard, ",") == Expected, table.concat(Heard, ","))
+            assert(Positions == (if Expected == "CFrame" then 0 else 1))
+            Part:Destroy()
+        end
+        local All = "CFrame,Position,AssemblyCenterOfMass,Orientation,Rotation"
+        Check(Enum.BulkMoveMode.FireCFrameChanged, "CFrame")
+        Check(Enum.BulkMoveMode.FireAllEvents, All)
+        Check(nil, All)
+        "#,
+        0.2,
+    );
+}
+
+#[test]
 fn bulk_moves_and_reported_calls() {
     let (lua, engine) = start();
     let events: Rc<RefCell<Vec<WorldEvent>>> = Rc::default();

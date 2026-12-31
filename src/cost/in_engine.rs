@@ -1,5 +1,10 @@
 //! What the crate `engine` has of `cost`, which itself is in `base`
 
+/// Additional seconds per byte and per row of a completed EditableImage rectangle. No measured residual yet.
+pub const IMAGE_WRITE: (f64, f64) = (0.0, 0.0);
+pub const IMAGE_READ: (f64, f64) = (0.0, 0.0);
+pub const IMAGE_DRAW: (f64, f64) = (0.0, 0.0);
+
 pub const RAISED_AT_CALLER: f64 = 2.5e-6;
 
 /// A value a client converts for a script and fails to, raising nothing, past the call (measured as [`SCRIPT_ERROR`](super::SCRIPT_ERROR), 4.26-5.29 us in

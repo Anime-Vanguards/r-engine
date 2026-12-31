@@ -2,11 +2,42 @@
 //! admits, independently of the memory the host uses to represent a mesh or store an image.
 
 
-use crate::{ClassId, Engine, InstanceId, State, instance};
+use crate::{ClassId, Engine, InstanceId, State, cost, instance};
 
 #[doc(hidden)]
 pub use r_engine_kinds::editable::in_base;
 pub(crate) use in_base::{Budget, PIXEL_BYTES};
+
+#[doc(hidden)]
+pub enum ImageOp {
+    Write,
+    Read,
+    Draw,
+}
+
+#[doc(hidden)]
+pub fn image_work(engine: &Engine, op: ImageOp, width: usize, height: usize) {
+    let state = engine.state.borrow();
+    let sched = &state.sched;
+    if width == 0 || height == 0 || sched.is_muted() {
+        return;
+    }
+    let rows = height as u64;
+    let bytes = width as u64 * rows * PIXEL_BYTES;
+    sched.touched.borrow_mut().count(|ops| {
+        let (work, (per_byte, per_row)) = match op {
+            ImageOp::Write => (&mut ops.image_write, cost::IMAGE_WRITE),
+            ImageOp::Read => (&mut ops.image_read, cost::IMAGE_READ),
+            ImageOp::Draw => (&mut ops.image_draw, cost::IMAGE_DRAW),
+        };
+        work.bytes += bytes;
+        work.rows += rows;
+        let seconds = bytes as f64 * per_byte + rows as f64 * per_row;
+        if seconds > 0.0 {
+            sched.charge_change(seconds);
+        }
+    });
+}
 
 /// Check before assigning an object id. Report the warning only for calls with a measured diagnostic.
 #[doc(hidden)]
