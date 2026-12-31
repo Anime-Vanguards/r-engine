@@ -6,6 +6,7 @@
     python -I tools/cost-parity/parity.py forecast request.json history.json
     python -I tools/cost-parity/parity.py schedule request.json warmup.json
     python -I tools/cost-parity/parity.py caller request.json controls.json
+    python -I tools/cost-parity/parity.py replay estimates.json recordings.json [--by-case]
     python -I tools/cost-parity/parity.py --selftest
 
 Corpus.luau holds the workloads (engine calls by family, GC and memory) and Language.luau the language-level ones, which
@@ -30,6 +31,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -446,6 +449,105 @@ def forecast(request, history):
                 samples=sum(map(len, ratios.values())), pairs=output)
 
 
+def load_replay(path):
+    def unique(items):
+        row = dict(items)
+        if len(row) != len(items):
+            raise ValueError("duplicate field in replay sample")
+        return row
+
+    return json.loads(Path(path).read_text(encoding="utf-8"), parse_float=Decimal, object_pairs_hook=unique)
+
+
+def replay(estimates, recordings, details=False):
+    """Compare two saved predictions on exactly the same observations, including signed changes."""
+    def duration(x):
+        # Keep the written decimal through subtraction and both inclusive threshold tests.
+        if type(x) not in (int, float, Decimal) or not math.isfinite(x) or x < 0 or (x and not float(x)):
+            raise ValueError(f"expected a finite nonnegative duration, got {x!r}")
+        return Fraction(str(x)) if type(x) is float else Fraction(x)
+
+    def triple(arms):
+        if not isinstance(arms, list) or len(arms) != 2:
+            raise ValueError("expected [before, after] in microseconds")
+        a, b = map(duration, arms)
+        return a, b, b - a
+
+    def index(rows, columns):
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("expected a nonempty list of samples")
+        result = {}
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {"case", "sample", *columns}:
+                raise ValueError(f"expected case, sample and {', '.join(columns)}")
+            key = label(row["case"]), label(row["sample"])
+            if key in result:
+                raise ValueError(f"duplicate sample {key}")
+            result[key] = tuple(triple(row[c]) for c in columns)
+        return result
+
+    trials = index(estimates, ("reference", "trial"))
+    actual = index(recordings, ("observed",))
+    if trials.keys() != actual.keys():
+        raise ValueError("unmatched samples in estimates and recordings")
+
+    def hits(x, y):
+        return [20 * abs(a - b) <= abs(b) for a, b in zip(x, y)]
+
+    def tally(pairs):
+        return dict(total=len(pairs), reference=sum(a for a, _ in pairs), trial=sum(b for _, b in pairs),
+                    gained=sum(b > a for a, b in pairs), lost=sum(a > b for a, b in pairs))
+
+    def direction(x):
+        return (x > 0) - (x < 0)
+
+    def report(keys):
+        levels, changes, complete, signs = [], [], [], []
+        errors = [0, 0, 0, 0]
+        for k in keys:
+            old, new = trials[k]
+            y, = actual[k]
+            a, b = hits(old, y), hits(new, y)
+            levels.extend(zip(a[:2], b[:2]))
+            changes.append((a[2], b[2]))
+            complete.append((all(a), all(b)))
+            signs.append((direction(old[2]) == direction(y[2]), direction(new[2]) == direction(y[2])))
+            for i, x in enumerate((old, new)):
+                errors[i] += abs(x[0] - y[0]) + abs(x[1] - y[1])
+                errors[i + 2] += abs(x[2] - y[2])
+        scores = dict(levels=tally(levels), changes=tally(changes), complete=tally(complete), direction=tally(signs))
+        for i, metric in enumerate(("levels", "changes")):
+            count = scores[metric]["total"]
+            scores[metric].update(referenceMaeUs=float(errors[2*i] / count), trialMaeUs=float(errors[2*i+1] / count))
+        return scores
+
+    def compatible(keys):
+        # A fixed prediction must fit both arms and their difference at once.
+        samples = [actual[k][0] for k in keys]
+        windows = []
+        for values in zip(*samples):
+            lo = max(20 * x - abs(x) for x in values)
+            hi = min(20 * x + abs(x) for x in values)
+            if lo > hi:
+                return False
+            windows.append((lo, hi))
+        (a, b), (c, d), (e, f) = windows
+        return max(c - b, e) <= min(d - a, f)
+
+    groups = {}
+    for key in sorted(trials):
+        groups.setdefault(key[0], []).append(key)
+    repeated = {name: compatible(keys) for name, keys in groups.items() if len(keys) > 1}
+    result = report(trials)
+    result["cases"] = len(groups)
+    result["repeated"] = len(repeated)
+    result["incompatible"] = sum(not ok for ok in repeated.values())
+    if details:
+        cases = [dict(case=name, compatible=repeated.get(name), **report(keys)) for name, keys in groups.items()]
+        result["byCase"] = sorted(cases, key=lambda row: row["complete"]["trial"] / row["complete"]["total"])
+    return result
+
+
 def selftest():
     names = [f"w{i}" for i in range(300)]
     share = sum(held_out(n) for n in names) / len(names)
@@ -515,6 +617,27 @@ def selftest():
     for bad in (dict(after, control=None), dict(after, row="a"), dict(after, work="other")):
         unchanged = caller(dict(target, pairs=[[before, bad]]), prior)["pairs"][0]
         assert unchanged["fallback"] and unchanged["forecastUs"] == [10, 7] and unchanged["forecastChangeUs"] == -3
+    observed = [dict(case="open", sample="1", observed=[10, 10]),
+                dict(case="open", sample="2", observed=[10, 20])]
+    estimates = [dict(case="open", sample="1", reference=[10, 10], trial=[10, 10.1]),
+                 dict(case="open", sample="2", reference=[10, 18], trial=[10, 20.5])]
+    paired = replay(estimates, list(reversed(observed)), True)
+    assert paired["complete"] == dict(total=2, reference=1, trial=1, gained=1, lost=1)
+    assert paired["levels"]["trial"] == 4 and paired["changes"]["trial"] == 1
+    assert paired["incompatible"] == paired["repeated"] == 1 and not paired["byCase"][0]["compatible"]
+    touching = [dict(row, observed=[x, x]) for row, x in zip(observed, (1.9, 2.1))]
+    assert replay(estimates, touching)["incompatible"] == 0
+    boundary = replay([dict(estimates[0], trial=[1.05, 2.1])], [dict(observed[0], observed=[1, 2])])
+    assert boundary["complete"]["trial"] == 1
+    conflicting = [dict(row, observed=[1, x]) for row, x in zip(observed, (1.1, 1.09))]
+    assert replay(estimates, conflicting)["incompatible"] == 1
+    for invalid in ([], observed[:1], observed * 2, [dict(observed[0], observed=[True, 1]), observed[1]]):
+        try:
+            replay(estimates, invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid paired recording accepted")
     print("parity selftest ok")
     return 0
 
@@ -523,6 +646,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--selftest", action="store_true")
     sub = parser.add_subparsers(dest="command")
+    replay_parser = sub.add_parser("replay", help="compare two estimates against saved before and after timings")
+    replay_parser.add_argument("estimates")
+    replay_parser.add_argument("recordings")
+    replay_parser.add_argument("--by-case", action="store_true")
     f = sub.add_parser("forecast", help="estimate paired timings using earlier independent desktop recordings")
     f.add_argument("request")
     f.add_argument("history")
@@ -553,6 +680,13 @@ def main():
     args = parser.parse_args()
     if args.selftest:
         return selftest()
+    if args.command == "replay":
+        try:
+            result = replay(load_replay(args.estimates), load_replay(args.recordings), args.by_case)
+            print(json.dumps(result, indent=1, allow_nan=False))
+        except (TypeError, ValueError, OSError, OverflowError, InvalidOperation) as error:
+            parser.error(f"replay input: {error}")
+        return 0
     if args.command in ("forecast", "schedule", "caller"):
         try:
             request = json.loads(Path(args.request).read_text(encoding="utf-8"))

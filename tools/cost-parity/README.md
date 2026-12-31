@@ -177,6 +177,49 @@ Use the change as a diagnostic. Width changes can also change the work per item,
 can coincide with a pass. These rates are specific to the measured caller. An improvement
 in absolute times can still make a change estimate worse or reverse its sign.
 
+## Replay paired timings
+
+Run `python -I tools/cost-parity/parity.py replay estimates.json recordings.json --by-case`
+to check a price change on saved observations. This only reads numbers. Each file holds
+a JSON array. Use the same nonempty string identifiers in both files. A case describes one
+workload, size, phase and machine profile. Give each repeat a distinct sample identifier.
+Keep the raw estimate as the reference when testing a calibration.
+
+An estimates file with two repeats
+
+```json
+[
+  {"case":"open","sample":"a","reference":[10,10],"trial":[10,10.1]},
+  {"case":"open","sample":"b","reference":[10,18],"trial":[10,20.5]}
+]
+```
+
+The matching recordings file
+
+```json
+[
+  {"case":"open","sample":"a","observed":[10,10]},
+  {"case":"open","sample":"b","observed":[10,20]}
+]
+```
+
+Times are [before, after] in microseconds. Use nonnegative JSON numbers within the finite
+range of a double. The tool joins by case and sample and rejects duplicate fields, duplicate
+samples and unmatched entries. Check the build, controls and operation counts before
+exporting. A replay cannot establish when the predictions were made.
+
+The report scores each time and the signed change (after minus before) within 5% of the
+observed magnitude. It uses the exact decimal values in the files, including both endpoints
+of the 5% range. A zero needs an exact zero. A complete sample passes all three tests.
+Here the trial gains one complete match and loses one. Direction is scored separately.
+Mean absolute errors use every sample, including misses. With `--by-case`, the lowest
+complete match rate comes first.
+
+An incompatible case has no single pair of times that can fit every repeat, even if the
+two time ranges overlap separately. The feasible changes must also overlap the range of
+differences between the feasible times. This diagnostic assumes the same prediction across
+repeats. All observations still count. A case with one sample has no compatibility result.
+
 ## Reading comparison tables
 
 `compare` prints `r-engine` commit/device and client version/place, then per-row times (`ns`, or `bytes` for `mem` rows), `r-engine / engine` ratio, and cross-session spread. Summaries break down fit rows, held-out rows, and all rows (median/mean/worst absolute error, share within 25% and 50%, and median error per family). Each result's `meta` records the engine version, signal behavior, localization tables, compiler settings and spatial query hit counts it ran with. Nothing compares them: check that both sides' agree before you read a ratio.
