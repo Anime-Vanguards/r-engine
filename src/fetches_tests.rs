@@ -1220,6 +1220,40 @@ fn supplied_image_preloads_and_decodes_without_downloading() {
     assert!(fetches::asked(&engine).is_empty());
 }
 
+#[test]
+fn offline_preload_rechecks_missing_files_in_a_partially_warm_tree() {
+    let repo = crate::test_temp::Temp::new("partial-preload");
+    let engine = Engine::new(Options { mode: "play".into(), offline: true, repo: repo.clone(), ..Options::default() }).unwrap();
+    enable(&engine, Loading { directories: Vec::new(), download: false });
+    let state = crate::state_dir(&repo);
+    std::fs::create_dir_all(state.join("images")).unwrap();
+    write_image(&state.join("images/701"));
+    let lua = Lua::new().expect("VM");
+    engine_lua::start(&lua, &engine).expect("start");
+    run(&lua, &engine, r#"
+        local Provider = game:GetService("ContentProvider")
+        local Root = Instance.new("Folder")
+        local Picture = Instance.new("ImageLabel", Root)
+        Picture.Image = "rbxassetid://701"
+        local Mesh = Instance.new("SpecialMesh", Root)
+        Mesh.MeshId = "rbxassetid://702"
+        function shared.Check(Expected)
+            local Results = {}
+            Provider:PreloadAsync({ Root }, function(Id, Status)
+                Results[Id] = Status.Name
+            end)
+            assert(Results[Picture.Image] == "Success")
+            assert(Results[Mesh.MeshId] == Expected)
+            assert(Provider:GetAssetFetchStatus(Mesh.MeshId).Name == Expected)
+            assert(Provider.RequestQueueSize == 0)
+        end
+        shared.Check("Failure")
+    "#, 0.2);
+    std::fs::create_dir_all(state.join("meshes")).unwrap();
+    std::fs::write(state.join("meshes/702"), crate::meshes::test_mesh_bytes(1.0, 1)).unwrap();
+    run(&lua, &engine, r#"shared.Check("Success")"#, 0.4);
+}
+
 /// Studio 0.751, studio_preload_properties: even a well-formed mesh id can fail. The
 /// callback and the status agree once the host has delivered the asset or reported a miss.
 #[test]
