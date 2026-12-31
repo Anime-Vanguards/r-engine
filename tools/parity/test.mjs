@@ -106,6 +106,20 @@ test("a batch starts its runs with a script timeout first and keeps the others i
 	assert(timed.args.includes("--script-timeout"), "timeout_points runs with its script timeout");
 });
 
+test("the saved rendering preferences follow the editor that recorded the session", () => {
+	const rendering = (name, server = false) => {
+		const args = rEngineRun(name, os.tmpdir(), server).args;
+		const at = args.indexOf("--client-profile");
+		return at < 0 ? undefined : JSON.parse(args[at + 1]).settings?.rendering;
+	};
+	const edit = rendering("global_settings_services");
+	assert.equal(edit.editQualityLevel, "Level21");
+	assert.deepEqual(rendering("global_settings_tree"), edit);
+	assert.equal(rendering("edit_points_identity2"), undefined);
+	assert.equal(rendering("docs_edit_session"), undefined);
+	assert.equal(rendering("global_settings_tree", true), undefined);
+});
+
 test("a probe recorded in a Studio play test's client runs under its top bar's 58 px inset, a server's and a rendered one's as before", () => {
 	const profile = args => { const at = args.indexOf("--client-profile"); return at < 0 ? null : args[at + 1]; };
 	// (recording parity/gui_objects_at_position_plain: a ScreenGui's own GetGuiObjectsAtPosition takes the point inset included)
@@ -247,7 +261,7 @@ test("--capture writes no recording that stopped at its probe's own error, and k
 	const source = path.dirname(fileURLToPath(import.meta.url));
 	try {
 		for (const folder of ["animations", "expected/server", "probes", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
-		for (const file of ["run.mjs", "studio-play.json", "capture-command.mjs", "prelude.luau", "image-ids.json", ...runnerModules]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		for (const file of ["run.mjs", "studio-play.json", "studio-edit.json", "capture-command.mjs", "prelude.luau", "image-ids.json", ...runnerModules]) fs.copyFileSync(path.join(source, file), path.join(here, file));
 		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		const file = name => path.join(here, "expected", "server", `${name}.txt`);
 		for (const name of ["stops", "ends"]) {
@@ -291,7 +305,7 @@ test("a paired probe with no expected file fails the run, which names the file; 
 	const source = path.dirname(fileURLToPath(import.meta.url));
 	try {
 		for (const folder of ["animations", "clips", "expected/loopback", "probes/loopback", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
-		for (const file of ["run.mjs", "studio-play.json", "capture-command.mjs", "prelude.luau", "loopback.luau", "image-ids.json", ...runnerModules]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		for (const file of ["run.mjs", "studio-play.json", "studio-edit.json", "capture-command.mjs", "prelude.luau", "loopback.luau", "image-ids.json", ...runnerModules]) fs.copyFileSync(path.join(source, file), path.join(here, file));
 		// (and what run.mjs reads a recording's source with: the whole folder, since collect.mjs loads other files of it)
 		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
 		for (const file of ["known.json", "known-loopback.json"]) fs.writeFileSync(path.join(here, file), "{}\n");

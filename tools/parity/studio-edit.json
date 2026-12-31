@@ -1,0 +1,11 @@
+{
+	"settings": {
+		"rendering": {
+			"qualityLevel": "Level21",
+			"editQualityLevel": "Level21",
+			"autoFRMLevel": 21,
+			"enableFRM": false,
+			"enableVRMode": true
+		}
+	}
+}

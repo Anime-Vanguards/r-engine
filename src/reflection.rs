@@ -1139,7 +1139,7 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
     // connected; tools/parity/probes/studio_close_network.luau)
     ("NetworkClient", &["ConnectionAccepted", "ConnectionFailed"]),
     ("UserGameSettings", &["FullscreenChanged", "StudioModeChanged"]),
-    // (settings().Studio's theme never changes offline: a signal that never fires; services/settings.rs)
+    // Fired when a plugin selects a different Studio.Theme (services/settings.rs).
     ("Studio", &["ThemeChanged"]),
 ];
 
@@ -1202,8 +1202,8 @@ pub fn default_supplement() -> [(&'static str, &'static str, Variant); 8] {
 
 // Methods the dump lacks: of classes only rbx-dom describes (it lists properties alone): UserGameSettings's and UserSettings' IsUserFeatureEnabled,
 // which Roblox's PlayerModule calls (behaviours in lua/services.luau: the user features it asks answer as a measured client's),
-// settings()' (services/settings.rs: GetMaxQualityLevel answers; GetFFlag and GetFVariable are not emulated, since r-engine knows no
-// other flag values), and ScriptEditorService's, which Studio's own code calls (data/reflection-security.json's;
+// settings()' (services/settings.rs: GetMaxQualityLevel and GetAvailableThemes answer; GetFFlag and GetFVariable are not
+// emulated, since r-engine knows no other flag values), and ScriptEditorService's, which Studio's own code calls (data/reflection-security.json's;
 // services/script_editor.rs emulates GetEditorSource and UpdateSourceAsync)
 const METHOD_SUPPLEMENT: &[(&str, &[&str])] = &[
     (
@@ -1223,6 +1223,7 @@ const METHOD_SUPPLEMENT: &[(&str, &[&str])] = &[
     ("Player", &["ClearCachedAvatarAppearance", "PromptAgeCheck"]),
     ("GlobalSettings", &["GetFFlag", "GetFVariable"]),
     ("RenderSettings", &["GetMaxQualityLevel"]),
+    ("Studio", &["GetAvailableThemes"]),
     (
         "ScriptEditorService",
         &[
@@ -1306,12 +1307,13 @@ const READ_ONLY_SUPPLEMENT: &[(&str, &str)] = &[
 ];
 
 /// The classes the Instance properties of a class only rbx-dom describes take ([`PropertyInfo::instance_type`]: rbx-dom names
-/// none), as data/reflection-security.json lists them, those a game script may write: (class, property, the class)
+/// none), as data/reflection-security.json lists them, for properties a game script or plugin can write.
 #[doc(hidden)]
 pub const INSTANCE_TYPE_SUPPLEMENT: &[(&str, &str, &str)] = &[
     ("Player", "Character", "Model"),
     ("Player", "RespawnLocation", "SpawnLocation"),
     ("Player", "Team", "Team"),
+    ("Studio", "Theme", "StudioTheme"),
 ];
 
 /// Properties a game script may read but not write: (class, name, the capability it lacks). A write raises "The current thread
@@ -1322,8 +1324,8 @@ pub const CAPABILITY_WRITES: &[(&str, &str, &str)] = &[("BaseScript", "RunContex
 
 /// Events a game script may read but not connect to: (the declaring class, the event, the capability it lacks). Connect, Once and
 /// ConnectParallel raise "The current thread cannot connect 'ErrorDetailed' (lacking capability RobloxScript)" (measured, 0.747, a
-/// playing client and a server: tools/parity/probes/events_fired.luau). Nothing in the dump tells them apart: their permits are
-/// empty, as those of events a script connects to (WorldRoot.CollisionGroupCollidableChanged).
+/// playing client and a server: tools/parity/probes/events_fired.luau). Some permits in the dump are empty. For a supplemented
+/// event like Studio.ThemeChanged, keep the Listen permit from reflection-security.json here too.
 pub const CAPABILITY_EVENTS: &[(&str, &str, &str)] = &[
     ("InputContext", "InputActionsChanged", "RobloxScript"),
     ("InputAction", "InputBindingsChanged", "RobloxScript"),
@@ -1335,6 +1337,7 @@ pub const CAPABILITY_EVENTS: &[(&str, &str, &str)] = &[
     // (a client and a server alike: tools/parity/probes/studio_close_run_service.luau, where Rollback connects)
     ("RunService", "Misprediction", "PluginOrOpenCloud"),
     ("ScriptContext", "ErrorDetailed", "RobloxScript"),
+    ("Studio", "ThemeChanged", "Plugin"),
 ];
 
 // Callbacks the dump leaves out (it lists none for any class): every callback Roblox's API dump lets

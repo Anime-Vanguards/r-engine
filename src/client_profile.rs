@@ -257,7 +257,17 @@ impl Device {
     }
 }
 
-/// The player's own settings (`settings`): what Roblox's settings menu and the device's accessibility options set.
+/// Initial values for the plugin's `settings().Rendering`, separate from the player's saved graphics quality.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Rendering {
+    pub quality_level: Option<String>,
+    pub edit_quality_level: Option<String>,
+    pub auto_frm_level: Option<i32>,
+    pub enable_frm: Option<bool>,
+    pub enable_vr_mode: Option<bool>,
+}
+
+/// The player's own settings and the editor's saved rendering preferences (`settings`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
     /// GuiService.PreferredTextSize, an Enum.PreferredTextSize item's name
@@ -272,6 +282,8 @@ pub struct Settings {
     pub camera_y_inverted: Option<bool>,
     /// The modes a player picks in Roblox's own settings menu and no script can write: an item's name for each of [`MODES`]
     pub modes: [Option<String>; 5],
+    /// A plugin's RenderSettings. The game script's UserGameSettings is independent.
+    pub rendering: Rendering,
 }
 
 /// UserGameSettings' own modes: a profile's key, the property and its enum
@@ -600,9 +612,10 @@ const DEVICE: [&str; 13] = [
     "editableMemoryBytes", "draws",
 ];
 const INPUTS: [&str; 7] = ["keyboard", "mouse", "touch", "gamepad", "accelerometer", "gyroscope", "vr"];
-const SETTINGS: [&str; 10] = [
+const RENDERING: [&str; 5] = ["qualityLevel", "editQualityLevel", "autoFRMLevel", "enableFRM", "enableVRMode"];
+const SETTINGS: [&str; 11] = [
     "preferredTextSize", "preferredTransparency", "reducedMotion", "savedQualityLevel", "cameraYInverted",
-    MODES[0].0, MODES[1].0, MODES[2].0, MODES[3].0, MODES[4].0,
+    MODES[0].0, MODES[1].0, MODES[2].0, MODES[3].0, MODES[4].0, "rendering",
 ];
 const LOCALIZATION: [&str; 4] = ["localeId", "robloxLocaleId", "systemLocaleId", "countryRegion"];
 const OWNERSHIP: [&str; 6] = ["gamePasses", "assets", "bundles", "badges", "badgeDates", "subscriptions"];
@@ -623,7 +636,7 @@ const EVENT: [&str; 12] = [
 ];
 const JOIN_DATA: [&str; 5] = ["SourcePlaceId", "SourceGameId", "Members", "TeleportData", "LaunchData"];
 
-/// Every field of the format, as `section.field` (and `section.field.sub` inside device.inputs, social and data): what the
+/// Every field of the format, as `section.field` (and `section.field.sub` inside nested objects and lists): what the
 /// schema file lists (a test keeps the two the same)
 pub fn fields() -> Vec<String> {
     let mut list = Vec::new();
@@ -642,6 +655,7 @@ pub fn fields() -> Vec<String> {
     ] {
         list.extend(names.iter().map(|name| format!("{section}.{name}")));
     }
+    list.extend(RENDERING.iter().map(|name| format!("settings.rendering.{name}")));
     list.extend(INPUTS.iter().map(|name| format!("device.inputs.{name}")));
     list.extend(GROUP.iter().map(|name| format!("social.groups.{name}")));
     list.extend(AVATAR_EDITOR.iter().map(|name| format!("web.avatarEditor.{name}")));
@@ -734,6 +748,25 @@ impl ClientProfile {
             for (mode, (key, _, items)) in modes.iter_mut().zip(MODES) {
                 *mode = enum_item(map, path, key, items)?;
             }
+            let mut rendering = Rendering::default();
+            if let Some(value) = map.get("rendering") {
+                let path = "settings.rendering";
+                let map = object(value, path)?;
+                known(map, path, &RENDERING)?;
+                let level = integer(map, path, "autoFRMLevel")?;
+                if let Some(level) = level
+                    && !(f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&level)
+                {
+                    return Err(format!("{path}.autoFRMLevel: expected a 32-bit integer, got {level}"));
+                }
+                rendering = Rendering {
+                    quality_level: enum_item(map, path, "qualityLevel", "QualityLevel")?,
+                    edit_quality_level: enum_item(map, path, "editQualityLevel", "QualityLevel")?,
+                    auto_frm_level: level.map(|n| n as i32),
+                    enable_frm: boolean(map, path, "enableFRM")?,
+                    enable_vr_mode: boolean(map, path, "enableVRMode")?,
+                };
+            }
             profile.settings = Settings {
                 preferred_text_size: enum_item(map, path, "preferredTextSize", "PreferredTextSize")?,
                 preferred_transparency: transparency,
@@ -741,6 +774,7 @@ impl ClientProfile {
                 saved_quality_level: enum_item(map, path, "savedQualityLevel", "SavedQualitySetting")?,
                 camera_y_inverted: boolean(map, path, "cameraYInverted")?,
                 modes,
+                rendering,
             };
         }
         if let Some(value) = root.get("localization") {
@@ -1149,6 +1183,16 @@ impl ClientProfile {
         put(&mut map, "cameraYInverted", &s.camera_y_inverted);
         for (mode, (key, ..)) in s.modes.iter().zip(MODES) {
             put(&mut map, key, mode);
+        }
+        let mut rendering = Map::new();
+        let r = &s.rendering;
+        put(&mut rendering, "qualityLevel", &r.quality_level);
+        put(&mut rendering, "editQualityLevel", &r.edit_quality_level);
+        put(&mut rendering, "autoFRMLevel", &r.auto_frm_level);
+        put(&mut rendering, "enableFRM", &r.enable_frm);
+        put(&mut rendering, "enableVRMode", &r.enable_vr_mode);
+        if !rendering.is_empty() {
+            map.insert("rendering".into(), Json::Object(rendering));
         }
         section("settings", map);
         let l = &self.localization;

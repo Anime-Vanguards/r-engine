@@ -10,8 +10,8 @@
 //!   calls it numbers its instances as before. GlobalSettings is one object a process: a server's identity 4 reads the same.
 //! - Each settings service holds its measured values ([`VALUES`]); a live reading of the process or the machine (instance and
 //!   player counts, free memory, the thread pool) is not emulated: a read reports itself (Output `missing`) and answers the
-//!   sim client's reading ([`READINGS`]). Studio's own settings service (the sim runs Studio's engine) is there and none of its
-//!   members is emulated: each read reports itself. RenderSettings' writes store without Changed (12 of its 15 settings
+//!   sim client's reading ([`READINGS`]). Studio's settings service holds the selected theme. Reads of the other Studio
+//!   properties report themselves. RenderSettings' writes store without Changed (12 of its 15 settings
 //!   measured), the others' fire it; GameSettings.VideoCaptureEnabled drops a write, as every settings service does a Name
 //!   write (the roots rename); NetworkSettings' proxy settings refuse one (lacking capability RobloxScript), and PhysicsSettings'
 //!   debug drawing ones a read too (identity 4, tools/parity/probes/global_settings_tree.luau; reflection.rs CAPABILITY_PROPERTIES).
@@ -192,7 +192,7 @@ pub fn global_settings(engine: &Engine) -> Option<InstanceId> {
     state.dom.at_mut(root).set_flag(flags::PARENT_LOCKED, true);
     state.dom.pin(root);
     for &(class_name, name) in GLOBAL_SERVICES {
-        add_service(&mut state, reflection, root, class_name, name);
+        add_service(&mut state, engine, root, class_name, name);
     }
     Some(root)
 }
@@ -208,14 +208,32 @@ pub fn plugin_manager(engine: &Engine) -> Option<InstanceId> {
     Some(root)
 }
 
+/// An edit session can have its own saved RenderSettings (Studio 0.751, global_settings_tree).
+/// Only initial values come from the profile. A later write belongs to the service.
+fn saved_rendering(engine: &Engine, property: &str) -> Option<Value> {
+    let saved = &engine.options.profile.settings.rendering;
+    let quality = |name| engine.reflection.enum_item("QualityLevel", name).map(Value::EnumItem);
+    match property {
+        "QualityLevel" => quality(saved.quality_level.as_deref()?),
+        "EditQualityLevel" => quality(saved.edit_quality_level.as_deref()?),
+        "AutoFRMLevel" => Some(Value::Number(f64::from(saved.auto_frm_level?))),
+        "EnableFRM" => saved.enable_frm.map(Value::Bool),
+        "Enable VR Mode" => saved.enable_vr_mode.map(Value::Bool),
+        _ => None,
+    }
+}
+
 /// One of settings()'s services, with its values, as the root's child (parent-locked, made without events as a service is).
-fn add_service(state: &mut crate::dispatch::State, reflection: &Reflection, root: InstanceId, class_name: &str, name: &str) -> Option<InstanceId> {
+fn add_service(state: &mut crate::dispatch::State, engine: &Engine, root: InstanceId, class_name: &str, name: &str) -> Option<InstanceId> {
+    let reflection = &engine.reflection;
     let class = reflection.class_id(class_name)?;
     let service = core::create_named(state, reflection, class, name);
     for (owner, property, setting) in VALUES.iter().chain(READINGS) {
-        if *owner == class_name
-            && let (Some(property), Some(value)) = (reflection.name_id(property), setting.value(reflection))
-        {
+        if *owner != class_name {
+            continue;
+        }
+        let saved = if class_name == "RenderSettings" { saved_rendering(engine, property) } else { None };
+        if let (Some(property), Some(value)) = (reflection.name_id(property), saved.or_else(|| setting.value(reflection))) {
             core::raw_set_silent(state, reflection, service, property, value);
         }
     }
@@ -245,7 +263,7 @@ fn get_service(lua: &Lua, engine: &Rc<Engine>, root: InstanceId, name: &str) -> 
     // (both roots make their services with themselves; one of its own that is not there is made again)
     let made = match &*reflection.class(root_class).name {
         "GlobalSettings" => match GLOBAL_SERVICES.iter().find(|&&(service, _)| service == name) {
-            Some(&(class_name, child)) => add_service(&mut engine.state.borrow_mut(), reflection, root, class_name, child),
+            Some(&(class_name, child)) => add_service(&mut engine.state.borrow_mut(), engine, root, class_name, child),
             None => None,
         },
         _ if USER_SERVICES.contains(&name) => Some(super::get_service(engine, root, name)?),
@@ -367,9 +385,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             stored(lua, engine, id, name)
         }));
     }
-    // Studio's settings: none is emulated (its theme, editor and camera settings are Studio's own); each read reports itself and
-    // answers what the property holds (its type's zero, or what a script wrote)
     if let Some(studio) = class("Studio") {
+        install_themes(behaviors, &reflection, studio);
+        // Unemulated Studio settings report each read and answer what the property holds.
         let properties: Vec<(NameId, String)> = reflection
             .class(studio)
             .properties
@@ -378,12 +396,60 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             .map(|(&name, _)| (name, reflection.name(name).to_string()))
             .collect();
         for (name, member) in properties {
+            if member == "Theme" {
+                continue;
+            }
             behaviors.add_getter(studio, name, getter(move |lua, engine, id| {
                 engine.missing(lua, "Studio", &member)?;
                 stored(lua, engine, id, name)
             }));
         }
     }
+}
+
+/// Studio.Theme and GetAvailableThemes refer to the same objects. Keep them outside
+/// the settings tree, just as a plugin sees it, and allocate them only on first use.
+fn install_themes(behaviors: &mut Behaviors, reflection: &Reflection, studio: ClassId) {
+    let (Some(class), Some(theme), Some(available), Some(changed)) = (
+        reflection.class_id("StudioTheme"), reflection.name_id("Theme"),
+        reflection.name_id("GetAvailableThemes"), reflection.name_id("ThemeChanged"),
+    ) else { return };
+    let pair = Rc::new(std::cell::OnceCell::new());
+    let themes = move |engine: &Engine, id| {
+        *pair.get_or_init(|| {
+            let mut state = engine.state.borrow_mut();
+            let pair = ["Light", "Dark"].map(|name| {
+                let item = core::create_named(&mut state, &engine.reflection, class, name);
+                state.dom.at_mut(item).set_flag(flags::PARENT_LOCKED, true);
+                state.dom.pin(item);
+                item
+            });
+            core::raw_set_silent(&mut state, &engine.reflection, id, theme, Value::Instance(pair[1]));
+            pair
+        })
+    };
+    let list = themes.clone();
+    behaviors.add_method(studio, available, method(move |lua, engine, id, _| {
+        let [light, dark] = list(engine, id);
+        let table = lua.create_sequence_from([instance_value(lua, engine, light)?, instance_value(lua, engine, dark)?])?;
+        Ok(values([LuaValue::Table(table)]))
+    }));
+    let get = themes.clone();
+    behaviors.add_getter(studio, theme, getter(move |lua, engine, id| {
+        get(engine, id);
+        stored(lua, engine, id, theme)
+    }));
+    behaviors.add_setter(studio, theme, Rc::new(move |lua, engine, id, value| {
+        let Some(info) = engine.reflection.class_property(studio, theme).cloned() else { return Ok(()) };
+        let value = convert::coerce(lua, engine, &info, &value)?;
+        themes(engine, id);
+        let hooks = engine.hooks.borrow();
+        let mut state = engine.state.borrow_mut();
+        if core::raw_set(&mut state, &engine.reflection, &hooks, id, theme, value) {
+            core::fire_event(&mut state, id, changed, Vec::new());
+        }
+        Ok(())
+    }));
 }
 
 /// What the instance holds for a property (its default when nothing was written).

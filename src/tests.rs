@@ -23528,6 +23528,88 @@ fn settings_is_the_global_settings_object_a_plugin_gets() {
     assert_eq!(missing, ["DebugSettings.InstanceCount", "Studio.Tab Width", "GlobalSettings.GetFFlag"]);
 }
 
+/// A saved editor profile supplies initial values. It cannot reset a plugin's writes or change a fresh engine.
+#[test]
+fn studio_settings_start_with_the_profiles_rendering_choices() {
+    let profile = crate::client_profile::ClientProfile::parse(r#"{
+        "settings":{"rendering":{"qualityLevel":"Level13","editQualityLevel":"Level06","autoFRMLevel":8,"enableFRM":false,"enableVRMode":true}}
+    }"#).unwrap();
+    let (lua, engine) = start_with(Options { profile, ..Options::default() });
+    let output = run(&lua, &engine, r#"
+        local R = settings():GetService("RenderSettings")
+        assert(R.QualityLevel == Enum.QualityLevel.Level13 and R.EditQualityLevel == Enum.QualityLevel.Level06)
+        assert(R.AutoFRMLevel == 8 and R.EnableFRM == false and R["Enable VR Mode"] == true)
+        assert(R.MeshCacheSize == 33554432)
+        R.QualityLevel = Enum.QualityLevel.Level09
+        R.EnableFRM = true
+        assert(settings().Rendering.QualityLevel == Enum.QualityLevel.Level09 and settings().Rendering.EnableFRM)
+        print("saved settings")
+    "#);
+    assert_eq!(output.last().map(String::as_str), Some("print: saved settings"), "{output:?}");
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        local R = settings().Rendering
+        assert(R.QualityLevel == Enum.QualityLevel.Automatic and R.EditQualityLevel == Enum.QualityLevel.Automatic)
+        assert(R.AutoFRMLevel == 1 and R.EnableFRM and not R["Enable VR Mode"])
+    "#);
+}
+
+/// A script that receives a signal still connects with its own capabilities.
+#[test]
+fn studio_settings_check_the_subscriber() {
+    for edit in [false, true] {
+        let options = if edit { Options::default() } else { Options { mode: "play".into(), ..Options::default() } };
+        let (lua, engine) = start_with(options);
+        let id = engine.state.borrow_mut().signals.create(crate::value::Str::from("Studio.ThemeChanged"));
+        let signal = engine_lua::signal_value(&lua, &engine, id).unwrap();
+        let lines = test_script::run_lines(&lua, &engine, r#"
+            for _, Method in {"Connect", "Once"} do
+                local Ok, Result = pcall(Changed[Method], Changed, function() end)
+                if Ok then Result:Disconnect() end
+                print(Method, if Ok then "connected" else string.match(Result, "lacking capability (%w+)"))
+            end
+        "#, 0.1, &[("Changed", signal)]);
+        let result = if edit { "connected" } else { "Plugin" };
+        assert_eq!(lines, [format!("print: Connect {result}"), format!("print: Once {result}")]);
+    }
+}
+
+/// A plugin can switch between themes using the same two StudioTheme objects.
+#[test]
+fn studio_settings_hold_the_selected_theme() {
+    let (lua, engine) = start();
+    let output = run(&lua, &engine, r#"
+        local Studio = settings().Studio
+        local Current = Studio.Theme
+        assert(typeof(Current) == "Instance" and Current:IsA("StudioTheme"), "missing theme")
+        local Themes = Studio:GetAvailableThemes()
+        assert(#Themes == 2 and Themes[1].Name == "Light" and Themes[2].Name == "Dark")
+        assert(Current == Themes[1] or Current == Themes[2])
+        local Other = if Current == Themes[1] then Themes[2] else Themes[1]
+        table.clear(Themes)
+        local Again = Studio:GetAvailableThemes()
+        assert(#Again == 2 and Again[1] ~= Again[2] and Current == Studio.Theme)
+        assert(Current.Parent == nil and Other.Parent == nil)
+        local Ok, Message = pcall(function() Studio.Theme = Instance.new("Folder") end)
+        assert(not Ok and string.find(Message, "Expected StudioTheme got Folder for Studio.Theme.", 1, true))
+        assert(not pcall(function() Studio.Theme = "Light" end))
+        assert(Studio.Theme == Current)
+        local Changes, Writes = 0, 0
+        Studio.ThemeChanged:Connect(function() Changes += 1 end)
+        Studio:GetPropertyChangedSignal("Theme"):Connect(function() Writes += 1 end)
+        Studio.Theme = Current
+        Studio.Theme = Other
+        Studio.Theme = Other
+        assert(settings().Studio.Theme == Other)
+        Studio.Theme = Current
+        task.wait()
+        assert(Studio.Theme == Current and Changes == 2 and Writes == 2, Changes .. "/" .. Writes)
+        print("theme changed")
+    "#);
+    assert_eq!(output.last().map(String::as_str), Some("print: theme changed"), "{output:?}");
+    assert!(engine.state.borrow().output.missing.is_empty());
+}
+
 /// settings() makes its tree on its first call, so a run that never calls it numbers its instances as before
 #[test]
 fn settings_makes_its_tree_on_the_first_call() {

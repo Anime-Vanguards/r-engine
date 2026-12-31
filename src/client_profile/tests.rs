@@ -13,6 +13,23 @@ fn refused(value: Json) -> String {
     ClientProfile::from_json(&value).err().unwrap_or_else(|| panic!("{value} was taken"))
 }
 
+#[test]
+fn saved_rendering_settings_validate_and_layer_independently() {
+    let saved = json!({"qualityLevel":"Level12","editQualityLevel":"Automatic","autoFRMLevel":4,"enableFRM":true,"enableVRMode":false});
+    let read = profile(json!({"settings":{"rendering":saved}}));
+    assert_eq!(read.to_json()["settings"]["rendering"], saved);
+    let next = read.patched(&json!({"settings":{"rendering":{"qualityLevel":null,"autoFRMLevel":2,"enableFRM":false}}})).unwrap();
+    assert_eq!(next.to_json()["settings"]["rendering"], json!({"editQualityLevel":"Automatic","autoFRMLevel":2,"enableFRM":false,"enableVRMode":false}));
+    for (field, invalid) in [
+        ("other", json!(1)), ("qualityLevel", json!("QualityLevel3")), ("editQualityLevel", json!(12)),
+        ("enableFRM", json!(0)), ("autoFRMLevel", json!(2.5)), ("autoFRMLevel", json!(2_147_483_648_i64)), ("enableVRMode", json!("true")),
+    ] {
+        let why = refused(json!({"settings":{"rendering":{field:invalid}}}));
+        assert!(why.contains(&format!("settings.rendering.{field}")), "{why}");
+    }
+    assert!(refused(json!({"settings":{"rendering":3}})).contains("settings.rendering"));
+}
+
 /// The empty profile sets nothing and answers as the engine does without one
 #[test]
 fn the_empty_profile_is_the_engine_as_it_was() {

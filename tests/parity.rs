@@ -580,6 +580,14 @@ fn probe_headers_keep_the_first_scale_and_match_the_recorded_side() {
     assert_eq!(args(&job("# engine: a Studio play test's server", true), "--fps").as_deref(), Some(STUDIO_PLAY_FPS));
     assert_eq!(args(&job("a Studio play test's client", false), "--scale").as_deref(), Some("1"));
     assert_eq!(args(&job("# engine: a Studio play test's client", false), "--scale").as_deref(), Some("1.5"));
+    let studio = "# engine: Roblox Studio 0.751.0.7511587, a Studio edit session's data model, the probe run through Studio's own MCP server";
+    let editor = |capture: &str, server: bool| probe_job(&scratch, &empty, "editor", "-- parity: context=edit", capture, server, true);
+    let initial = args(&editor(studio, false), "--client-profile").unwrap();
+    let profile: serde_json::Value = serde_json::from_str(&initial).unwrap();
+    assert_eq!(profile["settings"]["rendering"]["qualityLevel"], "Level21");
+    assert_eq!(args(&editor(studio, true), "--client-profile"), None);
+    assert_eq!(args(&editor(&studio.replace("0.751.0.7511587", "0.752"), false), "--client-profile"), None);
+    assert_eq!(args(&editor("# engine: a Studio edit session's plugin code", false), "--client-profile"), None);
     assert!(undrawn_clients("# engine: a server and 2 clients our own automation tool ran"));
     assert!(!undrawn_clients("a server and 2 clients our own automation tool ran"));
 
@@ -738,6 +746,9 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &s
         args.extend(["--client-profile".to_owned(), UNDRAWN_PROFILE.to_owned()]);
     }
     // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS; a Studio play test server's and an edit session's too)
+    if edit.is_some_and(|line| line.contains("Roblox Studio 0.751.0.7511587, a Studio edit session's") && line.contains("Studio's own MCP server")) {
+        args.extend(["--client-profile".to_owned(), include_str!("../tools/parity/studio-edit.json").to_owned()]);
+    }
     if studio_play || edit.is_some() {
         args.extend(["--fps", STUDIO_PLAY_FPS].map(str::to_owned));
     }

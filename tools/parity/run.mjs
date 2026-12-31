@@ -336,6 +336,7 @@ export const TOPBAR_GAMEPAD_PROFILE = JSON.stringify({
 // replaces its printed id with zero. Use a distinct synthetic player so literal
 // arguments such as 0 and 1 still exercise the probe's own cases.
 const PLAY = JSON.parse(fs.readFileSync(path.join(HERE, "studio-play.json"), "utf8"));
+const EDIT_RENDERING = fs.readFileSync(path.join(HERE, "studio-edit.json"), "utf8");
 const PLAYER_ID = new RegExp(`(?<![0-9-])${PLAY.identity.userId}(?![0-9])`, "g");
 export const STUDIO_PLAY_PROFILE = JSON.stringify({ device: { topbarInset: 58 }, ...PLAY });
 export const STUDIO_PLAY_SERVER_PROFILE = JSON.stringify(PLAY);
@@ -454,6 +455,8 @@ export function rEngineRun(name, scratch, server = false, realAssets = false) {
 	else if (!options.topbar && !options.device && options.context !== "edit" && !server && undrawnClient(name)) context.push("--client-profile", UNDRAWN_PROFILE);
 	// (a Studio play test client's frame step, whatever else its profile: STUDIO_PLAY_FPS)
 	const edit = !server && options.context === "edit" ? studioEditHeader(name) : undefined;
+	// The command bar sessions on this Studio build use the recording machine's saved Rendering preferences.
+	if (edit?.includes("Roblox Studio 0.751.0.7511587, a Studio edit session's") && edit.includes("Studio's own MCP server")) context.push("--client-profile", EDIT_RENDERING);
 	if (!server && (studioPlayClient(name) || edit)) context.push("--fps", String(STUDIO_PLAY_FPS));
 	// (a Studio play test server's too: studioPlayServer)
 	if (server && studioPlayServer(name)) context.push("--fps", String(STUDIO_PLAY_FPS), "--client-profile", STUDIO_PLAY_SERVER_PROFILE);

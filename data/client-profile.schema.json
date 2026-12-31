@@ -78,7 +78,7 @@
 			}
 		},
 		"settings": {
-			"description": "The player's own settings",
+			"description": "The player's own settings and saved editor preferences",
 			"type": "object",
 			"additionalProperties": false,
 			"properties": {
@@ -86,6 +86,18 @@
 				"preferredTransparency": { "description": "GuiService.PreferredTransparency. Unset: 1", "type": "number", "minimum": 0, "maximum": 1 },
 				"reducedMotion": { "description": "GuiService.ReducedMotionEnabled. Unset: false", "type": "boolean" },
 				"savedQualityLevel": { "description": "UserGameSettings.SavedQualityLevel: an Enum.SavedQualitySetting item's name. Unset: Automatic", "type": "string" },
+				"rendering": {
+					"description": "Starting values of settings().Rendering for plugin code. Independent of the player's savedQualityLevel.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"qualityLevel": { "description": "QualityLevel item name. Unset means Automatic.", "type": "string" },
+						"editQualityLevel": { "description": "QualityLevel item name for the editor. Unset means Automatic.", "type": "string" },
+						"autoFRMLevel": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+						"enableFRM": { "type": "boolean" },
+						"enableVRMode": { "type": "boolean" }
+					}
+				},
 				"cameraYInverted": { "description": "UserGameSettings:GetCameraYInvertValue() reads -1. Unset: false (1)", "type": "boolean" },
 				"computerMovementMode": { "description": "UserGameSettings.ComputerMovementMode, which the player picks in Roblox's settings menu: an Enum.ComputerMovementMode item's name. Unset: Default", "type": "string" },
 				"computerCameraMovementMode": { "description": "UserGameSettings.ComputerCameraMovementMode, which the player picks in Roblox's settings menu: an Enum.ComputerCameraMovementMode item's name. Unset: Default", "type": "string" },

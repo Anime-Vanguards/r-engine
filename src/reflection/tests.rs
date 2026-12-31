@@ -216,10 +216,10 @@ fn the_supplements_defaults_are_read() {
 }
 
 /// INSTANCE_TYPE_SUPPLEMENT is what data/reflection-security.json says of the Instance properties rbx-dom alone describes that a
-/// game script may write, and every Instance property has the class it names (where the database has it: not SlimAnimationDataEntity).
+/// game script or plugin may write. Each property has the class the database names, where available.
 #[test]
 fn instance_properties_have_their_class() {
-    use crate::services::reflection_data::{SCRIPT_CAPS, caps_of, holds};
+    use crate::services::reflection_data::{PLUGIN_CAPS, caps_of, holds};
     let reflection = Reflection::shared().unwrap();
     let security: serde_json::Value = serde_json::from_slice(crate::data::REFLECTION_SECURITY).unwrap();
     let mut typed = Vec::new();
@@ -227,7 +227,7 @@ fn instance_properties_have_their_class() {
         let Some(id) = class["name"].as_str().and_then(|name| reflection.class_id(name)) else { continue };
         for property in class["properties"].as_array().into_iter().flatten() {
             let Some(instance) = property["type"]["instance"].as_str().filter(|&instance| instance != "Instance") else { continue };
-            if property["permits"]["Write"].as_str().is_none_or(|write| !holds(SCRIPT_CAPS, caps_of(write))) {
+            if property["permits"]["Write"].as_str().is_none_or(|write| !holds(PLUGIN_CAPS, caps_of(write))) {
                 continue;
             }
             let Some(info) = property["name"].as_str().and_then(|name| reflection.name_id(name)).and_then(|name| reflection.class_property(id, name)) else { continue };

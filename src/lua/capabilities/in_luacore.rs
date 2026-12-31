@@ -19,4 +19,5 @@ pub const EMULATED: &[(&str, &str)] = &[
     ("Selection", "Get"),
     ("Selection", "Remove"),
     ("Selection", "Set"),
+    ("Studio", "GetAvailableThemes"),
 ];

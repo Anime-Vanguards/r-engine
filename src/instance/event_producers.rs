@@ -18,6 +18,7 @@ pub(super) fn supported(class: &str, event: &str, receiver: &str) -> bool {
         "ServiceProvider" => event == "ServiceAdded",
         "Workspace" => event == "PersistentLoaded",
         "Lighting" => event == "LightingChanged",
+        "Studio" => event == "ThemeChanged",
         "LogService" | "Logger" => event == "MessageOut",
         "ScriptContext" => event == "Error",
         "RunService" => matches!(event, "Heartbeat" | "PostSimulation" | "PreAnimation" | "PreRender" |
@@ -87,7 +88,7 @@ pub(super) fn supported(class: &str, event: &str, receiver: &str) -> bool {
         "UserInputService" => !matches!(event, "StatusBarTapped" | "UserCFrameChanged"),
 
         // Deliberately idle in the offline session (reflection.rs EVENT_SUPPLEMENT, services/physics.rs).
-        "NetworkClient" | "Studio" | "UserGameSettings" | "PhysicsService" | "WorldRoot" => true,
+        "NetworkClient" | "UserGameSettings" | "PhysicsService" | "WorldRoot" => true,
         _ => false,
     }
 }
