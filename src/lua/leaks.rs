@@ -30,6 +30,7 @@ struct Walk<'a> {
     state: *mut ffi::lua_State,
     seen: FxHashSet<usize>,
     budget: usize,
+    indirect: bool,
     /// The instance that ends the search: one outside the DataModel
     outside: &'a dyn Fn(InstanceId) -> bool,
 }
@@ -92,15 +93,23 @@ impl Walk<'_> {
                 };
                 let mut found = if weak_values { None } else { self.find(depth - 1) };
                 ffi::lua_pop(state, 1);
-                if !weak_keys && found.is_none()
-                    && let Some(id) = raw::stack_instance(state, -1).filter(|&id| (self.outside)(id))
-                {
-                    found = Some((id, String::new()));
+                if !weak_keys && found.is_none() {
+                    if self.indirect {
+                        found = self.find(depth - 1);
+                    } else if let Some(id) = raw::stack_instance(state, -1).filter(|&id| (self.outside)(id)) {
+                        found = Some((id, String::new()));
+                    }
                 }
                 if let Some((id, path)) = found {
                     ffi::lua_pop(state, 1);
                     return Some((id, join(format!("field {key}"), path)));
                 }
+            }
+            // The metatable itself stays strong even when both halves of the table are weak.
+            if self.indirect && ffi::lua_getmetatable(state, -1) != 0 {
+                let found = self.find(depth - 1);
+                ffi::lua_pop(state, 1);
+                return found.map(|(id, path)| (id, join("metatable".into(), path)));
             }
             None
         }
@@ -192,8 +201,14 @@ pub fn report(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<Json> {
                 let mut result = None;
                 lua.with_protected_state(3, |state| {
                     lua.push_value(&LuaValue::from(handler.clone()))?;
-                    let mut walk = Walk { state, seen: FxHashSet::default(), budget: BUDGET, outside: &outside };
+                    let mut walk = Walk { state, seen: FxHashSet::default(), budget: BUDGET, indirect: false, outside: &outside };
                     result = walk.find(DEPTH);
+                    // Preserve the first capture already reported. Spend only the remaining budget on indirect keys and metatables.
+                    if result.is_none() && walk.budget > 0 {
+                        walk.seen.clear();
+                        walk.indirect = true;
+                        result = walk.find(DEPTH);
+                    }
                     Ok::<_, LuaError>(())
                 })??;
                 result

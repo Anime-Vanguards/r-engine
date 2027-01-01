@@ -725,7 +725,12 @@ pub unsafe fn snapshot(state: *mut lua_State, label: &str, frame: u64, seconds: 
     let mut dead: FxHashMap<u8, (u64, u64)> = FxHashMap::default();
     // (each table's shape, read while the walk holds it: (node, shape))
     let mut shapes: Vec<(u32, vm::TableShape)> = Vec::new();
+    // walktable emits a string value of a doubly weak entry from its collectable key.
+    // Remember the table too. A live key alone cannot keep a dead table's string alive.
+    let table = std::cell::Cell::new(0usize);
+    let mut conditional = Vec::new();
     let node = |ptr: usize, tt: u8, size: usize, name: Option<&str>| {
+        table.set(if tt as i32 == vm::T_TABLE { ptr } else { 0 });
         if tt as i32 == vm::T_TABLE {
             if let Some(shape) = unsafe { vm::table_shape(ptr as *mut c_void) } {
                 shapes.push((ptrs.len() as u32, shape));
@@ -742,6 +747,9 @@ pub unsafe fn snapshot(state: *mut lua_State, label: &str, frame: u64, seconds: 
         if from == 0 {
             root_edges.push((to, name));
         } else {
+            if table.get() != 0 && table.get() != from {
+                conditional.push((pending_edges.len(), table.get()));
+            }
             pending_edges.push((from, to, name));
         }
     };
@@ -751,6 +759,37 @@ pub unsafe fn snapshot(state: *mut lua_State, label: &str, frame: u64, seconds: 
         entry.1 += size as u64;
     };
     unsafe { vm::enum_heap(state, node, edge, dead_object) };
+    if !conditional.is_empty() {
+        // Only strings are conditional and they have no outgoing edges. Including them in
+        // this first walk cannot change which tables are live. Preserve the VM's edge order.
+        let mut heads = vec![usize::MAX; ptrs.len()];
+        let mut next = vec![usize::MAX; pending_edges.len()];
+        for (at, &(from, _, _)) in pending_edges.iter().enumerate() {
+            if let Some(&node) = index.get(&from) {
+                next[at] = std::mem::replace(&mut heads[node as usize], at);
+            }
+        }
+        let mut live = vec![false; ptrs.len()];
+        let mut todo: Vec<_> = root_edges.iter().filter_map(|(ptr, _)| index.get(ptr).copied()).collect();
+        while let Some(node) = todo.pop() {
+            if std::mem::replace(&mut live[node as usize], true) {
+                continue;
+            }
+            let mut at = heads[node as usize];
+            while at != usize::MAX {
+                if let Some(&to) = index.get(&pending_edges[at].1) {
+                    todo.push(to);
+                }
+                at = next[at];
+            }
+        }
+        for (at, owner) in conditional {
+            if !live[index[&owner] as usize] {
+                // A zero source cannot resolve below. Roots are kept separately.
+                pending_edges[at].0 = 0;
+            }
+        }
+    }
     for (from, to, name) in pending_edges {
         if let (Some(&from), Some(&to)) = (index.get(&from), index.get(&to)) {
             edges.push((from, to, name));

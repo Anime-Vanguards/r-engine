@@ -628,6 +628,8 @@ fn a_heap_snapshots_reachable_heap_is_what_a_full_collection_keeps() {
             // weak both: a string value stays while its key does
             "local both = setmetatable({}, {__mode = \"kv\"})\nlocal key = {}\n_G.BothKey = key\nboth[key] = string.rep(\"kept while its key is \", 2)\n",
             "both[{}] = string.rep(\"gone with its key \", 2)\n_G.Both = both\n",
+            // The key stays, but the weak table does not. Its unique string must be unswept.
+            "do local gone = setmetatable({}, {__mode = \"kv\"})\ngone[key] = string.rep(\"gone with its table \", 7)\nend\n",
             "for i = 1, 3000 do\n\tlocal _ = {i, tostring(i)}\nend\n"
         ),
     );

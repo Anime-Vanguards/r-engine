@@ -871,6 +871,29 @@ fn destroy_and_clone() {
 }
 
 #[test]
+fn leaks_follow_strong_indirect_keys_and_metatables() {
+    for (mode, key, meta, held) in [
+        ("v", "{frame}", "nil", 1), ("k", "{frame}", "nil", 0),
+        ("v", "function() return frame end", "nil", 1), ("kv", "function() return frame end", "nil", 0),
+        ("kv", "{}", "frame", 1), ("kv", "{}", "nil", 0),
+    ] {
+        let (lua, engine) = start();
+        let output = run(&lua, &engine, &format!(r#"
+            local frame = Instance.new("Frame")
+            local key = {key}
+            _G.Held = {{frame, key}}
+            local captured = setmetatable({{[key] = true}}, {{__mode = "{mode}", owner = {meta}}})
+            frame.Changed:Connect(function() return captured end)
+        "#));
+        assert!(output.is_empty(), "{output:?}");
+        let top = unsafe { crate::luau::ffi::lua_gettop(lua.state()) };
+        let report = engine_lua::leaks::report(&lua, &engine).unwrap();
+        assert_eq!(unsafe { crate::luau::ffi::lua_gettop(lua.state()) }, top);
+        assert_eq!(report["outsideDataModel"]["heldByConnectedHandlers"], held, "{mode} {key} {meta}: {report:#}");
+    }
+}
+
+#[test]
 fn leaks_only_blame_strong_edges_of_captured_tables() {
     for (mode, entry, held) in [
         ("nil", "frame", 1), ("42", "frame", 1), ("'k'", "[key] = frame", 1), ("'v'", "[frame] = true", 1),
