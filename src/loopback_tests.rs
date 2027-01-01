@@ -10526,6 +10526,67 @@ return {
     }
 }
 
+/// The maps a place saves of a MaterialVariant reach the recording of a loopback client, which draws the variant's parts by them:
+/// under the names rbx-dom gives them (ColorMapContent for the file's ColorMap), from .rbxl and .rbxlx alike, and a clone's the
+/// server makes later. The client's copies held none, so a played place's parts drew in their plain colour. What a script may write
+/// of the variant arrives as before.
+#[test]
+fn a_places_material_variants_reach_the_clients_recording_with_their_maps() {
+    use rbx_dom_weak::types::{Content, Enum, Variant};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, ustr};
+    let dir = scratch("place-variants");
+    let harness = dir.join("Variants.luau");
+    std::fs::write(
+        &harness,
+        r##"
+return {
+	Server = function()
+		task.wait(0.1)
+		local Service = game:GetService("MaterialService")
+		local Clone = Service.Bricks:Clone()
+		Clone.Name = "Later"
+		Clone.StudsPerTile = 3
+		Clone.Parent = Service
+	end,
+}
+"##,
+    )
+    .unwrap();
+    const MAPS: [(&str, &str); 4] = [
+        ("ColorMapContent", "rbxassetid://101"), ("NormalMapContent", "rbxassetid://102"),
+        ("RoughnessMapContent", "rbxassetid://103"), ("MetalnessMapContent", "rbxassetid://104"),
+    ];
+    for xml in [false, true] {
+        let variant = InstanceBuilder::new("MaterialVariant")
+            .with_name("Bricks")
+            .with_property("BaseMaterial", Enum::from_u32(256))
+            .with_property("StudsPerTile", 7.0f32)
+            .with_properties(MAPS.map(|(name, uri)| (name, Content::from_uri(uri))));
+        let service = InstanceBuilder::new("MaterialService").with_property("Use2022MaterialsXml", true).with_child(variant);
+        let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(service));
+        let place = dir.join(if xml { "variants.rbxlx" } else { "variants.rbxl" });
+        let file = std::fs::File::create(&place).unwrap();
+        if xml {
+            rbx_xml::to_writer_default(file, &dom, dom.root().children()).unwrap();
+        } else {
+            rbx_binary::to_writer(file, &dom, dom.root().children()).unwrap();
+        }
+        let out = dir.join(format!("out-{xml}"));
+        let words: Vec<String> =
+            ["--harness", &harness.to_string_lossy(), "--snapshot", &place.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback", "--out", &out.to_string_lossy()].iter().map(|s| s.to_string()).collect();
+        let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
+        assert_eq!(summary["status"], "ok", "{summary}");
+        let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap();
+        for (name, studs) in [("Bricks", 7.0f32), ("Later", 3.0)] {
+            let held = scene.descendants().find(|instance| instance.class == "MaterialVariant" && instance.name == name).unwrap_or_else(|| panic!("xml {xml}: no {name}"));
+            for (map, uri) in MAPS {
+                assert!(matches!(held.properties.get(&ustr(map)), Some(Variant::Content(content)) if content.as_uri() == Some(uri)), "xml {xml}: {name}'s {map}: {:?}", held.properties);
+            }
+            assert_eq!(held.properties.get(&ustr("StudsPerTile")), Some(&Variant::Float32(studs)), "xml {xml}: {name}");
+        }
+    }
+}
+
 /// The solids of a server on a thread of its own reach its client's recording with their meshes: those the place has at the join,
 /// and one that arrives later
 #[test]

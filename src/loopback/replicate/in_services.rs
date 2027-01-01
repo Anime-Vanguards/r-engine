@@ -155,13 +155,16 @@ fn can_share_plan_props(
 /// What a client's copy of a solid (a PartOperation) takes beside its properties: the values its file or the operation that made
 /// it gave it that the engine does not model, its mesh, the asset that holds its mesh and the size it was made at among them. A
 /// recording draws the client's copy from them; without them it drew no solid a place saves. Both sides share one block, so a
-/// copy costs no mesh data. Other classes' copies take none: what draws them replicates as properties.
-fn solid_values(reflection: &Reflection, filter: &Filter, instance: &crate::dispatch::dom::Instance) -> Option<crate::dispatch::project::Unmodeled> {
+/// copy costs no mesh data. A MaterialVariant's and a TerrainDetail's take theirs too: their maps (ColorMapContent and the rest),
+/// which only a plugin writes and the dump does not list, and without which a part of the variant drew as its plain colour. Other
+/// classes' copies take none: what draws them replicates as properties.
+fn unmodeled_values(reflection: &Reflection, filter: &Filter, instance: &crate::dispatch::dom::Instance) -> Option<crate::dispatch::project::Unmodeled> {
     if !instance.has_cold() {
         return None;
     }
     let held = instance.cold().unmodeled.as_ref()?;
-    reflection.class(instance.class).is_a(filter.solid?).then(|| held.clone())
+    let class = reflection.class(instance.class);
+    (filter.solid.is_some_and(|solid| class.is_a(solid)) || filter.mapped.contains(&Some(instance.class))).then(|| held.clone())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -173,7 +176,7 @@ pub fn copy_values(
     let source = server.dom.at(from);
     let class = source.class;
     let script = script_source(reflection, source);
-    let solid = solid_values(reflection, filter, source);
+    let solid = unmodeled_values(reflection, filter, source);
     let share = loopback_share_plan_enabled();
     let shared_props = if fresh && share
         && let crate::dispatch::dom::Props::Plan(table, node) = source.props()
@@ -353,7 +356,7 @@ pub fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
         tags,
         source: script_source(reflection, instance),
         mesh: crate::dispatch::meshes_collision::binding(state, id),
-        solid: solid_values(reflection, filter, instance),
+        solid: unmodeled_values(reflection, filter, instance),
         json: instance.flags & flags::JSON_MODULE != 0,
         studio,
         studio_flags,
