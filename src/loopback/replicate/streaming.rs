@@ -139,7 +139,13 @@ impl Streaming {
                     }
                     Some("Atomic" | "PersistentPerPlayer") => {
                         // (a persistent model in an atomic one makes that as persistent)
-                        if named || state.dom.descendants(node).into_iter().any(|inner| reflection.class(state.dom.at(inner).class).is_a(self.model) && mode_of(inner) == Some("Persistent")) {
+                        if named || state.dom.descendants(node).into_iter().any(|inner| {
+                            reflection.class(state.dom.at(inner).class).is_a(self.model) && match mode_of(inner) {
+                                Some("Persistent") => true,
+                                Some("PersistentPerPlayer") => state.persistent_players.get(&inner).is_some_and(|players| players.contains(&player)),
+                                _ => false,
+                            }
+                        }) {
                             self.persistent.push(node);
                             continue;
                         }

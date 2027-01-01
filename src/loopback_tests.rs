@@ -1790,6 +1790,44 @@ fn a_place_that_asks_for_the_other_solver_is_warned_about_once() {
     }
 }
 
+/// A temporary server focus must expire without any later move, property write or streaming request.
+#[test]
+fn a_stationary_player_loses_a_temporary_streaming_focus() {
+    let place = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/stream-out.rbxlx");
+    let harness = r##"
+return {
+    Server = function(Context)
+        local Home, Far = Instance.new("Part"), Instance.new("Part")
+        Home.Name, Home.Anchored, Home.Parent = "Home", true, workspace
+        Far.Name, Far.Anchored, Far.Position = "Far", true, Vector3.new(5000, 0, 0)
+        Far.Parent = workspace
+        Context.Player.ReplicationFocus = Home
+        task.wait(0.5)
+        Context.Player:RequestStreamAroundAsync(Far.Position)
+    end,
+    Client = function()
+        local Beat = game:GetService("RunService").Heartbeat
+        local Home = workspace.Home
+        assert(not workspace:FindFirstChild("Far"))
+        repeat Beat:Wait() until workspace:FindFirstChild("Far")
+        local Copy = workspace.Far
+        for Frame = 1, 599 do
+            Beat:Wait()
+            assert(workspace.Home == Home and workspace.Far == Copy, "lost focus at " .. Frame)
+        end
+        Beat:Wait()
+        assert(workspace.Home == Home and not Copy.Parent and not workspace:FindFirstChild("Far"), "expired focus at 600")
+        task.wait(0.25)
+        assert(workspace.Home == Home and not Copy.Parent and not workspace:FindFirstChild("Far"), "stable after expiry")
+        print("@done")
+    end,
+}
+"##;
+    let summary = run_pair("expiry", harness, None, &["--streaming", "128", "--snapshot", &place.to_string_lossy(), "--fps", "60", "--seconds", "12"]);
+    let output = lines(&summary);
+    assert!(has(&output, "client print: @done") && summary["status"] == "ok", "{output:#?}");
+}
+
 /// https://create.roblox.com/docs/workspace/streaming: a persistent model follows the player everywhere.
 /// A distant part and its children enter together when the player's focus moves. Other services are unaffected.
 #[test]

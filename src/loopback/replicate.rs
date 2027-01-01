@@ -1374,6 +1374,14 @@ pub fn flush(server: &Engine, bridge: &Bridge) {
 /// [`flush`], returning whether a multi-client session already sealed every bridge (so the caller skips redundant server seals)
 pub(super) fn flush_and_seal(server: &Engine, bridge: &Bridge) -> bool {
     let mut state = server.state.borrow_mut();
+    // Requests expire in issue order. A stationary player can lose a focus even on an otherwise empty frame.
+    let now = state.sched.heartbeat_count;
+    if state.gravity.requested.first().is_some_and(|&(_, _, until)| until <= now) {
+        state.gravity.requested.retain(|&(_, _, until)| until > now);
+        if let Some(log) = state.loopback_log.as_mut() {
+            log.push(Change::Focus);
+        }
+    }
     let loose = state.joints.loose.as_mut().map(crate::session::world::joints::unread::Loose::take).unwrap_or_default();
     let Some(mut log) = state.loopback_log.as_mut().filter(|log| !log.is_empty()).map(std::mem::take) else {
         if let Some(log) = state.loopback_log.as_mut() {

@@ -96,6 +96,66 @@ return {
     assert!(has(&output, "server print: providers refused numeric ids"), "{output:#?}");
 }
 
+/// https://create.roblox.com/docs/workspace/streaming: a named player sees a PersistentPerPlayer
+/// model as Persistent, so its atomic ancestor must come along for that player only.
+#[test]
+fn an_atomic_group_follows_its_nested_models_persistent_player() {
+    let place = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/stream-out.rbxlx");
+    let summary = run_pair(
+        "nested-persistence",
+        r##"
+local Players = game:GetService("Players")
+return {
+    Server = function(Context)
+        local Group = Instance.new("Model")
+        Group.Name, Group.ModelStreamingMode = "Group", Enum.ModelStreamingMode.Atomic
+        local Inner = Instance.new("Model")
+        Inner.Name, Inner.ModelStreamingMode = "Inner", Enum.ModelStreamingMode.PersistentPerPlayer
+        Inner.Parent = Group
+        for _, Parent in {Group, Inner} do
+            local P = Instance.new("Part")
+            P.Anchored, P.Position, P.Parent = true, Vector3.new(5000, 0, 0), Parent
+        end
+        Inner:AddPersistentPlayer(Context.Player)
+        Group.Parent = workspace
+        local Home = Instance.new("Part")
+        Home.Name, Home.Anchored, Home.Parent = "Home", true, workspace
+        Players.PlayerAdded:Connect(function(Player)
+            Player.ReplicationFocus = Home
+        end)
+        Players.PlayerAdded:Wait()
+        task.wait(0.3)
+        Inner:RemovePersistentPlayer(Context.Player)
+        Inner:AddPersistentPlayer(Players:GetPlayerByUserId(93))
+    end,
+    Client = function()
+        local function Check(Owner)
+            local Group = workspace:FindFirstChild("Group")
+            if Players.LocalPlayer.UserId == Owner then
+                assert(Group and Group.Part and Group.Inner.Part, "whole atomic group for its player")
+            else
+                assert(not Group, "no persistence for another player")
+            end
+        end
+        Check(41)
+        task.wait(0.15)
+        assert(workspace.Home)
+        Check(41)
+        task.wait(0.4)
+        Check(93)
+        print("passed")
+    end,
+}
+"##,
+        None,
+        &["--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#, "--streaming", "128", "--snapshot", &place.to_string_lossy()],
+    );
+    let output = lines(&summary);
+    for who in [41, 93] {
+        assert!(has(&output, &format!("client[{who}] print: passed")), "{output:#?}");
+    }
+}
+
 /// Adding a second focus to one player must leave the other player's view alone. The streamed
 /// copy loses its parent on removal and returns with the same identity and current attributes.
 #[test]
