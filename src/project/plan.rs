@@ -224,6 +224,11 @@ impl ModelPlan {
             // string asset ids read from their Content sibling (Reflection::content_sibling) when the
             // file stores none or an empty one: newer files keep only AnimationContent, MeshContent, ...
             for sibling in memo.content(reflection, class).iter() {
+                // (the Content is a view of the string, which alone is stored: a copy of the file's kept beside it stayed as it was
+                // when a script wrote either, and what draws from the stored Content showed a label's first image for good)
+                if let Some(view) = sibling.view {
+                    own.retain(|(name, _)| *name != view);
+                }
                 let stored = match source.properties.get(&sibling.name) {
                     Some(Variant::ContentId(id)) => !id.as_str().is_empty(),
                     Some(Variant::String(id)) => !id.is_empty(),

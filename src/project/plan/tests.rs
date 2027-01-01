@@ -40,3 +40,29 @@ fn instantiate_shared_uses_plan_props_and_preserves_unmodeled() {
     assert!(matches!(state.dom.at(ids[0]).props(), crate::dom::Props::Plan(..)), "instantiate_shared uses Props::Plan");
     assert!(state.dom.at(ids[1]).cold().unmodeled.as_ref().and_then(|u| u.bytes("PhysicalConfigData")).is_some());
 }
+
+/// A file keeps a label's picture as its ImageContent, a view of Image: the instance stores Image alone. With a copy of the
+/// Content beside it, what reads the stored Content (r-interface's drawing) kept the file's picture after a script wrote another.
+#[test]
+fn a_files_content_is_stored_as_the_string_it_is_a_view_of() {
+    use crate::value::Value;
+    use rbx_dom_weak::{InstanceBuilder, types::Content};
+
+    let held = |class: &str, name: &str| InstanceBuilder::new(class).with_property(name, Content::from_uri("rbxassetid://1"));
+    let dom = WeakDom::new(
+        InstanceBuilder::new("DataModel")
+            .with_child(held("ImageLabel", "ImageContent"))
+            .with_child(held("Decal", "TextureContent"))
+            .with_child(held("Animation", "AnimationContent")),
+    );
+    let engine = Engine::new(crate::Options::default()).unwrap();
+    let plan = Arc::new(ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
+    for ids in [plan.instantiate(&engine, None), plan.instantiate_shared(&engine, None)] {
+        let state = engine.state.borrow();
+        for (id, text, content) in [(ids[0], "Image", "ImageContent"), (ids[1], "Texture", "TextureContent"), (ids[2], "AnimationId", "AnimationContent")] {
+            let stored = |name: &str| state.dom.at(id).stored(engine.reflection.name_id(name).unwrap());
+            assert!(matches!(stored(text), Some(Value::String(uri)) if uri.as_bytes() == b"rbxassetid://1"), "{text}: {:?}", stored(text));
+            assert!(stored(content).is_none(), "{content}: {:?}", stored(content));
+        }
+    }
+}
