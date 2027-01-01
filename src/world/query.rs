@@ -2078,9 +2078,13 @@ pub fn install(engine: &Rc<Engine>) {
         let (middle, reach) = mesh_bounds.unwrap_or_else(|| world_reach(&cast));
         let swept = (middle + reach).is_finite().then(|| (middle.min(middle + direction) - reach, middle.max(middle + direction) + reach));
         let (bounds, path) = (Caster::shape(&cast.frame, &Corners::of_box(cast.half_extents())), Path::of(direction));
-        let enter = |entry: &Entry, extra: f32| match cast.shape {
-            Shape::Ball(radius) => ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t),
-            _ => bounds.meets(&entry.solid.frame, &Corners::of_box(entry.solid.half_extents() + Vec3::splat(extra)), &path).map(|touch| touch.time),
+        let enter = |entry: &Entry, extra: f32| {
+            // With a frame override the path can cross the caster itself. Skip it as the hit test does.
+            if entry.solid.part == part { return None; }
+            match cast.shape {
+                Shape::Ball(radius) => ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t),
+                _ => bounds.meets(&entry.solid.frame, &Corners::of_box(entry.solid.half_extents() + Vec3::splat(extra)), &path).map(|touch| touch.time),
+            }
         };
         let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &growing(), direction)).flatten();
         let moving = match cast.shape {

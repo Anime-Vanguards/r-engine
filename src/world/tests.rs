@@ -14227,6 +14227,53 @@ fn a_cast_that_hits_the_ground_pays_for_its_way_there() {
     );
 }
 
+/// A Shapecast from a frame override skips its own part in the contact count and the filter walks too.
+#[test]
+fn shapecast_does_not_charge_for_its_own_part() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r##"
+        local V = Vector3.new
+        local Caster = Instance.new("Part")
+        Caster.Anchored, Caster.Size = true, V(2, 2, 2)
+        Caster.Position, Caster.Parent = V(0, 10, 0), workspace
+        local Through, Beside = CFrame.new(0, 20, 0), CFrame.new(40, 20, 0)
+        local Down = V(0, -30, 0)
+        local Params = RaycastParams.new()
+        Params.FilterDescendantsInstances = { game.Lighting, game.ReplicatedStorage }
+        local function Cost(From, Expected)
+            workspace:Shapecast(Caster, Down, Params, From)
+            workspace:Shapecast(Caster, Down, Params, From)
+            local Start = os.clock()
+            local Hit = workspace:Shapecast(Caster, Down, Params, From)
+            local Spent = os.clock() - Start
+            assert((Hit and Hit.Instance) == Expected)
+            return Spent
+        end
+        local Differences = {}
+        local function Compare(Shape, Expected)
+            local Delta = (Cost(Through, Expected) - Cost(Beside, Expected)) * 1e9
+            if math.abs(Delta) >= 1 then
+                table.insert(Differences, string.format("%s %s %.3f ns", Shape.Name, Expected and "hit" or "miss", Delta))
+            end
+        end
+        for _, Shape in { Enum.PartType.Block, Enum.PartType.Ball } do
+            Caster.Shape = Shape
+            Compare(Shape, nil)
+            local Target = Instance.new("Part")
+            Target.Anchored, Target.Size = true, V(60, 2, 8)
+            Target.Position, Target.Parent = V(20, 0, 0), workspace
+            Compare(Shape, Target)
+            Target:Destroy()
+        end
+        assert(#Differences == 0, table.concat(Differences, ", "))
+        "##,
+    );
+}
+
 /// A query's params lists cost the work clock what a client spends reading them at every query (cost.rs PARAMS_LIST,
 /// PARAMS_LISTED; Studio 0.747: 7.8 ns an entry and 0.1 us a list that holds any): FilterDescendantsInstances, ExcludeInstances
 /// and IncludeInstances of 10,000 parts away from a box query and a Raycast, against the same queries with lists of one.

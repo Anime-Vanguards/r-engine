@@ -300,6 +300,60 @@ fn region3_queries_see_a_worldmodels_own_world() {
     );
 }
 
+/// A rejected list pays for its entries and error, but leaves the first index walk to a valid query.
+#[test]
+fn rejected_touching_list_does_not_open_a_worldmodel() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r##"
+            local W = Instance.new("WorldModel")
+            W.Parent = game:GetService("ReplicatedStorage")
+            shared.World = W
+            shared.Inside = Instance.new("Part", W)
+            shared.Outside = Instance.new("Part", workspace)
+            shared.Folder = Instance.new("Folder", W)
+            shared.Nested = Instance.new("Part", Instance.new("WorldModel", W))
+        "##,
+    );
+    broadphase::MODEL_WALKS.with(|walks| walks.set(0));
+    run(
+        &lua,
+        &engine,
+        r##"
+            local W = shared.World
+            local function Reject(List, Message)
+                local Ok, Why = pcall(function() W:ArePartsTouchingOthers(List) end)
+                assert(not Ok and string.find(Why, Message, 1, true), tostring(Why))
+            end
+            Reject({ shared.Inside, shared.Folder }, "must be BaseParts")
+            Reject({ nil, shared.Inside }, "got a Nil.")
+            Reject({ shared.Inside, shared.Outside }, "must be in the WorldRoot")
+            Reject({ shared.Inside, shared.Nested }, "must be in the WorldRoot")
+        "##,
+    );
+    let rejected = broadphase::MODEL_WALKS.with(|walks| walks.get());
+    run(&lua, &engine, r##"assert(not shared.World:ArePartsTouchingOthers({}))"##);
+    assert_eq!(broadphase::MODEL_WALKS.with(|walks| walks.get()), 1);
+    run(&lua, &engine, r##"assert(not shared.World:ArePartsTouchingOthers({ shared.Inside }))"##);
+    let visits = || broadphase::MODEL_SYNC_VISITS.with(|visits| visits.replace(0));
+    visits();
+    run(
+        &lua,
+        &engine,
+        r##"
+            local W = shared.World
+            Instance.new("Part", W)
+            local Ok, Why = pcall(function() W:ArePartsTouchingOthers({ shared.Inside, shared.Nested }) end)
+            assert(not Ok and string.find(Why, "must be in the WorldRoot", 1, true), tostring(Why))
+        "##,
+    );
+    let synced = visits();
+    run(&lua, &engine, r##"assert(shared.World:ArePartsTouchingOthers({ shared.Inside }))"##);
+    assert_eq!((rejected, synced, visits()), (0, 0, 1), "cold walks on rejection, pending visits on rejection and on success");
+}
+
 /// The trees the queries here walk do work for what changes in their own world (a client keeps an index for each world): a
 /// WorldModel's index walks its world when it is first made and not again for writes, attributes or parts made elsewhere
 /// (a 2,000-part WorldModel queried 50 times with another part's attribute and position written and a part made between),

@@ -287,11 +287,6 @@ impl World {
         World(world)
     }
 
-    /// Whether its WorldRoot is in the DataModel (a WorldModel outside it has no world: measured)
-    fn inside(&self) -> bool {
-        self.0.is_some()
-    }
-
     /// Gives `visit` each part of the world's grid walk over the box `lo`..`hi` (the box clamped to its centre +- 7,500 studs, as
     /// a box query's: world/query.rs CLAMP), a cell's unanchored parts first, in the walk's order (a client's: world/grid.rs), until
     /// it returns false. A part waiting for the spatial index is in no cell: a client's index does not hold it
@@ -467,19 +462,19 @@ fn ball_box(center: Vec3, radius: f32, solid: &Solid) -> f32 {
     if closest == local { radius + (half - local.abs()).min_element() } else { radius - (local - closest).length() }
 }
 
-/// ArePartsTouchingOthers(partList, overlapIgnored): its world opened once for the call ([`World::open`]) and given back.
+/// ArePartsTouchingOthers(partList, overlapIgnored): check the list before opening the spatial index.
 fn touching(lua: &Lua, engine: &Rc<Engine>, names: Names, root: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
     let overlap = if args.get(2).is_nil() { OVERLAP_IGNORED } else { camera::float_argument(lua, engine, args, 2)? };
     let entries = touching_entries(engine, args, 1)?;
-    let mut world = World::open(engine, root);
-    touching_in(engine, names, root, &mut world, &entries, overlap)
+    touching_in(engine, names, root, &entries, overlap)
 }
 
 /// [`touching`] in its world, the arguments read.
-fn touching_in(engine: &Rc<Engine>, names: Names, root: InstanceId, world: &mut World, entries: &[Option<InstanceId>], overlap: f32) -> Result<LuaMultiValue, Flow> {
+fn touching_in(engine: &Rc<Engine>, names: Names, root: InstanceId, entries: &[Option<InstanceId>], overlap: f32) -> Result<LuaMultiValue, Flow> {
     let reflection = &engine.reflection;
     {
         let state = engine.state.borrow();
+        let inside = root == engine.world().workspace || state.dom.is_descendant_of(root, engine.world().game);
         for entry in entries {
             let Some(id) = *entry else { return raise("All objects passed to ArePartsTouchingOthers must be BaseParts, got a Nil.") };
             let class = reflection.class(state.dom.at(id).class);
@@ -491,7 +486,7 @@ fn touching_in(engine: &Rc<Engine>, names: Names, root: InstanceId, world: &mut 
             let member = if class.is_a(names.terrain) {
                 state.dom.parent_of(id) == Some(root)
             } else {
-                super::world_root_of(&state, reflection, names.world_root, id) == Some(root) && world.inside()
+                super::world_root_of(&state, reflection, names.world_root, id) == Some(root) && inside
             };
             if !member {
                 return raise("All parts passed to ArePartsTouchingOthers must be in the WorldRoot");
@@ -500,9 +495,8 @@ fn touching_in(engine: &Rc<Engine>, names: Names, root: InstanceId, world: &mut 
     }
     // It takes into the spatial index what came into its world, as other spatial queries do, and pays for it as they do
     // (measured: FindPartsInRegion3 finds a part made just before it after it; 10, 100 and 1,000 parts taken in cost it 12.7,
-    // 120 and 1,233 us, in a WorldModel 12.2, 110 and 1,080). A WorldModel's index takes the dom's changes in its world when a
-    // listed part is first walked (none for an empty list, or one of Terrain and parts with CanCollide off).
-    query::take_in_of(engine, root);
+    // 120 and 1,233 us, in a WorldModel 12.2, 110 and 1,080).
+    let mut world = World(query::take_in_of(engine, root));
     let listed: FxHashSet<InstanceId> = entries.iter().flatten().copied().collect();
     // Each listed part is tested once however often it is listed; a repeat costs what its first test did, as the entry walk was
     // measured.
@@ -517,7 +511,7 @@ fn touching_in(engine: &Rc<Engine>, names: Names, root: InstanceId, world: &mut 
         };
         let Some(own) = own else { continue };
         checked += 1;
-        let walked = *walks.entry(part).or_insert_with(|| walk(engine, world, &listed, &own, overlap));
+        let walked = *walks.entry(part).or_insert_with(|| walk(engine, &mut world, &listed, &own, overlap));
         (total.tested, total.listed, total.off, total.far) = (total.tested + walked.tested, total.listed + walked.listed, total.off + walked.off, total.far + walked.far);
         tested_parts += usize::from(walked.tested > 0);
         if walked.touched {
