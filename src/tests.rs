@@ -12859,6 +12859,33 @@ fn clone_uses_the_receivers_first_touch_for_colon_and_saved_calls() {
 }
 
 #[test]
+fn internal_copies_price_the_template_without_a_receiver_touch() {
+    let (lua, engine) = start();
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    let class = engine.reflection.class_id("MeshPart").unwrap();
+    let make = || engine.state.borrow_mut().dom.create(&engine.reflection, class);
+    let (prime, source, unrelated) = (make(), make(), make());
+    let copy = |id| engine_lua::instance::clone(&engine, id).unwrap();
+    copy(prime);
+    let work = || engine.state.borrow().sched.work.get();
+    let measure = || {
+        let before = work();
+        copy(source);
+        let ns = ((work() - before) * 1e9).round() as i64;
+        (ns, engine.state.borrow().sched.touched.borrow_mut().take_last_cold())
+    };
+    // A cold template after an unrelated warm touch, then a warm one after a cold touch.
+    let touch = |id: crate::InstanceId| {
+        let state = engine.state.borrow();
+        state.sched.touched.borrow_mut().touch(id.index, class, state.dom.at(id).serial);
+    };
+    touch(prime);
+    assert_eq!(measure(), (9830, false));
+    touch(unrelated);
+    assert_eq!(measure(), (5830, true));
+}
+
+#[test]
 fn internal_emitter_copies_keep_the_class_price() {
     let (lua, engine) = start();
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
