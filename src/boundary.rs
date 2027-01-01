@@ -670,6 +670,23 @@ pub fn creating<T>(make: impl FnOnce() -> T) -> (T, f64) {
     (result, extra)
 }
 
+/// Add synchronous work only to the named method at the current script site. A host call with
+/// no script frame must not inherit a previous crossing.
+#[doc(hidden)]
+pub fn add_method_cost(lua: &crate::luau::Lua, class: &str, name: &str, seconds: f64) {
+    let mut matched = false;
+    with(|recorder| {
+        let Some((phase, (site, id))) = recorder.last else { return };
+        let member = &recorder.members[id as usize];
+        if phase == recorder.current && member.kind == Kind::Method && member.class == class && member.member == name {
+            matched = recorder.site(lua.state()) == Some(site);
+        }
+    });
+    if matched {
+        add_cost(seconds);
+    }
+}
+
 /// More cost for the crossing just recorded (a method's whole-call price, a list's elements): added to it, not counted again.
 #[inline]
 pub fn add_cost(seconds: f64) {

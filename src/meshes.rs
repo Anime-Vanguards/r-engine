@@ -1427,6 +1427,14 @@ fn fixed_option(value: &LuaValue) -> bool {
     }
 }
 
+fn charge_mesh_vertices(lua: &Lua, engine: &Engine, method: &str, seconds: f64) {
+    let state = engine.state.borrow();
+    state.sched.charge(seconds);
+    if !state.sched.is_muted() && crate::members::boundary::active() {
+        crate::members::boundary::add_method_cost(lua, "AssetService", method, seconds);
+    }
+}
+
 /// The EditableMesh a Content holds (Content.fromObject), if any.
 fn content_object(engine: &Engine, value: &LuaValue) -> Option<InstanceId> {
     match convert::from_lua(value) {
@@ -2270,7 +2278,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             LuaValue::Table(options) if options.raw_len().unwrap_or(0) == 0 => {}
             other => return Err(err(format!("Unable to cast {} to Dictionary", arguments::cast_name(engine, other)))),
         }
-        let fixed_size = fixed_option(args.get(2));
+        let fixed_size = crate::members::boundary::with_preserved_crossing(|| fixed_option(args.get(2)));
         match args.get(1) {
             LuaValue::Nil => return Err(err("Argument 1 missing or nil")),
             LuaValue::String(_) => {}
@@ -2279,7 +2287,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
         if let Some(source) = content_object(engine, args.get(1)) {
             let mesh = extension(engine).meshes.borrow().get(&source).cloned().unwrap_or_default();
-            engine.state.borrow().sched.charge(mesh.positions.count() as f64 * crate::members::cost::MESH_COPY_VERTEX);
+            charge_mesh_vertices(lua, engine, "CreateEditableMeshAsync", mesh.positions.count() as f64 * crate::members::cost::MESH_COPY_VERTEX);
             return new_mesh(lua, engine, mesh, Some(fixed_size));
         }
         let uri = content_uri(args.get(1)).unwrap_or_default();
@@ -2312,7 +2320,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("AssetService", "CreateMeshPartAsync", method(|lua, engine, _, args| {
         if let Some(source) = content_object(engine, args.get(1)) {
             let vertices = extension(engine).meshes.borrow().get(&source).map_or(0, |mesh| mesh.positions.count());
-            engine.state.borrow().sched.charge(vertices as f64 * crate::members::cost::MESH_PART_VERTEX);
+            charge_mesh_vertices(lua, engine, "CreateMeshPartAsync", vertices as f64 * crate::members::cost::MESH_PART_VERTEX);
             return mesh_part(lua, engine, source, args.get(2));
         }
         let Some(uri) = content_uri(args.get(1)) else {

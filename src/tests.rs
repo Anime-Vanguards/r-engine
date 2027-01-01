@@ -2882,6 +2882,46 @@ fn a_module_whose_kept_bytecode_does_not_load_compiles_its_source() {
 }
 
 #[test]
+#[cfg(feature = "meshes")]
+fn asset_service_mesh_vertex_work_belongs_to_the_calling_method() {
+    fn costs(triangles: u32) -> [f64; 2] {
+        let temp = crate::test_temp::Temp::new("boundary-asset-mesh");
+        let path = temp.join("data.json");
+        let (lua, engine) = start();
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 50, phase: Some("all".into()) });
+        crate::luau_profile::install(&lua);
+        run(&lua, &engine, &format!(r#"
+            local assets = game:GetService("AssetService")
+            local mesh = assets:CreateEditableMesh()
+            for i = 1, {triangles} do
+                local p = Vector3.new(0, 0, i)
+                mesh:AddTriangle(mesh:AddVertex(p), mesh:AddVertex(p + Vector3.xAxis), mesh:AddVertex(p + Vector3.yAxis))
+            end
+            local source = Content.fromObject(mesh)
+            local copy = assets:CreateEditableMeshAsync(source)
+            local make = assets.CreateMeshPartAsync
+            local part = make(assets, source, {{ CollisionFidelity = Enum.CollisionFidelity.Box }})
+            assert(copy and part)
+        "#));
+        crate::boundary::finish().expect("report");
+        let report: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let seconds = report["emulated_seconds"].as_f64().unwrap();
+        ["AssetService.CreateEditableMeshAsync", "AssetService.CreateMeshPartAsync"].map(|name| {
+            let row = report["by_site_count"].as_array().unwrap().iter()
+                .find(|row| row["script"] == "Test" && row["kind"] == "method" && row["member"] == name).expect("mesh method");
+            assert_eq!(row["count"], 1);
+            row["cost_ms_per_s"].as_f64().unwrap() * (if seconds > 0.0 { seconds } else { 1.0 }) / 1e3
+        })
+    }
+    let small = costs(1);
+    let large = costs(2);
+    for (index, price) in [crate::cost::MESH_COPY_VERTEX, crate::cost::MESH_PART_VERTEX].into_iter().enumerate() {
+        assert!((large[index] - small[index] - 3.0 * price).abs() < 1e-12, "{index}: {small:?} -> {large:?}");
+    }
+}
+
+#[test]
 fn wait_for_child_and_services() {
     let (lua, engine) = start();
     run(
