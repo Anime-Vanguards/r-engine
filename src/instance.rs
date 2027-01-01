@@ -401,6 +401,11 @@ fn fire_costing_from(
                 };
                 (target, price)
             }
+            // The growth cut drops the job that would release an already consumed Once.
+            Handler::Connection(connection) if state.sched.growth_cut() && state.signals.connection(connection).is_some_and(|data| data.fired) => {
+                state.signals.disconnect(connection);
+                continue;
+            }
             // the first handler's thread costs what the kind says
             Handler::Connection(connection) if index == 0 => {
                 let target = JobTarget::Handler { connection, kind: DispatchKind::Signal(kind) };

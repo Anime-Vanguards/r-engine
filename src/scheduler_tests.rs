@@ -208,6 +208,34 @@ fn a_handlers_label_is_its_own_after_another_was_collected() {
     assert!(reused, "no function took another's place: the test looks at nothing");
 }
 
+#[test]
+fn deferred_growth_cut_releases_consumed_once_connections() {
+    let (lua, engine) = start();
+    let baseline = engine.state.borrow().signals.counts().1;
+    run(&lua, &engine, r#"
+        local event = Instance.new("BindableEvent")
+        _G.Runs = 0
+        local function grow(depth)
+            _G.Runs += 1
+            if depth < 5 then
+                for _ = 1, 3 do
+                    event.Event:Once(grow)
+                    event:Fire(depth + 1)
+                end
+            end
+        end
+        for _ = 1, 40 do
+            event.Event:Once(grow)
+            event:Fire(1)
+        end
+    "#);
+    // The fourth round runs but its 3,240 new callbacks are dropped.
+    assert_eq!(number(&engine, "Runs"), 40.0 + 120.0 + 360.0 + 1080.0);
+    let state = engine.state.borrow();
+    assert!(!state.sched.has_deferred());
+    assert_eq!(state.signals.counts().1, baseline);
+}
+
 /// A run with no profile books no charge by kind: the scheduler keeps no totals for it, and the work clock still advances.
 #[test]
 fn ordinary_dispatch_keeps_no_profile_kind_totals() {
