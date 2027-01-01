@@ -1264,12 +1264,30 @@ fn child_named(engine: &Engine, id: InstanceId, name: Option<&[u8]>, looked: &mu
         None => (None, state.dom.at(id).children.len()),
     };
     *looked += compared;
-    match (found, hidden, name) {
-        (Some(child), Some(hidden), Some(name)) if hidden.contains(&child) => {
-            state.dom.at(id).children.iter().copied().find(|child| !hidden.contains(child) && state.dom.at(*child).name.as_bytes() == name)
-        }
-        _ => found,
+    let Some(hidden) = hidden else { return found };
+    if compared == 0 {
+        return found;
     }
+    // The index counts the whole prefix through the first hit (all children on a miss).
+    // Remove hidden services in that prefix without walking the siblings.
+    for &child in hidden {
+        if state.dom.get(child).is_some_and(|item| item.parent == Some(id)) && (state.dom.sibling_place(child) as usize) < compared {
+            *looked -= 1;
+        }
+    }
+    if let (Some(child), Some(name)) = (found, name) && hidden.contains(&child) {
+        // Only a hidden first hit needs a search past the indexed answer.
+        for &next in &state.dom.at(id).children.slice()[compared..] {
+            if !hidden.contains(&next) {
+                *looked += 1;
+                if state.dom.at(next).name.as_bytes() == name {
+                    return Some(next);
+                }
+            }
+        }
+        return None;
+    }
+    found
 }
 
 /// One instance of a recursive find that may first have to make what is below it (a lazy import's children, waiting bundles, a

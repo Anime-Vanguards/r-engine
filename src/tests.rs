@@ -26631,6 +26631,39 @@ fn relationship_walks_share_the_short_client_price_through_either_dispatch() {
 }
 
 #[test]
+fn filtered_name_search_counts_visible_children_and_keeps_the_index() {
+    use super::dom::INDEXED_FINDS;
+    let (_lua, engine) = start();
+    let root = storage_folder(&engine, "Filtered");
+    let first = folder_in(&engine, root, "Same");
+    folder_in(&engine, first, "Secret");
+    let other = folder_in(&engine, root, "Other");
+    let second = folder_in(&engine, root, "Same");
+    let target = folder_in(&engine, root, "Same");
+    let last = folder_in(&engine, root, "Last");
+    let deep = folder_in(&engine, other, "Deep");
+    for _ in 0..48 { folder_in(&engine, root, "Filler"); }
+    let hidden = [last, first, second];
+    for recursive in [false, true] {
+        let find = |name: Option<&[u8]>| {
+            let mut looked = 0;
+            let hit = super::lua::instance::find_first_child_counting(&engine, root, name, recursive, &mut looked, Some(&hidden));
+            (hit, looked)
+        };
+        let all = 50 + usize::from(recursive);
+        for _ in 0..2 { assert_eq!(find(Some(b"Absent")), (None, all)); }
+        let before = INDEXED_FINDS.with(std::cell::Cell::get);
+        assert_eq!(find(Some(b"Other")), (Some(other), 1));
+        assert_eq!(find(Some(b"Same")), (Some(target), 2));
+        assert_eq!(find(Some(b"Last")), (None, all));
+        assert_eq!(find(Some(b"Secret")), (None, all));
+        assert_eq!(find(Some(b"Deep")), (recursive.then_some(deep), all));
+        assert_eq!(INDEXED_FINDS.with(std::cell::Cell::get) - before, 5);
+        assert_eq!(find(None), (None, all));
+    }
+}
+
+#[test]
 fn class_ancestor_prices_cover_name_length_hits_and_walks_on_playing_clients() {
     for run_context in [super::RunContext::Client, super::RunContext::Server] {
         let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
