@@ -2329,6 +2329,13 @@ fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter:
             state.dom.at_mut(node).flags &= !flags::STALE;
             whole.insert(node);
             whole_state(state, reflection, filter, node, out);
+            // A returning VehicleSeat takes even an unwritten MaxSpeed over the client's own (Studio 0.751, studio_vehicle_seat_input).
+            if state.ownership.inputs.is_some_and(|inputs| inputs.class == state.dom.at(node).class)
+                && let Some(name) = reflection.name_id("MaxSpeed")
+                && state.dom.at(node).stored(name).is_none()
+            {
+                out.push(Msg::Prop { id: node, name, value: late_value(state, reflection, node, name), told: Told::Changed });
+            }
             groups.extend(crate::session::services::physics::sent_models(server, std::iter::once(node)).into_iter().map(|(_, snapshot)| Msg::WorldGroups { id: node, snapshot: Box::new(snapshot) }));
         }
         out.push(Msg::Parent { id: node, parent: Some(node_parent) });

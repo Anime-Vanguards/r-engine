@@ -3691,6 +3691,45 @@ return {
     assert!(has(&lines, "server print: in 93 true"), "{lines:?}");
 }
 
+/// Studio 0.751, studio_vehicle_seat_input: the same copy keeps a local MaxSpeed until the server brings it back.
+#[test]
+fn returning_vehicle_seat_restores_an_unwritten_max_speed() {
+    let script = r##"
+return {
+    Server = function()
+        local away = game:GetService("ServerStorage")
+        local first, second = Instance.new("VehicleSeat"), Instance.new("VehicleSeat")
+        first.Name, second.Name, second.MaxSpeed = "DefaultCar", "CustomCar", 40
+        first.Anchored, second.Anchored = true, true
+        first.Parent, second.Parent = workspace, workspace
+        local move = Instance.new("RemoteFunction")
+        move.OnServerInvoke = function(_, back)
+            local parent = if back then workspace else away
+            first.Parent, second.Parent = parent, parent
+            return first.MaxSpeed, second.MaxSpeed
+        end
+        move.Name, move.Parent = "MoveCars", workspace
+    end,
+    Client = function()
+        local move = workspace:WaitForChild("MoveCars")
+        local first, second = workspace:WaitForChild("DefaultCar"), workspace:WaitForChild("CustomCar")
+        first.MaxSpeed, second.MaxSpeed = 77, 77
+        local a, b = move:InvokeServer(false)
+        while first.Parent or second.Parent do task.wait() end
+        print("away", a, b, first.MaxSpeed, second.MaxSpeed)
+        move:InvokeServer(true)
+        while first.Parent ~= workspace or second.Parent ~= workspace do task.wait() end
+        print("back", first.MaxSpeed, second.MaxSpeed)
+    end,
+}
+"##;
+    let summary = run_pair("seat-max-speed-back", script, None, &["--physics", "on"]);
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:#?}");
+    assert!(has(&lines, "client print: away 25 40 77 77"), "{lines:#?}");
+    assert!(has(&lines, "client print: back 25 40"), "{lines:#?}");
+}
+
 /// What a client writes to a VehicleSeat's Throttle, Steer and their floats reaches the server, nobody sitting there and with physics
 /// off too; its author hears no echo, the server's later write counts, and the seat's MaxSpeed stays the client's own
 /// (Studio 0.751: tools/parity/probes/loopback/studio_vehicle_seat_input.luau; that physics may be off is r-engine's own choice).

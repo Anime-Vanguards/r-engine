@@ -127,14 +127,6 @@
 	],
 	"studio_vehicle_seat_input": [
 		{
-			"line": "client: the server took it out, back: the client's copy is in Workspace, MaxSpeed 25",
-			"why": "In Studio the client's copy of a seat that comes back reads the server's MaxSpeed again, though no script on the server ever wrote it (25, its default), in place of the 77 the client gave its copy. r-engine's server sends a copy that comes back the values it stores, and of those it doesn't store only a VehicleSeat's four inputs, so MaxSpeed stays 77 there."
-		},
-		{
-			"line": "client: the server took it out, written again: the client's copy is in Workspace, MaxSpeed 25",
-			"why": "The same seat 0.4 s later: MaxSpeed 77 here, 25 in Studio."
-		},
-		{
 			"line": "server: written in every frame: the server heard more once its folder had left true",
 			"why": "In Studio a write of the client is on its way as the folder leaves, and it counts though the seat is away as it arrives. In a probe's pair here the client's writes arrive in the frame they are made in, so none is on its way. With 4 frames each way it counts here too: a_vehicle_seat_that_was_away_has_the_servers_inputs (src/loopback_session_tests.rs)."
 		},
