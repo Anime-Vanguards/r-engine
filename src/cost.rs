@@ -1590,6 +1590,12 @@ pub const DESTROYED: f64 = 0.32e-6;
 /// GetDescendants of 110 1.94 us; EditableMesh GetFaces and GetColors 0.01-0.02 us an id in a Studio capture)
 pub const LISTED: f64 = 0.0135e-6;
 
+/// Beyond the method dispatch. Studio 0.751, median of three client runs with 0, 1 and 4 tags:
+/// 112, 379 and 840 ns including loop work, against 83 ns at every size here.
+pub fn get_tags_extra(count: usize) -> f64 {
+    if count == 0 { 29e-9 } else { 142e-9 + count as f64 * 154e-9 }
+}
+
 pub const RAY_CROSSED: f64 = 0.0424e-6;
 
 /// An entry of Camera:GetPartsObscuringTarget's or GetLargestCutoffDistance's ignore list read (world/mod.rs ignore_list), in a

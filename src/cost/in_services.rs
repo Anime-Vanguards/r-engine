@@ -75,6 +75,10 @@ pub const PARENT_LOOSE_EMITTER: f64 = 0.20e-6;
 /// sibling count in LooseGui.
 pub const PARENT_LOOSE_GUI_SIBLING: f64 = 1.25e-9;
 
+/// Moving up one level or between sibling containers outside the DataModel. Three Studio
+/// 0.751 client runs gave 250 and 278 ns, against 158 and 186 with the chain walk included.
+pub const PARENT_LOOSE_RELINK: f64 = 92e-9;
+
 /// Extra work when a server script parents an unparented Model or Folder into Workspace.
 /// The crossing and first-entry charges already cover its root.
 pub const SERVER_TREE_DESCENDANT: f64 = 0.60e-6;

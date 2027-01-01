@@ -668,12 +668,19 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
     } else {
         None
     };
-    let (place, price) = by_name.unwrap_or_else(|| {
+    let (place, mut price) = by_name.unwrap_or_else(|| {
         let unplaced = crate::dispatch::cost::write(reflection, class, property, true, false, server);
         let placed = crate::dispatch::cost::write(reflection, class, property, true, true, server)
             * crate::dispatch::cost::place_write_scale(&engine.options.place_prices, place_id, property, is_part);
         crate::dispatch::cost::write_by_place(reflection, class, property, server, [unplaced, placed])
     });
+    // Studio 0.751, three playing clients. The fresh and warm changed Visible contrasts on
+    // TextLabel averaged 139 ns loose and 397 ns under PlayerGui, against 80 and 205 here.
+    // Repeated values keep WRITE_QUIET. The other two placements were not measured.
+    if client && engine.options.studio && property == "Visible" && &*reflection.class(class).name == "TextLabel" {
+        price[0] += 60e-9;
+        price[3] += 192e-9;
+    }
     match place {
         crate::dispatch::cost::Place::Anywhere => {}
         crate::dispatch::cost::Place::DataModel => flags |= wf::IN_DATA_MODEL,
@@ -770,7 +777,15 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
         } else {
             None
         };
-        let mount = if leaves && instance.parent.is_none() && instance.children.is_empty()
+        // A shared ancestor outside the DataModel also proves the source is detached.
+        let mount = if leaves && script && engine.options.studio && !engine.options.edit_mode() && engine.options.run_context == RunContext::Client
+            && let (Some(old), Some(new)) = (instance.parent, parent)
+            && old != new
+            && let Some(common) = state.dom.at(old).parent
+            && (common == new || state.dom.get(new).is_some_and(|target| target.parent == Some(common)))
+        {
+            crate::dispatch::cost::PARENT_LOOSE_RELINK
+        } else if leaves && instance.parent.is_none() && instance.children.is_empty()
             && let Some(target) = parent.and_then(|p| state.dom.get(p))
         {
             if script && flags & GUI_OBJECT != 0 && engine.options.run_context == RunContext::Client && !engine.options.edit_mode() {

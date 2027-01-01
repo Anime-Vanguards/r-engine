@@ -1454,6 +1454,9 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     behaviors.add_method(base, K::GetTags as NameId, method(|lua, engine, id, _| {
         let mut tags = engine.state.borrow().dom.at(id).cold().tags.clone();
         let count = tags.len();
+        if engine.options.studio && !engine.options.edit_mode() && !engine.options.server() {
+            charge_work(engine, crate::cost::get_tags_extra(count));
+        }
         let profile = crate::boundary::active() && !engine.state.borrow().sched.is_muted();
         let mut comparisons = 0u64;
         if profile {

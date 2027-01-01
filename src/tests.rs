@@ -14948,6 +14948,74 @@ fn a_client_pays_the_autolocalize_lookup_on_a_lettered_text_write() {
 }
 
 #[test]
+fn client_prices_tag_results_and_local_moves_in_detached_trees() {
+    assert_eq!(crate::cost::get_tags_extra(0), 29e-9);
+    use super::RunContext::{Client, Edit, Server};
+    for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local function Read(Source)
+                Source:GetTags()
+                local T = os.clock()
+                for _ = 1, 128 do Source:GetTags() end
+                return (os.clock() - T) * 1e9 / 128
+            end
+            local Empty = Instance.new("Folder")
+            local Tagged = Instance.new("Folder")
+            Tagged:AddTag("One")
+            Read(Empty)
+            Read(Tagged)
+            local Zero, One = Read(Empty), Read(Tagged)
+            for _, Tag in {"Two", "Three", "Four"} do Tagged:AddTag(Tag) end
+            local Four = Read(Tagged)
+            local Client = @CLIENT@
+            assert(math.abs(One - Zero - (if Client then 267 else 0)) < 3, One - Zero)
+            assert(math.abs(Four - One - (if Client then 462 else 0)) < 3, Four - One)
+
+            local function Move(Kind)
+                local Items = {}
+                local Root = Instance.new("Folder")
+                local Source = Instance.new("Folder", Root)
+                local Target = if Kind == 1 then Root elseif Kind == 2 then Instance.new("Folder", Root)
+                    elseif Kind == 3 then Instance.new("Folder") else Instance.new("Folder", Instance.new("Folder"))
+                for i = 1, 64 do Items[i] = Instance.new("Folder", Source) end
+                local T = os.clock()
+                for i = 1, 64 do Items[i].Parent = Target end
+                return (os.clock() - T) * 1e9 / 64
+            end
+            for i = 1, 4 do Move(i) end
+            local Promote, Sibling = Move(1) - Move(3), Move(2) - Move(4)
+            local Extra = if Client then 92 else 0
+            assert(math.abs(Promote + 6.35 - Extra) < 3, Promote)
+            assert(math.abs(Sibling + 7.30 - Extra) < 3, Sibling)
+        "#.replace("@CLIENT@", if run_context == Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
+fn visible_change_on_a_label_prices_only_the_two_measured_placements() {
+    use super::RunContext::{Client, Edit, Server};
+    for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {
+        let (_lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        let r = &engine.reflection;
+        for name in ["TextLabel", "Frame", "TextButton"] {
+            let class = r.class_id(name).unwrap();
+            let server = run_context == Server;
+            let plan = engine_lua::instance::write_plan(&engine, class, r.name_id("Visible").unwrap());
+            let base = [false, true].map(|placed| crate::cost::write(r, class, "Visible", true, placed, server));
+            let (_, mut expected) = crate::cost::write_by_place(r, class, "Visible", server, base);
+            if name == "TextLabel" && run_context == Client {
+                expected[0] += 60e-9;
+                expected[3] += 192e-9;
+            }
+            assert_eq!(plan.price, expected);
+            assert_eq!(crate::cost::write(r, class, "Visible", false, false, server), crate::cost::WRITE_QUIET);
+        }
+    }
+}
+
+#[test]
 fn button_flag_write_prices_only_the_changed_detached_client_slot() {
     let (_, engine) = start();
     let reflection = &engine.reflection;
