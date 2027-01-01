@@ -1209,21 +1209,22 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         optional_instance(lua, engine, found)
     })));
     behaviors.add_method(base, K::FindFirstAncestorOfClass as NameId, strings(FIRST, method(|lua, engine, id, args| {
-        let wanted = args.string(1).map(|s| s.to_string_lossy());
+        let wanted = args.string(1);
+        let wanted = wanted.as_ref().map(|s| s.bytes().expect("live string"));
         let (found, steps) = {
             let state = engine.state.borrow();
             let mut current = state.dom.at(id).parent;
             let mut steps = 0;
             while let Some(node) = current {
                 steps += 1;
-                if wanted.as_deref() == Some(&*engine.reflection.class(state.dom.at(node).class).name) {
+                if wanted.as_deref() == Some(engine.reflection.class(state.dom.at(node).class).name.as_bytes()) {
                     break;
                 }
                 current = state.dom.at(node).parent;
             }
             (current, steps)
         };
-        charge_class_ancestors(engine, wanted.as_ref().map_or(0, String::len), steps, found.is_some(), false);
+        charge_class_ancestors(engine, wanted.as_ref().map_or(0, |name| name.len()), steps, found.is_some(), false);
         optional_instance(lua, engine, found)
     })));
     behaviors.add_method(base, K::FindFirstAncestorWhichIsA as NameId, strings(FIRST, method(|lua, engine, id, args| {

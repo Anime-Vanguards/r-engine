@@ -7501,6 +7501,34 @@ fn a_recursive_find_in_a_lazy_import_finds_the_same_and_makes_nothing_else() {
     assert!(outputs[0].iter().any(|line| line.contains("Bundle.Unit0.Grip")), "{:?}", outputs[0]);
 }
 
+#[test]
+fn recursive_name_search_counts_unmade_siblings_and_the_hit() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let tree = dom.insert(dom.root_ref(), InstanceBuilder::new("Folder"));
+    let branch = dom.insert(tree, InstanceBuilder::new("Folder"));
+    dom.insert(tree, InstanceBuilder::new("Folder"));
+    dom.insert(branch, InstanceBuilder::new("Folder"));
+    dom.insert(branch, InstanceBuilder::new("Folder").with_name("Target"));
+    dom.insert(branch, InstanceBuilder::new("Folder"));
+    let plan = std::sync::Arc::new(super::project::ModelPlan::new(&super::Reflection::shared().unwrap(), &dom, dom.root().children()));
+    let (_lua, engine) = start();
+    let storage = storage_folder(&engine, "Bundle");
+    let root = plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, storage)[0];
+    let search = |name: &[u8], expected| {
+        let mut looked = 0;
+        let found = super::lua::instance::find_first_child_counting(&engine, root, Some(name), true, &mut looked, None);
+        assert_eq!(looked, expected);
+        found
+    };
+    let made = engine.state.borrow().project.lazy_made;
+    assert!(search(b"Absent", 5).is_none());
+    assert_eq!(engine.state.borrow().project.lazy_made, made);
+    let hit = search(b"Target", 4).unwrap();
+    assert_eq!(search(b"Target", 4), Some(hit));
+    assert!(search(b"Absent", 5).is_none());
+}
+
 /// A recursive class search pays for the same visible sibling lists whether the plan, the live tree
 /// or a mixture supplies them. A successful list stops at the hit, even on its last child.
 #[test]
@@ -26587,6 +26615,8 @@ fn class_ancestor_prices_cover_name_length_hits_and_walks_on_playing_clients() {
                     local Miss = Cost(F, A, "Camera")
                     Check("return", Cost(F, A, "Folder") - Miss, Client and 19 or 0)
                     Check("bytes", Cost(F, A, "AlignOrientation") - Cost(F, A, "ParticleEmitter"), Client and 41 or 0)
+                    local Raw = string.rep("x", 14) .. string.char(255)
+                    Check("raw bytes", Cost(F, A, Raw) - Cost(F, A, "ParticleEmitter"), 0)
                     Check("short", Cost(F, B, "Camera") - Miss, Client and 15 * 0.25 + 0.83 or 16 * 1.2)
                     Check("long", Cost(F, C, "Camera") - Miss, Client and 15 * 0.25 + 112 * 0.83 + 1.2 or 128 * 1.2)
                 end

@@ -1272,9 +1272,12 @@ fn child_named(engine: &Engine, id: InstanceId, name: Option<&[u8]>, looked: &mu
 /// Studio snapshot's children, starting children), or that skips the `hidden` ones: the child found, else its children onto `stack`
 fn find_first_child_step(engine: &Engine, id: InstanceId, name: Option<&[u8]>, looked: &mut usize, stack: &mut Vec<InstanceId>, hidden: Option<&[InstanceId]>) -> Option<InstanceId> {
     // (a lazily imported instance whose children are not made: searched in its plan)
-    let unmade = project::find_unmade(&mut engine.state.borrow_mut(), &engine.reflection, id, |child, _| Some(child) == name);
+    let unmade = project::plan::find_unmade_at(&mut engine.state.borrow_mut(), &engine.reflection, id, |child, _| Some(child) == name, |count| *looked += count);
     if let Some(found) = unmade {
-        return found.map(|child| reached(engine, child));
+        return found.map(|(child, position)| {
+            *looked += position + 1;
+            reached(engine, child)
+        });
     }
     materialize(engine, id);
     if let Some(child) = child_named(engine, id, name, looked, hidden) {
