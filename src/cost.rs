@@ -2511,7 +2511,7 @@ pub use crate::luau::ffi::{lua_WorkCounters as VmCounters, lua_workcounters};
 /// A copy of the whole struct is 6,360 bytes, made at every resumption for a price that is asked for only when a
 /// resumption runs long. [`luau`] reads less than a third of it: the opcode slots the VM has opcodes for of `ops` and
 /// `nativeops` ([`ACTIVE_OP_SLOTS`]; the slots past them only when one of them counts, which no VM's do), the hostops no
-/// opcode reaches (three integer key counts, three error counts and [`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,064 bytes, and the
+/// opcode reaches (two size counters, three integer key counts, three error counts and [`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,080 bytes, and the
 /// price is [`luau`]'s own of them: the same sum of the same numbers.
 pub struct KeptCounters {
     counters: Box<VmCounters>,
@@ -2545,6 +2545,7 @@ impl KeptCounters {
         let kept = &mut *self.counters;
         ops(&live.ops, &mut kept.ops, &mut self.tails[0]);
         ops(&live.nativeops, &mut kept.nativeops, &mut self.tails[1]);
+        kept.hostops[BUFFER_OVER_256_SLOT..=HASH_REHASHED_OTHER_SLOT].copy_from_slice(&live.hostops[BUFFER_OVER_256_SLOT..=HASH_REHASHED_OTHER_SLOT]);
         kept.hostops[INTEGER_EMPTY_SLOT..ERROR_GATE_SLOT].copy_from_slice(&live.hostops[INTEGER_EMPTY_SLOT..ERROR_GATE_SLOT]);
         kept.hostops[FIRST_SPECIAL_SLOT..].copy_from_slice(&live.hostops[FIRST_SPECIAL_SLOT..]);
         kept.ccalls = live.ccalls;
@@ -2824,13 +2825,15 @@ pub fn counted(c: &VmCounters) -> f64 {
         + c.hostops[UTF8CHARS_SLOT] as f64 * LUAU_UTF8_CHAR
         + c.hostops[STRCHARS_SLOT] as f64 * LUAU_STRING_CHAR
         + c.hostops[BYTEVALUES_SLOT] as f64 * LUAU_BYTE_VALUE
-        + c.hostops[BUFFERS_SLOT] as f64 * LUAU_BUFFER
+        + c.hostops[BUFFERS_SLOT] as f64 * LUAU_SMALL_BUFFER
+        + c.hostops[BUFFER_OVER_256_SLOT] as f64 * (LUAU_BUFFER - LUAU_SMALL_BUFFER)
         + c.hostops[FIELD_HITS_SLOT] as f64 * LUAU_FIELD_HIT
         + c.hostops[INTEGER_EMPTY_SLOT] as f64 * LUAU_INTEGER_EMPTY
         + c.hostops[INTEGER_MISSES_SLOT] as f64 * LUAU_INTEGER_MISS
         + c.hostops[INTEGER_HITS_SLOT] as f64 * LUAU_INTEGER_HIT
         + c.hostops[MATCHCLASSES_SLOT] as f64 * LUAU_MATCH_CLASS
-        + c.hostops[HASHREHASHED_SLOT] as f64 * LUAU_HASH_REHASHED
+        + c.hostops[HASHREHASHED_SLOT] as f64 * LUAU_HASH_SAME8_REHASHED
+        + c.hostops[HASH_REHASHED_OTHER_SLOT] as f64 * (LUAU_HASH_REHASHED - LUAU_HASH_SAME8_REHASHED)
         + c.hostops[LARGEBLOCKS_SLOT] as f64 * LUAU_LARGE_BLOCK
         + c.hostops[BUFFRESH_SLOT] as f64 * LUAU_BUFFER_FRESH_BYTE
         + c.hostops[BUFBIGCOPY_SLOT] as f64 * LUAU_BUFFER_BIG_COPY_BYTE
@@ -3002,6 +3005,9 @@ pub const DATA_ROOM_SLOT: usize = 221;
 /// The high range of hostops holding scalar counts (lua.h LUA_WORK_FIRSTSLOT is the first of them that the VM counts in)
 pub const FIRST_SPECIAL_SLOT: usize = DATA_SLOT;
 
+/// Subsets of BUFFERS_SLOT and HASHREHASHED_SLOT outside their small tiers (patches/luau/74-buffer-hash-tiers.patch).
+pub const BUFFER_OVER_256_SLOT: usize = 118;
+pub const HASH_REHASHED_OTHER_SLOT: usize = 119;
 /// Dynamic integer reads outside the array. Count an unallocated hash separately (patches/luau/58-integer-hits.patch).
 pub const INTEGER_EMPTY_SLOT: usize = 121;
 pub const INTEGER_MISSES_SLOT: usize = 122;
@@ -3016,7 +3022,7 @@ pub const ERROR_GATE_SLOT: usize = 127;
 
 /// The engine instructions hostops counted: its opcodes' slots, without the slots that count other work
 pub fn host_instructions(c: &VmCounters) -> u64 {
-    c.hostops[..INTEGER_EMPTY_SLOT].iter().chain(&c.hostops[ERROR_GATE_SLOT + 1..FIRST_SPECIAL_SLOT]).sum::<u64>()
+    c.hostops[..BUFFER_OVER_256_SLOT].iter().chain(&c.hostops[HASH_REHASHED_OTHER_SLOT + 1..INTEGER_EMPTY_SLOT]).chain(&c.hostops[ERROR_GATE_SLOT + 1..FIRST_SPECIAL_SLOT]).sum::<u64>()
 }
 
 /// Cold per-frame Luau, in nanoseconds: what a client pays the first time in a frame a script touches a table, calls a Luau closure or
@@ -3426,10 +3432,14 @@ pub const LUAU_UTF8_BYTE: f64 = 0.979;
 pub const LUAU_UTF8_CHAR: f64 = 6.71;
 pub const LUAU_STRING_CHAR: f64 = 2.16;
 pub const LUAU_BYTE_VALUE: f64 = 1.46;
+/// Studio 0.751, mean residual for create and fromstring at 16, 32 and 256 bytes after the other work prices.
+pub const LUAU_SMALL_BUFFER: f64 = 24.13;
 pub const LUAU_BUFFER: f64 = 1774.0;
 pub const LUAU_MATCH_CLASS: f64 = 6.33;
 /// A key a table's growth reinserted into its hash part, beyond [`LUAU_REHASHED`] (an array slot is copied; a key is hashed again)
 pub const LUAU_HASH_REHASHED: f64 = 15.43;
+/// Noninteger eight-node rebuilds under nil writes (Studio 0.751): (482.62 - 393.80) ns / 88 keys.
+pub const LUAU_HASH_SAME8_REHASHED: f64 = 1.01;
 /// An allocation too large for Luau's own pages (over 1,024 bytes: a string or buffer of 1 KB, a table part of 64 slots or more),
 /// beyond its bytes: a block of the host's allocator, made and freed apart (fitted with the rest)
 pub const LUAU_LARGE_BLOCK: f64 = 79.8;

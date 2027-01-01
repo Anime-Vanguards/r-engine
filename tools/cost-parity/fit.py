@@ -66,9 +66,9 @@ SIZES = {
     # allocated bytes, objects the collector sweeps and objects library calls make
     "allocbyte": 0.061, "collectorobject": 8.6, "libobject": 5.99,
     # case conversion, utf8 and character work, buffers made, character classes tested
-    "casebyte": 1.485, "utf8byte": 0.979, "utf8char": 6.71, "strchar": 2.16, "bytevalue": 1.46, "buffer": 1774.0, "matchclass": 6.33,
+    "casebyte": 1.485, "utf8byte": 0.979, "utf8char": 6.71, "strchar": 2.16, "bytevalue": 1.46, "buffer": 1774.0, "smallbuffer": 24.13, "matchclass": 6.33,
     # keys put back in a hash part, blocks over 1 KB, cache-tiered large buffers and copies
-    "hashrehash": 15.43, "largeblock": 79.8, "buffresh": 0.026, "bufbigcopy": 0.002, "largebuffer": 18000.0, "bufdramcopy": 0.030,
+    "hashrehash": 15.43, "hashsame8": 1.01, "largeblock": 79.8, "buffresh": 0.026, "bufbigcopy": 0.002, "largebuffer": 18000.0, "bufdramcopy": 0.030,
     # JSON text and values, for an encode and for a decode
     "jsonencodebyte": 0.0, "jsonencodevalue": 55.5, "jsondecodebyte": 8.15, "jsondecodevalue": 1.50,
 }
@@ -93,6 +93,9 @@ def classes(work, n, key="ops"):
 
 def features(work, n):
     """The Luau model's counts of a row other than its instructions, per operation of the row."""
+    # Legacy captures lack subsets and retain their original prices.
+    large = work.get("buffersover256", work.get("buffers", 0))
+    other = work.get("hashother", work.get("hashrehashed", 0))
     return {
         # Fixed CONCAT cost shared by interpreted and native pricing in cost.rs.
         "concat": sum(counts(work, key).get("CONCAT", 0) for key in ("ops", "nativeops")) / n,
@@ -130,9 +133,11 @@ def features(work, n):
         "utf8char": work.get("utf8chars", 0) / n,
         "strchar": work.get("strchars", 0) / n,
         "bytevalue": work.get("bytevalues", 0) / n,
-        "buffer": work.get("buffers", 0) / n,
+        "buffer": large / n,
+        "smallbuffer": (work.get("buffers", 0) - large) / n,
         "matchclass": work.get("matchclasses", 0) / n,
-        "hashrehash": work.get("hashrehashed", 0) / n,
+        "hashrehash": other / n,
+        "hashsame8": (work.get("hashrehashed", 0) - other) / n,
         "largeblock": work.get("largeblocks", 0) / n,
         "buffresh": work.get("buffreshbytes", 0) / n,
         "bufbigcopy": work.get("bufbigcopybytes", 0) / n,

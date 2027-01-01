@@ -616,6 +616,8 @@ A reliable remote event waiting for its first listener pays the queue cost when 
 
 A deferred signal waiter cancelled before its turn keeps the cost of queueing the event. The clock charges dispatch to the waiter only if it resumes.
 
+Buffer allocation adds 24.13 ns through 256 payload bytes and 1,774 ns above that. The smaller price is the mean residual after other charges in Studio 0.751 create and fromstring pairs at 16, 32 and 256 bytes. Noninteger hash rebuilds from eight nodes to eight cost 1.01 ns per requested key (482.62 ns for repeated nil writes less 393.80 ns of other work, divided by 88 keys). Other hash resizes retain 15.43 ns per key. The calibration counters `buffers` and `hashrehashed` still count all buffers and hash keys. Their subsets `buffersover256` and `hashother` count those paying the higher prices.
+
 Dynamic integer reads on plain tables use the lookup result. In addition to the instruction, a successful search in the hash part costs 9.14 ns and a miss there costs 8.27 ns. An out-of-array read without hash storage costs 2.58 ns extra. Array slots, fixed-index instructions and metatable lookups have no such extra charge. This applies to interpreted script work including clocked x64 execution. The profiler books these charges on the read. The calibration counters are `integerhits`, `integermisses` and `integerempty`.
 
 `Players:GetPlayerByUserId` charges the 0.4 µs conversion fee only when a supplied value fails its cast. An omitted or nil ID still raises the missing-argument error.

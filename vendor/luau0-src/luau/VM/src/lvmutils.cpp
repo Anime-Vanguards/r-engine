@@ -257,7 +257,7 @@ static void gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
                 {
                     int slot = h->node == &luaH_dummynode ? LUA_WORK_INTEGEREMPTY : ttisnil(res) ? LUA_WORK_INTEGERMISSES : LUA_WORK_INTEGERHITS;
                     L->global->work.hostops[slot]++;
-                    luaE_workmarkbit(L->global, LUA_WBIT_INTEGERKEYS);
+                    luaE_workmarkbit(L->global, LUA_WBIT_LOWCOUNTERS);
                 }
             }
             else

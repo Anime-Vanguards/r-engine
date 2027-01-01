@@ -1326,15 +1326,20 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
     if (!IsIntKey)
     {
         int nh = hashslotsused(t) + 1;
+        int oldnodes = t->node == dummynode ? 0 : sizenode(t);
         // (the keys this rehash moves: the hash part's and the new one; the array part stays)
         if (luaE_scriptinsn(L))
         {
             L->global->work.rehashed += nh;
             L->global->work.hostops[LUA_WORK_HASHREHASHED] += nh;
+            // Requests for five to eight nodes round up to eight.
+            if (!(oldnodes == 8 && nh >= 5 && nh <= 8))
+            {
+                L->global->work.hostops[LUA_WORK_HASH_REHASHED_OTHER] += nh;
+                luaE_workmarkbit(L->global, LUA_WBIT_LOWCOUNTERS);
+            }
             luaE_workmark(L->global, luaE_workbit(LUA_WBIT_REHASHED) | luaE_workhostopbit(LUA_WORK_HASHREHASHED));
         }
-        // (the hash part's size before, for a profile's rehash hook)
-        int oldnodes = t->node == dummynode ? 0 : sizenode(t);
         resize(L, t, t->sizearray, nh);
         if (luaP_state)
             luaP_rehash(L, t, t->sizearray, oldnodes, nh);
@@ -1395,6 +1400,8 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
         L->global->work.rehashed += totaluse;
         // (the keys that do not go to the array part are reinserted into the hash part)
         L->global->work.hostops[LUA_WORK_HASHREHASHED] += unsigned(nh);
+        L->global->work.hostops[LUA_WORK_HASH_REHASHED_OTHER] += unsigned(nh);
+        luaE_workmarkbit(L->global, LUA_WBIT_LOWCOUNTERS);
         luaE_workmark(L->global, luaE_workbit(LUA_WBIT_REHASHED) | luaE_workhostopbit(LUA_WORK_HASHREHASHED));
     }
 

@@ -1,0 +1,139 @@
+# Topic: Buffer allocation and hash rebuild tiers
+#
+# What it does: keep total counts and count the work outside each small tier.
+# Why upstream lacks it: the emulator prices this work in its stepping profiler.
+
+diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+--- a/luau/VM/src/lprofile.cpp
++++ b/luau/VM/src/lprofile.cpp
+@@ -310,6 +310,7 @@
+     if (slot >= kHostOpsSlot + LUA_WORK_FIRSTSLOT && slot < kHostOpsSlot + 256)
+         return LUA_WBIT_HOSTOPS_BASE + (slot - (kHostOpsSlot + LUA_WORK_FIRSTSLOT));
+-    if (slot >= kHostOpsSlot + LUA_WORK_INTEGEREMPTY && slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS)
+-        return LUA_WBIT_INTEGERKEYS;
++    if (slot == kHostOpsSlot + LUA_WORK_BUFFER_OVER_256 || slot == kHostOpsSlot + LUA_WORK_HASH_REHASHED_OTHER ||
++        (slot >= kHostOpsSlot + LUA_WORK_INTEGEREMPTY && slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS))
++        return LUA_WBIT_LOWCOUNTERS;
+     if (slot >= kHostOpsSlot + LUA_WORK_ERRORBEATS && slot <= kHostOpsSlot + LUA_WORK_EARLYERRORS)
+         return LUA_WBIT_ERRORBEATS + (slot - (kHostOpsSlot + LUA_WORK_ERRORBEATS));
+@@ -1337,5 +1338,5 @@
+     int hostop = slot - kHostOpsSlot;
+     return hostop == LUA_WORK_LIBOBJECTS || hostop == LUA_WORK_GCOBJECTS || hostop == LUA_WORK_ALLOCBYTES || hostop == LUA_WORK_LARGEBLOCKS ||
+-           hostop == LUA_WORK_HASHREHASHED || hostop == LUA_WORK_STRBYTES;
++           hostop == LUA_WORK_HASHREHASHED || hostop == LUA_WORK_HASH_REHASHED_OTHER || hostop == LUA_WORK_STRBYTES;
+ }
+ 
+@@ -1348,5 +1349,5 @@
+     {
+         int bit = slotToWorkBit(slot);
+-        LUAU_ASSERT((bit > prevBit || (bit == prevBit && bit == LUA_WBIT_INTEGERKEYS)) && bit < LUA_WBIT_COUNT);
++        LUAU_ASSERT((bit > prevBit || (bit == prevBit && bit == LUA_WBIT_LOWCOUNTERS)) && bit < LUA_WBIT_COUNT);
+         prevBit = bit;
+         s->scalarMask |= uint64_t(1) << bit;
+@@ -1455,16 +1456,22 @@
+             int bit = ctz64(dirty);
+             dirty &= dirty - 1;
+-            // The three consecutive scalar slots for integer keys share the last available dirty bit.
+-            // Visit all three in slot order, even when only one has a nonzero price.
+-            if (bit == LUA_WBIT_INTEGERKEYS)
++            // The low counters share one bit. Only integer reads are dispatch work.
++            if (bit == LUA_WBIT_LOWCOUNTERS)
+             {
+-                for (int slot = kHostOpsSlot + LUA_WORK_INTEGEREMPTY; slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS; ++slot)
++                for (int hostop : {LUA_WORK_BUFFER_OVER_256, LUA_WORK_HASH_REHASHED_OTHER, LUA_WORK_INTEGEREMPTY, LUA_WORK_INTEGERMISSES, LUA_WORK_INTEGERHITS})
+                 {
++                    int slot = kHostOpsSlot + hostop;
+                     if (now[slot] != last[slot])
+                     {
+                         double charge = s->prices[slot] * double(int64_t(now[slot] - last[slot]));
+-                        dispatch += charge;
++                        bool read = hostop >= LUA_WORK_INTEGEREMPTY;
++                        if (read)
++                            dispatch += charge;
++                        else
++                            rest += charge;
+                         if (s->splitting)
+-                            addmask(dispatchkinds, s->kinds[slot], charge);
++                            addmask(read ? dispatchkinds : restkinds, s->kinds[slot], charge);
++                        if (isFastPathCounter(slot) || slot == resultSlot)
++                            fastwork += charge;
+                         last[slot] = now[slot];
+                     }
+diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
+--- a/luau/VM/src/lstate.h
++++ b/luau/VM/src/lstate.h
+@@ -505,5 +505,5 @@
+     LUA_WBIT_CCALLS,
+     LUA_WBIT_TMCALLS,
+-    LUA_WBIT_INTEGERKEYS,
++    LUA_WBIT_LOWCOUNTERS,
+     LUA_WBIT_ERRORBEATS,
+     LUA_WBIT_EARLYBEATS,
+@@ -545,4 +545,6 @@
+ 
+ // In hostops between the opcodes and their cold aliases. The gate is unpriced (0 off, 1 open, 2 paid).
++#define LUA_WORK_BUFFER_OVER_256 118 // new buffers with more than 256 payload bytes
++#define LUA_WORK_HASH_REHASHED_OTHER 119 // hash units outside noninteger 8-to-8 rebuilds
+ #define LUA_WORK_INTEGEREMPTY 121 // missing dynamic integer keys with no hash allocation
+ #define LUA_WORK_INTEGERMISSES 122 // missing dynamic integer keys with a hash part to search
+@@ -649,4 +651,9 @@
+             uint64_t bufdirty = luaE_workhostopbit(LUA_WORK_BUFBYTES); \
+             (L)->global->work.hostops[LUA_WORK_BUFBYTES] += uint64_t(workbytes); \
++            if (workbytes > 256) \
++            { \
++                (L)->global->work.hostops[LUA_WORK_BUFFER_OVER_256]++; \
++                bufdirty |= luaE_workbit(LUA_WBIT_LOWCOUNTERS); \
++            } \
+             if (workbytes > 1024) \
+             { \
+diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
+--- a/luau/VM/src/ltable.cpp
++++ b/luau/VM/src/ltable.cpp
+@@ -1327,4 +1327,5 @@
+     {
+         int nh = hashslotsused(t) + 1;
++        int oldnodes = t->node == dummynode ? 0 : sizenode(t);
+         // (the keys this rehash moves: the hash part's and the new one; the array part stays)
+         if (luaE_scriptinsn(L))
+@@ -1332,8 +1333,12 @@
+             L->global->work.rehashed += nh;
+             L->global->work.hostops[LUA_WORK_HASHREHASHED] += nh;
++            // Requests for five to eight nodes round up to eight.
++            if (!(oldnodes == 8 && nh >= 5 && nh <= 8))
++            {
++                L->global->work.hostops[LUA_WORK_HASH_REHASHED_OTHER] += nh;
++                luaE_workmarkbit(L->global, LUA_WBIT_LOWCOUNTERS);
++            }
+             luaE_workmark(L->global, luaE_workbit(LUA_WBIT_REHASHED) | luaE_workhostopbit(LUA_WORK_HASHREHASHED));
+         }
+-        // (the hash part's size before, for a profile's rehash hook)
+-        int oldnodes = t->node == dummynode ? 0 : sizenode(t);
+         resize(L, t, t->sizearray, nh);
+         if (luaP_state)
+@@ -1396,4 +1401,6 @@
+         // (the keys that do not go to the array part are reinserted into the hash part)
+         L->global->work.hostops[LUA_WORK_HASHREHASHED] += unsigned(nh);
++        L->global->work.hostops[LUA_WORK_HASH_REHASHED_OTHER] += unsigned(nh);
++        luaE_workmarkbit(L->global, LUA_WBIT_LOWCOUNTERS);
+         luaE_workmark(L->global, luaE_workbit(LUA_WBIT_REHASHED) | luaE_workhostopbit(LUA_WORK_HASHREHASHED));
+     }
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -160,5 +160,5 @@
+ // When DeferWork (CountWork && !SingleStep) is true, straight-line opcodes defer counting until basic-block exits.
+ static_assert(LOP__COUNT + LUAU_INSN_COLD <= LUA_WORK_FIRSTSLOT, "cold opcode aliases must not overlap scalar work slots");
+-static_assert(LOP__COUNT <= LUA_WORK_INTEGEREMPTY && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "integer key and error counters must have their own slots");
++static_assert(LOP__COUNT <= LUA_WORK_BUFFER_OVER_256 && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "low work counters must have their own slots");
+ #define VM_COUNT_OP(op) ((CountWork && !DeferWork) ? (void)(workops[uint8_t(op)]++) : (void)0)
+ #define VM_COLD_TOUCH(L, o) do { if (CountWork) luaC_touch(L, o); } while (0)
+diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
+--- a/luau/VM/src/lvmutils.cpp
++++ b/luau/VM/src/lvmutils.cpp
+@@ -258,5 +258,5 @@
+                     int slot = h->node == &luaH_dummynode ? LUA_WORK_INTEGEREMPTY : ttisnil(res) ? LUA_WORK_INTEGERMISSES : LUA_WORK_INTEGERHITS;
+                     L->global->work.hostops[slot]++;
+-                    luaE_workmarkbit(L->global, LUA_WBIT_INTEGERKEYS);
++                    luaE_workmarkbit(L->global, LUA_WBIT_LOWCOUNTERS);
+                 }
+             }

@@ -2446,6 +2446,7 @@ fn work_prices_give_each_counts_price() {
     close("sort_call_ns", crate::cost::LUAU_SORT_CALL);
     close("allocated_byte_ns", crate::cost::LUAU_ALLOCATED_BYTE);
     close("hash_rehashed_key_ns", crate::cost::LUAU_HASH_REHASHED);
+    close("hash_same8_rehashed_key_ns", crate::cost::LUAU_HASH_SAME8_REHASHED);
     close("large_block_ns", crate::cost::LUAU_LARGE_BLOCK);
     close("library_object_ns", crate::cost::LUAU_LIBRARY_OBJECT);
     close("collector_object_ns", crate::cost::LUAU_COLLECTOR_OBJECT);
@@ -2906,4 +2907,82 @@ fn a_timing_checks_probes_are_not_in_the_profile() {
     let (plain, checked) = (profile("plain", false), profile("checked", true));
     let work = |profile: &serde_json::Value| profile["work"]["total_ms"].as_f64().unwrap_or_else(|| panic!("{}", profile["work"]));
     assert!(work(&plain) > 0.0 && (work(&checked) / work(&plain) - 1.0).abs() < 0.001, "{} ms with the check, {} ms without", work(&checked), work(&plain));
+}
+
+fn tier_work(source: &str) -> crate::cost::VmCounters {
+    use crate::cost;
+    let lua = Lua::new().unwrap();
+    #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+    lua.set_eager_jit(false);
+    let state = main_state(&lua);
+    let probe = lua.load("=WorkTiers", source).unwrap();
+    let snapshot = || unsafe { *cost::lua_workcounters(state) };
+    cost::set_work_counting(&lua, false);
+    let disabled = snapshot();
+    probe.call_void(&[]).unwrap();
+    assert_eq!(disabled.hostops, snapshot().hostops);
+    cost::set_work_counting(&lua, true);
+    let before = snapshot();
+    let prices = vm::prices(before.hostops[cost::PLACE_SLOT]).unwrap();
+    assert!(unsafe { vm::start(state, true, Some(&prices), None) });
+    probe.call_void(&[]).unwrap();
+    unsafe { vm::stop(state) };
+    let after = snapshot();
+    let profile = unsafe { vm::results(state) };
+    unsafe { vm::free(state) };
+    let booked = profile.engine_work + profile.nodes.iter().map(|node| node.work).sum::<f64>();
+    let total = cost::counted(&after) - cost::counted(&before);
+    assert!((booked - total).abs() < 1e-14, "{booked} vs {total}");
+    let mut delta = after;
+    for (count, start) in delta.hostops.iter_mut().zip(before.hostops) {
+        *count -= start;
+    }
+    // The buffer surcharge belongs to the C callee. A hash insertion belongs to its Luau store.
+    let c_work: f64 = profile.nodes.iter().filter(|n| n.function < -1).map(|n| n.work).sum();
+    let script_work: f64 = profile.nodes.iter().filter(|n| n.function >= 0).map(|n| n.work).sum();
+    assert!(c_work >= delta.hostops[cost::BUFFER_OVER_256_SLOT] as f64 * cost::LUAU_BUFFER * 1e-9);
+    assert!(script_work >= delta.hostops[cost::HASH_REHASHED_OTHER_SLOT] as f64 * cost::LUAU_HASH_REHASHED * 1e-9);
+    delta
+}
+
+#[test]
+fn work_tiers_buffer_sizes() {
+    use crate::cost;
+    for body in ["buffer.create(n)", "buffer.fromstring(string.rep('x', n))"] {
+        let c = tier_work(&format!("for _, n in {{16, 32, 256, 257, 1024, 4096, 65536}} do local b = {body} assert(buffer.len(b) == n) end"));
+        assert_eq!(c.hostops[cost::BUFFERS_SLOT], 7);
+        assert_eq!(c.hostops[cost::BUFFER_OVER_256_SLOT], 4);
+        let mut stripped = c;
+        stripped.hostops[cost::BUFFER_OVER_256_SLOT] = 0;
+        stripped.hostops[cost::BUFFERS_SLOT] = 0;
+        assert_eq!(cost::host_instructions(&c), cost::host_instructions(&stripped));
+        let ns = (cost::counted(&c) - cost::counted(&stripped)) * 1e9;
+        assert!((ns - (3.0 * 24.13 + 4.0 * 1774.0)).abs() < 1e-5, "{ns}");
+    }
+}
+
+#[test]
+fn work_tiers_hash_rebuilds() {
+    use crate::cost;
+    let check = |c: cost::VmCounters, same: u64| {
+        let total = c.hostops[cost::HASHREHASHED_SLOT];
+        assert!(total > 0);
+        assert_eq!(c.hostops[cost::HASH_REHASHED_OTHER_SLOT], total - same);
+        let mut stripped = c;
+        stripped.hostops[cost::HASH_REHASHED_OTHER_SLOT] = 0;
+        stripped.hostops[cost::HASHREHASHED_SLOT] = 0;
+        assert_eq!(cost::host_instructions(&c), cost::host_instructions(&stripped));
+        let ns = (cost::counted(&c) - cost::counted(&stripped)) * 1e9;
+        assert!((ns - (same as f64 * 1.01 + (total - same) as f64 * 15.43)).abs() < 1e-5, "{ns}");
+    };
+    for n in [64, 256, 1024] {
+        check(tier_work(&format!("local d = {{}} for i = 1, {n} do d[tostring(i)] = i end")), 0);
+    }
+    check(tier_work("local d = {} for i = 1, 64 do d[i * 1000] = i end"), 0);
+    // Growth through eight nodes costs 1 + 2 + 3 + 5. A nil write can reuse a vacant main position,
+    // but every rebuild with seven live keys requests eight nodes.
+    let churn = tier_work("local d = {} for i = 1, 7 do d[tostring(i)] = i end for i = 8, 64 do d[tostring(i)] = nil end");
+    let same = churn.hostops[cost::HASHREHASHED_SLOT] - 11;
+    assert!(same > 0 && same.is_multiple_of(8));
+    check(churn, same);
 }

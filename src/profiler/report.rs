@@ -1097,6 +1097,7 @@ json_struct! {
         c_call_ns: f64,
         collector_object_ns: f64,
         hash_rehashed_key_ns: f64,
+        hash_same8_rehashed_key_ns: f64,
         large_block_ns: f64,
         library_object_ns: f64,
         object_ns: f64,
@@ -3033,7 +3034,11 @@ fn write_work_section<'a>(
         allocated_byte_ns: price(|c| c.hostops[crate::cost::ALLOCBYTES_SLOT] = 1),
         c_call_ns: price(|c| c.ccalls = 1),
         collector_object_ns: price(|c| c.hostops[crate::cost::GCOBJECTS_SLOT] = 1),
-        hash_rehashed_key_ns: price(|c| c.hostops[crate::cost::HASHREHASHED_SLOT] = 1),
+        hash_rehashed_key_ns: price(|c| {
+            c.hostops[crate::cost::HASHREHASHED_SLOT] = 1;
+            c.hostops[crate::cost::HASH_REHASHED_OTHER_SLOT] = 1;
+        }),
+        hash_same8_rehashed_key_ns: price(|c| c.hostops[crate::cost::HASHREHASHED_SLOT] = 1),
         large_block_ns: price(|c| c.hostops[crate::cost::LARGEBLOCKS_SLOT] = 1),
         library_object_ns: price(|c| c.hostops[crate::cost::LIBOBJECTS_SLOT] = 1),
         object_ns: price(|c| c.objects = 1),

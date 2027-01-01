@@ -93,7 +93,8 @@ pub const CALL_LEAVE: c_int = 1;
 use crate::luau::ffi::*;
 
 /// The price of one count of each 8-byte slot of the VM's work counters, in seconds: [`crate::cost::counted`] of a counter
-/// set holding 1 in that slot. With `linear`, the model is checked to be a weighted sum of its counts (what booking it
+/// set holding 1 in that slot. For a tiered price the total slot pays the base and the subset slot pays the difference.
+/// With `linear`, the model is checked to be a weighted sum of its counts (what booking it
 /// count by count needs); a model that is not gives None, and the work profile is not taken. `place` is the VM's own
 /// ([`crate::cost::PLACE_SLOT`]), which the prices of first uses go by.
 pub fn prices(place: u64) -> Option<Vec<f64>> {

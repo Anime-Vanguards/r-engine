@@ -309,8 +309,9 @@ static int slotToWorkBit(int slot)
 {
     if (slot >= kHostOpsSlot + LUA_WORK_FIRSTSLOT && slot < kHostOpsSlot + 256)
         return LUA_WBIT_HOSTOPS_BASE + (slot - (kHostOpsSlot + LUA_WORK_FIRSTSLOT));
-    if (slot >= kHostOpsSlot + LUA_WORK_INTEGEREMPTY && slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS)
-        return LUA_WBIT_INTEGERKEYS;
+    if (slot == kHostOpsSlot + LUA_WORK_BUFFER_OVER_256 || slot == kHostOpsSlot + LUA_WORK_HASH_REHASHED_OTHER ||
+        (slot >= kHostOpsSlot + LUA_WORK_INTEGEREMPTY && slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS))
+        return LUA_WBIT_LOWCOUNTERS;
     if (slot >= kHostOpsSlot + LUA_WORK_ERRORBEATS && slot <= kHostOpsSlot + LUA_WORK_EARLYERRORS)
         return LUA_WBIT_ERRORBEATS + (slot - (kHostOpsSlot + LUA_WORK_ERRORBEATS));
     if (slot == int(offsetof(lua_WorkCounters, allocated) / sizeof(uint64_t)))
@@ -1336,7 +1337,7 @@ static bool isFastPathCounter(int slot)
 
     int hostop = slot - kHostOpsSlot;
     return hostop == LUA_WORK_LIBOBJECTS || hostop == LUA_WORK_GCOBJECTS || hostop == LUA_WORK_ALLOCBYTES || hostop == LUA_WORK_LARGEBLOCKS ||
-           hostop == LUA_WORK_HASHREHASHED || hostop == LUA_WORK_STRBYTES;
+           hostop == LUA_WORK_HASHREHASHED || hostop == LUA_WORK_HASH_REHASHED_OTHER || hostop == LUA_WORK_STRBYTES;
 }
 
 static void rebuildMasks(lua_ProfileState* s)
@@ -1347,7 +1348,7 @@ static void rebuildMasks(lua_ProfileState* s)
     for (int slot : s->scalars)
     {
         int bit = slotToWorkBit(slot);
-        LUAU_ASSERT((bit > prevBit || (bit == prevBit && bit == LUA_WBIT_INTEGERKEYS)) && bit < LUA_WBIT_COUNT);
+        LUAU_ASSERT((bit > prevBit || (bit == prevBit && bit == LUA_WBIT_LOWCOUNTERS)) && bit < LUA_WBIT_COUNT);
         prevBit = bit;
         s->scalarMask |= uint64_t(1) << bit;
         s->bitSlot[bit] = slot;
@@ -1454,18 +1455,24 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
         {
             int bit = ctz64(dirty);
             dirty &= dirty - 1;
-            // The three consecutive scalar slots for integer keys share the last available dirty bit.
-            // Visit all three in slot order, even when only one has a nonzero price.
-            if (bit == LUA_WBIT_INTEGERKEYS)
+            // The low counters share one bit. Only integer reads are dispatch work.
+            if (bit == LUA_WBIT_LOWCOUNTERS)
             {
-                for (int slot = kHostOpsSlot + LUA_WORK_INTEGEREMPTY; slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS; ++slot)
+                for (int hostop : {LUA_WORK_BUFFER_OVER_256, LUA_WORK_HASH_REHASHED_OTHER, LUA_WORK_INTEGEREMPTY, LUA_WORK_INTEGERMISSES, LUA_WORK_INTEGERHITS})
                 {
+                    int slot = kHostOpsSlot + hostop;
                     if (now[slot] != last[slot])
                     {
                         double charge = s->prices[slot] * double(int64_t(now[slot] - last[slot]));
-                        dispatch += charge;
+                        bool read = hostop >= LUA_WORK_INTEGEREMPTY;
+                        if (read)
+                            dispatch += charge;
+                        else
+                            rest += charge;
                         if (s->splitting)
-                            addmask(dispatchkinds, s->kinds[slot], charge);
+                            addmask(read ? dispatchkinds : restkinds, s->kinds[slot], charge);
+                        if (isFastPathCounter(slot) || slot == resultSlot)
+                            fastwork += charge;
                         last[slot] = now[slot];
                     }
                 }
