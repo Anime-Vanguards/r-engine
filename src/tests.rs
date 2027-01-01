@@ -14994,6 +14994,54 @@ fn client_prices_tag_results_and_local_moves_in_detached_trees() {
 }
 
 #[test]
+fn studio_destroy_class_fees_distinguish_parentless_leaves_from_parented_instances() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    let source = r#"
+        local service = game:GetService("TweenService")
+        local target = Instance.new("NumberValue")
+        local function make(name)
+            if name == "Tween" then return service:Create(target, TweenInfo.new(1), {Value = 1}) end
+            return Instance.new(name)
+        end
+        local function elapsed(x)
+            local start = os.clock()
+            x:Destroy()
+            return (os.clock() - start) * 1e9
+        end
+        local function check(name, fee, parent)
+            local a, b = make(name), make(name)
+            if parent then a.Parent, b.Parent = parent, parent end
+            local delta = elapsed(a) - elapsed(b)
+            assert(math.abs(delta - fee) < 80, name .. " " .. tostring(delta))
+        end
+        elapsed(make("Folder"))
+        elapsed(make("Folder"))
+        if placed then
+            local folder = make("Folder")
+            check("Part", 36000, folder)
+            check("Model", 15000, workspace)
+            check("Beam", 1000, folder)
+            return
+        end
+        check("Tween", 650)
+        check("Part", 1100)
+        check("Model", 100)
+        check("Attachment", 150)
+        check("ParticleEmitter", 300)
+        check("PointLight", 150)
+        check("Beam", 0)
+        check("Trail", 4000)
+        check("MeshPart", 40000)
+        check("SpotLight", 14000)
+    "#;
+    for placed in [false, true] {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &format!("local placed = {placed}\n{source}"));
+    }
+}
+
+#[test]
 fn studio_client_prices_moved_parts_beam_changes_and_detached_copies() {
     let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, ..Options::default() });
     engine_lua::modules::interpret_all(&lua, &engine);

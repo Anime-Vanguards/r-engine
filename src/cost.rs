@@ -1163,6 +1163,13 @@ impl Touched {
     /// What destroying one instance adds: its class's first destroy in the frame ([`first_destroyed`]) and, when it has been in the
     /// Workspace since an earlier frame, the engine's work it undoes ([`destroy_live`]). Clears its Workspace stamp.
     pub fn destroyed(&mut self, index: u32, class: ClassId) -> f64 {
+        self.destroyed_with_leaf(index, class, None)
+    }
+
+    /// Pass the reflection only for a playing Studio client's initially parentless, childless root.
+    /// Both placements share one stamp. Look up the measured class only on its first destroy.
+    #[doc(hidden)]
+    pub fn destroyed_with_leaf(&mut self, index: u32, class: ClassId, leaf: Option<&Reflection>) -> f64 {
         let mut price = 0.0;
         let slot = class as usize;
         if self.destroyed.len() <= slot {
@@ -1170,7 +1177,17 @@ impl Touched {
         }
         if self.destroyed[slot] != self.frame {
             self.destroyed[slot] = self.frame;
-            price += self.cold(self.class_price(class, 1), ColdKey::Destroyed(class));
+            // Studio 0.751, three clients. Median first minus second after a Folder led the path.
+            let first = match leaf.map(|reflection| &*reflection.class(class).name) {
+                Some("Part") => 1100e-9,
+                Some("Model") => 100e-9,
+                Some("Tween") => 650e-9,
+                Some("Attachment" | "PointLight") => 150e-9,
+                Some("ParticleEmitter") => 300e-9,
+                Some("Beam") => 0.0,
+                _ => self.class_price(class, 1),
+            };
+            price += self.cold(first, ColdKey::Destroyed(class));
         } else {
             self.seen(ColdKey::Destroyed(class));
         }

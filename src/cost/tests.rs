@@ -33,6 +33,22 @@ fn a_members_extra_charge_runs_once_per_frame_with_or_without_a_profile() {
 }
 
 #[test]
+fn loose_and_placed_destroys_share_the_class_stamp_even_at_zero_price() {
+    let reflection = Reflection::shared().unwrap();
+    let beam = reflection.class_id("Beam").unwrap();
+    let mut touched = Touched::new(Default::default());
+    touched.set_prices(&reflection);
+    touched.begin_frame(1);
+    assert_eq!(touched.destroyed_with_leaf(1, beam, Some(&reflection)), 0.0);
+    assert_eq!(touched.destroyed(2, beam), 0.0);
+    touched.begin_step();
+    assert_eq!(touched.destroyed(3, beam), first_destroyed(&reflection, beam));
+    assert_eq!(touched.destroyed_with_leaf(4, beam, Some(&reflection)), 0.0);
+    touched.begin_frame(2);
+    assert_eq!(touched.destroyed_with_leaf(5, beam, Some(&reflection)), 0.0);
+}
+
+#[test]
 fn workspace_lifetime_is_paid_once_at_the_first_exit() {
     let reflection = Reflection::shared().unwrap();
     let part = reflection.class_id("Part").unwrap();

@@ -947,9 +947,13 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
     #[cfg(feature = "bundles")]
     project::model_assets::before_leaving(engine, id);
     // Capture DataModel placement before begin_destroy detaches the root so descendants keep their placed status.
-    let root_placed = {
+    let (root_placed, loose_leaf) = {
         let state = engine.state.borrow();
-        state.dom.at(id).parent.is_some_and(|parent| crate::dispatch::services::in_data_model(&state, parent))
+        let root = state.dom.at(id);
+        let placed = root.parent.is_some_and(|parent| crate::dispatch::services::in_data_model(&state, parent));
+        let leaf = root.parent.is_none() && root.children.is_empty() && engine.options.studio
+            && !engine.options.edit_mode() && !engine.options.server();
+        (placed, leaf)
     };
     let mut steps = vec![Step::Destroy(id, root_placed)];
     while let Some(step) = steps.pop() {
@@ -1007,7 +1011,8 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
             let state = engine.state.borrow();
             let item = state.dom.at(id);
             let mut touched = state.sched.touched.borrow_mut();
-            let mut cold = touched.destroyed(id.index, item.class);
+            let leaf = (loose_leaf && steps.is_empty()).then_some(&*engine.reflection);
+            let mut cold = touched.destroyed_with_leaf(id.index, item.class, leaf);
             if steps.is_empty() {
                 cold += touched.first_path(crate::dispatch::cost::Path::Destroy);
             }
