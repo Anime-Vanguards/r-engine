@@ -17759,6 +17759,50 @@ fn bindable_removal_ancestry_and_many_handler_signals_cost_what_studio_measured(
     );
 }
 
+/// The first GetDescendants inside PivotTo consumes the cold path but the pivot prices the walk itself.
+#[test]
+fn pivot_to_does_not_bill_its_muted_descendant_walk_twice() {
+    fn pivot(prewalk: bool) -> (f64, f64) {
+        let temp = crate::test_temp::Temp::new("boundary-pivot");
+        let path = temp.join("boundary.json");
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 20, phase: Some("pivot".into()) });
+        crate::luau_profile::install(&lua);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, r#"
+            local Model = Instance.new("Model")
+            local Part = Instance.new("Part")
+            Part.Anchored = true
+            Part.Parent = Model
+            Instance.new("Beam", Part)
+            Model.Parent = workspace
+            _G.Model, _G.Target = Model, CFrame.new(5, 0, 0)
+        "#);
+        if prewalk {
+            run(&lua, &engine, "_G.Held = _G.Model:GetDescendants()");
+        }
+        let cold = || engine.state.borrow().sched.touched.borrow().path_cold(crate::cost::Path::Descendants);
+        assert_eq!(cold(), !prewalk);
+        crate::boundary::set_phase("pivot");
+        let work = || engine.state.borrow().sched.work_total();
+        let before = work();
+        run(&lua, &engine, "_G.Model:PivotTo(_G.Target)");
+        let elapsed = work() - before;
+        crate::boundary::finish().expect("report");
+        assert!(!cold());
+        let report: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let row = report["by_site_count"].as_array().unwrap().iter()
+            .find(|row| row["member"] == "PVInstance.PivotTo").expect("pivot");
+        assert_eq!(row["count"], 1);
+        (elapsed, row["cost_ms_per_s"].as_f64().unwrap())
+    }
+    let (fresh_work, fresh) = pivot(false);
+    let (held_work, held) = pivot(true);
+    assert!((fresh_work - held_work).abs() < 1e-12, "work {fresh_work} vs {held_work}");
+    assert!(held > 0.0 && (fresh - held).abs() < 1e-12, "pivot attribution {fresh} vs {held}");
+}
+
 /// A Debris timer has no script caller. Its destruction must not inflate the last method a script called.
 #[test]
 fn debris_expiry_leaves_the_last_boundary_crossing_alone() {

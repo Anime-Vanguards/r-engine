@@ -250,6 +250,17 @@ impl Api {
         }
     }
 
+    /// Extras belong to the last crossing only when the work clock charged them. A muted
+    /// GetDescendants still warms the path and builds wrappers for the enclosing PivotTo.
+    #[inline]
+    #[doc(hidden)]
+    pub fn charge_extra(&self, seconds: f64) {
+        self.charge(seconds);
+        if self.muted.get() == 0 {
+            crate::boundary::add_cost(seconds);
+        }
+    }
+
     /// A crossing for the boundary profiler (src/boundary.rs): nothing unless profiling, and nothing inside the engine's own
     /// Luau pricing a whole call (muted); `name` None, or `child`, is a child looked up by name.
     #[inline]
@@ -739,8 +750,7 @@ pub unsafe extern "C" fn instance_dtor(_state: *mut ffi::lua_State, data: *mut c
 #[inline]
 pub fn read_extra(api: &Api, seconds: f64) {
     if seconds > 0.0 {
-        api.charge(seconds);
-        crate::boundary::add_cost(seconds);
+        api.charge_extra(seconds);
     }
 }
 
@@ -834,8 +844,7 @@ pub unsafe fn push_optional_instance(state: *mut ffi::lua_State, api: &Api, engi
 #[doc(hidden)]
 pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &State, ids: &[InstanceId]) -> usize {
     unsafe {
-        api.charge(ids.len() as f64 * crate::cost::LISTED);
-        crate::boundary::add_cost(ids.len() as f64 * crate::cost::LISTED);
+        api.charge_extra(ids.len() as f64 * crate::cost::LISTED);
         ffi::lua_createtable(state, ids.len() as c_int, 0);
         let Some(&first) = ids.first() else { return 0 };
         let mut misses = 0;

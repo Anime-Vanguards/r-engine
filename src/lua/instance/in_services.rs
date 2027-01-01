@@ -41,8 +41,11 @@ pub fn full_name(engine: &Engine, id: InstanceId) -> String {
 #[doc(hidden)]
 pub fn charge_work(engine: &Engine, seconds: f64) {
     if seconds > 0.0 {
-        engine.state.borrow().sched.charge(seconds);
-        crate::dispatch::boundary::add_cost(seconds);
+        let state = engine.state.borrow();
+        state.sched.charge(seconds);
+        if !state.sched.is_muted() {
+            crate::dispatch::boundary::add_cost(seconds);
+        }
     }
 }
 

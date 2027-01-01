@@ -170,8 +170,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 if let Some(slot) = cached {
                     ffi::lua_rawgeti(state, REGISTRY, api.refs.values);
                     if ffi::lua_rawgeti(state, -1, slot) == ffi::LUA_TTABLE {
-                        api.charge(instance.children.len() as f64 * crate::cost::LISTED);
-                        crate::boundary::add_cost(instance.children.len() as f64 * crate::cost::LISTED);
+                        api.charge_extra(instance.children.len() as f64 * crate::cost::LISTED);
                         lua_clonetable(state, -1);
                         return Out::Ret(1);
                     }
@@ -201,8 +200,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     touched.first_path(crate::cost::Path::Descendants)
                 };
                 if first > 0.0 {
-                    api.charge(first);
-                    crate::boundary::add_cost(first);
+                    api.charge_extra(first);
                 }
                 let misses = push_instance_list(state, api, &dom_state, &descendants);
                 read_extra(api, misses as f64 * linstance::descendant_wrapper_price(engine));
@@ -375,8 +373,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 // (what the arguments' copy costs: lua/bindable.rs fire_price)
                 let price = super::super::bindable::fire_price(&arguments);
                 if price > 0.0 {
-                    api.charge(price);
-                    crate::boundary::add_cost(price);
+                    api.charge_extra(price);
                 }
                 core::fire_event_measured(&mut engine.state.borrow_mut(), id, K::Event as NameId, arguments, crate::cost::SignalKind::Bindable);
                 Out::Ret(0)
