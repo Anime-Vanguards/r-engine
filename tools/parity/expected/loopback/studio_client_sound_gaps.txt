@@ -1,0 +1,13 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_client_sound_gaps-2026-12-31
+# frame time: server / client, over 3 seconds just after each session's lines, the probe holding each frame to 16.3 ms: 61.4 fps (mean 16.3 ms, sd 0.8 ms, 14.1-19.0 ms) / 61.3 fps (mean 16.3 ms, sd 0.7 ms, 14.0-18.0 ms), 61.4 fps (mean 16.3 ms, sd 0.9 ms, 13.9-18.0 ms) / 61.4 fps (mean 16.3 ms, sd 0.8 ms, 13.7-20.1 ms), 61.4 fps (mean 16.3 ms, sd 1.2 ms, 11.1-26.3 ms) / 61.4 fps (mean 16.3 ms, sd 0.9 ms, 14.0-18.7 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-31
+server: the client's Play, frames after its TimeLength: 0: Played 2 or 3; plays after each: most, some, some, some
+server: the client's Play, frames after its TimeLength: 1: Played 4; plays after each: most, most, most, most
+server: the client's Play, frames after its TimeLength: 2: Played 4; plays after each: most, most, most, most
+server: the client's Play, frames after its TimeLength: 3: Played 4; plays after each: most, most, most, most
+server: the client's Play, 0.02 s after its TimeLength: Played 4; plays after each: most, most, most, most
+client: the server's Play, frames after Ended: 0: Played 4; plays after each: most, few, most, few
+client: the server's Play, frames after Ended: 1: Played 4; plays after each: most, few, most, few
+client: the server's Play, frames after Ended: 4: Played 4; plays after each: most, most, most, most
+client: the server's Play, frames after Ended: 5: Played 4; plays after each: most, most, most, most

@@ -24,7 +24,7 @@ pub fn fire_on_client(engine: &Engine, player: InstanceId, name: NameId, values:
     if let Some(endpoint) = engine.loopback()
         && is_loopback_player(engine, player)
     {
-        send(engine, &endpoint, Msg::Fire { id: player, name, values }, To::Player(player));
+        send(engine, &endpoint, Msg::Fire { id: player, name, values, alone: false }, To::Player(player));
     }
 }
 

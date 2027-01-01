@@ -1,0 +1,84 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_client_sound_loop-2026-12-31
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 89.8 fps (mean 11.1 ms, sd 0.9 ms, 8.3-14.3 ms) / 90.6 fps (mean 11.0 ms, sd 0.9 ms, 8.6-14.3 ms), 94.7 fps (mean 10.6 ms, sd 1.1 ms, 8.0-19.1 ms) / 96.2 fps (mean 10.4 ms, sd 1.0 ms, 8.0-15.9 ms), 88.9 fps (mean 11.2 ms, sd 0.9 ms, 9.0-14.3 ms) / 89.4 fps (mean 11.2 ms, sd 0.9 ms, 8.4-15.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-31
+server: Play, at first: Played Playing=1
+server: Play, pass 1: 1 2 3
+server: Play, into pass 2: Ended Played Playing=1
+server: Play, pass 2: 1 2 3
+server: Play, into pass 3: Ended Played Playing=1
+server: Play, pass 3: 1 2 3
+server: Play, at the end: Ended
+server: Play, after it: silent
+server: TimePosition 0 and Play, at first: Played Playing=1
+server: TimePosition 0 and Play, pass 1: 1 2 3
+server: TimePosition 0 and Play, into pass 2: Ended Played Playing=1
+server: TimePosition 0 and Play, pass 2: 1 2 3
+server: TimePosition 0 and Play, into pass 3: Ended Played Playing=1
+server: TimePosition 0 and Play, pass 3: 1 2 3
+server: TimePosition 0 and Play, at the end: Ended
+server: TimePosition 0 and Play, after it: silent
+server: Playing on, at first: Played Playing=1
+server: Playing on, pass 1: 1 2 3
+server: Playing on, into pass 2: Ended Playing=1
+server: Playing on, pass 2: 1 2 3
+server: Playing on, into pass 3: Ended Playing=1
+server: Playing on, pass 3: 1 2 3
+server: Playing on, at the end: Ended
+server: Playing on, after it: silent
+server: Play after the server's first, at first: Played Playing=1
+server: Play after the server's first, pass 1: 1 2 3
+server: Play after the server's first, into pass 2: Ended Played Playing=1
+server: Play after the server's first, pass 2: 1 2 3
+server: Play after the server's first, into pass 3: Ended Played Playing=1
+server: Play after the server's first, pass 3: 1 2 3
+server: Play after the server's first, at the end: Ended
+server: Play after the server's first, after it: silent
+server: the server alone, at first: Played Playing=1
+server: the server alone, pass 1: 1 2 3
+server: the server alone, into pass 2: Ended Played Playing=1
+server: the server alone, pass 2: 1 2 3
+server: the server alone, into pass 3: Ended Played Playing=1
+server: the server alone, pass 3: 1 2 3
+server: the server alone, at the end: Ended
+server: the server alone, after it: silent
+client: Play, at first: Played Playing=1
+client: Play, pass 1: 1 2 3
+client: Play, into pass 2: Ended Played Playing=1
+client: Play, pass 2: 1 2 3
+client: Play, into pass 3: Ended Played Playing=1
+client: Play, pass 3: 1 2 3
+client: Play, at the end: Ended
+client: Play, after it: silent
+client: TimePosition 0 and Play, at first: Played Playing=1
+client: TimePosition 0 and Play, pass 1: 1 2 3
+client: TimePosition 0 and Play, into pass 2: Ended Played Playing=1
+client: TimePosition 0 and Play, pass 2: 1 2 3
+client: TimePosition 0 and Play, into pass 3: Ended Played Playing=1
+client: TimePosition 0 and Play, pass 3: 1 2 3
+client: TimePosition 0 and Play, at the end: Ended
+client: TimePosition 0 and Play, after it: silent
+client: Playing on, at first: Played Playing=1
+client: Playing on, pass 1: 1 2 3
+client: Playing on, into pass 2: Ended Playing=1
+client: Playing on, pass 2: 1 2 3
+client: Playing on, into pass 3: Ended Playing=1
+client: Playing on, pass 3: 1 2 3
+client: Playing on, at the end: Ended
+client: Playing on, after it: silent
+client: Play after the server's first, at first: Played Playing=1
+client: Play after the server's first, pass 1: 1 2 3
+client: Play after the server's first, into pass 2: Ended Played Playing=1
+client: Play after the server's first, pass 2: 1 2 3
+client: Play after the server's first, into pass 3: Ended Played Playing=1
+client: Play after the server's first, pass 3: 1 2 3
+client: Play after the server's first, at the end: Ended
+client: Play after the server's first, after it: silent
+client: the server alone, at first: Played Playing=1
+client: the server alone, pass 1: 1 2 3
+client: the server alone, into pass 2: Played Ended
+client: the server alone, pass 2: silent silent silent
+client: the server alone, into pass 3: Played Playing=1
+client: the server alone, pass 3: 1 2 3
+client: the server alone, at the end: Ended
+client: the server alone, after it: silent

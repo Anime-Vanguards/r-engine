@@ -51,7 +51,8 @@
 //!   changes and 0.55 when the Sound is heard; a PlaybackSpeed write 0.14 when it changes (0.185 heard) and a quiet write when it
 //!   does not; NaN either way a quiet one ([`script_write`], cost.rs SOUND_TIME_POSITION_WRITE).
 //! - **Natural end and loops** (the sound step: at a frame's start, before PreAnimation; a client's after its PreRender handlers).
-//!   Not looped, a playhead at the end clears Playing and moves TimePosition to 0 without Changed, then fires Ended(SoundId) once.
+//!   Not looped, a playhead at the end clears Playing and moves TimePosition to 0 without Changed, then fires Ended(SoundId) once; a
+//!   loopback client's that gets there stands at the end, still Playing, for a step or two before that ([`hold_of`]).
 //!   Looped, it goes round to the loop's start, the time past the end kept, and fires DidLoop(SoundId, loops since Play or Stop), once a
 //!   step however many times it went round; one started past its loop's end goes round as [`wrap_of`] says.
 //! - **Regions.** With PlaybackRegionsEnabled, PlaybackRegion (when its Max is above its Min) is the part played, held to the
@@ -98,11 +99,13 @@ use in_kinds::read_of;
 pub use in_kinds::{Change, Listener, Load, Names, Playback, whole_ms};
 pub(crate) use in_engine::copy_read;
 use in_engine::WeakGetter;
-pub use in_engine::{Observer, Sounds};
+pub use in_engine::{Observer, Sounds, Teller};
 
 #[doc(hidden)]
+pub mod loopback;
+#[doc(hidden)]
 pub mod playback;
-pub use playback::{hear_called, play, resume};
+pub use playback::{hear_called, play, receiving, resume};
 
 /// Which of Sound's default getters `lua/raw.rs` can answer directly in C without falling back through the binding.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -815,10 +818,11 @@ pub fn start_advancing(state: &mut State, names: &Names, id: InstanceId) {
             Some(Value::Number(number)) => *number,
             _ => 1.0,
         };
+        let hold = hold_of(state);
         let sounds = &mut state.sounds;
         let Some(kept) = sounds.kept.get_mut(&id) else { return };
         (kept.position, kept.at, kept.speed, kept.exact, kept.fresh) = (held, now, spd, false, true);
-        (kept.began, kept.delivery) = (now, sounds.delivery);
+        (kept.began, kept.delivery, kept.hold, kept.stood) = (now, sounds.delivery, hold, 0);
         set_advancing(kept, &mut sounds.advancing_count, true);
         let play = std::mem::take(&mut kept.pending_play) | std::mem::take(&mut kept.replayed);
         (kept.anew, kept.sought) = (false, false);
@@ -880,12 +884,15 @@ pub fn set_playing(engine: &Engine, state: &mut State, names: &Names, id: Instan
 
 /// A method's event carrying SoundId: on this side, and on a loopback client's copy in its place among the frame's changes; none for
 /// a Sound with no parent (a client's and a server's fire none of Played, Paused, Resumed and Stopped then; one in a parentless
-/// tree fires them: tools/parity/probes/sound_outside.luau). Skips cloning SoundId and allocating the argument list when neither a
+/// tree fires them: tools/parity/probes/sound_outside.luau), but a loopback client's server hears of that one's too ([`loopback`]). Skips cloning SoundId and allocating the argument list when neither a
 /// local handler nor loopback replication needs it.
 #[doc(hidden)]
 pub fn fire(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, event: NameId) {
     let replicate = state.loopback_log.is_some();
     let local = core::has_event_handlers(state, id, event);
+    if state.sounds.teller.is_some() {
+        loopback::called(engine, state, names, id, event);
+    }
     if !replicate && !local || state.dom.at(id).parent.is_none() {
         return;
     }
@@ -961,12 +968,12 @@ pub fn property_changed(engine: &Engine, state: &mut State, names: &Names, id: I
         let now = state.sched.time();
         // (a recorded loopback client's copy takes its server's TimePosition: a script's own write is only ever a seek)
         let told = state.ownership.writing_replica_property && state.sounds.observer.is_some();
-        let delivery = state.sounds.delivery;
+        let (delivery, hold) = (state.sounds.delivery, hold_of(state));
         let entry = kept(state, id);
         entry.start = to;
         if entry.advancing {
             // (read as written until the next step, which holds a place before the region at its start from now: step_loaded)
-            (entry.position, entry.at, entry.window_valid, entry.fresh) = (to, now, false, true);
+            (entry.position, entry.at, entry.window_valid, entry.fresh, entry.hold, entry.stood) = (to, now, false, true, hold, 0);
         }
         // (a loopback server's Pause and Play in one frame: its client's copy, Playing all along, plays anew from here)
         let told = told && entry.advancing;
@@ -1142,10 +1149,22 @@ fn wrap_of(kept: &Playback, at: f64, now: f64, fresh: bool) -> (f64, bool) {
     }
 }
 
+/// How many steps a loopback client's Sound that starts or is moved now stands at its end, still playing, before it ends: as many as end it
+/// one frame after a wait of its TimeLength that begins with it, in frames of even length with little work before its start.
+/// What runs before PreAnimation (the server's messages, a RemoteEvent's handler, a legacy wait, delay or spawn) counts from the last frame's
+/// time ([`crate::scheduler::Scheduler::time`]), so a Sound started there stands a step longer. In Studio a client mostly hears Ended after such a
+/// wait, and after its server's Sound has ended (tools/parity/probes/loopback/studio_client_sound_ends.luau, studio_client_sound_loop.luau).
+/// That it is one frame is this engine's choice: Studio's delay differs from Sound to Sound (studio_client_sound_gaps.luau)
+#[inline]
+fn hold_of(state: &State) -> u8 {
+    1 + u8::from(state.sched.time_behind.is_some())
+}
+
 /// Steps one loaded Sound: checks cached window/looped state, advances or wraps/ends it.
 #[allow(clippy::too_many_arguments)]
 #[doc(hidden)]
 pub fn step_loaded(state: &mut State, reflection: &Reflection, names: &Names, now: f64, id: InstanceId, version: u32, length: f64, fresh: bool, fired: &mut bool) -> StepOut {
+    let client = state.sounds.teller.is_some();
     let (win, looped) = {
         let Some(kept) = state.sounds.kept.get(&id) else { return StepOut::Drop };
         if !kept.advancing {
@@ -1175,6 +1194,7 @@ pub fn step_loaded(state: &mut State, reflection: &Reflection, names: &Names, no
         // (a playhead a write left before the part played plays from the part's start, from the write)
         let at = kept.position.max(kept.win_start) + (now - kept.at) * kept.speed;
         if at < kept.active_end {
+            kept.stood = 0;
             if at != raw_at {
                 (kept.position, kept.at) = (at, now);
             }
@@ -1182,7 +1202,7 @@ pub fn step_loaded(state: &mut State, reflection: &Reflection, names: &Names, no
         }
         if kept.looped && kept.active_end > kept.loop_start {
             let (wrapped, exact) = wrap_of(kept, at, now, fresh);
-            (kept.position, kept.at, kept.exact) = (wrapped, now, exact);
+            (kept.position, kept.at, kept.exact, kept.stood) = (wrapped, now, exact, 0);
             kept.loops += 1;
             let count = kept.loops;
             if core::has_event_handlers(state, id, names.did_loop) {
@@ -1190,6 +1210,11 @@ pub fn step_loaded(state: &mut State, reflection: &Reflection, names: &Names, no
                 core::fire_event(state, id, names.did_loop, args);
                 *fired = true;
             }
+            return StepOut::Keep;
+        }
+        // (a loopback client's stands at the end it got to, playing; one started or moved there doesn't)
+        if client && kept.stood < kept.hold && !(fresh && kept.position >= kept.active_end) {
+            (kept.position, kept.at, kept.stood) = (kept.active_end, now, kept.stood + 1);
             return StepOut::Keep;
         }
     }
@@ -1288,10 +1313,10 @@ pub fn removed(weak: &Weak<Engine>, state: &mut State, names: &Names, id: Instan
     }
 }
 
-/// A loopback client's copy is about to take its server's TimePosition `to`: its playhead has moved on from what it holds, which may
-/// be the very value the server went back to ([`store_read`]). One that is where the copy's playhead is, to the bit or as it reads,
-/// moves nothing, though a playing copy's own next Play starts there. (A held one given the place it has takes no start from it, as after a
-/// script's own write: not measured.)
+/// A loopback client's copy is about to take its server's TimePosition `to` (or a server's Sound its client's): its playhead has moved on
+/// from what it holds, which may be the very value the other side went back to ([`store_read`]). One that is where the copy's playhead is, to
+/// the bit or as it reads, moves nothing, though a playing copy's own next Play starts there. (A held one given the place it has takes no
+/// start from it, as after a script's own write: not measured.)
 #[doc(hidden)]
 pub fn replicated_seek(state: &mut State, reflection: &Reflection, copy: InstanceId, to: &Value) {
     if store_read(state, reflection, copy)
@@ -1306,9 +1331,10 @@ pub fn replicated_seek(state: &mut State, reflection: &Reflection, copy: Instanc
     }
 }
 
-/// A loopback client's copy is about to take its server's Playing (`on`), for its recording: a frame's is as the server's calls of that
-/// frame leave it. On, it starts a copy at rest as the Played before it. Off, no Played of that frame starts it: what does among the messages
-/// is its own scripts', also where the Played comes after they have.
+/// A loopback client's copy is about to take its server's Playing (`on`), for its recording: the server's own of a frame is as its calls leave
+/// it, or as they leave it before a client's write. Another client's writes come one by one, on this client's copy and on the server's Sound
+/// ([`loopback::receive`]): a Played and one that is on may follow one that is off. On, it starts a copy at rest as the Played before it.
+/// Off, a start before the next one that is on is its own scripts', also where a Played comes after they have.
 #[doc(hidden)]
 pub fn replicated_playing(sounds: &mut Sounds, copy: InstanceId, on: bool) {
     if sounds.observer.is_none() {
@@ -1339,21 +1365,22 @@ pub fn copied(state: &mut State, copies: &[InstanceId]) {
     }
 }
 
-/// A loopback server's Played, Paused or Stopped (`event`) reaching a client's copy (loopback/replicate.rs), before the changes
-/// that follow it. A Played and a Stopped start the copy's count of loops again (DidLoop), a Paused and a Resumed don't
-/// (tools/parity/probes/loopback/studio_sound_seeks.luau).
-/// On a recorded client, what the copy's playback does next is heard as that call's (a start after Played as a Play, a Stopped
-/// closes the playback). One that is Playing all along starts nothing: it is heard anew once the frame's messages are in
-/// ([`playback::hear_called`]).
+/// A loopback server's Played, Paused or Stopped (`event`) reaching a client's copy (loopback/replicate.rs), or a client's reaching the
+/// server's Sound ([`loopback::receive`]), before the changes that follow it. A Played and a Stopped start the copy's count of loops again
+/// (DidLoop), a Paused and a Resumed don't (tools/parity/probes/loopback/studio_sound_seeks.luau).
+/// On a recorded side, what the copy's playback does next is heard as that call's (a start after Played as a Play, a Stopped
+/// closes the playback), except `alone`'s: a client's call on a copy out of its DataModel, whose event starts the loops' count again on
+/// a playback that goes on (tools/parity/probes/loopback/studio_client_sound_loaded.luau). One that is Playing all along starts nothing: it is
+/// heard anew once the frame's messages are in ([`playback::hear_called`]).
 #[doc(hidden)]
-pub fn replicated_event(engine: &Engine, state: &mut State, copy: InstanceId, event: NameId) {
+pub fn replicated_event(engine: &Engine, state: &mut State, copy: InstanceId, event: NameId, alone: bool) {
     let sounds = &mut state.sounds;
     if let Some(kept) = sounds.kept.get_mut(&copy)
         && sounds.names.as_ref().is_some_and(|names| event == names.played || event == names.stopped)
     {
         kept.loops = 0;
     }
-    if sounds.observer.is_none() {
+    if alone || sounds.observer.is_none() {
         return;
     }
     let Some(names) = names(state) else { return };

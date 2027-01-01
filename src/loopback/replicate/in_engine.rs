@@ -260,7 +260,7 @@ impl Ranks {
 }
 
 /// What the server did this frame that the client may have to hear of, in the order first done (sealed at the frame's
-/// end by [`flush`]: values are read then).
+/// end by [`flush`]: values are read then, but for a [`Change::Was`]'s).
 pub enum Change {
     /// An instance's parent changed: to `parent`, in the replicated containers after it (`inside`) and before it (`was`); `held`:
     /// a copy the client has, out of the tree, pinned until this is sealed; `gone`: its destroy, in the containers (or below an
@@ -268,6 +268,11 @@ pub enum Change {
     /// services/tools.rs), which is not sent it
     Moved { id: InstanceId, parent: Option<InstanceId>, inside: bool, was: bool, held: bool, gone: bool, by: Option<InstanceId> },
     Prop(InstanceId, NameId, bool),
+    /// What a Sound's property held on the server as a client's write of it came (world/sound/loopback.rs `receive`): the server's writes
+    /// before it go out with this value, one after it goes out again
+    Before(InstanceId, NameId, crate::Value),
+    /// A [`Change::Prop`] that goes out with this value, not with the one at the flush ([`Log::settle_before`])
+    Was(InstanceId, NameId, bool, crate::Value),
     /// A VehicleSeat the client has a copy of came back into the containers, in this frame's moves, or an instance with VehicleSeats of the
     /// place's Studio hierarchy below it that aren't made yet ([`Log::made_under`], [`Msg::SeatsBack`])
     Back(InstanceId),
@@ -304,6 +309,10 @@ pub struct Log {
     limit: usize,
     /// It holds a [`Change::Back`]
     back: bool,
+    /// It was told a [`Change::Prop`] since the last flush ([`Log::prop`])
+    props: bool,
+    /// It holds a [`Change::Before`]
+    before: bool,
     /// What was made after one, by its parent then ([`Log::made_under`])
     made: FxHashMap<InstanceId, Vec<InstanceId>>,
 }
@@ -317,7 +326,7 @@ pub struct Hold {
 
 impl Default for Log {
     fn default() -> Log {
-        Log { changes: Vec::new(), limit: COMPACT_AT, back: false, made: FxHashMap::default() }
+        Log { changes: Vec::new(), limit: COMPACT_AT, back: false, props: false, before: false, made: FxHashMap::default() }
     }
 }
 
@@ -354,6 +363,48 @@ impl Log {
         self.push(Change::Back(id));
     }
 
+    /// The server wrote `id`'s property
+    #[doc(hidden)]
+    #[inline]
+    pub fn prop(&mut self, id: InstanceId, name: NameId, quiet: bool) {
+        self.props = true;
+        self.push(Change::Prop(id, name, quiet));
+    }
+
+    /// Whether the server wrote a property since the last flush
+    #[doc(hidden)]
+    pub fn has_props(&self) -> bool { self.props }
+
+    /// A client's write of `id`'s property comes now, over `value`, after writes of the server's ([`Log::has_props`])
+    #[doc(hidden)]
+    pub fn before(&mut self, id: InstanceId, name: NameId, value: crate::Value) {
+        self.before = true;
+        self.push(Change::Before(id, name, value));
+    }
+
+    /// The server's writes that a client's of the same property followed get the value they had then
+    #[doc(hidden)]
+    pub fn settle_before(&mut self) {
+        self.props = false;
+        if !std::mem::take(&mut self.before) {
+            return;
+        }
+        let mut held: FxHashMap<(InstanceId, NameId), crate::Value> = FxHashMap::default();
+        for change in self.changes.iter_mut().rev() {
+            match change {
+                Change::Before(id, name, value) => {
+                    held.insert((*id, *name), value.clone());
+                }
+                Change::Prop(id, name, quiet) => {
+                    if let Some(value) = held.get(&(*id, *name)) {
+                        *change = Change::Was(*id, *name, *quiet, value.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// Whether something came back into the containers since the last flush
     #[doc(hidden)]
     pub fn has_back(&self) -> bool { self.back }
@@ -372,7 +423,8 @@ impl Log {
         std::mem::take(&mut self.made)
     }
 
-    /// The flush reads final values at the first write, including a mesh's final binding. A new copy takes
+    /// The flush reads final values at the first write, including a mesh's final binding (of a Sound's property, at the first after each
+    /// client's write of it, up to the next: [`Change::Before`]). A new copy takes
     /// those values with its tree. Each move and message has its own effect, even between two identical writes.
     /// The terrain and collision groups already log only their first change.
     #[cold]
@@ -391,7 +443,9 @@ impl Log {
         self.changes.retain(|change| {
             let keep = match change {
                 // (keep the first quiet flag, subject to the same owner_writes override at flush)
-                Change::Prop(id, name, _) => written.insert((*id, *name)),
+                Change::Prop(id, name, _) | Change::Was(id, name, ..) => written.insert((*id, *name)),
+                // (the first after a write of the server's: what it writes after a client's goes out again, behind that one)
+                Change::Before(id, name, _) => written.remove(&(*id, *name)),
                 Change::Attr(id, name) => attributed.insert((*id, name.clone())),
                 Change::Tag(id, tag) => tagged.insert((*id, tag.clone())),
                 Change::Stands(id) => stands.insert(*id),
@@ -459,7 +513,7 @@ pub fn tell(state: &mut State, id: InstanceId, name: NameId, quiet: bool) {
     if state.dom.at(id).flags & flags::REPLICATED != 0
         && let Some(log) = state.loopback_log.as_mut()
     {
-        log.push(Change::Prop(id, name, quiet));
+        log.prop(id, name, quiet);
     }
 }
 

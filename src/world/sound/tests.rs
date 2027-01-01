@@ -700,6 +700,368 @@ return {
     ]);
 }
 
+/// A client's Play, seek and Stop of a loaded Sound take the server's and the other client's copies along: also back to where the
+/// client last put it, and a Played starts the count of loops again on each side. A seek past the end ends all three, and a Stop and a Play
+/// in one frame start all three again
+/// (Studio 0.751, one client and its server: tools/parity/probes/loopback/studio_client_sound_loaded.luau)
+#[test]
+fn a_loaded_sound_a_client_moves_goes_along_on_every_side() {
+    let lines = lines_with("loopback-client-seeks", "loopback", r#"
+local Steps = {
+	function(Long, Short) Long:Play() Short:Play() end,
+	function(Long, Short) Long:Play() Short:Play() end,
+	function(Long, Short) Long.TimePosition = 0.35 Short:Stop() end,
+	function(Long) Long.TimePosition = 0.35 end,
+	function(Long) Long:Stop() end,
+	function(Long, Short) Long:Play() Short:Play() end,
+	function(Long, Short) Long.TimePosition = 5 Short:Stop() Short:Play() end,
+}
+local function Follow(Who, Acts)
+	local Long, Short = workspace:WaitForChild("Long"), workspace:WaitForChild("Short")
+	local Loops = {}
+	Short.DidLoop:Connect(function(_, Count)
+		table.insert(Loops, Count)
+	end)
+	for Step, Act in Steps do
+		while workspace:GetAttribute("Step") ~= Step do
+			task.wait()
+		end
+		table.clear(Loops)
+		if Acts then
+			Act(Long, Short)
+		end
+		task.wait(0.65)
+		-- (thirds of a second: the sides are some frames apart)
+		Say("step", Step, Who, Long.Playing, math.round(Long.TimePosition * 3), "loops", table.concat(Loops, " "))
+	end
+end
+return {
+	Server = function(Context)
+		local Long, Short = Instance.new("Sound"), Instance.new("Sound")
+		Long.Name, Long.SoundId, Long.Parent = "Long", TWO, workspace
+		Short.Name, Short.SoundId, Short.Looped, Short.Parent = "Short", HALF, true, workspace
+		task.spawn(Follow, "server", false)
+		task.wait(1)
+		for Step in Steps do
+			workspace:SetAttribute("Step", Step)
+			task.wait(0.75)
+		end
+	end,
+	Client = function(Context)
+		local Id = game:GetService("Players").LocalPlayer.UserId
+		Follow(Id, Id == 41)
+	end,
+}
+"#, &[], &["--seconds", "8", "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#]);
+    for who in ["server", "41", "93"] {
+        for wanted in [format!("step 1 {who} true 2 loops 1"), format!("step 2 {who} true 2 loops {}", if who == "41" { 1 } else { 2 }), format!("step 3 {who} true 3 loops "),
+            format!("step 4 {who} true 3 loops "), format!("step 5 {who} false 0 loops "), format!("step 6 {who} true 2 loops 1"), format!("step 7 {who} false 0 loops 1")] {
+            assert!(lines.iter().any(|line| line.ends_with(&wanted)), "no {wanted:?}: {lines:#?}");
+        }
+    }
+}
+
+/// A client that plays its Sound again each time it Ended is heard on the server in every pass, however it plays it again and whoever played
+/// it first. A Sound that the server plays again so is silent on the client in the second of three passes: the server's Played gets there before the
+/// copy's own end (Studio 0.751, one client and its server: tools/parity/probes/loopback/studio_client_sound_loop.luau)
+#[test]
+fn a_sound_a_client_plays_again_from_ended_plays_every_pass_on_the_server() {
+    for latency in ["1", "2", "3"] {
+        let lines = lines_with("loopback-client-ended-loop", "loopback", r#"
+local WAYS = {
+	Play = function(S) S:Play() end,
+	Seek = function(S) S.TimePosition = 0 S:Play() end,
+	Playing = function(S) S.Playing = true end,
+	Second = function(S) S:Play() end,
+	Server = function(S) S:Play() end,
+}
+local function Follow(Side)
+	for Way, Again in WAYS do
+		local S, Passes = workspace:WaitForChild(Way), 1
+		if Side == (if Way == "Server" then "server" else "client") then
+			S.Ended:Connect(function()
+				Passes += 1
+				if Passes <= 3 then
+					Again(S)
+				end
+			end)
+		end
+		task.spawn(function()
+			while not S.Playing do
+				task.wait()
+			end
+			local Heard = {}
+			task.wait(S.TimeLength / 2)
+			for Pass = 1, 4 do
+				table.insert(Heard, tostring(S.Playing))
+				task.wait(S.TimeLength)
+			end
+			Say(Side, Way, table.concat(Heard, " "))
+		end)
+	end
+end
+return {
+	Server = function(Context)
+		local Go = Instance.new("RemoteEvent")
+		Go.Name = "Go"
+		for Way in WAYS do
+			local S = Instance.new("Sound")
+			S.Name, S.SoundId, S.Parent = Way, ODD22, workspace
+		end
+		Go.Parent = workspace
+		Follow("server")
+		task.wait(1)
+		Go:FireAllClients()
+		workspace.Second:Play()
+		workspace.Server:Play()
+	end,
+	Client = function(Context)
+		local Go = workspace:WaitForChild("Go")
+		Follow("client")
+		Go.OnClientEvent:Connect(function()
+			for _, Way in { "Play", "Seek", "Playing" } do
+				workspace[Way]:Play()
+			end
+		end)
+	end,
+}
+"#, &[], &["--seconds", "4", "--latency", latency]);
+        for side in ["server", "client"] {
+            for way in ["Play", "Seek", "Playing", "Second", "Server"] {
+                let heard = if (side, way) == ("client", "Server") { "true false true false" } else { "true true true false" };
+                assert!(lines.iter().any(|line| line.ends_with(&format!("{side} {way} {heard}"))), "latency {latency}, no {side} {way} {heard}: {lines:#?}");
+            }
+        }
+    }
+}
+
+/// A loopback client's Sound ends after a wait of its TimeLength that began with its Play, as most do in Studio: destroyed after the wait it
+/// never fires Ended, a Resume there does nothing, and after a Pause there it is silent when its server's plays on. A Sound of the client's
+/// own ends so too. A copy whose server plays a longer asset from Ended still stands at its end, and goes on in the new one from there
+/// (Studio 0.751, one client and its server, what more than half of 30 Sounds did: tools/parity/probes/loopback/studio_client_sound_ends.luau)
+#[test]
+fn a_clients_sound_ends_after_a_wait_of_its_length() {
+    for latency in ["1", "2", "3"] {
+        let lines = lines_with("loopback-client-end", "loopback", r#"
+local ACTS = {
+	Once = function(S) S:Play() end,
+	Gone = function(S) S:Destroy() end,
+	Resumed = function(S) S:Resume() end,
+	Paused = function(S) S:Pause() task.wait(0.1) S:Resume() end,
+}
+local function Follow(Side, Name, S)
+	local Log = {}
+	for _, Event in { "Played", "Paused", "Resumed", "Ended" } do
+		S[Event]:Connect(function()
+			table.insert(Log, Event)
+		end)
+	end
+	return function(Note)
+		table.insert(Log, Note)
+	end, function()
+		Say(Side, Name, table.concat(Log, " "))
+	end
+end
+return {
+	Server = function(Context)
+		local Go = Instance.new("RemoteEvent")
+		Go.Name = "Go"
+		local Tells = {}
+		for _, Name in { "Once", "Gone", "Resumed", "Paused", "List", "Holder" } do
+			local S = Instance.new("Sound")
+			S.Name, S.SoundId, S.Parent = Name, if Name == "Holder" then TWO else ODD22, workspace
+			local _, Tell = Follow("server", Name, S)
+			table.insert(Tells, Tell)
+		end
+		workspace.List.Ended:Once(function()
+			workspace.List.SoundId = TWO
+			workspace.List:Play()
+		end)
+		Go.Parent = workspace
+		task.wait(1)
+		Go:FireAllClients()
+		workspace.List:Play()
+		task.wait(1.3)
+		Say("server", "at", math.round(workspace.List.TimePosition * 2) / 2)
+		for _, Tell in Tells do
+			Tell()
+		end
+	end,
+	Client = function(Context)
+		local Go = workspace:WaitForChild("Go")
+		local Own = New(ODD22, "own")
+		Own.Name = "Own"
+		local Notes, Tells = {}, {}
+		for _, Name in { "Once", "Gone", "Resumed", "Paused", "Own", "List" } do
+			Notes[Name], Tells[Name] = Follow("client", Name, workspace:WaitForChild(Name))
+		end
+		Go.OnClientEvent:Connect(function()
+			for _, Name in { "Once", "Gone", "Resumed", "Paused", "Own" } do
+				local S = workspace[Name]
+				task.delay(S.TimeLength, function()
+					Notes[Name]("wait")
+					if ACTS[Name] and Name ~= "Once" then
+						ACTS[Name](S)
+					end
+				end)
+				S:Play()
+			end
+			task.wait(1.3)
+			Say("client", "at", math.round(workspace.List.TimePosition * 2) / 2)
+			for _, Tell in Tells do
+				Tell()
+			end
+		end)
+	end,
+}
+"#, &[], &["--seconds", "4", "--latency", latency]);
+        for wanted in ["client Once Played wait Ended", "client Own Played wait Ended", "client Gone Played wait", "client Resumed Played wait Ended",
+            "client Paused Played wait Paused Resumed Ended", "client List Played Played", "client at 1.5",
+            "server Once Played Ended", "server Gone Played Ended", "server Resumed Played Ended", "server Paused Played Ended Paused Resumed Ended",
+            "server List Played Ended Played", "server at 1"] {
+            assert!(lines.iter().any(|line| line.ends_with(&format!(": {wanted}"))), "latency {latency}, no {wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// Wherever in the frame a loopback client plays its Sound, it ends a frame after a wait of its TimeLength that begins with it (in frames of
+/// even length, with little work before the Play). So one that it plays again a frame after each such wait is heard on the server in every
+/// pass, as most of the 0.72-second Sounds are in Studio (0.751, one client and its server, 60 frames a second:
+/// tools/parity/probes/loopback/studio_client_sound_gaps.luau). One that goes on from its end, in a wider PlaybackRegion, stands at its new
+/// end again (own rule, not measured)
+#[test]
+fn a_client_that_plays_its_sound_again_a_frame_after_its_length_is_heard_every_pass() {
+    let lines = lines_with("loopback-client-gap", "loopback", r#"
+return {
+	Server = function(Context)
+		local Go = Instance.new("RemoteEvent")
+		Go.Name = "Go"
+		local Played = 0
+		for _, Name in { "Loop", "Once" } do
+			local S = Instance.new("Sound")
+			S.Name, S.SoundId, S.Parent = Name, "rbxasset://sounds/electronicpingshort.wav", workspace
+		end
+		workspace.Loop.Played:Connect(function()
+			Played += 1
+		end)
+		Go.Parent = workspace
+		task.wait(1)
+		Go:FireAllClients()
+		task.wait(3.5)
+		Say("server heard", Played)
+	end,
+	Client = function(Context)
+		local RunService = game:GetService("RunService")
+		local Go, Loop, Once = workspace:WaitForChild("Go"), workspace:WaitForChild("Loop"), workspace:WaitForChild("Once")
+		local Frame = 0
+		RunService.PreRender:Connect(function()
+			Frame += 1
+		end)
+		local function Try(Name, Length, Act)
+			local Over, Ended
+			task.delay(Length, function()
+				Over = Frame
+			end)
+			Once.Ended:Once(function()
+				Ended = Frame
+			end)
+			Act(Once)
+			task.wait(1)
+			Say(Name, "ends after", Ended - Over)
+		end
+		Go.OnClientEvent:Connect(function()
+			Loop:Play()
+			for _ = 2, 4 do
+				task.wait(Loop.TimeLength)
+				task.wait()
+				Loop:Play()
+			end
+		end)
+		Go.OnClientEvent:Connect(function()
+			Try("OnClientEvent", Once.TimeLength, Once.Play)
+			for _, Name in { "PreRender", "PreAnimation", "PreSimulation", "PostSimulation", "Heartbeat" } do
+				RunService[Name]:Wait()
+				Try(Name, Once.TimeLength, Once.Play)
+			end
+			Once.PlaybackRegionsEnabled, Once.PlaybackRegion = true, NumberRange.new(0, 0.32)
+			Once:Play()
+			task.wait(0.32)
+			Try("a wider region", 0.32, function()
+				Once.PlaybackRegion = NumberRange.new(0, 0.64)
+			end)
+		end)
+	end,
+}
+"#, &[], &["--seconds", "10"]);
+    for wanted in ["server heard 4", "a wider region ends after 1", "OnClientEvent ends after 1", "PreRender ends after 1", "PreAnimation ends after 1", "PreSimulation ends after 1",
+        "PostSimulation ends after 1", "Heartbeat ends after 1"] {
+        assert!(lines.iter().any(|line| line.ends_with(wanted)), "no {wanted}: {lines:#?}");
+    }
+}
+
+/// A client that puts its Sound to the very place the server's is at has moved that one too: a Play starts there again (Studio 0.751, a
+/// TimePosition a client writes is where the server's Play starts: tools/parity/probes/loopback/studio_client_sound_loaded.luau)
+#[test]
+fn a_client_puts_the_servers_sound_where_it_is() {
+    let lines = lines_of("loopback-client-same-place", "loopback", r#"
+return {
+	Server = function(Context)
+		local S = New(TWO, "Tone")
+		task.wait(1)
+		S:Play()
+		task.wait(0.5)
+		S.PlaybackSpeed = 0
+		local At = S.TimePosition
+		workspace:SetAttribute("At", At)
+		task.wait(0.3)
+		S:Play()
+		print("again from there", At > 0.4, S.TimePosition == At)
+	end,
+	Client = function(Context)
+		local S = workspace:WaitForChild("Sound")
+		-- (its own: the server's plays on)
+		S.PlaybackSpeed = 0
+		workspace:GetAttributeChangedSignal("At"):Wait()
+		S.TimePosition = workspace:GetAttribute("At")
+	end,
+}
+"#);
+    assert!(lines.iter().any(|line| line == "server: again from there true true"), "{lines:#?}");
+}
+
+/// A Stop of a copy the client took out of its world leaves the server's Sound playing from where it is, its count of loops started again
+/// (Studio 0.751: tools/parity/probes/loopback/studio_client_sound_loaded.luau)
+#[test]
+fn a_stop_of_a_client_copy_out_of_its_world_starts_the_servers_count_again() {
+    let lines = lines_of("loopback-client-copy-out", "loopback", r#"
+return {
+	Server = function(Context)
+		local S = New(HALF, "Tone")
+		S.Looped = true
+		local Loops = {}
+		S.DidLoop:Connect(function(_, Count)
+			table.insert(Loops, Count)
+		end)
+		S.Played:Wait()
+		-- (told a quarter of a second after the second and the fourth turn)
+		task.wait(1.2)
+		workspace:SetAttribute("Go", true)
+		S.Stopped:Wait()
+		task.wait(1)
+		print("turns", table.concat(Loops, " "), S.Playing, math.abs(S.TimePosition - 0.25) < 0.15)
+	end,
+	Client = function(Context)
+		local S = workspace:WaitForChild("Sound")
+		S:Play()
+		workspace:GetAttributeChangedSignal("Go"):Wait()
+		S.Parent = nil
+		S:Stop()
+	end,
+}
+"#);
+    assert!(lines.iter().any(|line| line == "server: turns 1 2 1 2 true true"), "{lines:#?}");
+}
+
 /// A playing Sound the server takes back to where it last put it (a Play again, the same TimePosition again) goes back there on its
 /// client too, and a Played and a Stopped start the client's count of loops again, which a Play of a playing Sound does not
 /// (Studio 0.751: tools/parity/probes/loopback/studio_sound_seeks.luau)

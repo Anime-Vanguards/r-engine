@@ -10,6 +10,6 @@ pub fn fire_on_copies(engine: &Engine, state: &mut crate::playback::State, id: I
     if engine.loopback.borrow().as_ref().is_some_and(|endpoint| endpoint.side == Side::Server)
         && let Some(log) = state.loopback_log.as_mut()
     {
-        log.push(super::super::replicate::Change::Message(Msg::Fire { id, name, values }, To::View));
+        log.push(super::super::replicate::Change::Message(Msg::Fire { id, name, values, alone: false }, To::View));
     }
 }

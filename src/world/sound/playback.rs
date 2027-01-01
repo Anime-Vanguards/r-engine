@@ -184,9 +184,17 @@ fn sweep(engine: &Rc<Engine>) {
     }
 }
 
-/// A loopback client has taken its server's messages of a frame (loopback/mod.rs `receive_due`): the copies that play on are heard anew where
-/// those ended their voice or started them over ([`replicated_event`]), as a Play after a Played, else as a Resume. A Played that left its
-/// copy playing on from where it was says nothing, and one whose copy does not play once they are in is over.
+/// A loopback client is about to take its server's messages of a frame, or a server one client's ([`Playback::delivery`]).
+#[doc(hidden)]
+pub fn receiving(engine: &Engine) {
+    let sounds = &mut engine.state.borrow_mut().sounds;
+    sounds.delivery = sounds.delivery.wrapping_add(1);
+}
+
+/// A loopback client has taken its server's messages of a frame, or a server one client's (loopback/mod.rs `receive_due`): the Sounds that
+/// play on are heard anew where those ended their voice or started them over ([`replicated_event`]), as a Play after a Played, else as a
+/// Resume. A Played that left its Sound playing on from where it was says nothing, and one whose Sound does not play once they are in
+/// is over.
 #[doc(hidden)]
 pub fn hear_called(engine: &Engine) {
     let state = &mut *engine.state.borrow_mut();

@@ -1316,7 +1316,7 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
             *last = (None, quiet);
         }
         if let Some(log) = state.loopback_log.as_mut() {
-            log.push(Change::Prop(id, name, quiet));
+            log.prop(id, name, quiet);
         }
     }));
     hooks.attribute_changed.push(Box::new(move |state, id, name| {
@@ -1342,9 +1342,19 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
     }));
 }
 
+/// The server hears what the client on `bridge` did to its own copy `sound` of `theirs` (world/sound/loopback.rs)
+pub(super) fn client_sound(server: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Bridge, sound: InstanceId, theirs: Option<InstanceId>, act: super::bridge::SoundAct) {
+    // (one of the place's snapshot below what the server has taken out has none there to play: lazy.rs write_arrives)
+    let here = || (!bridge.ahead() || super::lazy::write_arrives(server, endpoint, sound)).then(|| super::remotes::in_motion::mapper(server, endpoint, bridge)(sound)).flatten();
+    if let Some(sound) = theirs.or_else(here) {
+        crate::session::world::sound::loopback::receive(server, bridge, sound, act);
+    }
+}
+
 /// The client's hook: a copy it frees forgets its server instance
 pub fn install_client(client: &Rc<Engine>, bridge: &Rc<Bridge>) {
     crate::session::world::ownership::watch_inputs(client);
+    client.state.borrow_mut().sounds.teller = Some(crate::session::world::sound::Teller { pair: super::lazy::pair_own });
     let ids = bridge.clone();
     client.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
         ids.ids.borrow_mut().forget_client(id);
@@ -1497,6 +1507,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
     let mut stands: Vec<InstanceId> = Vec::new();
     let mut standing: FxHashSet<InstanceId> = FxHashSet::default();
     let made = log.take_made();
+    log.settle_before();
     {
         let mut lone_views = views_guard.as_mut().and_then(|guard| guard.as_deref_mut());
         let mut iter = log.drain();
@@ -1521,8 +1532,8 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                     if let Some(views) = lone_views.as_deref_mut() {
                         match to {
                             To::Player(player) if views.player_mask(player) == 0 => continue,
-                            To::View => match &message {
-                                Msg::Fire { id, .. } if views.mask(state, *id) == 0 => continue,
+                            To::View | To::Others(_) => match &message {
+                                Msg::Fire { id, .. } | Msg::Prop { id, .. } if views.mask(state, *id) == 0 => continue,
                                 _ => {}
                             },
                             _ => {}
@@ -1537,6 +1548,19 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                             || lone_views.as_deref_mut().is_some_and(|views| views.mask(state, track.animator) == 0))
                     {
                         continue;
+                    }
+                    // (a client's write of a Sound, for the others: one sent whole in this batch has it)
+                    if let Msg::Prop { id, .. } = &message
+                        && (whole.contains(id) || !sent_and_replicated(state, *id))
+                    {
+                        continue;
+                    }
+                    if let To::Others(player) = to {
+                        if session.is_some() {
+                            by_client.push((out.len(), player));
+                        } else if bridge.player.get().is_some_and(|(own, _)| own == player) {
+                            continue;
+                        }
                     }
                     if session.is_some() {
                         tos.push((out.len(), to));
@@ -1617,7 +1641,16 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                         next = under.pop();
                     }
                 }
-                Change::Prop(id, name, quiet) => {
+                // (what the server writes of a Sound after a client's write goes out again behind it, so that all end with the server's)
+                Change::Before(id, name, _) => {
+                    written.remove(&(id, name));
+                }
+                Change::Prop(..) | Change::Was(..) => {
+                    let (id, name, quiet, was) = match change {
+                        Change::Prop(id, name, quiet) => (id, name, quiet, None),
+                        Change::Was(id, name, quiet, value) => (id, name, quiet, Some(value)),
+                        _ => continue,
+                    };
                     if whole.contains(&id) {
                         continue;
                     }
@@ -1652,7 +1685,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                             by_client.push((out.len(), player));
                         } else if bridge.player.get().is_some_and(|(own, _)| own == player) { continue; }
                     }
-                    let value = state.dom.raw_get(id, name).filter(|value| !filter.kept_seat(state, id, name, value))
+                    let value = was.as_ref().or_else(|| state.dom.raw_get(id, name)).filter(|value| !filter.kept_seat(state, id, name, value))
                         .and_then(|value| super::wire::portable_property(reflection, class, name, value)).unwrap_or(Value::Nil);
                     writes += 1;
                     if let Value::Instance(target) = value
@@ -1713,7 +1746,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
     // (the WorldModels whose groups changed but which the client has no copy of: they log a marker again at their next change)
     crate::session::services::physics::flush_done(server);
     if let (Some(endpoint), Some(links)) = (endpoint, session) {
-        if !attributed.is_empty() || !written.is_empty() {
+        if !attributed.is_empty() || !written.is_empty() || !by_client.is_empty() {
             bridge.ranks.borrow_mut().setup_writes(&out);
         }
         if !visibility.is_empty() {
@@ -1985,7 +2018,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
                 let mask = if moves { mask & !hidden.any_bits(track.animator) } else { mask };
                 track.except.map_or(mask, |player| mask & !views.player_mask(player))
             }
-            Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => live,
+            Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Tool { .. } | Msg::Sound { .. } | Msg::Physics(_) | Msg::Camera(_) => live,
         };
         if let &(Msg::Prop { id, told: Told::Back, .. } | Msg::SeatsBack { id, .. }) = &message { hidden.take_untold(id, mask); }
         push(&mut shared, &mut views.per, mask & !(all & !live), message);
@@ -2595,19 +2628,19 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             let Some(copy) = live(id) else { return Ok(()) };
             crate::session::services::physics::apply_model_snapshot(client, copy, *snapshot);
         }
-        Msg::Fire { id, name, values } => {
+        Msg::Fire { id, name, values, alone } => {
             if super::regions::told(client, endpoint, name, &values) || crate::session::services::players::loaded_on_spawn(client, name) {
                 return Ok(());
             }
             let Some(copy) = live(id) else { return Ok(()) };
             let mut state = client.state.borrow_mut();
             // (a Sound's Played, Paused or Stopped says what its copy's next start or stop is, for a recording's sound log)
-            crate::session::world::sound::replicated_event(client, &mut state, copy, name);
+            crate::session::world::sound::replicated_event(client, &mut state, copy, name, alone);
             crate::session::instance::fire_event(&mut state, copy, name, values);
         }
         Msg::Import { id, import } => take_import(client, endpoint, id, *import),
         // (a client takes every Prop in runs before this: apply_props_owned_slice, apply_props_shared_owned_slice)
-        Msg::Prop { .. } | Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => {}
+        Msg::Prop { .. } | Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Sound { .. } | Msg::Physics(_) | Msg::Camera(_) => {}
     }
     Ok(())
 }
@@ -2946,17 +2979,17 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             let Some(copy) = live(*id) else { return Ok(()) };
             crate::session::services::physics::apply_model_snapshot(client, copy, (**snapshot).clone());
         }
-        Msg::Fire { id, name, values } => {
+        Msg::Fire { id, name, values, alone } => {
             if super::regions::told(client, endpoint, *name, values) || crate::session::services::players::loaded_on_spawn(client, *name) {
                 return Ok(());
             }
             let Some(copy) = live(*id) else { return Ok(()) };
             let mut state = client.state.borrow_mut();
-            crate::session::world::sound::replicated_event(client, &mut state, copy, *name);
+            crate::session::world::sound::replicated_event(client, &mut state, copy, *name, *alone);
             crate::session::instance::fire_event(&mut state, copy, *name, values.clone());
         }
         Msg::Import { id, import } => take_import(client, endpoint, *id, (**import).clone()),
-        Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => {}
+        Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Sound { .. } | Msg::Physics(_) | Msg::Camera(_) => {}
     }
     Ok(())
 }

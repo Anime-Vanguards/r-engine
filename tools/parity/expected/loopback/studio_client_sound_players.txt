@@ -1,0 +1,106 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its two clients (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the clients' views 1196x1223 and 1582x1636, either first), three sessions agree on every line, recording studio_client_sound_players-2026-12-30
+# frame time: server / first client / second client, over 3 seconds just after the lines: 216.8 fps (mean 4.6 ms, sd 2.3 ms, 0.0-20.3 ms) / 189.7 fps (mean 5.3 ms, sd 3.0 ms, 0.0-18.2 ms) / 177.5 fps (mean 5.6 ms, sd 3.7 ms, 0.0-33.9 ms), 199.0 fps (mean 5.0 ms, sd 3.0 ms, 0.0-28.1 ms) / 78.4 fps (mean 12.8 ms, sd 1.4 ms, 9.0-17.1 ms) / 179.3 fps (mean 5.6 ms, sd 3.2 ms, 0.0-19.8 ms), 219.8 fps (mean 4.6 ms, sd 2.0 ms, 0.0-12.0 ms) / 176.0 fps (mean 5.7 ms, sd 3.8 ms, 0.0-29.7 ms) / 189.9 fps (mean 5.3 ms, sd 3.0 ms, 0.0-18.1 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test with two players, and read what the three scripts printed from LogService:GetLogHistory() on the first client
+# captured: 2026-12-30
+server: the first's, Playing on: Playing=1 | true 0 0.5
+server: the first's, Playing off: Playing=0 | false 0 0.5
+server: the first's, TimePosition 3: nothing | false 3 0.5
+server: the first's, TimePosition 4 and 5 in a frame: nothing | false 5 0.5
+server: the first's, Play: Played Playing=1 | true 5 0.5
+server: the first's, TimePosition 2: nothing | true 2 0.5
+server: the first's, Pause: Paused Playing=0 | false 2 0.5
+server: the first's, Resume: Resumed Playing=1 | true 2 0.5
+server: the first's, Stop: Stopped Playing=0 | false 0 0.5
+server: the first's, Play and Stop in a frame: Played Playing=0 Stopped Playing=0 | false 0 0.5
+server: the first's, Play and TimePosition 6 in a frame: Played Playing=1 | true 6 0.5
+server: the first's, Volume 2: nothing | true 6 0.5
+server: the second's, Playing on: Playing=1 | true 0 0.5
+server: the second's, Playing off: Playing=0 | false 0 0.5
+server: the second's, TimePosition 3: nothing | false 3 0.5
+server: the second's, TimePosition 4 and 5 in a frame: nothing | false 5 0.5
+server: the second's, Play: Played Playing=1 | true 5 0.5
+server: the second's, TimePosition 2: nothing | true 2 0.5
+server: the second's, Pause: Paused Playing=0 | false 2 0.5
+server: the second's, Resume: Resumed Playing=1 | true 2 0.5
+server: the second's, Stop: Stopped Playing=0 | false 0 0.5
+server: the second's, Play and Stop in a frame: Played Playing=0 Stopped Playing=0 | false 0 0.5
+server: the second's, Play and TimePosition 6 in a frame: Played Playing=1 | true 6 0.5
+server: the second's, Volume 2: nothing | true 6 0.5
+server: the server's, Playing on: Playing=1 | true 0 0.5
+server: the server's, Playing off: Playing=0 | false 0 0.5
+server: the server's, TimePosition 3: TimePosition=3 | false 3 0.5
+server: the server's, Play: Played Playing=1 | true 3 0.5
+server: the server's, TimePosition 2: TimePosition=2 | true 2 0.5
+server: the server's, Pause: Paused Playing=0 | false 2 0.5
+server: the server's, Resume: Resumed Playing=1 | true 2 0.5
+server: the server's, Stop: Stopped Playing=0 TimePosition=0 | false 0 0.5
+server: the server's, Play and TimePosition 6 in a frame: Played Playing=1 TimePosition=6 | true 6 0.5
+server: the server's, Volume 2: Volume=2 | true 6 2
+client1: the first's, Playing on: Playing=1 | true 0 0.5
+client1: the first's, Playing off: Playing=0 | false 0 0.5
+client1: the first's, TimePosition 3: TimePosition=3 | false 3 0.5
+client1: the first's, TimePosition 4 and 5 in a frame: TimePosition=5 TimePosition=5 | false 5 0.5
+client1: the first's, Play: Played Playing=1 | true 5 0.5
+client1: the first's, TimePosition 2: TimePosition=2 | true 2 0.5
+client1: the first's, Pause: Paused Playing=0 | false 2 0.5
+client1: the first's, Resume: Resumed Playing=1 | true 2 0.5
+client1: the first's, Stop: Stopped Playing=0 TimePosition=0 | false 0 0.5
+client1: the first's, Play and Stop in a frame: Played Playing=0 Stopped Playing=0 | false 0 0.5
+client1: the first's, Play and TimePosition 6 in a frame: Played Playing=1 TimePosition=6 | true 6 0.5
+client1: the first's, Volume 2: Volume=2 | true 6 2
+client1: the second's, Playing on: Playing=1 | true 0 0.5
+client1: the second's, Playing off: Playing=0 | false 0 0.5
+client1: the second's, TimePosition 3: TimePosition=3 | false 3 0.5
+client1: the second's, TimePosition 4 and 5 in a frame: TimePosition=5 TimePosition=5 | false 5 0.5
+client1: the second's, Play: Played Playing=1 | true 5 0.5
+client1: the second's, TimePosition 2: TimePosition=2 | true 2 0.5
+client1: the second's, Pause: Paused Playing=0 | false 2 0.5
+client1: the second's, Resume: Resumed Playing=1 | true 2 0.5
+client1: the second's, Stop: Stopped Playing=0 TimePosition=0 | false 0 0.5
+client1: the second's, Play and Stop in a frame: Played Playing=0 Stopped Playing=0 | false 0 0.5
+client1: the second's, Play and TimePosition 6 in a frame: Played Playing=1 TimePosition=6 | true 6 0.5
+client1: the second's, Volume 2: nothing | true 6 0.5
+client1: the server's, Playing on: Playing=1 | true 0 0.5
+client1: the server's, Playing off: Playing=0 | false 0 0.5
+client1: the server's, TimePosition 3: TimePosition=3 | false 3 0.5
+client1: the server's, Play: Played Playing=1 | true 3 0.5
+client1: the server's, TimePosition 2: TimePosition=2 | true 2 0.5
+client1: the server's, Pause: Paused Playing=0 | false 2 0.5
+client1: the server's, Resume: Resumed Playing=1 | true 2 0.5
+client1: the server's, Stop: Stopped Playing=0 TimePosition=0 | false 0 0.5
+client1: the server's, Play and TimePosition 6 in a frame: Played Playing=1 TimePosition=6 | true 6 0.5
+client1: the server's, Volume 2: Volume=2 | true 6 2
+client2: the first's, Playing on: Playing=1 | true 0 0.5
+client2: the first's, Playing off: Playing=0 | false 0 0.5
+client2: the first's, TimePosition 3: TimePosition=3 | false 3 0.5
+client2: the first's, TimePosition 4 and 5 in a frame: TimePosition=5 TimePosition=5 | false 5 0.5
+client2: the first's, Play: Played Playing=1 | true 5 0.5
+client2: the first's, TimePosition 2: TimePosition=2 | true 2 0.5
+client2: the first's, Pause: Paused Playing=0 | false 2 0.5
+client2: the first's, Resume: Resumed Playing=1 | true 2 0.5
+client2: the first's, Stop: Stopped Playing=0 TimePosition=0 | false 0 0.5
+client2: the first's, Play and Stop in a frame: Played Playing=0 Stopped Playing=0 | false 0 0.5
+client2: the first's, Play and TimePosition 6 in a frame: Played Playing=1 TimePosition=6 | true 6 0.5
+client2: the first's, Volume 2: nothing | true 6 0.5
+client2: the second's, Playing on: Playing=1 | true 0 0.5
+client2: the second's, Playing off: Playing=0 | false 0 0.5
+client2: the second's, TimePosition 3: TimePosition=3 | false 3 0.5
+client2: the second's, TimePosition 4 and 5 in a frame: TimePosition=5 TimePosition=5 | false 5 0.5
+client2: the second's, Play: Played Playing=1 | true 5 0.5
+client2: the second's, TimePosition 2: TimePosition=2 | true 2 0.5
+client2: the second's, Pause: Paused Playing=0 | false 2 0.5
+client2: the second's, Resume: Resumed Playing=1 | true 2 0.5
+client2: the second's, Stop: Stopped Playing=0 TimePosition=0 | false 0 0.5
+client2: the second's, Play and Stop in a frame: Played Playing=0 Stopped Playing=0 | false 0 0.5
+client2: the second's, Play and TimePosition 6 in a frame: Played Playing=1 TimePosition=6 | true 6 0.5
+client2: the second's, Volume 2: Volume=2 | true 6 2
+client2: the server's, Playing on: Playing=1 | true 0 0.5
+client2: the server's, Playing off: Playing=0 | false 0 0.5
+client2: the server's, TimePosition 3: TimePosition=3 | false 3 0.5
+client2: the server's, Play: Played Playing=1 | true 3 0.5
+client2: the server's, TimePosition 2: TimePosition=2 | true 2 0.5
+client2: the server's, Pause: Paused Playing=0 | false 2 0.5
+client2: the server's, Resume: Resumed Playing=1 | true 2 0.5
+client2: the server's, Stop: Stopped Playing=0 TimePosition=0 | false 0 0.5
+client2: the server's, Play and TimePosition 6 in a frame: Played Playing=1 TimePosition=6 | true 6 0.5
+client2: the server's, Volume 2: Volume=2 | true 6 2

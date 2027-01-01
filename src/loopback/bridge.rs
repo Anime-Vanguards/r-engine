@@ -24,7 +24,7 @@ use super::{Side, wire::Wire};
 #[doc(hidden)]
 pub use r_engine_kinds::loopback::bridge::in_kinds;
 use in_kinds::{Flags, client_latency};
-pub use in_kinds::{IdMap, Ids, Stats, ToolAct};
+pub use in_kinds::{IdMap, Ids, SoundAct, Stats, ToolAct};
 #[doc(hidden)]
 pub use in_kinds::{Edit, crosses};
 use super::replicate::in_kinds::Told;
@@ -66,8 +66,9 @@ pub enum Msg {
     Invoke { remote: InstanceId, call: u32, args: Box<[Wire]> },
     /// The answer to an `Invoke`: the callback's results, or its error's text
     Return { call: u32, result: Result<Box<[Wire]>, String> },
-    /// An event of the server's player that its client fires too (Player.OnTeleport), its values the same on both sides
-    Fire { id: InstanceId, name: NameId, values: Vec<Value> },
+    /// An event of the server's player that its client fires too (Player.OnTeleport), its values the same on both sides. `alone`: a
+    /// Sound's, whose call changed nothing here but the count of loops ([`SoundAct::Event`])
+    Fire { id: InstanceId, name: NameId, values: Vec<Value>, alone: bool },
     /// PhysicsService collision-group registry snapshot (names + collidable masks; boxed so [`Msg`] stays cache-line sized)
     CollisionGroups(Box<crate::services::physics::Snapshot>),
     /// The Terrain's chunks with a cell the server changed, and the slots it set (world/terrain.rs [`crate::world::terrain::Changes`])
@@ -81,6 +82,9 @@ pub enum Msg {
     /// What a client did to its player's own tool `tool` that reaches its server ([`ToolAct`]; services/tools.rs, the client's ids,
     /// mapped at delivery: [`crate::services::tools::from_client`])
     Tool { tool: InstanceId, act: ToolAct },
+    /// What a client's scripts did to its copy `sound` of the server's Sound `theirs` ([`crate::world::sound::loopback::receive`]);
+    /// without `theirs` the two are paired at delivery (one the client made of the place's snapshot: loopback/lazy.rs)
+    Sound { sound: InstanceId, theirs: Option<InstanceId>, act: SoundAct },
     Physics(Box<crate::world::ownership::Packet>),
     /// A client to its server, under Server Authority: its camera, when it changed (world/camera_state.rs)
     Camera(Box<crate::world::camera_state::CameraState>),

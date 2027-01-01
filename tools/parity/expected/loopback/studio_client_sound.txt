@@ -1,0 +1,110 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording studio_client_sound-2026-12-30
+# frame time: server / client, over 3 seconds just after the lines: 196.9 fps (mean 5.1 ms, sd 2.5 ms, 0.2-15.9 ms) / 195.8 fps (mean 5.1 ms, sd 3.0 ms, 0.1-43.1 ms), 79.6 fps (mean 12.6 ms, sd 2.3 ms, 0.3-29.4 ms) / 86.8 fps (mean 11.5 ms, sd 1.5 ms, 0.7-15.7 ms), 82.2 fps (mean 12.2 ms, sd 2.3 ms, 0.2-26.9 ms) / 95.4 fps (mean 10.5 ms, sd 2.6 ms, 0.1-20.8 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: written, Playing on: Playing=1 | true false 0 0.5 1 false
+server: written, Playing off: Playing=0 | false true 0 0.5 1 false
+server: written, on and off in a frame: Playing=0 Playing=0 | false true 0 0.5 1 false
+server: written, TimePosition 3: nothing | false true 3 0.5 1 false
+server: written, TimePosition 4 and 5 in a frame: nothing | false true 5 0.5 1 false
+server: written, TimePosition 5 again: nothing | false true 5 0.5 1 false
+server: written, Stop where it stands: nothing | false true 5 0.5 1 false
+server: called, Play: Played Playing=1 | true false 0 0.5 1 false
+server: called, TimePosition 2: nothing | true false 2 0.5 1 false
+server: called, Play again: nothing | true false 2 0.5 1 false
+server: called, Pause: Paused Playing=0 | false true 2 0.5 1 false
+server: called, Pause again: nothing | false true 2 0.5 1 false
+server: called, Resume: Resumed Playing=1 | true false 2 0.5 1 false
+server: called, Stop: Stopped Playing=0 | false true 0 0.5 1 false
+server: called, Play and Stop in a frame: Played Playing=0 Stopped Playing=0 | false true 0 0.5 1 false
+server: called, Play and TimePosition 6 in a frame: Played Playing=1 | true false 6 0.5 1 false
+server: called, PlayLocalSound: nothing | true false 6 0.5 1 false
+server: other, Volume, PlaybackSpeed, Looped: nothing | false true 0 0.5 1 false
+server: other, Play with a RespectFilteringEnabled of its own: nothing | false true 0 0.5 1 false
+server: other, Stop with it: nothing | false true 0 0.5 1 false
+server: other, and without it: Played Playing=1 | true false 0 0.5 1 false
+server: other, Stop: Stopped Playing=0 | false true 0 0.5 1 false
+server: in a folder, into a Folder of the client's in the Workspace: nothing | false true 0 0.5 1 false
+server: in a folder, Playing on: Playing=1 | true false 0 0.5 1 false
+server: in a folder, TimePosition 4: nothing | true false 4 0.5 1 false
+server: in a folder, Playing off: Playing=0 | false true 4 0.5 1 false
+server: in a folder, Play: Played Playing=1 | true false 4 0.5 1 false
+server: in a folder, Stop: Stopped Playing=0 | false true 0 0.5 1 false
+server: out, into a Folder of the client's with no parent: nothing | false true 0 0.5 1 false
+server: out, Playing on: nothing | false true 0 0.5 1 false
+server: out, TimePosition 4: nothing | false true 0 0.5 1 false
+server: out, Playing off: nothing | false true 0 0.5 1 false
+server: out, Play: Played | false true 0 0.5 1 false
+server: out, Stop: Stopped | false true 0 0.5 1 false
+server: alone, no parent: nothing | false true 0 0.5 1 false
+server: alone, Playing on: nothing | false true 0 0.5 1 false
+server: alone, TimePosition 4: nothing | false true 0 0.5 1 false
+server: alone, Playing off: nothing | false true 0 0.5 1 false
+server: alone, Play: Played | false true 0 0.5 1 false
+server: alone, Stop: Stopped | false true 0 0.5 1 false
+server: destroyed, destroyed: nothing | false true 0 0.5 1 false
+server: destroyed, Playing on: nothing | false true 0 0.5 1 false
+server: destroyed, TimePosition 4: nothing | false true 0 0.5 1 false
+server: destroyed, Playing off: nothing | false true 0 0.5 1 false
+server: destroyed, Play: Played | false true 0 0.5 1 false
+server: destroyed, Stop: Stopped | false true 0 0.5 1 false
+server: respected, Play: nothing | false true 0 0.5 1 false
+server: respected, Pause: nothing | false true 0 0.5 1 false
+server: respected, Play with none of its own: nothing | false true 0 0.5 1 false
+server: respected, Stop: nothing | false true 0 0.5 1 false
+server: respected, Playing on: nothing | false true 0 0.5 1 false
+server: a RemoteEvent before Play: true 0
+server: a RemoteEvent after Play: true 0
+server: a RemoteEvent before Playing off and TimePosition 4: false 4
+server: a RemoteEvent after them: false 4
+client: written, Playing on: Playing=1 | true false 0 0.5 1 false
+client: written, Playing off: Playing=0 | false true 0 0.5 1 false
+client: written, on and off in a frame: Playing=0 Playing=0 | false true 0 0.5 1 false
+client: written, TimePosition 3: TimePosition=3 | false true 3 0.5 1 false
+client: written, TimePosition 4 and 5 in a frame: TimePosition=5 TimePosition=5 | false true 5 0.5 1 false
+client: written, TimePosition 5 again: nothing | false true 5 0.5 1 false
+client: written, Stop where it stands: nothing | false true 5 0.5 1 false
+client: called, Play: Played Playing=1 | true false 0 0.5 1 false
+client: called, TimePosition 2: TimePosition=2 | true false 2 0.5 1 false
+client: called, Play again: nothing | true false 2 0.5 1 false
+client: called, Pause: Paused Playing=0 | false true 2 0.5 1 false
+client: called, Pause again: nothing | false true 2 0.5 1 false
+client: called, Resume: Resumed Playing=1 | true false 2 0.5 1 false
+client: called, Stop: Stopped Playing=0 TimePosition=0 | false true 0 0.5 1 false
+client: called, Play and Stop in a frame: Played Playing=0 Stopped Playing=0 | false true 0 0.5 1 false
+client: called, Play and TimePosition 6 in a frame: Played Playing=1 TimePosition=6 | true false 6 0.5 1 false
+client: called, PlayLocalSound: nothing | true false 6 0.5 1 false
+client: other, Volume, PlaybackSpeed, Looped: Volume=2 PlaybackSpeed=3 Pitch=3 Looped=1 | false true 0 2 3 true
+client: other, Play with a RespectFilteringEnabled of its own: Played Playing=1 | true false 0 2 3 true
+client: other, Stop with it: Stopped Playing=0 | false true 0 2 3 true
+client: other, and without it: Played Playing=1 | true false 0 2 3 true
+client: other, Stop: Stopped Playing=0 | false true 0 2 3 true
+client: in a folder, into a Folder of the client's in the Workspace: Parent=1 | false true 0 0.5 1 false
+client: in a folder, Playing on: Playing=1 | true false 0 0.5 1 false
+client: in a folder, TimePosition 4: TimePosition=4 | true false 4 0.5 1 false
+client: in a folder, Playing off: Playing=0 | false true 4 0.5 1 false
+client: in a folder, Play: Played Playing=1 | true false 4 0.5 1 false
+client: in a folder, Stop: Stopped Playing=0 TimePosition=0 | false true 0 0.5 1 false
+client: out, into a Folder of the client's with no parent: Parent=1 | false true 0 0.5 1 false
+client: out, Playing on: Playing=1 | true false 0 0.5 1 false
+client: out, TimePosition 4: TimePosition=4 | true false 4 0.5 1 false
+client: out, Playing off: Playing=0 | false true 4 0.5 1 false
+client: out, Play: Played Playing=1 | true false 4 0.5 1 false
+client: out, Stop: Stopped Playing=0 TimePosition=0 | false true 0 0.5 1 false
+client: alone, no parent: Parent=0 | false true 0 0.5 1 false
+client: alone, Playing on: Playing=1 | true false 0 0.5 1 false
+client: alone, TimePosition 4: TimePosition=4 | true false 4 0.5 1 false
+client: alone, Playing off: Playing=0 | false true 4 0.5 1 false
+client: alone, Play: Playing=1 | true false 4 0.5 1 false
+client: alone, Stop: Playing=0 TimePosition=0 | false true 0 0.5 1 false
+client: destroyed, destroyed: Parent=0 | false true 0 0.5 1 false
+client: destroyed, Playing on: nothing | true false 0 0.5 1 false
+client: destroyed, TimePosition 4: nothing | true false 4 0.5 1 false
+client: destroyed, Playing off: nothing | false true 4 0.5 1 false
+client: destroyed, Play: nothing | true false 4 0.5 1 false
+client: destroyed, Stop: nothing | false true 0 0.5 1 false
+client: respected, Play: Played Playing=1 | true false 0 0.5 1 false
+client: respected, Pause: Paused Playing=0 | false true 0 0.5 1 false
+client: respected, Play with none of its own: Played Playing=1 | true false 0 0.5 1 false
+client: respected, Stop: Stopped Playing=0 | false true 0 0.5 1 false
+client: respected, Playing on: Playing=1 | true false 0 0.5 1 false

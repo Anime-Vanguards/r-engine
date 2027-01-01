@@ -19,6 +19,16 @@ pub enum ToolAct {
     Interact(NameId),
 }
 
+/// What a client's scripts did to its copy of a Sound, for its server ([`Msg::Sound`]; world/sound/loopback.rs): a call's event, or what
+/// they set (a call too)
+#[derive(Clone, Copy, Debug)]
+pub enum SoundAct {
+    /// `alone`: of a copy out of the client's DataModel, whose playback nobody else follows
+    Event { name: NameId, alone: bool },
+    Playing(bool),
+    TimePosition(f64),
+}
+
 /// Instance ids of one DataModel by the other's slot: an entry keeps the generation it was made for, so a reused slot
 /// finds nothing (a lookup is one array load and a compare).
 #[derive(Default)]

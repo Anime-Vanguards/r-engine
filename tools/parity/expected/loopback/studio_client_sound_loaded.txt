@@ -1,0 +1,38 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_client_sound_loaded-2026-12-30
+# frame time: server / client, over 3 seconds just after the lines: 88.7 fps (mean 11.3 ms, sd 1.1 ms, 8.9-15.0 ms) / 86.9 fps (mean 11.5 ms, sd 2.0 ms, 9.0-36.9 ms), 99.3 fps (mean 10.1 ms, sd 0.9 ms, 7.9-13.1 ms) / 98.6 fps (mean 10.1 ms, sd 0.9 ms, 7.9-17.0 ms), 91.4 fps (mean 10.9 ms, sd 0.9 ms, 9.0-14.1 ms) / 91.5 fps (mean 10.9 ms, sd 0.9 ms, 8.0-13.7 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: long, Play: Played Playing=1 | true 0.5
+server: long, Play again: nothing | true 0.5
+server: long, TimePosition 3: nothing | true 3.5
+server: long, TimePosition 3 again: nothing | true 3.5
+server: long, Play from there: nothing | true 3.5
+server: long, Stop: Stopped Playing=0 | false 0
+server: long, Play after it: Played Playing=1 | true 0.5
+server: looped, Play: Played Playing=1 DidLoop 1 DidLoop 2 DidLoop 3 | true
+server: looped, Play again: DidLoop 4 DidLoop 5 DidLoop 6 | true
+server: looped, TimePosition 0: DidLoop 7 DidLoop 8 DidLoop 9 | true
+server: looped, Stop: Stopped Playing=0 | false
+server: looped, Play after it: Played Playing=1 DidLoop 1 DidLoop 2 DidLoop 3 | true
+server: away, Play: Played Playing=1 | true 0
+server: away, the client's copy leaves: nothing | true 1
+server: away, Stop of that copy: Stopped | true 2
+server: away, Play of that copy: Played | true 3
+server: away, Stop and Play of that copy: Stopped Played | true 4
+server: looped and away, Play: Played Playing=1 DidLoop 1 DidLoop 2 DidLoop 3 | true
+server: looped and away, the client's copy leaves: TimePosition=0 DidLoop 4 DidLoop 5 DidLoop 6 | true
+server: looped and away, Stop of that copy: TimePosition=0 Stopped DidLoop 1 DidLoop 2 DidLoop 3 | true
+server: looped and away, Play of that copy: TimePosition=0 Played DidLoop 1 DidLoop 2 DidLoop 3 | true
+server: looped and away, Stop and Play of that copy: TimePosition=0 Stopped Played DidLoop 1 DidLoop 2 DidLoop 3 | true
+client: long, Play: Played Playing=1 | true 0.5
+client: long, Play again: TimePosition=0 | true 0.5
+client: long, TimePosition 3: TimePosition=3 | true 3.5
+client: long, TimePosition 3 again: TimePosition=3 | true 3.5
+client: long, Play from there: TimePosition=3 | true 3.5
+client: long, Stop: Stopped Playing=0 TimePosition=0 | false 0
+client: long, Play after it: Played Playing=1 | true 0.5
+client: looped, Play: Played Playing=1 DidLoop 1 DidLoop 2 DidLoop 3 | true
+client: looped, Play again: TimePosition=0 DidLoop 1 DidLoop 2 DidLoop 3 | true
+client: looped, TimePosition 0: TimePosition=0 DidLoop 4 DidLoop 5 DidLoop 6 | true
+client: looped, Stop: Stopped Playing=0 TimePosition=0 | false
+client: looped, Play after it: Played Playing=1 DidLoop 1 DidLoop 2 DidLoop 3 | true
