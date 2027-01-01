@@ -43,8 +43,7 @@ pub(crate) use r_engine_engine::in_engine;
 pub mod instance {
     pub(crate) use r_engine_engine::instance::*;
     pub(crate) use r_engine_engine::gui_state::instance::in_gui::property_signal;
-    pub(crate) use r_engine_engine::dispatch::instance::in_services::add_tag;
-    pub(crate) use r_engine_engine::dispatch::instance::in_services::remove_tag;
+    pub(crate) use r_engine_engine::dispatch::instance::in_services::{add_tag_if_absent, remove_tag_if_present};
     pub(crate) use r_engine_engine::dispatch::instance::in_services::set_attribute;
     pub(crate) use r_engine_engine::dispatch::instance::in_services::set_parent;
     pub(crate) use r_engine_engine::scene::instance::in_world::notify_changed;

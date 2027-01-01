@@ -403,7 +403,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     Ok(tag) => tag,
                     Err(out) => return out,
                 };
-                let has = engine.state.borrow().dom.at(id).cold().tags.iter().any(|t| t.as_bytes() == &*tag);
+                let has = linstance::has_tag(engine, id, &tag);
                 ffi::lua_pushboolean(state, has as c_int);
                 Out::Ret(1)
             }

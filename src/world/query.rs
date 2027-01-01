@@ -161,6 +161,8 @@ struct QueryCache {
     spare: RefCell<Filter>,
     /// The parts the last box walk gave, whose storage the next one fills ([`walk_box`])
     near: RefCell<Vec<(InstanceId, Entry)>>,
+    /// Only filled for boundary profiles, reused across growing casts.
+    growing: RefCell<Vec<GrowingContact>>,
     /// The parts and cells the last ray walk gave ([`walk_ray`])
     rays: RefCell<RayParts>,
     /// Pre-resolved reflection ids for [`solid`]
@@ -917,8 +919,65 @@ fn within_block_path(solid: &Solid, origin: Vec3, direction: Vec3, extent: Vec3)
     from.abs().cmple(half).all() || ray_box(from, direction, half).is_some()
 }
 
-/// The closest hit of a shape that grows or shrinks on the way; a MeshPart or union is its bounding box. What meets the cast's
-/// swept box costs the work clock as one part met.
+/// One geometric intersection. A prior hit can short-circuit the visibility test, even on a tie.
+struct GrowingContact {
+    index: usize,
+    distance: f32,
+    visible: Option<bool>,
+}
+
+/// Count geometry up to the final winner, independent of traversal order. Count the original filter
+/// calls separately, including ones made before a nearer hit was found. No second sweep.
+fn profile_growing(state: &State, filter: &Filter, near: &[(InstanceId, Entry)], contacts: &[GrowingContact], ground: Option<Ground>, hit: Option<Hit>) {
+    let before = |distance| hit.is_none_or(|winner| distance <= winner.distance);
+    let mut met = 0u64;
+    let mut tied = 0u64;
+    let mut rejected = 0u64;
+    let mut checks = 0u64;
+    let mut list_checks = 0u64;
+    let mut probes = 0u64;
+    for contact in contacts {
+        let (part, entry) = &near[contact.index];
+        if contact.visible.is_some() {
+            checks += 1;
+            list_checks += u64::from(filter.flags_pass(entry) && filter.groups_pass(state, *part));
+        }
+        if !before(contact.distance) { continue; }
+        met += 1;
+        // A skipped tie can be excluded. Only the profiler needs its admission decision.
+        let visible = contact.visible.unwrap_or_else(|| {
+            probes += 1;
+            filter.sees(state, *part, entry)
+        });
+        if !visible {
+            rejected += 1;
+        } else if hit.is_some_and(|winner| winner.part != *part && winner.distance == contact.distance) {
+            tied += 1;
+        }
+    }
+    if let Some(ground) = ground {
+        checks += 1;
+        list_checks += u64::from(filter.groups_pass(state, ground.hit.part));
+        if before(ground.hit.distance) {
+            met += 1;
+            rejected += u64::from(!ground.admitted);
+            tied += u64::from(ground.admitted && hit.is_some_and(|winner| winner.part != ground.hit.part && winner.distance == ground.hit.distance));
+        }
+    }
+    crate::spatial::boundary::diagnostic_counts([
+        ("growing_casts", 1),
+        ("growing_hits", u64::from(hit.is_some())),
+        ("growing_intersections", met),
+        ("growing_ties", tied),
+        ("growing_rejected", rejected),
+        ("growing_filter_checks", checks),
+        ("growing_list_checks", list_checks),
+        ("growing_profile_probes", probes),
+    ]);
+}
+
+/// The closest hit of a shape that grows or shrinks on the way; a MeshPart or union is its bounding box.
+/// The clock still prices just the final hit as one block contact.
 fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3, except: Option<InstanceId>, block: Option<(&Affine3A, Vec3)>) -> Option<Hit> {
     let index = take_in_of(engine, world)?;
     let ground = shape_on_terrain(engine, world, filter, moving, direction);
@@ -935,7 +994,8 @@ fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Gr
     let hit = walk_box(engine, index, center.min(center + direction) - extent, center.max(center + direction) + extent, grid::ANCHORED, |near, _| {
         let state = engine.state.borrow();
         let mut best: Option<Hit> = None;
-        for (part, entry) in near {
+        let mut contacts = (crate::spatial::boundary::active() && !state.sched.is_muted()).then(|| query_cache(engine).growing.borrow_mut());
+        for (index, (part, entry)) in near.iter().enumerate() {
             if except == Some(*part) { continue; }
             let found = match (moving, &block) {
                 (_, Some((caster, path, bounds))) => {
@@ -956,12 +1016,21 @@ fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Gr
             };
             let Some((t, normal, position)) = found else { continue };
             let distance = direction.length() * t;
-            if best.is_some_and(|hit| hit.distance <= distance) || !filter.sees(&state, *part, entry) { continue; }
+            let skipped = best.is_some_and(|hit| hit.distance <= distance);
+            let visible = (!skipped).then(|| filter.sees(&state, *part, entry));
+            if let Some(contacts) = &mut contacts {
+                contacts.push(GrowingContact { index, distance, visible });
+            }
+            if visible != Some(true) { continue; }
             best = Some(Hit { part: *part, position, normal, distance, material: None });
         }
-        best
+        let hit = nearer(best, ground);
+        if let Some(mut contacts) = contacts {
+            profile_growing(&state, filter, near, &contacts, ground, hit);
+            contacts.clear();
+        }
+        hit
     });
-    let hit = nearer(hit, ground);
     charge_cast(engine, (usize::from(hit.is_some()), usize::from(hit.is_some())), crate::spatial::cost::BLOCK_MET, crate::spatial::cost::BLOCK_CROSSED, 0);
     hit
 }

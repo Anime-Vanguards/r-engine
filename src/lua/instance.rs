@@ -1010,6 +1010,37 @@ fn searching(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args, bool) -> Ret + 'st
     })
 }
 
+/// A reached target pays the same surcharge even when the requested tag was already present or absent.
+fn tag_write(engine: &Engine, id: InstanceId, outcome: Option<(&'static str, &'static str)>) {
+    let state = engine.state.borrow();
+    let styled = crate::styles::reached(&state, id);
+    if crate::boundary::active() && !state.sched.is_muted() && let Some((plain, reached)) = outcome {
+        crate::boundary::diagnostic_counts([(if styled { reached } else { plain }, 1)]);
+    }
+    drop(state);
+    if styled {
+        charge_work(engine, crate::cost::TAG_STYLED);
+    }
+}
+
+/// The fast namecall and the general method both stop at the first byte-equal tag.
+#[inline]
+pub(crate) fn has_tag(engine: &Engine, id: InstanceId, tag: &[u8]) -> bool {
+    let state = engine.state.borrow();
+    let tags = &state.dom.at(id).cold().tags;
+    let found = tags.iter().position(|t| t.as_bytes() == tag);
+    if crate::boundary::active() && !state.sched.is_muted() {
+        let compared = found.map_or(tags.len(), |index| index + 1);
+        crate::boundary::diagnostic_counts([
+            ("has_tag_calls", 1),
+            ("has_tag_tags", tags.len() as u64),
+            ("has_tag_comparisons", compared as u64),
+            ("has_tag_hits", u64::from(found.is_some())),
+        ]);
+    }
+    found.is_some()
+}
+
 #[doc(hidden)]
 pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     let base = reflection.class_id("Instance").expect("Instance class");
@@ -1391,37 +1422,52 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         Ok(values([signal_value(lua, engine, signal)?]))
     })));
     behaviors.add_method(base, K::AddTag as NameId, strings(FIRST, method(|_, engine, id, args| {
-        if let Some(tag) = string_arg(args, 1) {
-            core::add_tag(&mut engine.state.borrow_mut(), id, tag);
-        }
-        // (an instance a StyleLink reaches: cost.rs TAG_STYLED)
-        if crate::styles::reached(&engine.state.borrow(), id) {
-            charge_work(engine, crate::cost::TAG_STYLED);
-        }
+        let outcome = string_arg(args, 1).map(|tag| {
+            if core::add_tag_if_absent(&mut engine.state.borrow_mut(), id, tag) {
+                ("tag_added", "tag_added_styled")
+            } else {
+                ("tag_duplicate", "tag_duplicate_styled")
+            }
+        });
+        tag_write(engine, id, outcome);
         Ok(none())
     })));
     behaviors.add_method(base, K::RemoveTag as NameId, strings(FIRST, method(|_, engine, id, args| {
-        if let Some(tag) = string_arg(args, 1) {
-            core::remove_tag(&mut engine.state.borrow_mut(), id, &tag);
-        }
-        // (an instance a StyleLink reaches: cost.rs TAG_STYLED)
-        if crate::styles::reached(&engine.state.borrow(), id) {
-            charge_work(engine, crate::cost::TAG_STYLED);
-        }
+        let outcome = string_arg(args, 1).map(|tag| {
+            if core::remove_tag_if_present(&mut engine.state.borrow_mut(), id, &tag) {
+                ("tag_removed", "tag_removed_styled")
+            } else {
+                ("tag_absent", "tag_absent_styled")
+            }
+        });
+        tag_write(engine, id, outcome);
         Ok(none())
     })));
     behaviors.add_method(base, K::HasTag as NameId, strings(FIRST, method(|_, engine, id, args| {
-        let has = string_arg(args, 1).is_some_and(|tag| engine.state.borrow().dom.at(id).cold().tags.contains(&tag));
+        let has = string_arg(args, 1).is_some_and(|tag| has_tag(engine, id, tag.as_bytes()));
         Ok(values([LuaValue::Boolean(has)]))
     })));
     // (sorted by their bytes, whatever order they were added in: "B,C,a", "1,10,100,2,9"; measured, 0.747, a playing client and a
     // server, tools/parity/probes/collection_tags.luau. The instance keeps them in the order added, which the tag signals follow)
     behaviors.add_method(base, K::GetTags as NameId, method(|lua, engine, id, _| {
         let mut tags = engine.state.borrow().dom.at(id).cold().tags.clone();
-        crate::sort::by(&mut tags, |a, b| a.as_bytes().cmp(b.as_bytes()));
+        let count = tags.len();
+        let profile = crate::boundary::active() && !engine.state.borrow().sched.is_muted();
+        let mut comparisons = 0u64;
+        if profile {
+            crate::sort::by(&mut tags, |a, b| {
+                comparisons += 1;
+                a.as_bytes().cmp(b.as_bytes())
+            });
+        } else {
+            crate::sort::by(&mut tags, |a, b| a.as_bytes().cmp(b.as_bytes()));
+        }
         let table = lua.create_table()?;
         for tag in tags {
             table.raw_push(lua.create_string(tag.as_bytes())?)?;
+        }
+        if profile {
+            crate::boundary::diagnostic_counts([("get_tags_calls", 1), ("get_tags_tags", count as u64), ("get_tags_comparisons", comparisons)]);
         }
         Ok(values([LuaValue::Table(table)]))
     }));

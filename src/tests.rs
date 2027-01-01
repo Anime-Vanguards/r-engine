@@ -25147,6 +25147,61 @@ fn classes_rbx_dom_added_answer_as_before() {
     assert_eq!(printed, expected, "{output:?}");
 }
 
+#[test]
+fn tag_profile_separates_mutations_no_ops_and_reads() {
+    let (lua, engine) = start();
+    let temp = crate::test_temp::Temp::new("tag-profile");
+    let path = temp.join("data.json");
+    crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 5, phase: Some("all".into()) });
+    crate::luau_profile::install(&lua);
+    crate::boundary::set_phase("plain");
+    run(&lua, &engine, r#"
+        local P, CS = Instance.new("Folder"), game:GetService("CollectionService")
+        assert(not P:HasTag("x") and #P:GetTags() == 0)
+        P:AddTag("z")
+        CS:AddTag(P, "a")
+        P:AddTag("z")
+        assert(table.concat(CS:GetTags(P), ",") == "a,z")
+        assert(P:HasTag("z") and CS:HasTag(P, "a"))
+        local Has = P.HasTag
+        assert(not Has(P, "missing"))
+        CS:RemoveTag(P, "a")
+        P:RemoveTag("a")
+    "#);
+    crate::boundary::set_phase("linked");
+    run(&lua, &engine, r#"
+        local Gui, Sheet, Rule, Link = Instance.new("ScreenGui"), Instance.new("StyleSheet"), Instance.new("StyleRule"), Instance.new("StyleLink")
+        Rule.Selector = "ViewportFrame"
+        Rule:SetProperty("LightDirection", Vector3.yAxis)
+        Rule.Parent, Sheet.Parent, Link.StyleSheet, Link.Parent = Sheet, Gui, Sheet, Gui
+        local P = Instance.new("ViewportFrame")
+        P.Parent, Gui.Parent = Gui, game:GetService("Players").LocalPlayer.PlayerGui
+        task.wait(0.1)
+        assert(P:GetStyled("LightDirection") == Vector3.yAxis)
+        P:AddTag("x")
+        P:AddTag("x")
+        P:RemoveTag("x")
+        P:RemoveTag("x")
+        assert(not P:HasTag("x") and #P:GetTags() == 0)
+    "#);
+    crate::boundary::finish().expect("report");
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let counts = &report["diagnostics"];
+    for (key, expected) in [
+        ("tag_added", 2), ("tag_duplicate", 1), ("tag_removed", 1), ("tag_absent", 1),
+        ("tag_added_styled", 1), ("tag_duplicate_styled", 1), ("tag_removed_styled", 1), ("tag_absent_styled", 1),
+        ("get_tags_calls", 3), ("get_tags_tags", 2), ("has_tag_calls", 5), ("has_tag_hits", 2),
+        ("has_tag_tags", 6), ("has_tag_comparisons", 5),
+    ] {
+        assert_eq!(counts[key], expected, "{key}: {counts}");
+    }
+    assert!(counts["get_tags_comparisons"].as_u64().unwrap() > 0);
+    let phases = report["phases"].as_array().unwrap();
+    let plain = phases.iter().find(|p| p["phase"] == "plain").unwrap();
+    assert_eq!(plain["diagnostics"]["has_tag_calls"], 4);
+    assert!(plain["diagnostics"]["tag_added_styled"].is_null());
+}
+
 /// CollectionService as a 0.747 client and server answer it (tools/parity/probes/collection_tags.luau, service_answers.luau,
 /// events_fired.luau): GetTags sorted by bytes; one value and no tag, or a target that is no instance, is a call on the service
 /// itself with that value as its tag; a nil target changes nothing; TagAdded / TagRemoved for the first and last holder in the

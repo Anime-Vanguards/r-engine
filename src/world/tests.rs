@@ -16339,6 +16339,121 @@ fn only_mass_contributors_can_supply_a_partial_mesh_record() {
     }
 }
 
+/// The actual filter calls can depend on box order. The prefix, including ties, must not.
+fn growing_profile(source: &str) -> serde_json::Value {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let temp = crate::test_temp::Temp::new("growing-profile");
+    let path = temp.join("data.json");
+    crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 5, phase: Some("all".into()) });
+    crate::luau_profile::install(&lua);
+    let setup = r#"
+        local V, Params = Vector3.new, RaycastParams.new()
+        local From, Along = V(0, 50, 0), V(32, 0, 0)
+        Params.SizeGradient = 0.5
+        local function Wall(X)
+            local P = Instance.new("Part")
+            P.Anchored, P.Size, P.Position, P.Parent = true, V(2, 4, 4), V(X, 50, 0), workspace
+            return P
+        end
+        local function Cast() return workspace:Spherecast(From, 1, Along, Params) end
+    "#;
+    run(&lua, &engine, &format!("{setup}\n{source}"));
+    crate::boundary::finish().expect("report");
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    report["diagnostics"].clone()
+}
+
+#[test]
+fn growing_profile_empty_and_excluded() {
+    let empty = growing_profile("assert(Cast() == nil)");
+    assert_eq!(empty["growing_casts"], 1);
+    assert_eq!(empty["growing_hits"], 0);
+    assert_eq!(empty["growing_intersections"], 0);
+    assert_eq!(empty["growing_filter_checks"], 0);
+    let stack = growing_profile(r#"
+        Params.FilterDescendantsInstances = { Wall(6), Wall(6), Wall(12) }
+        assert(Cast() == nil)
+    "#);
+    for key in ["growing_intersections", "growing_rejected", "growing_filter_checks", "growing_list_checks"] {
+        assert_eq!(stack[key], 3, "{key}: {stack}");
+    }
+    assert_eq!(stack["growing_hits"], 0);
+    assert_eq!(stack["growing_ties"], 0);
+    let flags = growing_profile(r#"
+        local Ghost = Wall(8)
+        Ghost.CanCollide = false
+        Params.RespectCanCollide = true
+        assert(Cast() == nil)
+    "#);
+    assert_eq!(flags["growing_rejected"], 1);
+    assert_eq!(flags["growing_filter_checks"], 1);
+    assert_eq!(flags["growing_list_checks"], 0);
+}
+
+#[test]
+fn growing_profile_stops_at_the_nearer_hit_and_counts_ties() {
+    for order in ["24, 12", "12, 24"] {
+        let counts = growing_profile(&r#"
+            local X, Y = ORDER
+            local A, B = Wall(X), Wall(Y)
+            Params.ExcludeInstances = { Wall(6), Wall(20) }
+            local Hit = Cast()
+            assert(Hit.Instance == (if X < Y then A else B))
+            assert(math.abs(Hit.Distance - 10 / (1 + 0.5 / 32)) < 0.002)
+        "#.replace("ORDER", order));
+        assert_eq!(counts["growing_hits"], 1);
+        assert_eq!(counts["growing_intersections"], 2);
+        assert_eq!(counts["growing_rejected"], 1);
+        assert_eq!(counts["growing_ties"], 0);
+        assert!((2..=4).contains(&counts["growing_filter_checks"].as_u64().unwrap()));
+    }
+    let ties = growing_profile(r#"
+        local A, B, C = Wall(12), Wall(12), Wall(12)
+        Params.FilterDescendantsInstances = { C }
+        local Hit = Cast()
+        assert(Hit.Instance == A or Hit.Instance == B)
+    "#);
+    assert_eq!(ties["growing_intersections"], 3);
+    assert_eq!(ties["growing_ties"], 1);
+    assert_eq!(ties["growing_rejected"], 1);
+    assert_eq!(ties["growing_filter_checks"].as_u64().unwrap() + ties["growing_profile_probes"].as_u64().unwrap(), 3);
+    assert!(ties["growing_profile_probes"].as_u64().unwrap() >= 1);
+}
+
+#[test]
+fn growing_profile_resolves_terrain_before_counting() {
+    let counts = growing_profile(r#"
+        workspace.Terrain:FillBlock(CFrame.new(0, -4, 0), V(64, 8, 64), Enum.Material.Grass)
+        game:GetService("RunService").PostSimulation:Wait()
+        local Below = Wall(0)
+        Below.Position = V(0, -12, 0)
+        From, Along = V(0.3, 12, 0.3), V(0, -32, 0)
+        assert(Cast().Instance == workspace.Terrain)
+        Params.ExcludeInstances = { workspace.Terrain }
+        assert(Cast().Instance == Below)
+    "#);
+    assert_eq!(counts["growing_hits"], 2);
+    assert_eq!(counts["growing_intersections"], 3);
+    assert_eq!(counts["growing_rejected"], 1);
+    assert_eq!(counts["growing_filter_checks"], 4);
+}
+
+#[test]
+fn growing_profile_excludes_the_caster_and_skips_plain_casts() {
+    let counts = growing_profile(r#"
+        local Caster, Target = Wall(6), Wall(16)
+        Caster.Shape, Caster.Size = Enum.PartType.Ball, V(2, 2, 2)
+        assert(workspace:Shapecast(Caster, Along, Params, CFrame.new(From)).Instance == Target)
+        Params.SizeGradient = 0
+        assert(Cast().Instance == Caster)
+    "#);
+    assert_eq!(counts["growing_casts"], 1);
+    assert_eq!(counts["growing_intersections"], 1);
+    assert_eq!(counts["growing_filter_checks"], 1);
+    assert_eq!(counts["growing_rejected"], 0);
+}
+
 /// RaycastParams.Margin, SizeGradient and BruteForceAllSlow, and the bounding boxes GetPartBoundsIn* meet, by Roblox's reference
 /// (https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams); a legacy ray after such a query sees none of it
 #[test]
@@ -16635,6 +16750,57 @@ fn method_charges(lua: &Lua, engine: &Rc<Engine>, source: &str, expected: &[(usi
         check(&row["cost_ms_per_s"], seconds);
     }
     check(&report["cost_ms_per_s"], total);
+}
+
+#[test]
+fn growing_profile_keeps_the_existing_method_charges() {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, r#"
+        local V = Vector3.new
+        shared.From, shared.Along = V(0, 50, 0), V(32, 0, 0)
+        local A, B = Instance.new("Part"), Instance.new("Part")
+        A.Anchored, A.Position, A.Parent = true, V(8, 50, 0), workspace
+        B.Anchored, B.Position, B.Parent = true, V(16, 50, 0), workspace
+        shared.Hit, shared.Miss = RaycastParams.new(), RaycastParams.new()
+        shared.Hit.SizeGradient, shared.Miss.SizeGradient = 0.5, 0.5
+        shared.Hit.ExcludeInstances, shared.Miss.ExcludeInstances = { A }, { A, B }
+        for _ = 1, 2 do
+            assert(workspace:Spherecast(shared.From, 1, shared.Along, shared.Hit).Instance == B)
+            assert(workspace:Spherecast(shared.From, 1, shared.Along, shared.Miss) == nil)
+        end
+    "#);
+    let base = crate::cost::method("Spherecast") + crate::cost::PARAMS_LIST;
+    let member = "WorldRoot.Spherecast";
+    method_charges(&lua, &engine,
+        "workspace:Spherecast(shared.From, 1, shared.Along, shared.Hit)\nworkspace:Spherecast(shared.From, 1, shared.Along, shared.Miss)",
+        &[(1, member, base + crate::cost::PARAMS_LISTED + crate::cost::BLOCK_MET), (2, member, base + 2.0 * crate::cost::PARAMS_LISTED)]);
+}
+
+#[test]
+fn tag_profile_keeps_the_style_charge_on_no_ops() {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, r#"
+        local Gui, Sheet, Rule, Link = Instance.new("ScreenGui"), Instance.new("StyleSheet"), Instance.new("StyleRule"), Instance.new("StyleLink")
+        Rule.Selector = "ViewportFrame"
+        Rule:SetProperty("LightDirection", Vector3.yAxis)
+        Rule.Parent, Sheet.Parent, Link.StyleSheet, Link.Parent = Sheet, Gui, Sheet, Gui
+        shared.P = Instance.new("ViewportFrame")
+        shared.P.Parent, Gui.Parent = Gui, game:GetService("Players").LocalPlayer.PlayerGui
+        task.wait(0.1)
+        assert(shared.P:GetStyled("LightDirection") == Vector3.yAxis)
+    "#);
+    // Warm both methods in the measurement frame, after the style pass has finished.
+    run(&lua, &engine, r#"
+        for _ = 1, 2 do
+            shared.P:AddTag("x")
+            shared.P:RemoveTag("x")
+        end
+    "#);
+    let add = crate::cost::method("AddTag") + crate::cost::TAG_STYLED;
+    let remove = crate::cost::method("RemoveTag") + crate::cost::TAG_STYLED;
+    method_charges(&lua, &engine,
+        "shared.P:AddTag('x')\nshared.P:AddTag('x')\nshared.P:RemoveTag('x')\nshared.P:RemoveTag('x')",
+        &[(1, "Instance.AddTag", add), (2, "Instance.AddTag", add), (3, "Instance.RemoveTag", remove), (4, "Instance.RemoveTag", remove)]);
 }
 
 #[test]

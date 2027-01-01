@@ -198,6 +198,8 @@ pub struct Phase {
     attributed: f64,
     /// seconds charged for the engine delivering events to handlers (a handler thread resumed, a signal queued): not a crossing
     dispatched: f64,
+    /// Counts only. These never enter the work clock or a crossing's price.
+    diagnostics: FxHashMap<&'static str, u64>,
 }
 
 impl Phase {
@@ -530,6 +532,18 @@ fn with(body: impl FnOnce(&mut Recorder)) {
             if let Some(recorder) = recorder.as_mut() {
                 body(recorder);
             }
+        }
+    });
+}
+
+/// Records physical operations in the current phase without opening or charging a crossing.
+#[doc(hidden)]
+#[inline]
+pub fn diagnostic_counts<const N: usize>(counts: [(&'static str, u64); N]) {
+    with(|recorder| {
+        let phase = &mut recorder.phases[recorder.current];
+        for (name, count) in counts {
+            *phase.diagnostics.entry(name).or_default() += count;
         }
     });
 }
@@ -929,6 +943,9 @@ impl Recorder {
             merged.charged += phase.charged;
             merged.attributed += phase.attributed;
             merged.dispatched += phase.dispatched;
+            for (&name, &count) in &phase.diagnostics {
+                *merged.diagnostics.entry(name).or_default() += count;
+            }
             for (&key, stat) in &phase.stats {
                 *merged.stats.entry(key).or_default() += *stat;
             }
@@ -1086,6 +1103,7 @@ impl Recorder {
         json!({
             "version": 1,
             "phase": phase.name,
+            "diagnostics": phase.diagnostics,
             "phases": self.phases.iter().map(|phase| {
                 let (mut count, mut cost) = (0u64, 0.0);
                 for (&(_, member), stat) in &phase.stats {
@@ -1095,7 +1113,7 @@ impl Recorder {
                     }
                 }
                 let rate = |value: f64| if phase.seconds > 0.0 { json!(value / phase.seconds) } else { Json::Null };
-                json!({"phase": phase.name, "seconds": phase.seconds, "frames": phase.frames, "crossings": count, "cost_ms": cost * 1e3, "crossings_per_s": rate(count as f64), "cost_ms_per_s": rate(cost * 1e3)})
+                json!({"phase": phase.name, "diagnostics": phase.diagnostics, "seconds": phase.seconds, "frames": phase.frames, "crossings": count, "cost_ms": cost * 1e3, "crossings_per_s": rate(count as f64), "cost_ms_per_s": rate(cost * 1e3)})
             }).collect::<Vec<_>>(),
             "emulated_seconds": phase.seconds,
             "zero_time": zero_time,

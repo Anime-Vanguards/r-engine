@@ -539,8 +539,13 @@ pub fn set_attribute(state: &mut State, reflection: &Reflection, id: InstanceId,
 }
 
 pub fn add_tag(state: &mut State, id: InstanceId, tag: Str) {
+    add_tag_if_absent(state, id, tag);
+}
+
+#[doc(hidden)]
+pub fn add_tag_if_absent(state: &mut State, id: InstanceId, tag: Str) -> bool {
     if state.dom.at(id).cold().tags.contains(&tag) {
-        return;
+        return false;
     }
     state.dom.at_mut(id).cold_mut().tags.push(tag.clone());
     state.dom.bump_version(id);
@@ -549,12 +554,18 @@ pub fn add_tag(state: &mut State, id: InstanceId, tag: Str) {
     crate::dispatch::styles::tag_changed(state, id);
     crate::dispatch::services::audio::touched(state, id);
     log_tag(state, id, &tag);
+    true
 }
 
 pub fn remove_tag(state: &mut State, id: InstanceId, tag: &Str) {
+    remove_tag_if_present(state, id, tag);
+}
+
+#[doc(hidden)]
+pub fn remove_tag_if_present(state: &mut State, id: InstanceId, tag: &Str) -> bool {
     // (looked for before the tags are taken to change: an instance with none holds no place for them)
     let Some(index) = state.dom.at(id).cold().tags.iter().position(|t| t == tag) else {
-        return;
+        return false;
     };
     let tags = &mut state.dom.at_mut(id).cold_mut().tags;
     tags.remove(index);
@@ -564,6 +575,7 @@ pub fn remove_tag(state: &mut State, id: InstanceId, tag: &Str) {
     crate::dispatch::styles::tag_changed(state, id);
     crate::dispatch::services::audio::touched(state, id);
     log_tag(state, id, tag);
+    true
 }
 
 fn check_destroy(state: &State, reflection: &Reflection, id: InstanceId) -> ScriptResult<()> {
