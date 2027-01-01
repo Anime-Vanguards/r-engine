@@ -153,6 +153,15 @@ impl TouchPairs {
         self.find(pair).is_some_and(|at| self.edges[at].open)
     }
 
+    /// The parts that `part` touches.
+    #[doc(hidden)]
+    pub fn partners(&self, part: InstanceId) -> impl Iterator<Item = InstanceId> + '_ {
+        self.adjacent.get(part.index as usize).into_iter().flatten().filter_map(move |link| {
+            let edge = &self.edges[link.edge];
+            (edge.open && edge.parts[link.end] == part).then_some(edge.parts[link.end ^ 1])
+        })
+    }
+
     /// Whether a touch of `part` goes on that CanTouch of one of its ends muted.
     #[doc(hidden)]
     pub fn muted(&self, part: InstanceId) -> bool {

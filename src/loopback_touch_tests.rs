@@ -360,6 +360,163 @@ return {
     }
 }
 
+/// A part the server holds still by a weld to a part its client doesn't have lies in another part of the same player's, given to them
+/// before or after: the touch goes on for the server, and ends once, when the parts are out of each other, held or loose again. One
+/// that began meanwhile ends once too (Studio 0.751: tools/parity/probes/loopback/held_touches.luau).
+#[test]
+fn a_touch_goes_on_while_the_server_holds_one_of_a_players_parts() {
+    let runs = everywhere(
+        "held-touches",
+        r##"
+local Players = game:GetService("Players")
+local Heartbeat = game:GetService("RunService").Heartbeat
+return {
+    Server = function()
+        Players.CharacterAutoLoads = false
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        workspace.Gravity = 0
+        local Push = Instance.new("RemoteEvent")
+        Push.Name, Push.Parent = "Push", workspace
+        local Row = 0
+        local function Go(Mover, Speed)
+            Push:FireClient(Player, Mover, Speed)
+            task.wait(.5)
+        end
+        for _, First in { true, false } do
+            for _, In in { "loose", "held" } do
+                for _, Out in { "held", "loose" } do
+                    Row += 1
+                    local Log = {}
+                    local Mover, Other = Instance.new("Part"), Instance.new("Part")
+                    Mover.Size, Mover.Position, Mover.CanCollide, Mover.Parent = Vector3.new(2, 2, 2), Vector3.new(-6, 2000, Row * 400), false, workspace
+                    Other.Size, Other.Position, Other.CanCollide, Other.Parent = Vector3.new(4, 4, 4), Vector3.new(0, 2000, Row * 400), false, workspace
+                    Other.Touched:Connect(function() table.insert(Log, "+") end)
+                    Other.TouchEnded:Connect(function() table.insert(Log, "-") end)
+                    for _, Part in if First then { Other, Mover } else { Mover, Other } do
+                        Part:SetNetworkOwner(Player)
+                        task.wait(.1)
+                    end
+                    if In == "loose" then Go(Mover, 20) end
+                    table.insert(Log, "held")
+                    local Box, Anchor, Weld = Instance.new("Camera"), Instance.new("Part"), Instance.new("Weld")
+                    Anchor.Anchored, Anchor.CanCollide, Anchor.CanTouch, Anchor.CFrame = true, false, false, Mover.CFrame
+                    Weld.Part0, Weld.Part1, Weld.Parent, Anchor.Parent, Box.Parent = Anchor, Mover, Box, Box, workspace
+                    task.wait(.3)
+                    if In == "held" then Go(Mover, 20) end
+                    if Out == "held" then Go(Mover, 20) end
+                    table.insert(Log, "loose")
+                    -- (no character is near, so its owner is set again)
+                    Box:Destroy()
+                    Mover:SetNetworkOwner(Player)
+                    task.wait(.3)
+                    if Out == "loose" then Go(Mover, 20) end
+                    print(if First then "given last," else "given first,", "in", In, "out", Out .. ":", table.concat(Log, " "))
+                end
+            end
+        end
+        print("done")
+    end,
+    Client = function()
+        workspace:WaitForChild("Push").OnClientEvent:Connect(function(Part, Speed)
+            Part.AssemblyLinearVelocity = Vector3.new(Speed, 0, 0)
+            local Time = 0
+            while Time < .3 do Time += Heartbeat:Wait() end
+            Part.AssemblyLinearVelocity = Vector3.zero
+        end)
+    end,
+}
+"##,
+        20,
+    );
+    for given in ["given last,", "given first,"] {
+        for (way, wanted) in [
+            ("in loose out held:", "+ held - loose"),
+            ("in loose out loose:", "+ held loose -"),
+            ("in held out held:", "held + - loose"),
+            ("in held out loose:", "held + loose -"),
+        ] {
+            runs.iter().for_each(|lines| printed(lines, &format!("server print: {given} {way} {wanted}")));
+        }
+    }
+    runs.iter().for_each(|lines| printed(lines, "server print: done"));
+}
+
+/// A touch of two of a player's parts goes on for the server while it holds the one that moved in still, by a weld to a part no client has,
+/// and gives the other one to a second player, in either order or at once, whichever the first player got last: it ends once, when that
+/// second player moves its part away (Studio 0.751: tools/parity/probes/loopback/held_touches_players.luau).
+#[test]
+fn a_touch_goes_on_as_one_part_is_held_and_the_other_goes_to_another_player() {
+    let summary = run_pair(
+        "held-touches-two-players",
+        r##"
+local Players = game:GetService("Players")
+local Heartbeat = game:GetService("RunService").Heartbeat
+return {
+    Server = function()
+        Players.CharacterAutoLoads = false
+        while #Players:GetPlayers() < 2 do task.wait() end
+        local One, Two = Players:GetPlayerByUserId(41), Players:GetPlayerByUserId(93)
+        workspace.Gravity = 0
+        local Push = Instance.new("RemoteEvent")
+        Push.Name, Push.Parent = "Push", workspace
+        local Threads, Row = {}, 0
+        for _, Last in { "mover", "sensor" } do
+            for _, Does in { "held, given", "given, held", "given held" } do
+                Row += 1
+                local At = Vector3.new(Row * 40, 2000, 0)
+                table.insert(Threads, task.spawn(function()
+                    local Log = {}
+                    local Mover, Sensor = Instance.new("Part"), Instance.new("Part")
+                    Mover.Size, Mover.Position, Mover.CanCollide, Mover.Parent = Vector3.new(2, 2, 2), At - Vector3.new(6, 0, 0), false, workspace
+                    Sensor.Size, Sensor.Position, Sensor.CanCollide, Sensor.Parent = Vector3.new(4, 4, 4), At, false, workspace
+                    Sensor.Touched:Connect(function() table.insert(Log, "+") end)
+                    Sensor.TouchEnded:Connect(function() table.insert(Log, "-") end)
+                    for _, Part in if Last == "mover" then { Sensor, Mover } else { Mover, Sensor } do
+                        Part:SetNetworkOwner(One)
+                        task.wait(.2)
+                    end
+                    Push:FireClient(One, Mover, Vector3.new(20, 0, 0))
+                    task.wait(.6)
+                    for _, Step in Does:split(", ") do
+                        table.insert(Log, Step)
+                        if Step:find("held") then
+                            local Box, Anchor, Weld = Instance.new("Camera"), Instance.new("Part"), Instance.new("Weld")
+                            Anchor.Anchored, Anchor.CanCollide, Anchor.CanTouch, Anchor.CFrame = true, false, false, Mover.CFrame
+                            Weld.Part0, Weld.Part1, Weld.Parent, Anchor.Parent, Box.Parent = Anchor, Mover, Box, Box, workspace
+                        end
+                        if Step:find("given") then Sensor:SetNetworkOwner(Two) end
+                        task.wait(.6)
+                    end
+                    table.insert(Log, "out")
+                    Push:FireClient(Two, Sensor, Vector3.new(0, 40, 0))
+                    task.wait(.6)
+                    print(`{Last} given last: {table.concat(Log, " ")}`)
+                end))
+            end
+        end
+    end,
+    Client = function()
+        workspace:WaitForChild("Push").OnClientEvent:Connect(function(Part, Velocity)
+            Part.AssemblyLinearVelocity = Velocity
+            local Time = 0
+            while Time < .3 do Time += Heartbeat:Wait() end
+            Part.AssemblyLinearVelocity = Vector3.zero
+        end)
+    end,
+}
+"##,
+        None,
+        &["--physics", "on", "--seconds", "6", "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#],
+    );
+    let lines = lines(&summary);
+    for last in ["mover", "sensor"] {
+        for does in ["held given", "given held"] {
+            printed(&lines, &format!("server print: {last} given last: + {does} out -"));
+        }
+        assert_eq!(lines.iter().filter(|line| line.contains(&format!("{last} given last: + ")) && line.ends_with(" out -")).count(), 3, "{lines:#?}");
+    }
+}
+
 /// Two players' parts that meet: one client alone sees it where the other's part rests, both do where both parts move, and the server
 /// tells it once either way
 #[test]

@@ -341,8 +341,7 @@ for _, Client in { false, true } do
 	if Client then Do("bring") else Chair.CFrame = Root.CFrame end
 	Hold(0.4)
 	Says(`an anchored player, an anchored seat is put there by {if Client then "its client" else "the server"}`, Chair, Humanoid)
-	Root.Anchored = false
-	Leave(Chair, Humanoid)
+	Chair:Destroy()
 end
 workspace:SetAttribute("Do", "end")
 P.meet("end")

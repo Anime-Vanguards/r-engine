@@ -101,6 +101,11 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
                 return Err(format!("{at:?} is in {part:?}'s kept component, which is not kept for it"));
             }
         }
+        if let Some(beyond) = found.beyond.borrow().as_ref()
+            && state.joints.beyond_of(kept.iter()).as_ref() != Some(beyond)
+        {
+            return Err(format!("{part:?}'s kept component has {beyond:?} where its parts have {:?}", state.joints.beyond_of(kept.iter())));
+        }
         let anchored_now: FxHashSet<InstanceId> = kept.iter().copied().filter(|&at| anchored(state, &setup, at)).collect();
         if *found.anchored.borrow() != anchored_now {
             return Err(format!("{part:?}'s kept component counts {} anchored parts where {} are", found.anchored.borrow().len(), anchored_now.len()));
@@ -190,6 +195,9 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
                 return Err(format!("{joint:?} is not at its place {place} in {part:?}'s list of joints"));
             }
         }
+    }
+    if let Some(marks) = state.joints.marks.as_ref().filter(|&marks| *marks != marks_now(&state.joints)) {
+        return Err(format!("the parts' marks are {marks:?} where the joints in their lists make {:?}", marks_now(&state.joints)));
     }
     let listed: usize = state.joints.listed.values().map(Vec::len).sum();
     if listed + state.joints.single_count.values().sum::<usize>() != 2 * state.joints.listed_parts.len() {

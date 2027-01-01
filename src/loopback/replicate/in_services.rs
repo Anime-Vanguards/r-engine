@@ -691,7 +691,7 @@ pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::dis
         if state.dom.number(copy, name).is_some_and(f64::is_nan) && matches!(value, Value::Number(value) if value.is_nan()) { return }
     }
     // (what came back has the server's inputs, whatever is still on its way there: the answer to that sets them again, `drove`)
-    if told != Told::Back && state.ownership.outdated_input(copy, name) || crate::dispatch::world::ownership::keeps_own_motion(state, reflection, copy, name, moved) {
+    if told != Told::Back && state.ownership.outdated_input(copy, name) || crate::dispatch::world::ownership::keeps_own_motion(state, reflection, copy, name, &value, moved) {
         return;
     }
     let Some(value) = crate::dispatch::world::ownership::buffer_write(state, reflection, copy, name, value, moved) else { return };

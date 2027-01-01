@@ -1,0 +1,28 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording held_touches-2026-12-29
+# frame time: server / client, over 240 Heartbeats at each session's start: 85.8 fps (mean 11.65 ms, sd 13.63 ms, 0.99-80.22 ms) / 80.8 fps (mean 12.38 ms, sd 14.71 ms, 0.00-99.48 ms), 54.9 fps (mean 18.21 ms, sd 5.28 ms, 10.03-46.13 ms) / 56.3 fps (mean 17.75 ms, sd 4.94 ms, 10.92-44.97 ms), 53.5 fps (mean 18.70 ms, sd 5.77 ms, 11.88-58.53 ms) / 58.0 fps (mean 17.25 ms, sd 4.50 ms, 5.04-43.94 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: Camera, one loose, given first, in while loose, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+server: Camera, one loose, given last, in while loose, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+server: Camera, one loose, given first, in while loose, out while held; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+server: Camera, one loose, given last, in while loose, out while held; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+server: Camera, one loose, given first, in while held, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+server: Camera, one loose, given last, in while held, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+server: Camera, one anchored, in while loose, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+server: Camera, one anchored, in while loose, out while held; in Touched; out again TouchEnded
+server: Camera, one anchored, in while held, out while loose; out TouchEnded; in again Touched; out again TouchEnded
+server: Camera, one anchored, in while held, out while held; in again Touched; out again TouchEnded
+server: Folder, one anchored, in while loose, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+server: Anchored, one anchored, in while loose, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one loose, given first, in while loose, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one loose, given last, in while loose, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one loose, given first, in while loose, out while held; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one loose, given last, in while loose, out while held; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one loose, given first, in while held, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one loose, given last, in while held, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one anchored, in while loose, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one anchored, in while loose, out while held; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one anchored, in while held, out while loose; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Camera, one anchored, in while held, out while held; in Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Folder, one anchored, in while loose, out while loose; in Touched; held TouchEnded; let go Touched; out TouchEnded; in again Touched; out again TouchEnded
+client: Anchored, one anchored, in while loose, out while loose; in Touched; held TouchEnded; let go Touched; out TouchEnded; in again Touched; out again TouchEnded

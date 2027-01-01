@@ -213,8 +213,8 @@ pub struct Joints {
     /// The part whose rank as a root was written last, and the root its assembly had ([`stored`], [`ranked_again`])
     #[doc(hidden)]
     pub before_rank: Option<(InstanceId, InstanceId)>,
-    /// How many anchored parts the kept component of the part whose rank as a root was written last held, if one was kept: the write
-    /// drops it ([`stored`]; world/broadphase.rs rank_written)
+    /// How many anchored parts the kept component of the part whose rank as a root was written last held, if one was kept
+    /// ([`stored`]; world/broadphase.rs rank_written)
     pub(crate) rank_anchored: Option<usize>,
     /// While positive, the parts' CFrame writes are the assembly code's own placing ([`settle`]), which leaves a component settled
     #[doc(hidden)]
@@ -330,8 +330,22 @@ pub struct Joints {
     /// motion (gravity::assemblies_changed, after each write: [`property_changed`], [`reparented`])
     #[doc(hidden)]
     pub motion: bool,
+    /// While a script has set some assembly's network owner, or a player has one, and rigid physics is on: the parts of `regrouped` are
+    /// noted for that too (joints/in_world.rs `bodies_held`)
+    #[doc(hidden)]
+    pub owned: bool,
     #[doc(hidden)]
     pub regrouped: Vec<InstanceId>,
+    /// Server: the bodies that keep the owner a script set though they are held, for when they are loose again: their mechanism has another
+    /// assembly. Maybe ones that no longer do.
+    #[doc(hidden)]
+    pub keepers: FxHashSet<InstanceId>,
+    /// While there are such: the two parts of each joint that left the parts' lists, since `bodies_held` (joints/in_world.rs) asked last
+    #[doc(hidden)]
+    pub parted: Vec<InstanceId>,
+    /// Each part's share of [`Beyond::mark`], if it isn't 0. None until something asks for the first one.
+    #[doc(hidden)]
+    pub marks: Option<FxHashMap<InstanceId, u64>>,
     /// Where the parts that joints moved stood, while nothing has read them since ([`unread`]); the parts of `regrouped` are noted
     /// for these too
     #[doc(hidden)]
@@ -470,11 +484,11 @@ impl Node {
 }
 
 /// The parts linked to each other now, as a walk from one of them found them ([`component`]), kept for each of its parts until
-/// something it depends on changes: a link among them (a joint's parts, home, a part's world or class, one freed: [`relink`]),
-/// a part's Massless, RootPriority, Size or Name ([`stored`]). So reading an assembly, or moving it, walks no joint while nothing
-/// changed, as a playing client keeps its assemblies (a read costs it the same at any joint count). A joint enabled, disabled or
-/// freed, which links or unlinks two parts, splits or joins the kept components instead ([`link_changed`], [`Joints::unlink`],
-/// [`Joints::join`]), and an Anchored write changes its assemblies alone.
+/// something it depends on changes: a link among them (a joint's parts, home, a part's world or class, one freed: [`relink`]).
+/// So reading an assembly, or moving it, walks no joint while nothing changed, as a playing client keeps its assemblies (a read
+/// costs it the same at any joint count). A joint enabled, disabled or freed, which links or unlinks two parts, splits or joins the
+/// kept components instead ([`link_changed`], [`Joints::unlink`], [`Joints::join`]), and a write of a part's Anchored, Massless,
+/// RootPriority, Size or Name changes its assemblies alone ([`stored`]).
 #[doc(hidden)]
 pub struct Component {
     /// Each part (the keys: its parts, in no order that matters; a walk's order is worked out from the lists: [`order_from`]) and
@@ -511,6 +525,26 @@ pub struct Component {
     /// What was worked out from its parts ([`Memo`])
     #[doc(hidden)]
     pub memo: RefCell<Memo>,
+    /// Once asked for ([`beyond`]), and kept as links and joints come and go
+    #[doc(hidden)]
+    pub beyond: RefCell<Option<Beyond>>,
+    /// Whether a link, an anchored part or its root changed since `bodies_held` (joints/in_world.rs) went through the owners of its bodies
+    #[doc(hidden)]
+    pub owners_due: Cell<bool>,
+}
+
+/// What the owners of held bodies go by, for some parts: a component's, or a part's alone. For parts put together it is that of both, so a
+/// link that joins or splits a component costs the smaller side, and a joint that leads out of it one step.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[doc(hidden)]
+pub struct Beyond {
+    /// Of each joint at one of them a random number, taken with exclusive or. One between two of them cancels itself out, so this is 0
+    /// when no joint leads to another part (else by chance, once in 2^64).
+    #[doc(hidden)]
+    pub mark: u64,
+    /// Which of them are [`Joints::keepers`]
+    #[doc(hidden)]
+    pub keepers: FxHashSet<InstanceId>,
 }
 
 /// Each part's assembly in a component, read from a tree worked out before the link changes since, which each left the paths of the
@@ -591,6 +625,8 @@ impl Component {
             tree: RefCell::default(),
             roots: RefCell::default(),
             memo: RefCell::default(),
+            beyond: RefCell::default(),
+            owners_due: Cell::new(true),
         }
     }
 
@@ -657,6 +693,17 @@ impl Component {
         *self.tree.borrow_mut() = None;
         *self.roots.borrow_mut() = None;
         *self.memo.borrow_mut() = Memo::default();
+        self.owners_due.set(true);
+    }
+
+    /// Forgets what was worked out from its parts' ranks as a root. (Whether the root is another one isn't known yet: [`Joints::root_stays`])
+    fn reranked(&self) {
+        let due = self.owners_due.get();
+        self.relinked();
+        self.owners_due.set(due);
+        self.best.set(None);
+        self.ranked.set(None);
+        self.settled.set(false);
     }
 }
 
@@ -854,13 +901,38 @@ impl Joints {
         }
     }
 
-    /// Forgets the kept component of `part`, for each of its parts.
-    /// Whether a change notes the parts whose assemblies it may change ([`Joints::regrouped`]): while a part moves, or one that a
-    /// joint moved is unread
+    /// Whether a change notes the parts whose assemblies it may change ([`Joints::regrouped`]): while a part moves, one that a
+    /// joint moved is unread, or a script has set an owner
     #[inline]
     #[doc(hidden)]
     pub fn regroups(&self) -> bool {
+        self.owned || self.stirs()
+    }
+
+    /// Whether it does because of what moves, and not for the owners of bodies alone
+    #[inline]
+    #[doc(hidden)]
+    pub fn stirs(&self) -> bool {
         self.motion || !self.unread.is_empty()
+    }
+
+    /// Whether `part`'s assembly has the root `was` still, or is held as before, after a write of `part`'s property `name`, one that changes its
+    /// mass or its rank as a root. False too while that isn't known.
+    #[doc(hidden)]
+    pub fn root_stays(&self, part: InstanceId, name: NameId, was: Option<(InstanceId, InstanceId)>) -> bool {
+        match self.watch.get(name as usize) {
+            Some(&watch::MASS) => true,
+            Some(&watch::ROOTS) => self.components.get(&part).is_some_and(|found| {
+                !found.anchored.borrow().is_empty() || found.best.get().is_some_and(|root| was == Some((part, root)))
+            }),
+            _ => false,
+        }
+    }
+
+    /// After a write of `part`'s property `name` that may have given its assembly another root: its bodies' owners are gone through again.
+    #[doc(hidden)]
+    pub fn may_reroot(&self, part: InstanceId, name: NameId) {
+        if self.watch.get(name as usize) == Some(&watch::ROOTS) && let Some(found) = self.components.get(&part) { found.owners_due.set(true); }
     }
 
     /// Notes that `part`'s assembly may have changed ([`Joints::regroups`]).
@@ -868,6 +940,41 @@ impl Joints {
     pub fn regroup(&mut self, part: InstanceId) {
         if self.regroups() {
             self.regrouped.push(part);
+        }
+    }
+
+    /// [`Beyond`] of `parts`, if anything asked for one yet
+    #[doc(hidden)]
+    pub fn beyond_of<'a>(&self, parts: impl Iterator<Item = &'a InstanceId>) -> Option<Beyond> {
+        let marks = self.marks.as_ref()?;
+        let mut beyond = Beyond::default();
+        for part in parts {
+            step();
+            beyond.mark ^= marks.get(part).copied().unwrap_or(0);
+            if self.keepers.contains(part) { beyond.keepers.insert(*part); }
+        }
+        Some(beyond)
+    }
+
+    /// A joint came to the lists of these two parts or left them: the `listed`th change of them took it up.
+    #[doc(hidden)]
+    pub fn mark(&mut self, parts: [InstanceId; 2], listed: u64) {
+        let Some(marks) = self.marks.as_mut().filter(|_| parts[0] != parts[1]) else { return };
+        let mark = mark_of(listed);
+        for part in parts {
+            let share = marks.entry(part).or_default();
+            *share ^= mark;
+            if *share == 0 { marks.remove(&part); }
+            if let Some(beyond) = self.components.get(&part).map(|found| found.beyond.borrow_mut()).as_deref_mut().and_then(Option::as_mut) { beyond.mark ^= mark; }
+        }
+    }
+
+    /// `part` is one of [`Joints::keepers`] from now on, or none any more.
+    #[doc(hidden)]
+    pub fn keeps_set_owner(&mut self, part: InstanceId, keeps: bool) {
+        if !(if keeps { self.keepers.insert(part) } else { self.keepers.remove(&part) }) { return; }
+        if let Some(beyond) = self.components.get(&part).map(|found| found.beyond.borrow_mut()).as_deref_mut().and_then(Option::as_mut) {
+            if keeps { beyond.keepers.insert(part); } else { beyond.keepers.remove(&part); }
         }
     }
 
@@ -1049,6 +1156,13 @@ impl Joints {
             return;
         };
         found.ranked.set(None);
+        let mut moved_beyond = None;
+        if let Some(rest) = found.beyond.borrow_mut().as_mut()
+            && let Some(beyond) = self.beyond_of(apart.iter()) {
+            rest.mark ^= beyond.mark;
+            for part in &beyond.keepers { rest.keepers.remove(part); }
+            moved_beyond = Some(beyond);
+        }
         // (the side that leaves: its links, anchored parts and best ranked part go with it)
         let mut moved: FxHashMap<InstanceId, Vec<(InstanceId, InstanceId)>> = FxHashMap::default();
         let mut moved_anchored: FxHashSet<InstanceId> = FxHashSet::default();
@@ -1091,6 +1205,7 @@ impl Joints {
             piece.best.set(best.filter(|best| apart.contains(best)));
             piece.settled.set(settled && roots_apart);
             piece.derived.set(found.derived.get());
+            *piece.beyond.borrow_mut() = moved_beyond;
             if roots_apart && let Some(mut kept) = roots.take() && kept.resize(end_apart, -kept_size).is_some() {
                 *piece.roots.borrow_mut() = Some(kept);
             }
@@ -2034,6 +2149,36 @@ pub fn root_part(state: &mut State, reflection: &Reflection, part: InstanceId) -
     tree.of(part).map(|(assembly, ..)| assembly.nodes[0].part)
 }
 
+/// The joints from the root of `part`'s assembly down its tree to `part`, each with the part it hangs from
+#[doc(hidden)]
+pub fn path_to(state: &mut State, reflection: &Reflection, part: InstanceId) -> Vec<(InstanceId, InstanceId)> {
+    let Some(setup) = setup_of(state) else { return Vec::new() };
+    let Some(found) = component(state, reflection, &setup, part) else { return Vec::new() };
+    match found.kept_path(part) {
+        Some(path) => path,
+        None => tree_path(&assemblies_of(state, reflection, &setup, &found, part, None, true), part).unwrap_or_default(),
+    }
+}
+
+/// Server: whether clients get what joins `part` to the root of its assembly, so that they see it held if that one is anchored
+#[doc(hidden)]
+pub fn held_on_clients(state: &mut State, reflection: &Reflection, part: InstanceId) -> bool {
+    let on_clients = |id: InstanceId| state.dom.at(id).flags & crate::dom::flags::REPLICATED != 0;
+    // (as a rule its tree is known, and nothing is allocated)
+    if let Some(found) = state.joints.components.get(&part)
+        && let Some(tree) = found.tree.borrow().as_ref()
+        && let Some((assembly, _, mut at)) = tree.of(part)
+    {
+        while let Some(edge) = &assembly.nodes[at].parent {
+            step();
+            at = edge.parent;
+            if !on_clients(edge.joint) || !on_clients(assembly.nodes[at].part) { return false; }
+        }
+        return true;
+    }
+    path_to(state, reflection, part).iter().all(|&(joint, from)| [joint, from].iter().all(|&id| state.dom.at(id).flags & crate::dom::flags::REPLICATED != 0))
+}
+
 /// Whether `part` is Anchored (world/parts.rs).
 #[doc(hidden)]
 pub fn is_anchored(state: &State, part: InstanceId) -> bool {
@@ -2098,6 +2243,115 @@ pub fn component(state: &mut State, reflection: &Reflection, setup: &Setup, part
     let found = Rc::new(walk_component(state, reflection, setup, part)?);
     keep(state, &found);
     Some(found)
+}
+
+/// The bodies with an owner among the parts joints link `part` to, over any number of others, itself included: those of its assembly and
+/// maybe more. Works out no tree. Takes the parts it goes through from `left`; false, with none gone through, when they are more.
+#[doc(hidden)]
+pub fn owned_linked(state: &mut State, reflection: &Reflection, part: InstanceId, left: &mut usize, into: &mut Vec<InstanceId>) -> bool {
+    let found = setup_of(state).and_then(|setup| {
+        ensure_scanned(state, reflection, &setup);
+        component(state, reflection, &setup, part)
+    });
+    let links = found.as_ref().map(|found| found.links.borrow());
+    let Some(rest) = left.checked_sub(links.as_ref().map_or(1, |links| links.len())) else { return false };
+    *left = rest;
+    match links {
+        Some(links) => into.extend(links.keys().inspect(|_| step()).filter(|&&part| state.ownership.is_owned(part))),
+        None => {
+            step();
+            into.extend(state.ownership.is_owned(part).then_some(part));
+        }
+    }
+    true
+}
+
+/// The mark of the joint that the `listed`th change of the parts' lists took up: 64 random looking bits (SplitMix64), no two alike
+fn mark_of(listed: u64) -> u64 {
+    let mixed = listed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let mixed = (mixed ^ mixed >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    let mixed = (mixed ^ mixed >> 27).wrapping_mul(0x94D0_49BB_1331_11EB);
+    mixed ^ mixed >> 31
+}
+
+/// Each part's share of [`Beyond::mark`], from the joints in the parts' lists
+#[doc(hidden)]
+pub fn marks_now(joints: &Joints) -> FxHashMap<InstanceId, u64> {
+    let mut marks: FxHashMap<InstanceId, u64> = FxHashMap::default();
+    for (joint, &[(a, _), (b, _)]) in &joints.listed_parts {
+        step();
+        if a == b { continue; }
+        let mark = mark_of(joints.listed_stamps[joint].stamp);
+        for part in [a, b] { *marks.entry(part).or_default() ^= mark; }
+    }
+    marks.retain(|_, mark| *mark != 0);
+    marks
+}
+
+/// Runs `look` on [`Beyond`] of all that joints link `part` to, and how many of these are anchored. Goes through no part, but for the first
+/// time anything asks for such a component.
+fn beyond<T>(state: &mut State, reflection: &Reflection, part: InstanceId, look: impl FnOnce(&mut Beyond, usize) -> T) -> T {
+    let found = setup_of(state).and_then(|setup| {
+        ensure_scanned(state, reflection, &setup);
+        component(state, reflection, &setup, part)
+    });
+    step();
+    if state.joints.marks.is_none() { state.joints.marks = Some(marks_now(&state.joints)); }
+    let Some(found) = found else {
+        return look(&mut state.joints.beyond_of([part].iter()).unwrap_or_default(), usize::from(is_anchored(state, part)));
+    };
+    let mut kept = found.beyond.borrow_mut();
+    let kept = kept.get_or_insert_with(|| state.joints.beyond_of(found.links.borrow().keys()).unwrap_or_default());
+    look(kept, found.anchored.borrow().len())
+}
+
+/// Whether the mechanism of a held `part` has more than its own assembly: joints and constraints lead to a part of another one. (Each anchored
+/// part is the root of an assembly.)
+#[doc(hidden)]
+pub fn in_mechanism(state: &mut State, reflection: &Reflection, part: InstanceId) -> bool {
+    beyond(state, reflection, part, |beyond, anchored| anchored > 1 || beyond.mark != 0)
+}
+
+/// The bodies that kept their set owner in what joints link the held `part` to ([`Joints::keepers`]), if their mechanism has no other assembly
+/// any more. They are in the same one. They are none of these any more then.
+#[doc(hidden)]
+pub fn keepers_alone(state: &mut State, reflection: &Reflection, part: InstanceId, into: &mut Vec<InstanceId>) {
+    if state.joints.keepers.is_empty() { return; }
+    let from = into.len();
+    beyond(state, reflection, part, |beyond, anchored| {
+        if anchored <= 1 && beyond.mark == 0 { into.extend(beyond.keepers.drain().inspect(|_| step())); }
+    });
+    for part in &into[from..] { state.joints.keepers.remove(part); }
+}
+
+/// The bodies with an owner that a change at `part` can hold or let go of: of the part and those joints link to it over loose ones, up to the
+/// anchored ones they hang on. What else hangs on such a one stays held by it as it was, so an anchored `part` is gone past only if the change
+/// is its own (`through`). `seen` has the parts gone through so far, at most `left` of them; false, when they are more.
+#[doc(hidden)]
+pub fn owned_around(state: &mut State, reflection: &Reflection, part: InstanceId, through: bool, seen: &mut FxHashSet<InstanceId>, left: usize, into: &mut Vec<InstanceId>) -> bool {
+    let setup = setup_of(state);
+    let found = setup.as_ref().and_then(|setup| {
+        ensure_scanned(state, reflection, setup);
+        component(state, reflection, setup, part)
+    });
+    let links = found.as_ref().map(|found| found.links.borrow());
+    let mut next = Vec::new();
+    let mut take = |next: &mut Vec<InstanceId>, part, through| {
+        let new = seen.insert(part);
+        if new {
+            step();
+            into.extend(state.ownership.is_owned(part).then_some(part));
+        }
+        if through || new && !is_anchored(state, part) { next.push(part); }
+        seen.len() <= left
+    };
+    if !take(&mut next, part, through) { return false; }
+    while let Some(part) = next.pop() {
+        for &(_, other) in links.as_ref().and_then(|links| links.get(&part)).map(Vec::as_slice).unwrap_or_default() {
+            if !take(&mut next, other, false) { return false; }
+        }
+    }
+    true
 }
 
 /// Keeps `found` for each of its parts.
@@ -2485,7 +2739,7 @@ pub fn published_assembly(state: &mut State, part: InstanceId, first_changed: In
 /// fed ([`watch`]): a move makes the centres of mass stale and, but for the assembly code's own placing, leaves the component not
 /// known to be settled; a mass input forgets the masses with them; an Anchored write forgets the assemblies' parts and masses (a
 /// mass reads inf with an anchored part), sets the assemblies aside for the write's price ([`reanchored`]) and counts the part as
-/// anchored or not; a root rank's input forgets the whole component.
+/// anchored or not; a root rank's input forgets its assemblies and their roots, and keeps the links.
 #[inline]
 pub fn stored(state: &mut State, id: InstanceId, name: NameId, old: Option<&Value>) {
     let what = state.joints.watch.get(name as usize).copied().unwrap_or(0);
@@ -2574,6 +2828,7 @@ fn part_input(state: &mut State, id: InstanceId, what: u8) {
             let tree = found.tree.borrow_mut().take();
             *found.roots.borrow_mut() = None;
             let settled = found.settled.replace(false);
+            found.owners_due.set(true);
             if joints.setup.as_ref().is_some_and(|setup| dom.boolean(id, setup.anchored) == Some(true)) {
                 found.anchored.borrow_mut().insert(id);
             } else {
@@ -2582,14 +2837,15 @@ fn part_input(state: &mut State, id: InstanceId, what: u8) {
             joints.before_anchor = Some((id, tree, settled));
         }
         _ => {
+            let Some(found) = joints.components.get(&id) else {
+                joints.before_rank = None;
+                return;
+            };
             // (with a part anchored, that one stays the root whatever the ranks)
-            joints.before_rank = joints
-                .components
-                .get(&id)
-                .filter(|found| found.anchored.borrow().is_empty())
-                .and_then(|found| found.best.get())
-                .map(|root| (id, root));
-            joints.drop_component(id);
+            joints.before_rank = found.best.get().filter(|_| found.anchored.borrow().is_empty()).map(|root| (id, root));
+            // (its joints link the same parts, whatever their ranks)
+            found.reranked();
+            joints.unsettled = None;
         }
     }
 }

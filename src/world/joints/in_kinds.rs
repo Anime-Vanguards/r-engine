@@ -768,7 +768,8 @@ thread_local! {
 
 /// One step: a part a walk takes up or a link it follows, a node an assembly's tree or settling goes through, an instance a
 /// listed folder's walk reads, a place a part's list of joints fills or gives up (and the joint that moves into a freed place),
-/// or a part whose own mass an assembly's mass or centre is worked out from (kept masses added up again are not). Tests count
+/// a part whose own mass an assembly's mass or centre is worked out from (kept masses added up again are not), or a player's body
+/// that a write or an update of ownership goes through (world/ownership.rs). Tests count
 /// them on their thread ([`steps`]) to check that a change in a large assembly, and a mass read after it, goes through none of
 /// it and that a joint leaves a long list for what it leaves a short one, which host time can only suggest (a loaded host's
 /// caches stretch a large assembly's rounds far more than a small one's); elsewhere a step is nothing.

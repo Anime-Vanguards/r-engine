@@ -71,8 +71,27 @@ pub struct Inputs {
     pub names: [[NameId; 2]; 2],
 }
 
+/// Server: how a player's body was moved, or is held, without its client having it so ([`super::in_engine::Ownership::corrections`])
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[doc(hidden)]
+pub enum Moved {
+    /// A script wrote its CFrame while it was loose
+    Loose,
+    /// It is held since this frame, whose end decides whether its client sees that
+    Held,
+    /// The same, and it was moved meanwhile or by what holds it. Or the server had it alone and moved it since the last frame's own update
+    Placed,
+    /// The server had it alone and moved it before the last one
+    Past,
+    /// It was moved while its client saw it held, or its client sees it held again after going on by itself
+    Seen,
+    /// Its client doesn't see it held and goes on by itself
+    Unseen,
+}
+
 #[derive(Clone)]
 pub enum Packet {
+    /// Server to a client: it simulates `root` from now on (`serial`) or no longer does (none), going on from `motion` if there is one
     Grant { root: InstanceId, serial: Option<u64>, motion: Option<Motion> },
     /// The owner's first downward crossing. The server decides from its own pose whether to take over.
     Crossing { root: InstanceId, serial: u64, y: f32 },

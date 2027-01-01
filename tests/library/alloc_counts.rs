@@ -65,8 +65,17 @@ fn peak_during(work: impl FnOnce()) -> i64 {
 
 /// Runs a synchronous measurement or witness and propagates script assertions.
 fn run(emulator: &r_engine::Emulator, name: &str, source: &str) {
+    finished(name, emulator.run(name, source).unwrap());
+}
+
+/// The same on a loopback session's server
+fn run_on_server(emulator: &r_engine::Emulator, name: &str, source: &str) {
+    finished(name, emulator.engine.run_on_server(name, source).unwrap());
+}
+
+fn finished(name: &str, call: r_engine::lua::globals::Call) {
     use r_engine::lua::globals::CallOutcome;
-    if let CallOutcome::Failed(message, trace) = emulator.run(name, source).unwrap().outcome().unwrap() {
+    if let CallOutcome::Failed(message, trace) = call.outcome().unwrap() {
         panic!("{name} failed: {message}\n{}", trace.unwrap_or_default());
     }
 }
@@ -80,7 +89,7 @@ use r_engine::lua::stand_ins::StandInInScript as _;
 use r_engine::world::physics::terrain::GroundInWorld as _;
     use r_engine::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
 
-    use super::{allocations, live, run};
+    use super::{allocations, live, run, run_on_server};
 
     #[test]
     fn movers_allocate_nothing_per_frame_after_their_rows_are_warm() {
@@ -267,6 +276,151 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
         "#);
         eprintln!("allocations over 100 frames: empty {background}, asleep {asleep}, walking {walking}, mesh {mesh_walking}");
         assert_eq!((background, asleep, walking, mesh_walking), (0, 0, 0, 0));
+    }
+
+    /// Deciding who has what each frame allocates nothing for parts beside a player's character that are that player's: loose ones, one
+    /// anchored since and one welded to an anchored part since. As little does a character that a weld let go of, with a CFrame of the server's
+    /// that its client doesn't take, and that stays anchored: its client never says where it is, so the server keeps in mind that it has to.
+    #[test]
+    fn keeping_owners_allocates_nothing_per_frame() {
+        let session = |parts: &str| {
+            let options = Options { physics: true, ..options(RunContext::Loopback) };
+            let client = loopback::start(&Engine::new, &options, &ProjectSpec::default(), loopback::Spec::default(), &|_, _| {}).unwrap();
+            run_on_server(&client, "Floor", r#"
+                local floor = Instance.new("Part")
+                floor.Size, floor.Position, floor.Anchored = Vector3.new(400, 1, 400), Vector3.new(0, -0.5, 0), true
+                floor.Parent = workspace
+            "#);
+            loopback::join(&client.lua, &client.engine).unwrap();
+            idle_allocations(&client, 100);
+            run_on_server(&client, "Parts", parts);
+            idle_allocations(&client, 100);
+            run_on_server(&client, "Hold", r#"
+                local player = game:GetService("Players"):GetPlayers()[1]
+                assert(player.Character.HumanoidRootPart:GetNetworkOwner() == player)
+                for _, part in workspace:GetChildren() do
+                    if part.Name:match("^Loose") then assert(part:GetNetworkOwner() == player, part.Name) end
+                end
+                if workspace:FindFirstChild("Loose1") then
+                    workspace.Loose1.Anchored = true
+                    local post, weld = Instance.new("Part"), Instance.new("Weld")
+                    post.Name, post.Anchored, post.CanCollide, post.CFrame, post.Parent = "Post", true, false, workspace.Loose2.CFrame, workspace
+                    weld.Part0, weld.Part1, weld.Parent = post, workspace.Loose2, post
+                end
+            "#);
+            client
+        };
+        let alone = session("");
+        let beside = session(r#"
+            local at = game:GetService("Players"):GetPlayers()[1].Character.HumanoidRootPart.Position
+            for index = 1, 6 do
+                local part = Instance.new("Part")
+                part.Name, part.Size, part.Position = "Loose" .. index, Vector3.new(1, 1, 1), Vector3.new(at.X - 7 + index * 2, 0.5, at.Z + 8)
+                part.Parent = workspace
+            end
+        "#);
+        let (character, parts) = (idle_allocations(&alone, 100), idle_allocations(&beside, 100));
+        // (they were the player's all along)
+        run_on_server(&beside, "Observe", r#"
+            local player = game:GetService("Players"):GetPlayers()[1]
+            workspace.Loose1.Anchored = false
+            workspace.Post:Destroy()
+            for index = 1, 6 do assert(workspace["Loose" .. index]:GetNetworkOwner() == player, index) end
+        "#);
+        let released = session("");
+        run_on_server(&released, "Weld", r#"
+            local root = game:GetService("Players"):GetPlayers()[1].Character.HumanoidRootPart
+            local post, weld = Instance.new("Part"), Instance.new("Weld")
+            post.Name, post.Anchored, post.CanCollide, post.CFrame, post.Parent = "Post", true, false, root.CFrame, workspace
+            weld.Part0, weld.Part1, weld.Parent = post, root, post
+        "#);
+        idle_allocations(&released, 100);
+        run_on_server(&released, "Release", r#"
+            local root = game:GetService("Players"):GetPlayers()[1].Character.HumanoidRootPart
+            workspace.Post:Destroy()
+            root.Anchored = true
+            root.CFrame += Vector3.new(0, 0, 10)
+        "#);
+        // (warm: what the release itself makes is made by then)
+        idle_allocations(&released, 100);
+        let held = idle_allocations(&released, 100);
+        let (_, server) = released.engine.peer_server().unwrap();
+        assert_eq!(server.state.borrow().ownership.refused.len(), 1, "the server still waits for the released character's client");
+        eprintln!("allocations over 100 frames: a player's character {character}, with six parts of theirs beside it {parts}, let go and anchored {held}");
+        assert_eq!((character, parts, held), (0, 0, 0), "a player's character, with six parts of theirs beside it, and one let go and anchored");
+    }
+
+    /// Nor does a touch that a player reported and that stays open while the server holds the part still against an anchored sensor with a
+    /// listener, on either side, nor a part that its player first gets while it is held in there. The first one's touch goes on as it is let
+    /// go: no second Touched, and one TouchEnded as it leaves. The second one's is told once it is loose, and its end too.
+    #[test]
+    fn touches_of_held_parts_allocate_nothing_per_frame() {
+        let options = Options { physics: true, ..options(RunContext::Loopback) };
+        let client = loopback::start(&Engine::new, &options, &ProjectSpec::default(), loopback::Spec::default(), &|_, _| {}).unwrap();
+        run_on_server(&client, "Floor", r#"
+            local floor = Instance.new("Part")
+            floor.Size, floor.Position, floor.Anchored = Vector3.new(400, 1, 400), Vector3.new(0, -0.5, 0), true
+            floor.Parent = workspace
+        "#);
+        loopback::join(&client.lua, &client.engine).unwrap();
+        idle_allocations(&client, 100);
+        run_on_server(&client, "Sensors", r#"
+            for index, name in { "Reported", "Fresh" } do
+                local sensor, count = Instance.new("Part"), 0
+                sensor.Name, sensor.Anchored, sensor.CanCollide, sensor.Size, sensor.Position = name .. "Sensor", true, false, Vector3.new(4, 4, 4), Vector3.new(40 * index, 2, 30)
+                sensor.Parent = workspace
+                local function on(event, what)
+                    event:Connect(function(part)
+                        if part.Name == name then workspace:SetAttribute(name .. what, (workspace:GetAttribute(name .. what) or 0) + 1) end
+                    end)
+                end
+                on(sensor.Touched, "Began")
+                on(sensor.TouchEnded, "Ended")
+            end
+            local part = Instance.new("Part")
+            part.Name, part.Size, part.Position, part.Parent = "Reported", Vector3.new(1, 1, 1), Vector3.new(40, 0.5, 30), workspace
+            part:SetNetworkOwner(game:GetService("Players"):GetPlayers()[1])
+        "#);
+        idle_allocations(&client, 100);
+        run_on_server(&client, "Hold", r#"
+            assert(workspace:GetAttribute("ReportedBegan") == 1, "the player's part did not touch")
+            workspace.Reported.Anchored = true
+        "#);
+        idle_allocations(&client, 100);
+        let reported = idle_allocations(&client, 100);
+        run_on_server(&client, "Give", r#"
+            local part = Instance.new("Part")
+            part.Name, part.Size, part.Position, part.Parent = "Fresh", Vector3.new(1, 1, 1), Vector3.new(80, 0.5, 30), workspace
+            part:SetNetworkOwner(game:GetService("Players"):GetPlayers()[1])
+            part.Anchored = true
+        "#);
+        idle_allocations(&client, 100);
+        let fresh = idle_allocations(&client, 100);
+        {
+            // (what the frames counted are about: the touch is open on the server, and the client was given a part it hasn't moved yet)
+            let (_, server) = client.engine.peer_server().unwrap();
+            assert!(!server.state.borrow().physics.as_ref().unwrap().events.reports.open.is_empty(), "no reported touch is open");
+            let state = client.engine.state.borrow();
+            let known = &state.physics.as_ref().unwrap().events.reports.known;
+            assert!(state.ownership.local.keys().any(|root| !known.contains_key(root)), "the client moved every part it has");
+        }
+        run_on_server(&client, "Release", "workspace.Reported.Anchored, workspace.Fresh.Anchored = false, false");
+        idle_allocations(&client, 50);
+        run_on_server(&client, "Leave", r#"
+            assert(workspace:GetAttribute("ReportedBegan") == 1 and not workspace:GetAttribute("ReportedEnded"), "the touch did not go on")
+            assert(workspace.Fresh:GetNetworkOwner() == game:GetService("Players"):GetPlayers()[1], "the fresh part is not the player's")
+            assert(workspace:GetAttribute("FreshBegan") == 1 and not workspace:GetAttribute("FreshEnded"), "the fresh part's touch was not told once it was loose")
+            workspace.Reported.CFrame += Vector3.new(0, 0, 20)
+            workspace.Fresh.CFrame += Vector3.new(0, 0, 20)
+        "#);
+        idle_allocations(&client, 50);
+        run_on_server(&client, "Left", r#"
+            for _, name in { "Reported", "Fresh" } do
+                assert(workspace:GetAttribute(name .. "Began") == 1 and workspace:GetAttribute(name .. "Ended") == 1, `the {name} part's touch did not end once`)
+            end
+        "#);
+        eprintln!("allocations over 100 frames: a held part's reported touch {reported}, with a part given while held {fresh}");
+        assert_eq!((reported, fresh), (0, 0), "a held part's reported touch, and with a part given while it is held");
     }
 
     #[test]

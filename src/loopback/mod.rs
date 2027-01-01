@@ -1420,11 +1420,13 @@ fn receive_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // (a client's moves while it takes its server's are the server's: services/tools.rs sends none of them back)
     bridge.receiving.set(true);
     let client = endpoint.side == Side::Client;
+    let hung = if client { crate::session::world::ownership::hung(engine) } else { None };
     if client {
         crate::session::world::joints::unread::receiving(engine, true);
     }
     let applied = apply_due(lua, engine, &endpoint, &bridge, due);
     if client {
+        crate::session::world::ownership::stay(engine, hung);
         crate::session::world::joints::unread::receiving(engine, false);
     }
     bridge.receiving.set(false);
@@ -1449,10 +1451,11 @@ fn receive_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 
 fn apply_due(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, due: bridge::Due) -> LuaResult<()> {
     crate::session::world::sound::receiving(engine);
+    let client = endpoint.side == Side::Client;
     match due {
-        bridge::Due::Owned(mut messages) => apply_owned_slice(lua, engine, endpoint, bridge, &mut messages),
-        bridge::Due::OwnedShared { mut list, bit } => apply_shared_owned_slice(lua, engine, endpoint, bridge, &mut list, bit),
-        bridge::Due::Shared { shared, bit } => apply_shared_ref_slice(lua, engine, endpoint, bridge, &shared, bit),
+        bridge::Due::Owned(mut messages) => apply_owned_slice(lua, engine, endpoint, bridge, &mut messages)?,
+        bridge::Due::OwnedShared { mut list, bit } => apply_shared_owned_slice(lua, engine, endpoint, bridge, &mut list, bit)?,
+        bridge::Due::Shared { shared, bit } => apply_shared_ref_slice(lua, engine, endpoint, bridge, &shared, bit)?,
         bridge::Due::Batches(batches) => {
             for mut batch in batches {
                 if !batch.messages.is_empty() {
@@ -1464,10 +1467,17 @@ fn apply_due(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &R
                         Err(shared) => apply_shared_ref_slice(lua, engine, endpoint, bridge, &shared, bit)?,
                     }
                 }
+                if client {
+                    crate::session::world::ownership::place(engine);
+                }
             }
-            Ok(())
+            return Ok(());
         }
     }
+    if client {
+        crate::session::world::ownership::place(engine);
+    }
+    Ok(())
 }
 
 const EMPTY_MSG: bridge::Msg = bridge::Msg::Detach { id: crate::session::InstanceId { index: u32::MAX, generation: u32::MAX } };

@@ -323,7 +323,8 @@ fn release(engine: &Engine) {
             || state.dom.at(m.weld).parent != Some(m.seat)
             || state.dom.raw_get(m.weld, n.part1).and_then(Value::as_instance) != Some(m.root)
             || state.dom.boolean(m.humanoid, n.sit) != Some(true)
-            || state.dom.boolean(m.humanoid, n.jump) == Some(true)
+            // (but for a player's that is anchored itself: tools/parity/probes/loopback/studio_anchored_character_state.luau)
+            || state.dom.boolean(m.humanoid, n.jump) == Some(true) && !(joints::is_anchored(&state, m.root) && state.ownership.granted(m.root).is_some())
             || state.dom.number(m.humanoid, n.health).is_some_and(|health| health <= 0.0)
             || joints::world_root(&state, &engine.reflection, m.root) != Some(engine.world().workspace)
             || joints::world_root(&state, &engine.reflection, m.seat) != Some(engine.world().workspace);

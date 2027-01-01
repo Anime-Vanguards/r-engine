@@ -1,0 +1,132 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording let_go_callbacks-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 97.5 fps (mean 10.3 ms, sd 1.5 ms, 7.0-19.0 ms) / 97.6 fps (mean 10.2 ms, sd 1.4 ms, 7.8-17.9 ms), 111.4 fps (mean 9.0 ms, sd 2.3 ms, 5.0-15.0 ms) / 86.5 fps (mean 11.6 ms, sd 1.4 ms, 8.0-19.0 ms), 77.7 fps (mean 12.9 ms, sd 2.2 ms, 9.5-34.4 ms) / 79.6 fps (mean 12.6 ms, sd 1.3 ms, 8.9-18.1 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: the player's: PreSimulation let go, CFrame: arrives false, the anchored part moves false
+server: the player's: PreSimulation let go; PostSimulation CFrame: arrives false, the anchored part moves false
+server: the player's: PreSimulation let go; Heartbeat CFrame: arrives false, the anchored part moves false
+server: the player's: PostSimulation let go; Heartbeat CFrame: arrives false, the anchored part moves false
+server: the player's: Heartbeat let go, CFrame: arrives false, the anchored part moves false
+server: the player's: PreAnimation let go; Heartbeat CFrame: arrives false, the anchored part moves false
+server: the player's: PreSimulation let go, taken, CFrame: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go, CFrame, taken: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go, taken; PostSimulation CFrame: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go, CFrame; PostSimulation taken: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go; PostSimulation taken, CFrame: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go; PostSimulation CFrame, taken: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go, taken; Heartbeat CFrame: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go; PostSimulation taken; Heartbeat CFrame: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go; PostSimulation CFrame; Heartbeat taken: arrives true, the anchored part moves false
+server: the player's: PreSimulation let go; Heartbeat taken, CFrame: arrives true, the anchored part moves false
+server: the player's: PostSimulation let go, taken, CFrame: arrives true, the anchored part moves false
+server: the player's: PostSimulation let go, CFrame, taken: arrives true, the anchored part moves false
+server: the player's: PostSimulation let go, taken; Heartbeat CFrame: arrives true, the anchored part moves false
+server: the player's: PostSimulation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+server: the player's: Heartbeat let go, taken, CFrame: arrives true, the anchored part moves false
+server: the player's: Heartbeat let go, CFrame, taken: arrives true, the anchored part moves false
+server: the player's: PreAnimation let go, taken; PreSimulation CFrame: arrives true, the anchored part moves false
+server: the player's: PreAnimation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+server: the player's: PreSimulation CFrame; PostSimulation let go: arrives true, the anchored part moves true
+server: the player's: PreSimulation CFrame; PostSimulation let go, taken: arrives true, the anchored part moves true
+server: the player's: PreSimulation CFrame; Heartbeat let go, taken: arrives true, the anchored part moves true
+server: the player's: Heartbeat let go; PreAnimation CFrame: arrives true, the anchored part moves false
+server: the player's: Heartbeat let go; PreAnimation taken, CFrame: arrives true, the anchored part moves false
+server: the player's: Heartbeat let go, taken; PreAnimation CFrame: arrives true, the anchored part moves false
+server: the player's: Heartbeat let go; PreSimulation CFrame: arrives true, the anchored part moves false
+server: the player's: Heartbeat let go; Heartbeat CFrame: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go, taken, CFrame: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go, CFrame, taken: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go, taken; PostSimulation CFrame: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go, CFrame; PostSimulation taken: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go; PostSimulation taken, CFrame: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go; PostSimulation CFrame, taken: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go, taken; Heartbeat CFrame: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go; PostSimulation taken; Heartbeat CFrame: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go; PostSimulation CFrame; Heartbeat taken: arrives true, the anchored part moves false
+server: the server's: PreSimulation let go; Heartbeat taken, CFrame: arrives true, the anchored part moves false
+server: the server's: PostSimulation let go, taken, CFrame: arrives true, the anchored part moves false
+server: the server's: PostSimulation let go, CFrame, taken: arrives true, the anchored part moves false
+server: the server's: PostSimulation let go, taken; Heartbeat CFrame: arrives true, the anchored part moves false
+server: the server's: PostSimulation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+server: the server's: Heartbeat let go, taken, CFrame: arrives true, the anchored part moves false
+server: the server's: Heartbeat let go, CFrame, taken: arrives true, the anchored part moves false
+server: the server's: PreAnimation let go, taken; PreSimulation CFrame: arrives true, the anchored part moves false
+server: the server's: PreAnimation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+server: the server's: PreSimulation CFrame; PostSimulation let go: arrives true, the anchored part moves true
+server: the server's: PreSimulation CFrame; PostSimulation let go, taken: arrives true, the anchored part moves true
+server: the server's: PreSimulation CFrame; Heartbeat let go, taken: arrives true, the anchored part moves true
+server: the server's: Heartbeat let go; PreAnimation CFrame: arrives true, the anchored part moves false
+server: the server's: Heartbeat let go; PreAnimation taken, CFrame: arrives true, the anchored part moves false
+server: the server's: Heartbeat let go, taken; PreAnimation CFrame: arrives true, the anchored part moves false
+server: the server's: Heartbeat let go; PreSimulation CFrame: arrives true, the anchored part moves false
+server: the server's: Heartbeat let go; Heartbeat CFrame: arrives true, the anchored part moves false
+server: the player's, loose before: PreSimulation held; PostSimulation let go, CFrame: arrives true
+server: the player's, loose before: PreSimulation held; Heartbeat let go, CFrame: arrives true
+server: the player's, loose before: PreSimulation held; Heartbeat let go, taken, CFrame: arrives true
+server: the player's, loose before: PreSimulation held; Heartbeat let go, CFrame, taken: arrives true
+client: the player's: PreSimulation let go, CFrame: arrives false, the anchored part moves false
+client: the player's: PreSimulation let go; PostSimulation CFrame: arrives false, the anchored part moves false
+client: the player's: PreSimulation let go; Heartbeat CFrame: arrives false, the anchored part moves false
+client: the player's: PostSimulation let go; Heartbeat CFrame: arrives false, the anchored part moves false
+client: the player's: Heartbeat let go, CFrame: arrives false, the anchored part moves false
+client: the player's: PreAnimation let go; Heartbeat CFrame: arrives false, the anchored part moves false
+client: the player's: PreSimulation let go, taken, CFrame: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go, CFrame, taken: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go, taken; PostSimulation CFrame: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go, CFrame; PostSimulation taken: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go; PostSimulation taken, CFrame: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go; PostSimulation CFrame, taken: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go, taken; Heartbeat CFrame: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go; PostSimulation taken; Heartbeat CFrame: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go; PostSimulation CFrame; Heartbeat taken: arrives true, the anchored part moves false
+client: the player's: PreSimulation let go; Heartbeat taken, CFrame: arrives true, the anchored part moves false
+client: the player's: PostSimulation let go, taken, CFrame: arrives true, the anchored part moves false
+client: the player's: PostSimulation let go, CFrame, taken: arrives true, the anchored part moves false
+client: the player's: PostSimulation let go, taken; Heartbeat CFrame: arrives true, the anchored part moves false
+client: the player's: PostSimulation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+client: the player's: Heartbeat let go, taken, CFrame: arrives true, the anchored part moves false
+client: the player's: Heartbeat let go, CFrame, taken: arrives true, the anchored part moves false
+client: the player's: PreAnimation let go, taken; PreSimulation CFrame: arrives true, the anchored part moves false
+client: the player's: PreAnimation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+client: the player's: PreSimulation CFrame; PostSimulation let go: arrives true, the anchored part moves true
+client: the player's: PreSimulation CFrame; PostSimulation let go, taken: arrives true, the anchored part moves true
+client: the player's: PreSimulation CFrame; Heartbeat let go, taken: arrives true, the anchored part moves true
+client: the player's: Heartbeat let go; PreAnimation CFrame: arrives true, the anchored part moves false
+client: the player's: Heartbeat let go; PreAnimation taken, CFrame: arrives true, the anchored part moves false
+client: the player's: Heartbeat let go, taken; PreAnimation CFrame: arrives true, the anchored part moves false
+client: the player's: Heartbeat let go; PreSimulation CFrame: arrives true, the anchored part moves false
+client: the player's: Heartbeat let go; Heartbeat CFrame: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go, taken, CFrame: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go, CFrame, taken: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go, taken; PostSimulation CFrame: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go, CFrame; PostSimulation taken: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go; PostSimulation taken, CFrame: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go; PostSimulation CFrame, taken: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go, taken; Heartbeat CFrame: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go; PostSimulation taken; Heartbeat CFrame: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go; PostSimulation CFrame; Heartbeat taken: arrives true, the anchored part moves false
+client: the server's: PreSimulation let go; Heartbeat taken, CFrame: arrives true, the anchored part moves false
+client: the server's: PostSimulation let go, taken, CFrame: arrives true, the anchored part moves false
+client: the server's: PostSimulation let go, CFrame, taken: arrives true, the anchored part moves false
+client: the server's: PostSimulation let go, taken; Heartbeat CFrame: arrives true, the anchored part moves false
+client: the server's: PostSimulation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+client: the server's: Heartbeat let go, taken, CFrame: arrives true, the anchored part moves false
+client: the server's: Heartbeat let go, CFrame, taken: arrives true, the anchored part moves false
+client: the server's: PreAnimation let go, taken; PreSimulation CFrame: arrives true, the anchored part moves false
+client: the server's: PreAnimation let go, CFrame; Heartbeat taken: arrives true, the anchored part moves false
+client: the server's: PreSimulation CFrame; PostSimulation let go: arrives true, the anchored part moves true
+client: the server's: PreSimulation CFrame; PostSimulation let go, taken: arrives true, the anchored part moves true
+client: the server's: PreSimulation CFrame; Heartbeat let go, taken: arrives true, the anchored part moves true
+client: the server's: Heartbeat let go; PreAnimation CFrame: arrives true, the anchored part moves false
+client: the server's: Heartbeat let go; PreAnimation taken, CFrame: arrives true, the anchored part moves false
+client: the server's: Heartbeat let go, taken; PreAnimation CFrame: arrives true, the anchored part moves false
+client: the server's: Heartbeat let go; PreSimulation CFrame: arrives true, the anchored part moves false
+client: the server's: Heartbeat let go; Heartbeat CFrame: arrives true, the anchored part moves false
+client: the player's, loose before: PreSimulation held; PostSimulation let go, CFrame: arrives true
+client: the player's, loose before: PreSimulation held; Heartbeat let go, CFrame: arrives true
+client: the player's, loose before: PreSimulation held; Heartbeat let go, taken, CFrame: arrives true
+client: the player's, loose before: PreSimulation held; Heartbeat let go, CFrame, taken: arrives true

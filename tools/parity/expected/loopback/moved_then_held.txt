@@ -1,0 +1,68 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording moved_then_held-2026-12-31
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 114.8 fps (mean 8.7 ms, sd 1.7 ms, 5.7-15.9 ms) / 87.0 fps (mean 11.5 ms, sd 1.4 ms, 7.3-17.1 ms), 95.8 fps (mean 10.4 ms, sd 0.9 ms, 7.2-13.1 ms) / 95.7 fps (mean 10.5 ms, sd 0.9 ms, 7.7-14.0 ms), 88.6 fps (mean 11.3 ms, sd 1.6 ms, 9.0-27.0 ms) / 89.1 fps (mean 11.2 ms, sd 1.1 ms, 8.6-15.3 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-31
+server: character, moved 1 times, Anchored: held 10, loose 10
+server: character, moved 2 times, Anchored: held 20, loose 20
+server: character, moved 1 times, Weld: held 10, loose 10
+server: character, moved 2 times, Weld: held 20, loose 20
+server: character, moved 1 times, Camera: held 10, loose 10
+server: character, moved 2 times, Camera: held 20, loose 20
+server: part, moved 1 times, Anchored: held 10, loose 10
+server: part, moved 2 times, Anchored: held 20, loose 20
+server: part, moved 1 times, Weld: held 10, loose 10
+server: part, moved 2 times, Weld: held 20, loose 20
+server: part, moved 1 times, Camera: held 10, loose 10
+server: part, moved 2 times, Camera: held 20, loose 20
+server: character, moved 1 times, never held: held 10, loose 10
+server: character, moved 2 times, never held: held 20, loose 20
+server: character, moved 2 times, Anchored, a call between the moves: held 20, loose 20
+server: character, moved 2 times, Anchored, a call before the hold: held 20, loose 20
+server: character, moved 2 times, Weld, a call between the moves: held 20, loose 20
+server: character, moved 2 times, Weld, a call before the hold: held 20, loose 20
+server: character, moved 2 times, never held, a call between the moves: held 20, loose 20
+server: character, moved 2 times, never held, a call before the hold: held 20, loose 20
+server: part, moved 1 times, never held: held 10, loose 10
+server: part, moved 2 times, never held: held 20, loose 20
+server: part, moved 2 times, Anchored, a call between the moves: held 20, loose 20
+server: part, moved 2 times, Anchored, a call before the hold: held 20, loose 20
+server: part, moved 2 times, Weld, a call between the moves: held 20, loose 20
+server: part, moved 2 times, Weld, a call before the hold: held 20, loose 20
+server: part, moved 2 times, never held, a call between the moves: held 20, loose 20
+server: part, moved 2 times, never held, a call before the hold: held 20, loose 20
+server: sliding part, moved 1 times, never held: held 10, loose 10; before the player's, sliding
+server: sliding part, moved 1 times, never held, a call before the hold: held 10, loose 10; before the player's, sliding
+server: sliding part, moved 1 times, Anchored and loosened at once: held 10, loose 10; before the player's, sliding
+server: sliding part, moved 1 times, Anchored and loosened at once, a call before the hold: held 10, loose 10; before the player's, sliding
+client: character, moved 1 times, Anchored: held 10, loose 10
+client: character, moved 2 times, Anchored: held 20, loose 20
+client: character, moved 1 times, Weld: held 10, loose 10
+client: character, moved 2 times, Weld: held 20, loose 20
+client: character, moved 1 times, Camera: held 10, loose 10
+client: character, moved 2 times, Camera: held 20, loose 20
+client: part, moved 1 times, Anchored: held 10, loose 10
+client: part, moved 2 times, Anchored: held 20, loose 20
+client: part, moved 1 times, Weld: held 10, loose 10
+client: part, moved 2 times, Weld: held 20, loose 20
+client: part, moved 1 times, Camera: held 10, loose 10
+client: part, moved 2 times, Camera: held 20, loose 20
+client: character, moved 1 times, never held: held 10, loose 10
+client: character, moved 2 times, never held: held 20, loose 20
+client: character, moved 2 times, Anchored, a call between the moves: held 20, loose 20
+client: character, moved 2 times, Anchored, a call before the hold: held 20, loose 20
+client: character, moved 2 times, Weld, a call between the moves: held 20, loose 20
+client: character, moved 2 times, Weld, a call before the hold: held 20, loose 20
+client: character, moved 2 times, never held, a call between the moves: held 20, loose 20
+client: character, moved 2 times, never held, a call before the hold: held 20, loose 20
+client: part, moved 1 times, never held: held 10, loose 10
+client: part, moved 2 times, never held: held 20, loose 20
+client: part, moved 2 times, Anchored, a call between the moves: held 20, loose 20
+client: part, moved 2 times, Anchored, a call before the hold: held 20, loose 20
+client: part, moved 2 times, Weld, a call between the moves: held 20, loose 20
+client: part, moved 2 times, Weld, a call before the hold: held 20, loose 20
+client: part, moved 2 times, never held, a call between the moves: held 20, loose 20
+client: part, moved 2 times, never held, a call before the hold: held 20, loose 20
+client: sliding part, moved 1 times, never held: held 10, loose 10
+client: sliding part, moved 1 times, never held, a call before the hold: held 10, loose 10
+client: sliding part, moved 1 times, Anchored and loosened at once: held 10, loose 10
+client: sliding part, moved 1 times, Anchored and loosened at once, a call before the hold: held 10, loose 10

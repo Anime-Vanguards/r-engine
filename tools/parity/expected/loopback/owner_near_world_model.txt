@@ -1,0 +1,13 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording owner_near_world_model-2026-12-30
+# frame time: server / client, over 3 seconds just after the lines: 159.1 fps (mean 6.3 ms, sd 1.0 ms, 0.2-11.6 ms) / 168.3 fps (mean 5.9 ms, sd 0.8 ms, 0.5-11.9 ms), 240.5 fps (mean 4.2 ms, sd 1.0 ms, 0.2-7.8 ms) / 235.1 fps (mean 4.3 ms, sd 1.4 ms, 0.1-13.4 ms), 158.2 fps (mean 6.3 ms, sd 0.8 ms, 0.2-9.5 ms) / 143.8 fps (mean 7.0 ms, sd 0.9 ms, 0.4-9.9 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: loose in the Workspace: the parts player, server, server, the character player
+server: into the WorldModel: the parts player, server, server, the character player
+server: moved to the second place: the parts server, player, server, the character player
+server: back into the Workspace: the parts server, player, server, the character player
+server: anchored: the parts server, player, server, the character none
+server: into the WorldModel: the parts server, player, server, the character none
+server: moved to the third place: the parts server, server, player, the character none
+server: back into the Workspace: the parts server, server, player, the character none
+server: let go: the parts server, server, player, the character player
