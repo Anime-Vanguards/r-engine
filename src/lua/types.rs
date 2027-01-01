@@ -796,13 +796,16 @@ pub fn format_parts(t: &Parts, format: &str, locale: &str) -> String {
     };
     let mut output = String::new();
     let mut rest = format;
+    let mut may_close = true;
     while !rest.is_empty() {
-        if let Some(escaped) = rest.strip_prefix('[') {
+        if may_close && let Some(escaped) = rest.strip_prefix('[') {
             if let Some(end) = escaped.find(']') {
                 output.push_str(&escaped[..end]);
                 rest = &escaped[end + 1..];
                 continue;
             }
+            // No later '[' can close either. Still expand tokens in the unmatched suffix.
+            may_close = false;
         }
         if let Some((token, expansion)) = loc.formats.iter().find(|(token, _)| rest.starts_with(*token)) {
             simple(expansion, &mut output);

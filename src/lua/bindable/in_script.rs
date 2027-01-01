@@ -304,8 +304,17 @@ pub struct CallbackThreads {
     /// instance's last write only when it moved ([`written_since`])
     #[doc(hidden)]
     pub writes: std::cell::Cell<u64>,
-    /// Each instance's last callback write, as [`CallbackThreads::writes`] counted it ([`callback_written`])
-    written: std::cell::RefCell<rustc_hash::FxHashMap<crate::runtime::InstanceId, u64>>,
+    /// One last write per arena slot. A running callback holds its target, so the slot cannot
+    /// be reused until that run is over. Keep the generation with the stamp for the read.
+    written: std::cell::RefCell<rustc_hash::FxHashMap<u32, (u32, u64)>>,
+}
+
+impl CallbackThreads {
+    /// Number of arena slots with a recorded callback write (tests).
+    #[doc(hidden)]
+    pub fn written_slots(&self) -> usize {
+        self.written.borrow().len()
+    }
 }
 
 /// Ensures [`CallbackThreads`] is installed in `lua`'s app data (without cloning its tables).
@@ -339,7 +348,7 @@ pub fn callback_written(lua: &Lua, engine: &Engine, id: crate::runtime::Instance
         let Some(threads) = lua.app_data_ref::<CallbackThreads>() else { return Ok(()) };
         let writes = threads.writes.get().wrapping_add(1);
         threads.writes.set(writes);
-        threads.written.borrow_mut().insert(id, writes);
+        threads.written.borrow_mut().insert(id.index, (id.generation, writes));
         if let LuaValue::Function(old) = old {
             threads.kept.raw_read::<Option<LuaTable>>(old)?
         } else {
@@ -359,7 +368,8 @@ fn written_since(lua: &Lua, target: &LuaValue, began: u64) -> bool {
         return false;
     }
     let LuaValue::UserData(target) = target else { return false };
-    super::super::raw::instance_of_ud(target).and_then(|id| threads.written.borrow().get(&id).copied()).is_some_and(|at| at > began)
+    let Some(id) = super::super::raw::instance_of_ud(target) else { return false };
+    threads.written.borrow().get(&id.index).is_some_and(|&(generation, at)| generation == id.generation && at > began)
 }
 
 /// A callback member (OnInvoke) set to `value` by the running thread: the callback's thread takes that thread's memory category at

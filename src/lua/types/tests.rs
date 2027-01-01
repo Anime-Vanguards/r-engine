@@ -54,3 +54,11 @@ fn calendar_round_trips() {
     let parts = universal_parts(1767225600000.0 + 13.0 * 3600000.0 + 5.0 * 60000.0);
     assert_eq!(format_parts(&parts, "LLLL", "en-us"), "Thursday, January 1, 2026 1:05 PM");
 }
+
+#[test]
+fn unmatched_date_brackets_still_expand_tokens() {
+    let parts = universal_parts(1767225600000.0);
+    let opens = "[".repeat(65536);
+    let format = format!("[YYYY][[D]{opens}YYYY[éMM L");
+    assert_eq!(format_parts(&parts, &format, "en-us"), format!("YYYY[D{opens}2026[é01 01/01/2026"));
+}

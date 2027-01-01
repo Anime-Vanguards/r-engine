@@ -115,3 +115,26 @@ fn push_sent_on_stack_rejects_foreign_root() {
     assert!(matches!(result, Err(LuaError::WrongVm)), "expected WrongVm, got {result:?}");
     assert_eq!(unsafe { ffi::lua_gettop(state) }, top);
 }
+
+/// Reusing a slot must not accumulate one write record per generation.
+#[test]
+fn callback_writes_are_bounded_by_slots() {
+    use super::in_script::{CallbackThreads, callback_written, ensure_callback_threads};
+
+    let engine = Engine::new(Options::default()).expect("engine");
+    let lua = Lua::new().expect("VM");
+    crate::lua::start(&lua, &engine).expect("start");
+    ensure_callback_threads(&lua).unwrap();
+    // With no old function, recording a write only needs the slot and generation.
+    let mut id = engine.world().game;
+    let other = engine.world().workspace;
+    let before = lua.app_data_ref::<CallbackThreads>().unwrap().writes.get();
+    callback_written(&lua, &engine, other, &LuaValue::Nil).unwrap();
+    for generation in 1..=128 {
+        id.generation = generation;
+        callback_written(&lua, &engine, id, &LuaValue::Nil).unwrap();
+    }
+    let threads = lua.app_data_ref::<CallbackThreads>().unwrap();
+    assert_eq!(threads.written_slots(), 2);
+    assert_eq!(threads.writes.get(), before + 129);
+}
