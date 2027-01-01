@@ -139,6 +139,7 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
             ("MaterialVariant", Plain), ("Reflectance", Plain), ("CastShadow", Plain), ("TopSurface", Stepped), ("BottomSurface", Stepped),
             ("LeftSurface", Stepped), ("RightSurface", Stepped), ("FrontSurface", Stepped), ("BackSurface", Stepped), ("CanCollide", Plain),
             ("CanQuery", Plain),
+            ("PivotOffset", Plain),
         ]),
         ("Part", &[("Shape", Stepped)]),
         // (a truss keeps its style as `style`, Style a view of it: derived.rs; r-object reads `style` first)
@@ -148,13 +149,16 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
         ("SurfaceAppearance", &[
             ("Color", Plain), ("EmissiveStrength", Plain), ("EmissiveTint", Plain), ("ColorMapContent", Plain), ("NormalMapContent", Plain),
             ("RoughnessMapContent", Plain), ("MetalnessMapContent", Plain), ("EmissiveMaskContent", Plain), ("AlphaMode", Stepped),
+            ("ResampleMode", Stepped),
         ]),
         // a part's shape from its mesh: a BlockMesh's or CylinderMesh's too
         ("DataModelMesh", &[("Scale", Plain), ("Offset", Plain), ("VertexColor", Plain)]),
-        ("SpecialMesh", &[("Scale", Plain), ("Offset", Plain), ("VertexColor", Plain), ("TextureId", Plain), ("TextureContent", Plain), ("MeshType", Stepped), ("MeshContent", Plain)]),
+        ("FileMesh", &[("TextureId", Plain), ("TextureContent", Plain), ("MeshContent", Plain)]),
+        ("SpecialMesh", &[("MeshType", Stepped)]),
         ("Decal", &[
             ("Transparency", Effective), ("LocalTransparencyModifier", Effective), ("Color3", Plain), ("Texture", Plain), ("TextureContent", Plain), ("ZIndex", Plain),
             ("UVOffset", Plain), ("UVScale", Plain), ("Face", Stepped),
+            ("Rotation", Plain), ("ResampleMode", Stepped), ("EmissiveStrength", Plain), ("EmissiveTint", Plain),
         ]),
         ("Texture", &[("OffsetStudsU", Plain), ("OffsetStudsV", Plain), ("StudsPerTileU", Plain), ("StudsPerTileV", Plain)]),
         ("ParticleEmitter", &[
@@ -170,16 +174,19 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
             ("DetailRotSpeed", Plain), ("DetailScrollSpeedX", Plain), ("DetailScrollSpeedY", Plain), ("DetailWarpStrength", Plain),
             ("BaseWarpStrength", Plain), ("WarpEnabled", Plain), ("WarpContent", Plain), ("WarpSize", Plain), ("WarpSquash", Plain),
             ("WarpRotation", Plain), ("WarpRotSpeed", Plain), ("WarpScrollSpeedX", Plain), ("WarpScrollSpeedY", Plain), ("AlphaErosion", Plain),
+            ("LocalTransparencyModifier", Plain),
         ]),
         ("Beam", &[
             ("Enabled", Enabled), ("Color", Plain), ("Transparency", Plain), ("Width0", Plain), ("Width1", Plain), ("CurveSize0", Plain),
             ("CurveSize1", Plain), ("Texture", Plain), ("TextureLength", Plain), ("TextureMode", Plain), ("TextureSpeed", Plain),
             ("LightEmission", Plain), ("LightInfluence", Plain), ("Brightness", Plain), ("ZOffset", Plain), ("Segments", Plain), ("FaceCamera", Plain),
+            ("LocalTransparencyModifier", Plain),
         ]),
         ("Trail", &[
             ("Enabled", Enabled), ("Color", Plain), ("Transparency", Plain), ("WidthScale", Plain), ("Lifetime", Plain), ("MinLength", Plain),
             ("MaxLength", Plain), ("Texture", Plain), ("TextureLength", Plain), ("TextureMode", Plain), ("LightEmission", Plain),
             ("LightInfluence", Plain), ("Brightness", Plain), ("FaceCamera", Plain),
+            ("LocalTransparencyModifier", Plain),
         ]),
         ("Light", &[("Enabled", Enabled), ("Brightness", Plain), ("Range", Plain), ("Color", Plain), ("Shadows", Plain)]),
         ("SpotLight", &[("Angle", Plain), ("Face", Plain)]),
@@ -198,7 +205,7 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
         ("BoolValue", &[("Value", Plain)]),
         ("IntConstrainedValue", &[("Value", Plain)]),
         ("DoubleConstrainedValue", &[("Value", Plain)]),
-        ("Attachment", &[("CFrame", Attachment)]),
+        ("Attachment", &[("CFrame", Attachment), ("Visible", Plain)]),
         ("Bone", &[("Transform", Attachment)]),
         // a dynamic head's face (a client poses the head's mesh from it: E18); files keep none of it
         ("FaceControls", &[
@@ -215,15 +222,16 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
             ("RightEyeUpperLidRaiser", Plain), ("RightEyeClosed", Plain), ("TongueDown", Plain), ("TongueOut", Plain), ("TongueUp", Plain),
         ]),
         ("ForceField", &[("Visible", Plain)]),
-        ("Explosion", &[("Visible", Plain), ("Position", Plain), ("TimeScale", Plain)]),
+        ("Explosion", &[("Visible", Plain), ("Position", Plain), ("TimeScale", Plain), ("LocalTransparencyModifier", Plain)]),
         // a character's clothing and body colours (a brick colour is a view of its Color3, a template of its Content)
         ("BodyColors", &[("HeadColor3", Plain), ("TorsoColor3", Plain), ("LeftArmColor3", Plain), ("RightArmColor3", Plain), ("LeftLegColor3", Plain), ("RightLegColor3", Plain)]),
         ("Clothing", &[("Color3", Plain)]),
         ("Shirt", &[("ShirtTemplateContent", Plain)]),
         ("Pants", &[("PantsTemplateContent", Plain)]),
         ("ShirtGraphic", &[("TextureContent", Plain), ("Color3", Plain)]),
-        ("CharacterMesh", &[("MeshId", Plain), ("BodyPart", Stepped)]),
+        ("CharacterMesh", &[("MeshId", Stepped), ("BodyPart", Stepped), ("BaseTextureId", Stepped), ("OverlayTextureId", Stepped)]),
         // the constraints a client draws (Visible on), each by its own sizes
+        ("JointInstance", &[("C0", Plain), ("C1", Plain), ("Enabled", Plain)]),
         ("Constraint", &[("Visible", Plain), ("Enabled", Plain), ("Color", Stepped)]),
         ("RopeConstraint", &[("Length", Plain), ("Thickness", Plain)]),
         ("RodConstraint", &[("Thickness", Plain)]),
@@ -231,10 +239,25 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
         ("HingeConstraint", &[("Radius", Plain)]),
         ("BallSocketConstraint", &[("Radius", Plain)]),
         ("SlidingBallConstraint", &[("Size", Plain)]),
-        ("Fire", &[("Enabled", Enabled), ("Size", Plain), ("Heat", Plain), ("Color", Plain), ("SecondaryColor", Plain), ("TimeScale", TimeScale)]),
+        ("Fire", &[("Enabled", Enabled), ("Size", Plain), ("Heat", Plain), ("Color", Plain), ("SecondaryColor", Plain), ("TimeScale", TimeScale), ("LocalTransparencyModifier", Plain)]),
         ("Smoke", &[("Enabled", Enabled), ("Size", Plain), ("Opacity", Plain), ("RiseVelocity", Plain), ("Color", Plain), ("TimeScale", TimeScale)]),
         ("Sparkles", &[("Enabled", Enabled), ("SparkleColor", Plain), ("TimeScale", TimeScale)]),
         // GUIs drawing on the world (ground decals and telegraphs on a part's face, billboards)
+        ("GuiBase3d", &[("Color3", Plain), ("Transparency", Plain), ("Visible", Plain)]),
+        ("HandleAdornment", &[("AlwaysOnTop", Plain), ("CFrame", Plain), ("SizeRelativeOffset", Plain), ("ZIndex", Plain)]),
+        ("Handles", &[("Style", Stepped)]),
+        ("SelectionBox", &[("LineThickness", Plain), ("SurfaceColor3", Plain), ("SurfaceTransparency", Plain)]),
+        ("SelectionSphere", &[("SurfaceColor3", Plain), ("SurfaceTransparency", Plain)]),
+        ("SelectionPointLasso", &[("Point", Plain)]),
+        ("SurfaceSelection", &[("TargetSurface", Stepped)]),
+        ("BoxHandleAdornment", &[("DoubleSided", Plain), ("Shading", Stepped), ("Size", Plain)]),
+        ("SphereHandleAdornment", &[("DoubleSided", Plain), ("Shading", Stepped), ("Radius", Plain)]),
+        ("CylinderHandleAdornment", &[("Angle", Plain), ("DoubleSided", Plain), ("Height", Plain), ("InnerRadius", Plain), ("Radius", Plain), ("Shading", Stepped)]),
+        ("ConeHandleAdornment", &[("DoubleSided", Plain), ("Height", Plain), ("Hollow", Plain), ("Radius", Plain), ("Shading", Stepped)]),
+        ("PyramidHandleAdornment", &[("DoubleSided", Plain), ("Height", Plain), ("Shading", Stepped), ("Sides", Plain), ("Size", Plain)]),
+        ("LineHandleAdornment", &[("Length", Plain), ("Thickness", Plain)]),
+        ("ImageHandleAdornment", &[("DoubleSided", Plain), ("ImageContent", Plain), ("Size", Plain)]),
+        ("WireframeHandleAdornment", &[("Scale", Plain)]),
         ("LayerCollector", &[("Enabled", Plain), ("ZIndexBehavior", Plain)]),
         // GUIs drawing on the screen, over the finished image
         ("ScreenGui", &[("DisplayOrder", Plain), ("IgnoreGuiInset", Plain), ("ScreenInsets", Plain)]),
@@ -283,6 +306,7 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
             ("FogColor", Plain), ("FogStart", Plain), ("FogEnd", Plain), ("ColorShift_Top", Plain), ("ColorShift_Bottom", Plain),
             ("EnvironmentDiffuseScale", Plain), ("EnvironmentSpecularScale", Plain), ("GeographicLatitude", Plain), ("GlobalShadows", Plain),
             ("ShadowSoftness", Plain),
+            ("AmbientOcclusionIntensity", Plain),
         ]),
         ("PostEffect", &[("Enabled", Plain)]),
         ("ColorCorrectionEffect", &[("Brightness", Plain), ("Contrast", Plain), ("Saturation", Plain), ("TintColor", Plain)]),
@@ -296,7 +320,7 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
         ("BlurEffect", &[("Size", Plain)]),
         ("SunRaysEffect", &[("Intensity", Plain), ("Spread", Plain)]),
         ("DepthOfFieldEffect", &[("FarIntensity", Plain), ("FocusDistance", Plain), ("InFocusRadius", Plain), ("NearIntensity", Plain)]),
-        ("Atmosphere", &[("Density", Plain), ("Offset", Plain), ("Color", Plain), ("Decay", Plain), ("Glare", Plain), ("Haze", Plain)]),
+        ("Atmosphere", &[("Density", Plain), ("Offset", Plain), ("Color", Plain), ("Decay", Plain), ("Glare", Plain), ("Haze", Plain), ("StartDistance", Plain)]),
         ("Clouds", &[("Color", Plain), ("Cover", Plain), ("Density", Plain), ("Enabled", Plain)]),
         // (the override of each material: [`MaterialsTrack`])
         ("MaterialService", &[
@@ -325,7 +349,7 @@ const RESTARTED: [&str; 6] = ["ParticleEmitter", "Trail", "Beam", "Fire", "Smoke
 const LIGHTING_CHILDREN: &[&str] = &["Sky", "Atmosphere", "ColorCorrectionEffect", "BloomEffect", "BlurEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect"];
 /// Modifiers leave the world with their parent. Even a disabled Highlight can affect how a part draws,
 /// so its membership has to be recorded independently of changes to Enabled.
-const MODIFIERS: &[&str] = &["DataModelMesh", "UIComponent", "CharacterAppearance", "Humanoid", "Highlight"];
+const MODIFIERS: &[&str] = &["DataModelMesh", "UIComponent", "CharacterAppearance", "Humanoid", "Highlight", "GuiBase3d"];
 /// Never recorded, with everything under them: code, sounds, values and the like draw nothing (and
 /// the Terrain's Clouds play on [`CLOUDS`]).
 const SKIPPED: &[&str] = &[
@@ -3163,7 +3187,9 @@ fn tracked(inner: &mut Inner, engine: &Engine, class: ClassId) -> TrackedList {
                 if engine.reflection.class_property(class, name).is_some() || *track == Track::Attachment || engine_only {
                     let sibling = engine.reflection.content_sibling(class, name);
                     list.retain(|(n, _, _)| *n != name);
-                    list.push((name, *track, sibling));
+                    // An enum's wire number names an item. Adjacent writes must never make a numeric tween.
+                    let stepped = *track == Track::Plain && engine.reflection.class_property(class, name).is_some_and(|p| p.enum_type.is_some());
+                    list.push((name, if stepped { Track::Stepped } else { *track }, sibling));
                 }
             }
         }
@@ -3605,8 +3631,15 @@ fn unique_name(inner: &mut Inner, parent: Option<usize>, name: &str) -> String {
 /// A name as a step of a playback path (r-object's path syntax: quoted when dots, brackets or edge
 /// spaces would split or trim it).
 fn segment(name: &str) -> String {
-    if name.is_empty() || name.contains(['.', '[', ']']) || name.starts_with(' ') || name.ends_with(' ') {
+    if name == "nil" || name.is_empty() || name.contains(['.', '[', ']']) || name.starts_with(' ') || name.ends_with(' ') {
         let quote = if name.contains('"') { '\'' } else { '"' };
+        if name.contains("']") {
+            let mut fence = String::from("=");
+            while format!("{name}]{fence}]").find(format!("]{fence}]").as_str()) != Some(name.len()) {
+                fence.push('=');
+            }
+            return format!("[{fence}[{name}]{fence}]");
+        }
         format!("[{quote}{name}{quote}]")
     } else {
         name.to_string()
@@ -4359,7 +4392,9 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
     // the file's values of what is tracked
     for prop in &plan.tracked {
         // (only the value's hash is kept)
-        if compact_file && !face_controls && prop.track != Track::Effective {
+        // An effect's modifier is absent from the model. Keep the sequence intact and let playback fade it.
+        let effect_modifier = prop.track == Track::Plain && engine.reflection.name(prop.name) == "LocalTransparencyModifier";
+        if compact_file && !face_controls && !effect_modifier && prop.track != Track::Effective {
             let hash = if let Some(sibling) = prop.sibling {
                 Some(match state.dom.raw_get(id, sibling) {
                     Some(Value::String(uri)) => hash_uri(engine, &uri.to_string()),
@@ -4410,7 +4445,7 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         if let Some(value) = value {
             // a FaceControls' values are set by the playback at the frame it appears: the scene file keeps none (Roblox does
             // not save them), so r-object reads 0 for each until a set
-            if face_controls && value.as_f64().is_some_and(|v| v != 0.0) {
+            if (face_controls || effect_modifier) && value.as_f64().is_some_and(|v| v != 0.0) {
                 change(&mut record, prop.file_key, Track::Plain, value, frame);
             } else {
                 put_file(&mut record, &mut pending_hashes, prop.file_key, value);
@@ -6800,7 +6835,7 @@ struct EmitAction<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     cframe: Option<[f64; 12]>,
     pub class: &'a str,
-    emit: u64,
+    emit: u32,
     #[serde(rename = "partSize", skip_serializing_if = "Option::is_none")]
     part_size: Option<[f64; 3]>,
     target: &'a str,
@@ -7281,7 +7316,7 @@ fn playback(inner: &Inner) -> Playback {
                             ),
                             None => (None, None),
                         };
-                        actions.push((at, serialize_element(&EmitAction { at, cframe, class: &record.class_name, emit: count as u64, part_size, target })));
+                        actions.push((at, serialize_element(&EmitAction { at, cframe, class: &record.class_name, emit: count as u32, part_size, target })));
                     }
                 }
                 Call::Clear { left } => {

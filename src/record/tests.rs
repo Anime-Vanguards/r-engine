@@ -2335,10 +2335,10 @@ fn a_limb_written_twice_in_one_step_records_its_last_color() {
     }
 }
 
-/// A pivot is no set: PivotTo writes the pivot of a model and of those nested in it on every call, and the tracks of the
-/// attachments under a model already hold it (a renderer that set it too would move them twice).
+/// PivotTo already moves the parts and attachments in their tracks. Playback still needs the primary part's
+/// explicit offset to find the model pivot at particle birth.
 #[test]
-fn a_pivot_records_no_property_of_its_own() {
+fn a_primary_parts_offset_is_recorded_once_across_model_pivots() {
     let (playback, _, _, _) = record(
         r#"
         local Outer = Instance.new("Model")
@@ -2362,10 +2362,9 @@ fn a_pivot_records_no_property_of_its_own() {
         "#,
         12,
     );
-    for name in ["WorldPivotData", "PivotOffset"] {
-        let sets = find(&playback["actions"], |action| !action["set"][name].is_null());
-        assert!(sets.is_empty(), "{name}: {sets:?}");
-    }
+    check_steps(&playback, "Outer.Inner.Block", "PivotOffset", &[(6, translated(0.0, 1.0))]);
+    assert!(find(&playback["actions"], |a| a["set"].get("WorldPivotData").is_some()).is_empty());
+    assert!(find(&playback["tweens"], |t| t["property"] == "WorldPivotData").is_empty());
 }
 
 /// A script that swaps a MeshPart's texture through TextureContent (the Content property r-object reads
@@ -7021,4 +7020,353 @@ fn clears_and_emits_around_a_render_keep_their_order_and_their_frames() {
     let times: Vec<f64> = calls.iter().map(|a| a["at"].as_f64().unwrap()).collect();
     assert!(times[0] == times[1] && times[1] == times[2] && times[3] == times[4], "{times:?}");
     assert!((times[3] - times[2] - 1.0 / 60.0).abs() < 1e-4, "{times:?}");
+}
+
+fn check_steps(playback: &Json, target: &str, property: &str, expected: &[(u32, Json)]) {
+    let steps: Vec<_> = find(&playback["actions"], |a| a["target"] == target && a["set"].get(property).is_some())
+        .iter().map(|a| (a["at"].as_f64().unwrap(), &a["set"][property])).collect();
+    let wanted: Vec<_> = expected.iter().map(|(frame, value)| (super::encode::round(*frame as f64 / 60.0), value)).collect();
+    assert_eq!(steps, wanted, "{target}.{property}");
+    assert!(find(&playback["tweens"], |t| t["target"] == target && t["property"] == property).is_empty(), "{target}.{property}");
+}
+
+fn translated(x: f64, y: f64) -> Json {
+    json!([x, y, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0])
+}
+
+#[test]
+fn bridge_visual_writes_and_resets_reach_both_lighting_stages() {
+    let source = r#"
+        local lighting = game:GetService("Lighting")
+        local sky = Instance.new("Atmosphere", lighting)
+        local rig = Instance.new("Model", workspace)
+        local part = Instance.new("Part", rig)
+        part.Anchored = true
+        rig.PrimaryPart = part
+        local decal = Instance.new("Decal", part)
+        local attachment = Instance.new("Attachment", part)
+        local mesh = Instance.new("MeshPart", workspace)
+        mesh.Anchored = true
+        local surface = Instance.new("SurfaceAppearance", mesh)
+        local edits = {
+            {decal, "Rotation", 37}, {decal, "EmissiveStrength", 2}, {decal, "EmissiveTint", Color3.new(.25,.5,.75)},
+            {decal, "ResampleMode", Enum.ResamplerMode.Pixelated}, {surface, "ResampleMode", Enum.ResamplerMode.Pixelated},
+            {attachment, "Visible", true}, {part, "PivotOffset", CFrame.new(2,0,0)},
+            {lighting, "AmbientOcclusionIntensity", .25}, {sky, "StartDistance", 45},
+        }
+        local frame = 0
+        game:GetService("RunService"):BindToRenderStep("Edit", 1, function()
+            frame += 1
+            if frame == 2 or frame == 4 then
+                for _, edit in edits do
+                    local item, key, value = table.unpack(edit)
+                    edit[3] = item[key]
+                    item[key] = value
+                end
+            end
+        end)
+    "#;
+    for held in [false, true] {
+        let (playback, _, scene, _, _) = record_prepared(Options { mode: "play".into(), ..Options::default() }, source, 5, false, &|engine| {
+            if held {
+                let lighting = crate::services::find_service(engine, engine.world().game, "Lighting").unwrap();
+                crate::instance::set_attribute(&mut engine.state.borrow_mut(), &engine.reflection, lighting, crate::value::Str::from("Placed"), crate::value::Value::Bool(true));
+            }
+        });
+        assert_eq!(scene.root().children().iter().any(|r| scene.get_by_ref(*r).unwrap().class == "Lighting"), !held);
+        for (target, key, value, initial) in [
+            ("Model.Part.Decal", "Rotation", json!(37.0), json!(0.0)),
+            ("Model.Part.Decal", "EmissiveStrength", json!(2.0), json!(1.0)),
+            ("Model.Part.Decal", "EmissiveTint", json!([0.25, 0.5, 0.75]), json!([1.0, 1.0, 1.0])),
+            ("Model.Part.Decal", "ResampleMode", json!(1.0), json!(0.0)),
+            ("MeshPart.SurfaceAppearance", "ResampleMode", json!(1.0), json!(0.0)),
+            ("Model.Part.Attachment", "Visible", json!(true), json!(false)),
+            ("Model.Part", "PivotOffset", translated(2.0, 0.0), translated(0.0, 0.0)),
+            ("Lighting", "AmbientOcclusionIntensity", json!(0.25), json!(1.0)),
+            ("~Lighting.Atmosphere", "StartDistance", json!(45.0), json!(0.0)),
+        ] {
+            check_steps(&playback, target, key, &[(2, value), (4, initial)]);
+        }
+    }
+}
+
+#[test]
+fn bridge_mesh_assets_change_discretely_through_both_views() {
+    let (playback, _, _, _) = record(r#"
+        local part = Instance.new("Part", workspace)
+        part.Anchored = true
+        local file = Instance.new("FileMesh", part)
+        file.Name = "File"
+        local special = Instance.new("SpecialMesh", part)
+        special.Name = "Special"
+        local body = Instance.new("CharacterMesh", Instance.new("Model", workspace))
+        body.Name = "Body"
+        local frame = 0
+        game:GetService("RunService"):BindToRenderStep("Assets", 1, function()
+            frame += 1
+            if frame == 1 then
+                file.MeshId = "rbxassetid://11"
+                file.TextureId = "rbxassetid://12"
+                special.MeshType = Enum.MeshType.Sphere
+                special.Scale = Vector3.new(2,3,4)
+                special.Offset = Vector3.new(1,2,3)
+            end
+            for _, key in {"Mesh", "BaseTexture", "OverlayTexture"} do
+                if frame <= 2 then body[key.."Id"] = if frame == 1 then 10 else 30 end
+                if frame == 3 then body[key.."Content"] = Content.fromUri("rbxassetid://50") end
+            end
+        end)
+    "#, 4);
+    for (target, key, value) in [
+        ("Part.File", "MeshContent", json!("rbxassetid://11")),
+        ("Part.File", "TextureContent", json!("rbxassetid://12")),
+        ("Part.Special", "MeshType", json!(3.0)),
+        ("Part.Special", "Scale", json!([2.0, 3.0, 4.0])),
+        ("Part.Special", "Offset", json!([1.0, 2.0, 3.0])),
+    ] {
+        check_steps(&playback, target, key, &[(1, value)]);
+    }
+    for key in ["MeshId", "BaseTextureId", "OverlayTextureId"] {
+        check_steps(&playback, "Model.Body", key, &[(1, json!(10.0)), (2, json!(30.0)), (3, json!(50.0))]);
+    }
+}
+
+#[test]
+fn bridge_enums_step_on_adjacent_frames_while_brightness_interpolates() {
+    let (playback, _, scene, _) = record(r#"
+        local part = Instance.new("Part", workspace)
+        part.Anchored = true
+        part.Material = Enum.Material.Plastic
+        local dust = Instance.new("ParticleEmitter", part)
+        local layout = Instance.new("UIListLayout", Instance.new("SurfaceGui", part))
+        local light = Instance.new("PointLight", part)
+        local frame = 0
+        game:GetService("RunService"):BindToRenderStep("Swap", 1, function()
+            frame += 1
+            part.Material = if frame == 1 then Enum.Material.Neon else Enum.Material.Glass
+            dust.FlipbookMode = if frame == 1 then Enum.ParticleFlipbookMode.OneShot else Enum.ParticleFlipbookMode.PingPong
+            layout.FillDirection = if frame == 1 then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+            light.Brightness = frame + 1
+        end)
+    "#, 2);
+    assert_eq!(instance(&scene, &["Part"]).properties.get(&"Material".into()), Some(&Variant::Enum(rbx_dom_weak::types::Enum::from_u32(256))));
+    for (target, key, first, second) in [
+        ("Part", "Material", 288.0, 1568.0),
+        ("Part.ParticleEmitter", "FlipbookMode", 1.0, 2.0),
+        ("Part.SurfaceGui.UIListLayout", "FillDirection", 0.0, 1.0),
+    ] {
+        check_steps(&playback, target, key, &[(1, json!(first)), (2, json!(second))]);
+    }
+    assert_eq!(find(&playback["tweens"], |t| t["target"] == "Part.PointLight" && t["property"] == "Brightness").len(), 1);
+}
+
+#[test]
+fn bridge_paths_distinguish_named_nil_and_quoted_children_from_detach() {
+    let (playback, _, scene, _) = record(r#"
+        local root = Instance.new("Part", workspace)
+        root.Name = "nil"
+        root.Anchored = true
+        local function folder(parent, name)
+            local f = Instance.new("Folder", parent)
+            f.Name = name
+            return f
+        end
+        local a = folder(root, "a\"']")
+        local b = folder(a, "b\"]']]=]end]=")
+        local leaf = Instance.new("Attachment", b)
+        leaf.Name = "Leaf"
+        local dot = Instance.new("Attachment", root)
+        dot.Name = "A.B"
+        local moved = Instance.new("Highlight", workspace)
+        moved.Name = "Moved"
+        local box = Instance.new("SelectionBox", workspace)
+        local frame = 0
+        game:GetService("RunService"):BindToRenderStep("Refs", 1, function()
+            frame += 1
+            moved.Parent = if frame == 1 then root else nil
+            box.Adornee = if frame == 1 then root else nil
+            leaf.Position = Vector3.new(frame,0,0)
+            dot.Position = leaf.Position
+        end)
+    "#, 2);
+    let root = r#"["nil"]"#;
+    let leaf = r#"["nil"][=[a"']]=][==[b"]']]=]end]=]==].Leaf"#;
+    instance(&scene, &["nil", "a\"']", "b\"]']]=]end]=", "Leaf"]);
+    assert_eq!(parents(&playback, "Moved"), [(0.01667, root.into()), (0.03333, String::new())]);
+    check_steps(&playback, "SelectionBox", "Adornee", &[(1, json!(root)), (2, Json::Null)]);
+    for target in [leaf, r#"["nil"]["A.B"]"#] {
+        assert_eq!(find(&playback["motion"], |m| m["target"] == target).len(), 1, "{playback}");
+    }
+}
+
+#[test]
+fn bridge_joint_offsets_and_switches_are_separate_from_solved_motion() {
+    let (playback, _, _, _) = record(r#"
+        local function mesh(name)
+            local p = Instance.new("MeshPart", workspace)
+            p.Name = name
+            p.Anchored = true
+            return p
+        end
+        local joints = {}
+        for _, name in {"Motor6D", "Weld", "ManualWeld"} do
+            local joint = Instance.new(name, workspace)
+            joint.Name = name
+            joint.Part0 = mesh(name.."A")
+            joint.Part1 = mesh(name.."B")
+            table.insert(joints, joint)
+        end
+        local frame = 0
+        game:GetService("RunService"):BindToRenderStep("Offsets", 1, function()
+            frame += 1
+            for _, joint in joints do
+                if frame == 2 then
+                    joint.C0 = CFrame.new(2,0,0)
+                    joint.C1 = CFrame.new(0,3,0)
+                elseif frame == 4 then joint.Enabled = false end
+            end
+            joints[1].Transform = CFrame.new(frame,0,0)
+        end)
+    "#, 5);
+    for target in ["Motor6D", "Weld", "ManualWeld"] {
+        check_steps(&playback, target, "C0", &[(2, translated(2.0, 0.0))]);
+        check_steps(&playback, target, "C1", &[(2, translated(0.0, 3.0))]);
+        check_steps(&playback, target, "Enabled", &[(4, json!(false))]);
+    }
+    check_steps(&playback, "Motor6D", "Transform", &[]);
+}
+
+#[test]
+fn bridge_adornment_fields_restore_and_late_boxes_leave_the_scene() {
+    let blue = json!([0.05098, 0.41176, 0.67451]);
+    let mut edits = vec![
+        ("SelectionBox", "Color3", "Color3.new(1,0,0)", json!([1.0, 0.0, 0.0]), blue.clone()),
+        ("SelectionBox", "Transparency", ".5", json!(0.5), json!(0.0)),
+        ("SelectionBox", "Visible", "false", json!(false), json!(true)),
+        ("SelectionBox", "LineThickness", ".25", json!(0.25), json!(0.15)),
+        ("SelectionPointLasso", "Point", "Vector3.new(1,2,3)", json!([1.0, 2.0, 3.0]), json!([0.0, 0.0, 0.0])),
+        ("SurfaceSelection", "TargetSurface", "Enum.NormalId.Top", json!(1.0), json!(0.0)),
+        ("Handles", "Style", "Enum.HandlesStyle.Movement", json!(1.0), json!(0.0)),
+        ("BoxHandleAdornment", "AlwaysOnTop", "true", json!(true), json!(false)),
+        ("BoxHandleAdornment", "CFrame", "CFrame.new(1,0,0)", translated(1.0, 0.0), translated(0.0, 0.0)),
+        ("BoxHandleAdornment", "SizeRelativeOffset", "Vector3.new(1,0,0)", json!([1.0, 0.0, 0.0]), json!([0.0, 0.0, 0.0])),
+        ("BoxHandleAdornment", "ZIndex", "3", json!(3.0), json!(-1.0)),
+        ("BoxHandleAdornment", "Size", "Vector3.new(1,2,3)", json!([1.0, 2.0, 3.0]), json!([1.0, 1.0, 1.0])),
+        ("CylinderHandleAdornment", "Angle", "180", json!(180.0), json!(360.0)),
+        ("CylinderHandleAdornment", "InnerRadius", ".25", json!(0.25), json!(0.0)),
+        ("ConeHandleAdornment", "Hollow", "true", json!(true), json!(false)),
+        ("PyramidHandleAdornment", "Sides", "6", json!(6.0), json!(4.0)),
+        ("PyramidHandleAdornment", "Size", "2", json!(2.0), json!(1.0)),
+        ("LineHandleAdornment", "Length", "4", json!(4.0), json!(5.0)),
+        ("LineHandleAdornment", "Thickness", "2", json!(2.0), json!(1.0)),
+        ("ImageHandleAdornment", "ImageContent", "Content.fromUri('rbxassetid://9')", json!("rbxassetid://9"), json!("rbxasset://textures/SurfacesDefault.png")),
+        ("ImageHandleAdornment", "Size", "Vector2.new(2,3)", json!([2.0, 3.0]), json!([1.0, 1.0])),
+        ("WireframeHandleAdornment", "Scale", "Vector3.new(2,2,2)", json!([2.0, 2.0, 2.0]), json!([1.0, 1.0, 1.0])),
+    ];
+    for class in ["SelectionBox", "SelectionSphere"] {
+        edits.push((class, "SurfaceColor3", "Color3.new(0,1,0)", json!([0.0, 1.0, 0.0]), blue.clone()));
+        edits.push((class, "SurfaceTransparency", ".4", json!(0.4), json!(1.0)));
+    }
+    for class in ["BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "ImageHandleAdornment"] {
+        edits.push((class, "DoubleSided", "true", json!(true), json!(false)));
+        if class != "ImageHandleAdornment" {
+            edits.push((class, "Shading", "Enum.AdornShading.Shaded", json!(1.0), json!(0.0)));
+        }
+    }
+    for class in ["SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment"] {
+        edits.push((class, "Radius", "3", json!(3.0), json!(if class == "ConeHandleAdornment" { 0.5 } else { 1.0 })));
+    }
+    for class in ["CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment"] {
+        edits.push((class, "Height", "4", json!(4.0), json!(if class == "CylinderHandleAdornment" { 1.0 } else { 2.0 })));
+    }
+    let rows: String = edits.iter().map(|(class, key, value, ..)| format!("{{'{class}', '{key}', {value}}},\n")).collect();
+    let (playback, _, scene, _) = record(&r#"
+        local part = Instance.new("Part", workspace)
+        part.Anchored = true
+        local edits = { ROWS }
+        local objects = {}
+        for _, row in edits do
+            local class = row[1]
+            if not objects[class] then
+                local object = Instance.new(class)
+                object.Name = class
+                if class ~= "SelectionPointLasso" then object.Adornee = part end
+                object.Parent = workspace
+                objects[class] = object
+            end
+        end
+        local late = Instance.new("SelectionBox")
+        late.Name = "Late"
+        late.Adornee = part
+        local frame = 0
+        game:GetService("RunService"):BindToRenderStep("Adorn", 1, function()
+            frame += 1
+            if frame == 2 then late.Parent = part elseif frame == 3 then late.Parent = nil end
+            if frame == 2 or frame == 4 then
+                for _, row in edits do
+                    local object, key, value = objects[row[1]], row[2], row[3]
+                    row[3] = object[key]
+                    object[key] = value
+                end
+            end
+        end)
+    "#.replace("ROWS", &rows), 5);
+    for (class, key, _, value, initial) in edits {
+        instance(&scene, &[class]);
+        check_steps(&playback, class, key, &[(2, value), (4, initial)]);
+    }
+    assert_eq!(parents(&playback, "Part.Late"), [(0.0, String::new()), (0.03333, "Part".into()), (0.05, String::new())]);
+}
+
+pub(super) const EFFECT_FADES: &str = r#"
+    local part = Instance.new("Part", workspace)
+    part.Anchored = true
+    local decal = Instance.new("Decal", part)
+    part.Transparency = .2
+    decal.Transparency = .2
+    local effects = {}
+    local sequence = NumberSequence.new({NumberSequenceKeypoint.new(0,.2,.1), NumberSequenceKeypoint.new(1,.2,.1)})
+    for _, class in {"ParticleEmitter", "Beam", "Trail", "Fire", "Explosion"} do
+        local effect = Instance.new(class)
+        effect.Name = class
+        if class ~= "Fire" and class ~= "Explosion" then effect.Transparency = sequence end
+        table.insert(effects, effect)
+    end
+    local clear = Instance.new("ParticleEmitter")
+    clear.Name = "Control"
+    local frame = 0
+    game:GetService("RunService"):BindToRenderStep("Fade", 1, function()
+        frame += 1
+        local fade = ({[2]=.5, [4]=.75, [6]=0})[frame]
+        if fade then
+            part.LocalTransparencyModifier = fade
+            decal.LocalTransparencyModifier = fade
+            for _, effect in effects do
+                effect.LocalTransparencyModifier = fade
+                if frame == 2 then effect.Parent = part end
+            end
+            if frame == 2 then clear.Parent = part end
+        end
+    end)
+"#;
+
+#[test]
+fn bridge_effect_fades_keep_authored_sequences_and_bake_only_parts_and_decals() {
+    let (playback, _, scene, _) = record(EFFECT_FADES, 7);
+    for class in ["ParticleEmitter", "Beam", "Trail", "Fire", "Explosion"] {
+        let target = format!("Part.{class}");
+        check_steps(&playback, &target, "LocalTransparencyModifier", &[(2, json!(0.5)), (4, json!(0.75)), (6, json!(0.0))]);
+        if !matches!(class, "Fire" | "Explosion") {
+            let item = instance(&scene, &["Part", class]);
+            let Some(Variant::NumberSequence(seq)) = item.properties.get(&"Transparency".into()) else { panic!("{class}") };
+            assert_eq!(seq.keypoints.len(), 2);
+            assert!(seq.keypoints.iter().all(|k| k.value == 0.2 && k.envelope == 0.1));
+            check_steps(&playback, &target, "Transparency", &[]);
+        }
+    }
+    check_steps(&playback, "Part.Control", "LocalTransparencyModifier", &[]);
+    for target in ["Part", "Part.Decal"] {
+        check_steps(&playback, target, "LocalTransparencyModifier", &[]);
+        check_steps(&playback, target, "Transparency", &[(2, json!(0.6)), (4, json!(0.8)), (6, json!(0.2))]);
+    }
 }

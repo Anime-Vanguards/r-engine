@@ -1158,7 +1158,7 @@ fn serialize_action_ref(inner: &Inner, action: ActionRef) -> Box<[u8]> {
                 ),
                 None => (None, None),
             };
-            serialize_element(&EmitAction { at, cframe, class: &rec.class_name, emit: count.round() as u64, part_size, target: &rec.path })
+            serialize_element(&EmitAction { at, cframe, class: &rec.class_name, emit: count.round() as u32, part_size, target: &rec.path })
         }
         ActionRef::RecordRefChange { record, entry, target } => {
             let rec = &inner.records[record as usize];

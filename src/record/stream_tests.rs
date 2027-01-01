@@ -2598,3 +2598,79 @@ end)
     check_refs(&typed_refs);
     assert_eq!((before[1], typed_steps), (before[0], before[0] + 3), "take_typed() looks at the part, its attachment and the reference to it, on frame 3");
 }
+
+#[test]
+fn bridge_effect_fades_agree_across_compact_live_takes() {
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap();
+    let lua = Lua::new().unwrap();
+    engine_lua::start(&lua, &engine).unwrap();
+    let serialized = Recorder::install(&engine, 60.0);
+    let typed = Recorder::install(&engine, 60.0);
+    for recorder in [&serialized, &typed] {
+        recorder.stream();
+        recorder.keep_no_history();
+    }
+    start_harness(&lua, &engine, super::tests::EFFECT_FADES);
+    let mut paths = std::collections::BTreeMap::new();
+    for frame in 0..=7 {
+        if frame > 0 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        }
+        serialized.sample(&engine, frame);
+        typed.sample(&engine, frame);
+        let wire: Json = serde_json::from_slice(&serialized.take().unwrap().playback).unwrap();
+        let delta = typed.take_typed().unwrap();
+        for item in delta.instances {
+            paths.insert(item.record_id, item.path);
+        }
+        let mut live = Vec::new();
+        for action in delta.actions {
+            if let DeltaAction::Set { target: DeltaTarget::Record(id), property, value, .. } = action
+                && property.as_str() == "LocalTransparencyModifier" {
+                live.push((paths[&id].clone(), value.to_json()));
+            }
+        }
+        let mut sets: Vec<_> = wire["actions"].as_array().unwrap().iter().filter_map(|a| {
+            a["set"].get("LocalTransparencyModifier").map(|v| (a["target"].as_str().unwrap().to_string(), v.clone()))
+        }).collect();
+        live.sort_by(|a, b| a.0.cmp(&b.0));
+        sets.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(live, sets, "frame {frame}");
+        let fade = match frame { 2 => Some(0.5), 4 => Some(0.75), 6 => Some(0.0), _ => None };
+        let mut expected = Vec::new();
+        if let Some(value) = fade {
+            for name in ["Beam", "Explosion", "Fire", "ParticleEmitter", "Trail"] {
+                expected.push((format!("Part.{name}"), Json::from(value)));
+            }
+        }
+        assert_eq!(sets, expected, "frame {frame}");
+    }
+    drop(lua);
+    engine.teardown();
+}
+
+#[test]
+fn bridge_emit_counts_fit_playbacks_unsigned_count_on_disk_and_in_takes() {
+    // The engine reports these calls to the recorder without simulating any particles.
+    let script = r#"
+        local part = Instance.new("Part", workspace)
+        part.Anchored = true
+        local dust = Instance.new("ParticleEmitter", part)
+        dust.Rate = 0
+        for _, count in {0, 1, 4.6, 4294967295, 4294967296} do dust:Emit(count) end
+    "#;
+    let (takes, _, written, _) = run_script_serialized(script, 1, StreamOptions::default());
+    let (typed, ..) = run_script_typed(script, 1, StreamOptions::default());
+    let counts = |bytes: &[u8]| {
+        let wire: Json = serde_json::from_slice(bytes).unwrap();
+        wire["actions"].as_array().unwrap().iter().filter_map(|a| a.get("emit").cloned().map(serde_json::from_value::<u32>)).collect::<Result<Vec<_>, _>>().unwrap()
+    };
+    let expected = [1, 5, u32::MAX, u32::MAX];
+    let converted: Vec<_> = typed.iter().flat_map(|t| &t.actions).filter_map(|a| match a {
+        DeltaAction::Emit { emit, .. } => Some(u32::try_from(*emit).unwrap_or(u32::MAX)),
+        _ => None,
+    }).collect();
+    assert_eq!(converted, expected);
+    assert_eq!(counts(&written), expected);
+    assert_eq!(takes.iter().flat_map(|t| counts(&t.playback)).collect::<Vec<_>>(), expected);
+}
