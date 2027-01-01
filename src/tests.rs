@@ -13182,6 +13182,56 @@ fn clone_prices_copied_folders_after_a_read_and_on_first_touch() {
 }
 
 #[test]
+fn warm_profile_pairs_pay_the_residual_beyond_the_calls() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+            local function Measure(Labels)
+                local Sum = 0
+                local Start = os.clock()
+                for I = 1, 2048 do
+                    if Labels then debug.profilebegin("system") end
+                    Sum += I
+                    if Labels then debug.profileend() end
+                end
+                return (os.clock() - Start) * 1e9 / 2048
+            end
+            Measure(false)
+            Measure(true)
+            local Pair = Measure(true) - Measure(false)
+            assert(math.abs(Pair - 39.34) < 4, Pair)
+    "#);
+}
+
+#[test]
+fn detached_frame_and_image_leaves_skip_the_client_widget_supplement() {
+    use super::RunContext::{Client, Edit, Server};
+    for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local Parent = Instance.new("Folder")
+            local function Copy(Source)
+                Source:Clone()
+                local T = os.clock()
+                for _ = 1, 32 do Source:Clone() end
+                return (os.clock() - T) * 1e6 / 32
+            end
+            for _, Class in {"Frame", "ImageLabel", "TextLabel", "CanvasGroup", "TextButton"} do
+                local Leaf = Instance.new(Class)
+                local Attached = Instance.new(Class, Parent)
+                Copy(Leaf)
+                Copy(Attached)
+                local Extra = Copy(Attached) - Copy(Leaf)
+                local Discount = @CLIENT@ and (Class == "Frame" or Class == "ImageLabel")
+                assert(math.abs(Extra - (if Discount then 2 else 0)) < 0.1, Extra)
+            end
+        "#.replace("@CLIENT@", if run_context == Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
 fn clone_prices_widgets_only_in_client_script_copies() {
     use super::RunContext;
     for (mode, run_context) in [("play", RunContext::Client), ("play", RunContext::Server), ("edit", RunContext::Edit)] {

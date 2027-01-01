@@ -54,7 +54,8 @@ pub const CLONE_TAG: f64 = 0.62e-6;
 /// the copy changed its time by +3.7 and -3.1 us across two clients. Include the read here.
 pub const CLONE_FOLDER: f64 = 1.13e-6;
 
-/// Extra time copying one of the measured GUI classes in a playing client's script.
+/// Extra time copying a widget in a playing client's script. A detached leaf Frame or ImageLabel
+/// took only 2.34 or 2.54 us in a 0.751 client, already covered by its class price.
 pub const CLONE_WIDGET: f64 = 2.00e-6;
 
 /// A playing client's direct Clone of a leaf emitter. Between 80 and 990 copies Studio 0.751

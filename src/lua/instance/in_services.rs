@@ -1093,6 +1093,8 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             let script_clone = matches!(mode, CopyMode::ScriptClone) && !engine.options.edit_mode();
             let client_clone = script_clone && !engine.options.server();
             let folder = if client_clone { engine.reflection.class_id("Folder") } else { None };
+            let root = state.dom.at(id);
+            let detached_leaf = root.parent.is_none() && root.children.is_empty();
             let mut keys = 0;
             let mut properties = 0;
             let mut tags = 0;
@@ -1108,8 +1110,15 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
                     }
                 }
                 let mut price = if Some(class) == folder { crate::dispatch::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
-                if client_clone && matches!(&*engine.reflection.class(class).name, "Frame" | "CanvasGroup" | "ImageLabel" | "TextLabel" | "TextButton") {
-                    price += crate::dispatch::cost::CLONE_WIDGET;
+                if client_clone {
+                    let supplement = match &*engine.reflection.class(class).name {
+                        "Frame" | "ImageLabel" => !detached_leaf,
+                        "CanvasGroup" | "TextLabel" | "TextButton" => true,
+                        _ => false,
+                    };
+                    if supplement {
+                        price += crate::dispatch::cost::CLONE_WIDGET;
+                    }
                 }
                 work += price;
                 // (where each instance's price came from: cost.rs cloned_kinds)
@@ -1121,7 +1130,6 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
             work += touched.first_path(crate::dispatch::cost::Path::Clone);
             let mut warm_emitters = 0;
-            let root = state.dom.at(id);
             // Folder reads are included above. Still mark the source and pay for first use of the class.
             let cold = root_cold.map(|cold| cold && Some(root.class) != folder);
             work += touched.cloned_source(id.index, root.class, cold, &mut warm_emitters);

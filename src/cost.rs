@@ -393,10 +393,10 @@ pub enum Label {
     Memory,
 }
 
-/// What a label costs beyond the C calls that open and close it (client 0.751, the cold_uses probe's hot loops, less r-engine's own
-/// price of each): debug.profilebegin and debug.profileend 91 ns for the two, with one name or sixty in turn 105, against 36 and 44 here;
-/// debug.setmemorycategory 86 with the name set already against 24, 485 with another than the last. Each of the pair pays [`LABEL`].
-pub const LABEL: f64 = 27.0e-9;
+/// A warm profile pair on a playing 0.751 client took 39.34 ns above matched empty loops for names of 6 and 120 bytes.
+/// The calls and argument work already cost 24.53 ns per pair. Split the remainder between begin and end.
+pub const LABEL: f64 = 7.4e-9;
+/// Setting a memory category took 86 ns with the current name against 24 here, and 485 ns with a different name.
 pub const MEMORY_LABEL: f64 = 62.0e-9;
 pub const MEMORY_LABEL_OTHER: f64 = 453.0e-9;
 /// ... and what the frame's first use of a name adds: a pair 0.68 us and a category 1.5 with another name right after one's first, 0.09
