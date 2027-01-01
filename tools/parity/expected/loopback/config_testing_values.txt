@@ -1,0 +1,34 @@
+# recorded-with: studio-public-api
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and client of a published place, run through Studio's own MCP server, two sessions agree
+# captured: 2027-01-01
+server: made Object ConfigSnapshot None false nil
+server: set, same resumption value nil outdated true updates 0 changes 
+server: set, later value nil outdated true updates 1 changes 
+server: refreshed, same resumption value 5 outdated false updates 1 changes 
+server: refreshed, later value 5 outdated false updates 1 changes 1:5
+server: update arguments 0
+server: refreshed again value 5 outdated false updates 1 changes 1:5
+server: the same value set and refreshed value 5 outdated false updates 2 changes 1:5 1:5
+server: another key set and refreshed value 5 outdated false updates 3 changes 1:5 1:5
+server: set twice at once value 5 outdated true updates 5 changes 1:5 1:5
+server: set while outdated value 5 outdated true updates 6 changes 1:5 1:5
+server: a new snapshot c false false
+server: refreshed after three sets value c outdated false updates 6 changes 1:5 1:5 1:c
+server: holds table true nil true table {"a":1,"b":["x"]} false
+server: holds array true nil true table [1,2] false
+server: holds string true nil true string text false
+server: holds boolean true nil true boolean false false
+server: holds number true nil true number 1.5 false
+server: holds Vector3 true nil false number 1.5 false
+server: holds Color3 true nil false number 1.5 false
+server: holds Instance true nil false number 1.5 false
+server: holds function true nil false number 1.5 false
+server: holds EnumItem true nil false number 1.5 false
+server: a table is copied {"Count":1}
+server: nil false Argument 2 missing or nil
+server: cleared, same resumption value {"Count":1} outdated true updates 0 changes 
+server: cleared, later value {"Count":1} outdated true updates 1 changes 
+server: cleared again value {"Count":1} outdated true updates 1 changes 
+server: cleared and refreshed value nil outdated false updates 1 changes 1:nil
+server: nothing to clear false
+server: set, cleared and refreshed value nil outdated false updates 3 changes 1:nil
