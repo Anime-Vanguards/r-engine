@@ -2795,11 +2795,14 @@ pub(crate) fn studio_project(name: &str) -> (crate::test_temp::Temp, PathBuf) {
     (dir, root)
 }
 
-/// [`studio_project`] with a Sound, Assets.Chime
+/// [`studio_project`] with a Sound, Assets.Chime (named Plain so repo place-content for Lobby does not override SoundService)
 fn chime_project(name: &str) -> (crate::test_temp::Temp, PathBuf) {
     let (project, root) = studio_project(name);
-    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
-    let nodes = std::fs::read_to_string(&snapshot).unwrap();
+    std::fs::write(project.join(crate::project::PLACES_FILE), r#"{"environments":[{"name":"Plain","projectFile":"place/default.project.json"}]}"#).unwrap();
+    let old = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
+    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Plain.json");
+    let nodes = std::fs::read_to_string(&old).unwrap();
+    std::fs::remove_file(&old).unwrap();
     std::fs::write(&snapshot, nodes.replace("]}", r#",{"name":"Chime","className":"Sound","parent":5}]}"#)).unwrap();
     (project, root)
 }
