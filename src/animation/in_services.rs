@@ -348,6 +348,22 @@ pub fn poll_preload(
     ((!fetching).then_some(wait), reports, never, registered && wait > 0.0 && !fetching)
 }
 
+fn charge_registration(engine: &Engine, tree: &crate::behaviors::instance::KeptTree) {
+    if engine.state.borrow().sched.is_muted() {
+        return;
+    }
+    let (mut poses, mut integers, mut markers) = (0, 0, 0);
+    for node in tree.nodes() {
+        match &*engine.reflection.class(node.class).name {
+            "Pose" => poses += 1,
+            "IntValue" => integers += 1,
+            "KeyframeMarker" => markers += 1,
+            _ => {}
+        }
+    }
+    charge_caller(engine, crate::behaviors::cost::register_sequence(poses, integers, markers));
+}
+
 // Use the registered snapshot. The instance may have changed or been destroyed, and
 // a second registration of the same content can share the first registration's ID.
 fn charge_sequence(engine: &Engine, uri: &str, price: impl FnOnce(usize, usize) -> f64) {
@@ -870,6 +886,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 drop(loader);
                 engine.state.borrow_mut().dom.pin(instance);
                 uri
+            } else if !checked && curve == Some(false) && !engine.options.server() && !engine.options.edit_mode() {
+                source::register_with_snapshot(engine, instance, curve, |tree| charge_registration(engine, tree))
             } else {
                 source::register(engine, instance, curve)
             };

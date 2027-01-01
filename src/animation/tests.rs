@@ -2588,6 +2588,41 @@ fn a_destroyed_animators_tracks_are_freed_with_it() {
     assert_eq!(kept(), (0, 0, 0), "nothing holds it");
 }
 
+#[test]
+fn registering_a_sequence_prices_only_new_snapshots() {
+    check(
+        r#"
+        task.wait()
+        local function Register(Sequence)
+            local Start = os.clock()
+            local Id = Provider:RegisterKeyframeSequence(Sequence)
+            return Id, (os.clock() - Start) * 1e6
+        end
+        Register(Instance.new("KeyframeSequence"))
+        local Sequence = Instance.new("KeyframeSequence")
+        local Key = Instance.new("Keyframe", Sequence)
+        local Previous
+        local function Measure(Expected)
+            local Id, Fresh = Register(Sequence)
+            local Again, Repeat = Register(Sequence)
+            local Twin, Copy = Register(Sequence:Clone())
+            assert(Id ~= Previous and Id == Again and Again == Twin)
+            assert(Repeat < 2 and Copy < 2, "duplicate snapshot charged")
+            assert(math.abs(Fresh - Repeat - Expected) < 0.5, tostring(Fresh - Repeat))
+            Previous = Id
+        end
+        Measure(301.71144)
+        for i = 1, 8 do Instance.new("Pose", Key) end
+        Measure(301.71144 + 8 * 1.19221)
+        for i = 1, 4 do Instance.new("IntValue", Key) end
+        Measure(301.71144 + 8 * 1.19221 + 4 * 0.89480)
+        for i = 1, 2 do Instance.new("KeyframeMarker", Key) end
+        Measure(301.71144 + 8 * 1.19221 + 4 * 0.89480 + 2 * 1.93308)
+        "#,
+        0.1,
+    );
+}
+
 /// Registering a clip keeps it as it is then (source::register), for the Get...Async members to give later. It is kept
 /// as data: no instance is made and no serial used, so a script that registers a sequence and never changes it sees
 /// what it saw before clips were kept, and keeping a sequence of 1,200 instances takes well under a millisecond (about

@@ -622,13 +622,19 @@ pub fn active_sequence(engine: &Engine, uri: &str) -> Option<Result<InstanceId, 
 ///
 /// GetKeyframeSequenceAsync and GetAnimationClipAsync give the clip as it was registered too (measured). So a clip is
 /// kept here as data when it is registered (instance::KeptTree: its classes, names and stored properties, which
-/// share what they hold with the instance's): no instance is made, no id or signal is used and no cost is charged,
-/// so a script sees nothing of it (`registering_a_clip_makes_nothing_a_script_sees` times it). A clip that is not
+/// share what they hold with the instance's): no instance is made and no instance id or signal is used
+/// when saving the tree (`registering_a_clip_makes_nothing_a_script_sees` times it). A clip that is not
 /// Archivable is registered as what is no clip (measured: its track has Length 0, GetKeyframeSequenceAsync gives an
 /// empty KeyframeSequence after raising once ([`sequence`]) and GetAnimationClipAsync never answers), and a
 /// descendant that is not Archivable is left out of the copies.
 #[doc(hidden)]
 pub fn register(engine: &Engine, instance: InstanceId, curve: Option<bool>) -> String {
+    register_with_snapshot(engine, instance, curve, |_| {})
+}
+
+/// Runs `on_new` only on a digest miss that produced an archivable clip snapshot.
+#[doc(hidden)]
+pub fn register_with_snapshot(engine: &Engine, instance: InstanceId, curve: Option<bool>, on_new: impl FnOnce(&crate::instance::KeptTree)) -> String {
     let slot = loader(engine);
     let state = engine.state.borrow();
     let kept = curve.and_then(|_| crate::instance::KeptTree::of(&state, instance));
@@ -639,6 +645,9 @@ pub fn register(engine: &Engine, instance: InstanceId, curve: Option<bool>) -> S
     }
     let clip = curve.filter(|_| kept.is_some()).map(|curve| Arc::new(Clip::of(&EngineTree { state: &state, reflection: &engine.reflection }, instance, curve)));
     drop(state);
+    if let Some(tree) = &kept {
+        on_new(tree);
+    }
     let uri = {
         let mut loader = slot.borrow_mut();
         loader.next_registered += 1;

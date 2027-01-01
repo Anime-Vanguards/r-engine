@@ -99,6 +99,13 @@ pub const PRELOAD_MESH: f64 = 20.0e-6;
 pub const PRELOAD_SOUND: f64 = 111.0e-6;
 pub const PRELOAD_FIRST_SOUND: f64 = 54.0e-6;
 
+/// Studio 0.751.0.7511587, three client takes of RegisterKeyframeSequence with distinct
+/// content. Median excess over the ordinary call, including the root poses of each key.
+#[doc(hidden)]
+pub fn register_sequence(poses: usize, integers: usize, markers: usize) -> f64 {
+    (301.71143947598796 + 1.1922123749374687 * poses as f64 + 0.8947991071428572 * integers as f64 + 1.933078125 * markers as f64) * 1e-6
+}
+
 /// Studio 0.751 clients, repeated PreloadAsync inside task.spawn. One, three and six
 /// prepared sequences added a median 35, 52 and 78 us beyond the ordinary caller.
 pub const SEQUENCE_DISPATCH: f64 = 26.0e-6;
