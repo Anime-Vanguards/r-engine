@@ -1487,6 +1487,11 @@ impl Scheduler {
         if !self.thread_ends.is_empty() {
             self.thread_ends.remove(&(thread.identity() as usize));
         }
+        // A closed thread never reaches resume_core's cleanup. Its address can be reused
+        // after the queue lets go of it. Preserve an errored thread's script for refused_resume.
+        if matches!(thread.status(), Ok(crate::luau::ffi::LUA_COFIN)) {
+            self.clear_thread_script(thread);
+        }
         self.cancelled.retain(|_, listed| matches!(listed.status(), Ok(crate::luau::ffi::LUA_COSUS | crate::luau::ffi::LUA_CORUN)));
         if matches!(thread.status(), Ok(crate::luau::ffi::LUA_COSUS | crate::luau::ffi::LUA_CORUN)) {
             self.cancelled.insert(thread.identity() as usize, thread.clone());

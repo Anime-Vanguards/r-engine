@@ -207,7 +207,10 @@ fn to_thread(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, call: &
             inherit_thread_context(lua, &thread)?;
             Ok((thread, false))
         }
-        _ => super::raise_at_caller(format!("invalid argument #{index} to '{call}' (function or thread expected)")),
+        _ => {
+            task_validation_error(lua, engine, call);
+            super::raise_at_caller(format!("invalid argument #{index} to '{call}' (function or thread expected)"))
+        }
     }
 }
 
@@ -273,6 +276,16 @@ fn task_seconds(lua: &Lua, engine: &Engine, value: &LuaValue, call: &str) -> Res
             None => super::raise_at_caller(format!("invalid argument #1 to '{call}' (number expected, got string)")),
         },
         other => super::raise_at_caller(format!("invalid argument #1 to '{call}' (number expected, got {})", super::typeof_value(engine, other))),
+    }.inspect_err(|_| task_validation_error(lua, engine, call))
+}
+
+/// Validation failed before a thread charge. Give the upcoming error its own crossing
+/// without adding a scheduling charge or changing the error's position.
+#[cold]
+fn task_validation_error(lua: &Lua, engine: &Engine, call: &str) {
+    if crate::rigs::boundary::active() && !engine.state.borrow().sched.is_muted() {
+        crate::rigs::boundary::enter(lua.state());
+        crate::rigs::boundary::record_named(crate::rigs::boundary::Kind::Method, "task", call, 0.0);
     }
 }
 
@@ -434,7 +447,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         primitive(lua, engine, |lua, engine, args| {
             let args = Args::new(args);
                 let (thread, is_thread) = to_thread(lua, engine, args.get(0), 1, "spawn")?;
-                refs::admit(engine, Hold::Work, "task.spawn")?;
+                refs::admit(engine, Hold::Work, "task.spawn").inspect_err(|_| task_validation_error(lua, engine, "spawn"))?;
                 // A thread it cannot resume (dead, running, resuming another, cancelled): given arguments the call raises, and so
                 // does it without them for a thread that died on an error, the running one and one resuming another
                 // (scheduler.rs not_suspended), logging nothing; a thread that returned or was cancelled is left as it is and
@@ -448,7 +461,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                     charge_thread_at(lua, engine, "spawn", crate::rigs::cost::THREAD_NOT_RESUMED);
                     return Ok(values([LuaValue::Thread(thread)]));
                 }
-                refuse_too_many_arguments(&thread, args.0.len().saturating_sub(1))?;
+                refuse_too_many_arguments(&thread, args.0.len().saturating_sub(1)).inspect_err(|_| task_validation_error(lua, engine, "spawn"))?;
                 let caller_script = unsafe { super::script_of_thread(lua.state()) };
                 {
                     let mut state = engine.state.borrow_mut();
@@ -466,10 +479,10 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         primitive(lua, engine, |lua, engine, args| {
             let args = Args::new(args);
                 let (thread, is_thread) = to_thread(lua, engine, args.get(0), 1, "defer")?;
-                refs::admit(engine, Hold::Work, "task.defer")?;
+                refs::admit(engine, Hold::Work, "task.defer").inspect_err(|_| task_validation_error(lua, engine, "defer"))?;
                 let has_extra = args.0.len() > 1;
                 refuse_arguments(lua, engine, is_thread, has_extra, &thread, "defer")?;
-                refuse_too_many_arguments(&thread, args.0.len().saturating_sub(1))?;
+                refuse_too_many_arguments(&thread, args.0.len().saturating_sub(1)).inspect_err(|_| task_validation_error(lua, engine, "defer"))?;
                 let caller_script = unsafe { super::script_of_thread(lua.state()) };
                 let rest: Vec<Value> = if has_extra { args.0.iter().skip(1).map(super::convert::from_lua).collect() } else { Vec::new() };
                 let overflow = {
@@ -506,10 +519,10 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let args = Args::new(args);
                 let delay = task_seconds(lua, engine, args.get(0), "delay")?.unwrap_or(0.0);
                 let (thread, is_thread) = to_thread(lua, engine, args.get(1), 2, "delay")?;
-                refs::admit(engine, Hold::Work, "task.delay")?;
+                refs::admit(engine, Hold::Work, "task.delay").inspect_err(|_| task_validation_error(lua, engine, "delay"))?;
                 let has_extra = args.0.len() > 2;
                 refuse_arguments(lua, engine, is_thread, has_extra, &thread, "delay")?;
-                refuse_too_many_arguments(&thread, args.0.len().saturating_sub(2))?;
+                refuse_too_many_arguments(&thread, args.0.len().saturating_sub(2)).inspect_err(|_| task_validation_error(lua, engine, "delay"))?;
                 let caller_script = unsafe { super::script_of_thread(lua.state()) };
                 let rest: Vec<Value> = if has_extra { args.0.iter().skip(2).map(super::convert::from_lua).collect() } else { Vec::new() };
                 let mut state = engine.state.borrow_mut();
@@ -544,16 +557,18 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     )?;
     r.put(
         "TaskCancel",
-        primitive(lua, engine, |_lua, engine, args| {
+        primitive(lua, engine, |lua, engine, args| {
             let args = Args::new(args);
                 // (the running thread and one that resumed it raise `cannot cancel thread`, without a position, before anything
                 // else; measured in a playing client, Studio 0.744, tools/parity/probes/task_order.luau; the argument's error is
                 // at the line that called it, none from pcall: Studio 0.747, engine_functions.luau)
                 let LuaValue::Thread(thread) = args.get(0) else {
                     let got = super::typeof_value(engine, args.get(0));
+                    task_validation_error(lua, engine, "cancel");
                     return super::raise_at_caller(format!("invalid argument #1 to 'cancel' (thread expected, got {got})"));
                 };
                 if matches!(thread.status(), Ok(crate::luau::ffi::LUA_CORUN | crate::luau::ffi::LUA_CONOR)) {
+                    task_validation_error(lua, engine, "cancel");
                     return raise("cannot cancel thread");
                 }
                 if matches!(thread.status(), Ok(crate::luau::ffi::LUA_COSUS)) {
@@ -1233,7 +1248,7 @@ enum WaitPoint {
 /// task.wait, Context.Advance and a registered preload share thread admission and cancellation.
 fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, point: WaitPoint) -> super::Ret {
     let thread = lua.current_thread()?;
-    super::refuse_unyieldable(&thread, super::NOT_YIELDABLE)?;
+    super::refuse_unyieldable(&thread, super::NOT_YIELDABLE).inspect_err(|_| task_validation_error(lua, engine, "wait"))?;
     // (a thread that task.defer'd itself raises `Cannot call task.wait on a thread that is already 'deferred' in the
     // task library`, without a position: measured in a 0.747 playing client and a server, task_states.luau)
     let refused = engine.state.borrow().sched.task_state(&thread);
@@ -1245,7 +1260,7 @@ fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, point: WaitPoint) -
         Err(Flow::Error(error)) => return super::raise_at_caller(error.message),
         seconds => seconds?.unwrap_or(0.0),
     };
-    refs::admit(engine, Hold::Wait, "task.wait")?;
+    refs::admit(engine, Hold::Wait, "task.wait").inspect_err(|_| task_validation_error(lua, engine, "wait"))?;
     let mut state = engine.state.borrow_mut();
     // (task.spawn / defer / delay of it raise until the wait is over: to_thread)
     state.sched.set_task_state(&thread, "waiting");

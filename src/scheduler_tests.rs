@@ -724,6 +724,19 @@ fn a_render_binding_refused_by_the_scheduler_pays_no_dispatch() {
 }
 
 #[test]
+fn closing_a_delayed_thread_releases_its_fallback_script() {
+    let (lua, engine) = start();
+    run(&lua, &engine, "_G.Sleeper = task.delay(60, function() _G.Ran = true end)");
+    let LuaValue::Thread(thread) = global(&engine, "Sleeper") else { panic!("missing thread") };
+    let script = engine.world().game;
+    engine.state.borrow_mut().sched.set_thread_script(&thread, script);
+    run(&lua, &engine, "task.cancel(_G.Sleeper)");
+    assert_eq!(thread.status().unwrap(), crate::luau::ffi::LUA_COFIN);
+    assert!(engine.state.borrow().sched.thread_script(&thread).is_none());
+    assert!(global(&engine, "Ran").is_nil());
+}
+
+#[test]
 fn structural_cost_cancelled_signal_waiter_pays_no_resume() {
     let (lua, engine) = start();
     run(&lua, &engine, "_G.Waiter = coroutine.create(function() _G.Ran = true end)");
@@ -765,6 +778,38 @@ fn refused_task_has_its_own_boundary_charge() {
     assert_eq!(report["zero_time"], true);
     assert!((charge("task.delay") - (crate::cost::THREAD + crate::cost::DELAYED)).abs() < 1e-13);
     assert!(charge("task.spawn") >= crate::cost::TASK_REFUSED - 1e-13);
+}
+
+#[test]
+fn task_validation_errors_do_not_belong_to_the_previous_delay() {
+    let (lua, engine) = start();
+    let temp = crate::test_temp::Temp::new("task-validation");
+    let out = temp.join("data.json");
+    crate::boundary::begin(crate::boundary::Config { out: out.clone(), top: 16, phase: None });
+    crate::luau_profile::install(&lua);
+    run(&lua, &engine, r#"
+        local thread = task.delay(60, function() end)
+        assert(not pcall(task.cancel, coroutine.running()))
+        assert(not pcall(task.defer, false))
+        assert(not pcall(task.spawn, false))
+        assert(not pcall(task.wait, "invalid"))
+        assert(not pcall(task.delay, "invalid", function() end))
+        task.cancel(thread)
+    "#);
+    crate::boundary::finish().unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(out).unwrap()).unwrap();
+    let rows = report["by_site_count"].as_array().unwrap();
+    let costs = |name: &str| {
+        rows.iter().filter(|row| row["member"] == name).map(|row| row["cost_ms_per_s"].as_f64().unwrap() * 1e-3).collect::<Vec<_>>()
+    };
+    let delays = costs("task.delay");
+    assert_eq!(delays.len(), 2);
+    assert!(delays.iter().any(|cost| (*cost - (crate::cost::THREAD + crate::cost::DELAYED)).abs() < 1e-13));
+    for name in ["task.cancel", "task.defer", "task.spawn", "task.wait"] {
+        let charges = costs(name);
+        assert_eq!(charges.len(), 1, "{name}");
+        assert!(charges[0] > 0.0, "{name}");
+    }
 }
 
 #[test]

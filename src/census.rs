@@ -226,13 +226,21 @@ fn take(engine: &Engine, current: *mut ffi::lua_State, heap: usize) -> Json {
     let mut held: FxHashMap<usize, &'static str> = FxHashMap::default();
     let mut timers: FxHashMap<(&'static str, usize), (u64, f64)> = FxHashMap::default();
     let mut pending: Vec<(&'static str, usize, f64)> = Vec::new();
+    // A cancelled timer or queued waiter can still hold a closed thread until
+    // dispatch. Keep its thread row, but it no longer has a pending resumption.
+    let closed = |thread: &LuaThread| state.sched.is_cancelled(thread) || matches!(thread.status(), Ok(ffi::LUA_COFIN));
     state.sched.visit_waiting(&mut |thread, kind, due| {
+        if closed(thread) {
+            return;
+        }
         let key = thread.state() as usize;
         held.insert(key, kind);
         pending.push((kind, key, due));
     });
     state.signals.visit_waiting(&mut |thread| {
-        held.insert(thread.state() as usize, "wait");
+        if !closed(thread) {
+            held.insert(thread.state() as usize, "wait");
+        }
     });
 
     // Each live signal's instance class

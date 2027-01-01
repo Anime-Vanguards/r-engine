@@ -17482,6 +17482,24 @@ fn the_boundary_profiler_counts_crossings_per_call_site() {
     assert!(crate::boundary::finish().is_none());
 }
 
+#[test]
+fn census_excludes_closed_delays_but_keeps_live_ones() {
+    let (lua, engine) = start();
+    let take = crate::census::install(&lua, &engine, 1).expect("census");
+    run(&lua, &engine, r#"
+        local closed = task.delay(60, function() end)
+        task.cancel(closed)
+        _G.Live = task.delay(10, function() end)
+    "#);
+    let census: serde_json::Value = serde_json::from_str(&take.call_one(&[false.into()]).and_then(|v| v.read::<String>()).expect("take")).unwrap();
+    let rows = census["timers"].as_array().unwrap();
+    let delays = rows.iter().filter(|row| row[0] == "delay").collect::<Vec<_>>();
+    assert_eq!(delays.len(), 1, "{rows:?}");
+    assert_eq!(delays[0][2], 1);
+    assert!(delays[0][3].as_f64().unwrap() <= 10.0);
+    assert!(!census["threads"].as_array().unwrap().iter().any(|row| row[3] == "dead" && row[4] == "delay"));
+}
+
 /// A census follows its own engine: another engine on the thread (a loopback pair's other side) that lets go of connections in the
 /// same slots takes none of its rows.
 #[test]
