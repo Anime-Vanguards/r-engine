@@ -1615,6 +1615,42 @@ fn profiled(source: &str, steps: u32) -> (impl Fn(&str, &str) -> (f64, u64), [f6
     (row, took.try_into().expect("two times"))
 }
 
+#[test]
+fn assembly_work_belongs_to_the_write_that_moved_the_parts() {
+    const BEFORE: &str = "Other.Transparency = 0";
+    for (member, change, extra) in [
+        ("BasePart.CFrame", "Hub.CFrame = At", Some(crate::cost::assembly_moved(100, 0))),
+        ("BasePart.Position", "Hub.Position = V", Some(crate::cost::joints_rewritten(100, 100, 101))),
+        ("BasePart.AssemblyLinearVelocity", "Hub.AssemblyLinearVelocity = V", Some(100.0 * crate::cost::ASSEMBLY_VELOCITY_PART)),
+        ("BasePart.Anchored", "Hub.Anchored = false", None),
+    ] {
+        let [lone, joined] = [0, 100].map(|count| {
+            let source = format!(r#"
+                local Hub, Other = Instance.new("Part"), Instance.new("Part")
+                Hub.Anchored, Hub.Parent = true, workspace
+                for _ = 1, {count} do
+                    local Part, Weld = Instance.new("Part"), Instance.new("Weld")
+                    Part.CanCollide, Part.Parent = false, workspace
+                    Weld.Part0, Weld.Part1, Weld.Parent = Hub, Part, workspace
+                end
+                local At, V = CFrame.new(0, 4, 0), Vector3.yAxis
+                task.wait()
+                {BEFORE}
+                {change}
+                print("0 0")
+            "#);
+            let (row, _) = profiled(&source, 0);
+            (row("BasePart.Transparency", BEFORE).0, row(member, change).0)
+        });
+        assert!((joined.0 - lone.0).abs() < 1e-12, "{member} charged the preceding write");
+        if let Some(extra) = extra {
+            assert!((joined.1 - lone.1 - extra).abs() < 1e-12, "{member} lost assembly work");
+        } else {
+            assert!(joined.1 > lone.1, "{member} lost the link changes");
+        }
+    }
+}
+
 /// A profile books what the ViewportFrames that follow a camera cost to the write or call that changed it, whose own crossing is recorded
 /// after the change (a property's write) or before it (Parent, a method, PivotTo in the engine's Luau), and nothing to the operation
 /// before it; the clock takes the same, and so does the charge tally, once. A tween's step, the engine's own, is on no line.

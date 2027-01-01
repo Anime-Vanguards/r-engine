@@ -56,6 +56,26 @@ fn number(engine: &Engine, name: &str) -> f64 {
     }
 }
 
+#[test]
+fn debris_overflow_releases_only_the_evicted_timer() {
+    let (_lua, engine) = start();
+    let first = engine.world().workspace;
+    let other = engine.world().game;
+    let mut state = engine.state.borrow_mut();
+    let sched = &mut state.sched;
+    let initial = sched.engine_timers.len();
+    assert_eq!(sched.add_debris(first, 600.0), None);
+    let evicted = sched.debris.front().unwrap().0;
+    for _ in 1..1000 {
+        assert_eq!(sched.add_debris(other, 60.0), None);
+    }
+    assert_eq!(sched.add_debris(first, 10.0), Some(first));
+    assert_eq!(sched.engine_timers.len(), initial + 1000);
+    assert!(!sched.engine_timers.iter().any(|timer| timer.sequence == evicted));
+    let newest = sched.debris.back().unwrap().0;
+    assert!(sched.engine_timers.iter().any(|timer| timer.sequence == newest));
+}
+
 /// Studio 0.751, a Folder moved between siblings. Only Immediate sees the old parent
 /// during DescendantRemoving. All the signals after it see the new one.
 #[test]

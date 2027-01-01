@@ -2367,6 +2367,14 @@ fn named_method(name: &str) -> Option<f64> {
     })
 }
 
+/// The bench lists players on Players. Team filters its own members and borrows that price.
+pub fn method_kinds_for(reflection: &Reflection, class: ClassId, name: &str) -> u8 {
+    if name == "GetPlayers" && reflection.is_a(class, "Team") {
+        return kind::DEFAULTED;
+    }
+    method_kinds(name)
+}
+
 /// Where [`method`]'s price for `name` came from ([`kind`] bits): a method the table does not name borrows [`CALL`], Shapecast the
 /// Blockcast's, and the localization methods priced alike another's (defaulted); EditableMesh's methods and IsDescendantOf / IsAncestorOf were measured in a Studio capture or playtest
 /// (Studio-era); the Region3 queries (FindPartsInRegion3, its WithIgnoreList / WithWhiteList variants and

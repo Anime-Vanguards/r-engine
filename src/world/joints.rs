@@ -2010,8 +2010,9 @@ fn charge_link(state: &mut State, reflection: &Reflection, setup: &Setup, parts:
     // (a link closing or opening a cycle among parts none of which is anchored changes no assembly either)
     if rigid || shape.free_cycle || kept.is_some_and(|(_, later)| starts || later) {
         work += crate::spatial::cost::links_more(links.saturating_sub(1), 0, 0);
-        state.sched.charge(work);
-        crate::spatial::boundary::add_cost(work);
+        if !state.sched.is_muted() {
+            state.sched.charge_change(work);
+        }
         return;
     }
     if let Some((others, _)) = kept {
@@ -2062,8 +2063,9 @@ fn charge_link(state: &mut State, reflection: &Reflection, setup: &Setup, parts:
             work += crate::spatial::cost::link_assembly(marked.parts, marked.free, marked.anchored);
         }
     }
-    state.sched.charge(work);
-    crate::spatial::boundary::add_cost(work);
+    if !state.sched.is_muted() {
+        state.sched.charge_change(work);
+    }
 }
 
 /// A link change [`charge_link`] prices: whether it ended links and whether it started them; how many links reaching a part in a
@@ -2257,9 +2259,8 @@ fn reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
     {
         let links = state.joints.by_part.get(&part).map_or(0, |list| list.linking);
         let work = crate::spatial::cost::joints_reanchored(0, links);
-        if work > 0.0 {
-            state.sched.charge(work);
-            crate::spatial::boundary::add_cost(work);
+        if work > 0.0 && !state.sched.is_muted() {
+            state.sched.charge_change(work);
         }
         let parts = reanchored_parts(state, setup, found, part);
         charge_link(state, reflection, setup, &parts, change);
@@ -2288,9 +2289,8 @@ fn reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
     }
     let links = state.joints.by_part.get(&part).map_or(0, |list| list.linking);
     let work = crate::spatial::cost::joints_reanchored(changed, links);
-    if work > 0.0 {
-        state.sched.charge(work);
-        crate::spatial::boundary::add_cost(work);
+    if work > 0.0 && !state.sched.is_muted() {
+        state.sched.charge_change(work);
     }
 }
 
@@ -2375,9 +2375,8 @@ fn part_moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
     refresh_centres(state, setup, &found);
     let across = if state.joints.bulk > 0 { 0 } else { tree.across[index] as usize };
     let work = crate::spatial::cost::assembly_moved(carried, across);
-    if work > 0.0 {
-        state.sched.charge(work);
-        crate::spatial::boundary::add_cost(work);
+    if work > 0.0 && !state.sched.is_muted() {
+        state.sched.charge_change(work);
     }
 }
 

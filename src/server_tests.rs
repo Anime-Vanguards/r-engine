@@ -444,6 +444,25 @@ fn memory_stores_order_expire_and_hide_read_items() {
 }
 
 #[test]
+fn offline_broadcast_ignores_non_player_children() {
+    for class in ["RemoteEvent", "UnreliableRemoteEvent"] {
+        let lines = run(RunContext::Server, &format!(r#"
+            local Players = game:GetService("Players")
+            Instance.new("Folder", Players)
+            local Remote = Instance.new("{class}", game:GetService("ReplicatedStorage"))
+            Remote:FireAllClients(1)
+            print("joining")
+            Context.Join()
+            Remote:FireAllClients(2)
+        "#), 1.0);
+        let join = lines.iter().position(|line| line == "print: joining").unwrap();
+        let missing = |line: &String| line.starts_with("missing:") && line.contains("FireAllClients");
+        assert!(!lines[..join].iter().any(missing), "{lines:?}");
+        assert!(lines[join + 1..].iter().any(missing), "{lines:?}");
+    }
+}
+
+#[test]
 fn messages_reach_subscribers_and_remotes_reach_no_client() {
     let lines = run(
         RunContext::Server,

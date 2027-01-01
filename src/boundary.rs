@@ -275,6 +275,7 @@ struct Recorder {
     /// the last crossing, which a follow-up charge of the same call (a whole-call price) adds its cost to
     last: Option<(usize, (u32, u32))>,
     last_saved: (bool, bool),
+    creating: Option<f64>,
     /// Invoke copies its arguments and results on the caller's thread, even when its callback yields.
     invokes: FxHashMap<(usize, i32), (u64, Crossing)>,
     accesses: Vec<Access>,
@@ -303,6 +304,7 @@ pub fn begin(config: Config) {
             returns: FxHashMap::default(),
             last: None,
             last_saved: (false, false),
+            creating: None,
             invokes: FxHashMap::default(),
             accesses: Vec::new(),
             datatype: None,
@@ -648,11 +650,33 @@ pub fn with_preserved_crossing<T>(body: impl FnOnce() -> T) -> T {
     result
 }
 
+/// Instance.new with a parent charges for the move before success is known. Hold just
+/// the synchronous add_cost calls until the constructor can record its own crossing.
+/// No script callbacks run while new_instance holds the state borrow.
+#[doc(hidden)]
+pub fn creating<T>(make: impl FnOnce() -> T) -> (T, f64) {
+    struct Restore(Option<f64>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            with(|recorder| recorder.creating = self.0);
+        }
+    }
+    let mut previous = None;
+    with(|recorder| previous = recorder.creating.replace(0.0));
+    let _restore = Restore(previous);
+    let result = make();
+    let mut extra = 0.0;
+    with(|recorder| extra = recorder.creating.unwrap_or_default());
+    (result, extra)
+}
+
 /// More cost for the crossing just recorded (a method's whole-call price, a list's elements): added to it, not counted again.
 #[inline]
 pub fn add_cost(seconds: f64) {
     with(|recorder| {
-        if let Some((phase, key)) = recorder.last {
+        if let Some(cost) = &mut recorder.creating {
+            *cost += seconds;
+        } else if let Some((phase, key)) = recorder.last {
             let phase = &mut recorder.phases[phase];
             if let Some(stat) = phase.stats.get_mut(&key) {
                 stat.cost += seconds;

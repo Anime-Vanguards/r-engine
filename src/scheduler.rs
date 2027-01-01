@@ -1385,7 +1385,13 @@ impl Scheduler {
     pub fn add_debris(&mut self, item: InstanceId, lifetime: f64) -> Option<InstanceId> {
         self.schedule_engine(lifetime, EngineJob::Debris(item));
         self.debris.push_back((self.timer_sequence, item));
-        if self.debris.len() <= DEBRIS_LIMIT { None } else { self.debris.pop_front().map(|(_, oldest)| oldest) }
+        if self.debris.len() <= DEBRIS_LIMIT {
+            return None;
+        }
+        let (sequence, oldest) = self.debris.pop_front()?;
+        // The timer is also a collection root. Cancel just this entry, even for an item added twice.
+        self.engine_timers.retain(|timer| timer.sequence != sequence);
+        Some(oldest)
     }
 
     /// `thread`, in an Invoke of `function`, which has no OnInvoke yet, waits for one ("Invocations will yield until this callback is

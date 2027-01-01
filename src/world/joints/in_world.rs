@@ -302,9 +302,8 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
         None => (0, 1),
     };
     let work = crate::scene::cost::joints_rewritten(rewritten, inside.min(rewritten), parts);
-    if work > 0.0 {
-        state.sched.charge(work);
-        crate::scene::boundary::add_cost(work);
+    if work > 0.0 && !state.sched.is_muted() {
+        state.sched.charge_change(work);
     }
     // (moved within its assembly, the part reads its velocity at its new place, and the assembly its centre's)
     state.joints.regroup(part);

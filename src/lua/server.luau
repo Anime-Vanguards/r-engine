@@ -1901,7 +1901,7 @@ for _, Class in { "RemoteEvent", "UnreliableRemoteEvent" } do
 		end
 		if Self.Parent then Missing(Class, "FireClient") end
 	end)
-	Method(Class, "FireAllClients", function(Self, ...) R.Sendable(select("#", ...) + 1, ...) if Self.Parent and #R.Children(Players) > 0 then Missing(Class, "FireAllClients") end end) -- (with no player, it reaches no one, as in a client)
+	Method(Class, "FireAllClients", function(Self, ...) R.Sendable(select("#", ...) + 1, ...) if Self.Parent and R.HasPlayers(Players) then Missing(Class, "FireAllClients") end end) -- (with no player, it reaches no one, as in a client)
 	Method(Class, "FireServer", function(Self, ...)
 		R.Sendable(select("#", ...) + 1, ...) if Self.Parent then error("FireServer can only be called from the client", 0) end
 	end)

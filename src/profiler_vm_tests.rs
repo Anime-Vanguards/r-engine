@@ -367,6 +367,31 @@ fn boundary_repeats_count_unchanged_values_by_where_a_cache_would_go() {
     assert_eq!(repeats(&renamed), (0, 0, 0), "two children's names swapped: the name reads another part: {renamed}");
 }
 
+#[test]
+fn parented_constructor_owns_its_attachment_cost() {
+    let (lua, engine) = start();
+    let profile_dir = crate::test_temp::Temp::new("boundary-create");
+    let config = Config::new(Kinds::BOUNDARY, profile_dir.join("out"));
+    let session = profiler::Session::begin(config.clone());
+    crate::luau_profile::install(&lua);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    run(&lua, &engine, "boundary-create", r#"local parent = Instance.new("Folder")
+local previous = Instance.new("Folder")
+local child = Instance.new("Folder", parent)
+local control = Instance.new("Folder")"#);
+    profiler::collect(&lua);
+    session.finish(played(1)).unwrap();
+    let report: Json = serde_json::from_str(&std::fs::read_to_string(config.out.join("boundary.json")).unwrap()).unwrap();
+    let cost = |line: i64| {
+        let row = report["by_site_count"].as_array().unwrap().iter()
+            .find(|row| row["member"] == "Instance.new(Folder)" && row["line"] == line).unwrap();
+        assert_eq!(row["count"], 1);
+        row["cost_ms_per_s"].as_f64().unwrap()
+    };
+    assert_eq!(cost(2), cost(4));
+    assert!(cost(3) > cost(4));
+}
+
 /// A host time profile of `source` run once, then `frames` frames with `between` run before each (the engine's own work)
 fn time_profile(name: &str, frames: u32, source: &str, between: impl FnMut()) -> (String, Json) {
     time_profile_with(name, frames, source, false, between)

@@ -1304,6 +1304,12 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let height = values.len();
         super::bindable::copied_for(lua, &e, values, height, true, super::vms::take_cross_next())
     })?)?;
+    // Use GetPlayers' membership rule without billing a nested script method for the broadcast check.
+    let e = engine.clone();
+    r.put("HasPlayers", lua.create_scalar(c"", move |_, input| {
+        let players = instance_of(&input.first().cloned().unwrap_or_default())?;
+        Ok(!crate::startup::services::in_script::joined_players(&e, players).is_empty())
+    })?)?;
     // A remote call's arguments after `Height`, converted as the network takes them, their tables' copy above the call's frame of
     // `Height` values: what cannot be sent raises (`tables cannot be cyclic`), before any other check of the call
     // (loopback/wire.rs; tools/parity/probes/remote_call_order.luau)

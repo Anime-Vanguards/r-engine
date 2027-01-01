@@ -221,10 +221,15 @@ pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_in
         if let Some(parent) = parent {
             crate::dispatch::project::model_assets::before_child(engine, parent);
         }
-        let created = {
+        let make = || {
             let hooks = engine.hooks.borrow();
             let mut dom_state = engine.state.borrow_mut();
             core::new_instance(&mut dom_state, &engine.reflection, &hooks, &class_name, parent)
+        };
+        let (created, attachment) = if parent.is_some() && crate::dispatch::boundary::active() {
+            crate::dispatch::boundary::creating(make)
+        } else {
+            (make(), 0.0)
         };
         match created {
             Ok(id) => {
@@ -235,7 +240,7 @@ pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_in
                     api.charge(cost);
                     api.touched.borrow().book_kinds_with(cost, || crate::dispatch::cost::created_kinds(&engine.reflection, class));
                     if crate::dispatch::boundary::active() && api.muted.get() == 0 {
-                        crate::dispatch::boundary::record_named(crate::dispatch::boundary::Kind::Create, "Instance", &format!("new({})", engine.reflection.class(class).name), cost);
+                        crate::dispatch::boundary::record_named(crate::dispatch::boundary::Kind::Create, "Instance", &format!("new({})", engine.reflection.class(class).name), cost + attachment);
                     }
                     {
                         let mut touched = api.touched.borrow_mut();
@@ -727,7 +732,7 @@ pub fn charge_method(api: &Api, engine: &Engine, id: InstanceId, class: ClassId,
     let cost = {
         let mut touched = api.touched.borrow_mut();
         // (where the method's own price came from: cost.rs method_kinds)
-        touched.book_kinds_with(member.cost as f64, || crate::dispatch::cost::method_kinds(engine.reflection.name(name)));
+        touched.book_kinds_with(member.cost as f64, || crate::dispatch::cost::method_kinds_for(&engine.reflection, class, engine.reflection.name(name)));
         let first = if first_call {
             touched.first_use_with(crate::dispatch::cost::MemberUse::Call, name, || crate::dispatch::cost::first_call_extra(engine.reflection.name(name)))
         } else {

@@ -702,10 +702,9 @@ fn assign(state: &mut State, reflection: &Reflection, setup: &Setup, id: Instanc
     // (a script's write sets the assembly: each other part of it costs a client 4.5 ns, cost.rs ASSEMBLY_VELOCITY_PART)
     if !state.quiet_write {
         let others = joints::assembly_size(state, reflection, id) - 1;
-        if others > 0 {
+        if others > 0 && !state.sched.is_muted() {
             let work = others as f64 * crate::cost::ASSEMBLY_VELOCITY_PART;
-            state.sched.charge(work);
-            crate::boundary::add_cost(work);
+            state.sched.charge_change(work);
         }
     }
     let (parts, offset) = joints::assembly_frame(state, reflection, id, |state, part| part_point(state, setup, part));

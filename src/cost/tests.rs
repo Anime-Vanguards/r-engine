@@ -383,6 +383,8 @@ fn measured_prices_are_not_reported_as_borrowed() {
     }
     assert_eq!(method("NoMethodOfTheTable"), CALL);
     let reflection = Reflection::shared().unwrap();
+    assert_eq!(method_kinds_for(&reflection, reflection.class_id("Players").unwrap(), "GetPlayers"), 0);
+    assert_eq!(method_kinds_for(&reflection, reflection.class_id("Team").unwrap(), "GetPlayers"), kind::DEFAULTED);
     let kinds = |class: &str, property: &str| write_kinds(&reflection, reflection.class_id(class).unwrap(), property, true, false);
     for (class, property) in [("Sound", "Volume"), ("Sound", "TimePosition"), ("AnimationTrack", "TimePosition"), ("AnimationTrack", "Looped"), ("Part", "Transparency")] {
         assert_eq!(kinds(class, property), 0, "{class}.{property}");
