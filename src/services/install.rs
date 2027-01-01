@@ -353,7 +353,9 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             let wanted = match users::argument(engine, args.get(1), 1, false) {
                 Ok(id) => Some(id as f64),
                 Err(message) => {
-                    charge_error_work(engine, cost::ARGUMENT_REFUSED);
+                    if !args.get(1).is_nil() {
+                        charge_error_work(engine, cost::ARGUMENT_REFUSED);
+                    }
                     return raise(message);
                 }
             };
@@ -414,7 +416,7 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // Backpack, PlayerGui, in that order) before PlayerAdded, unless the harness made them, and its team (teams.rs). A
         // player leaving (PlayerRemoving, its character's removal) is instance.rs reparent's, with players.rs; a Character
         // change (CharacterRemoving, CharacterAdded, a server's removal of the old character) is players.rs set_character's.
-        if let (Some(_), Some(added)) = (class(reflection, "Player"), name(reflection, "PlayerAdded")) {
+        if let (Some(player), Some(added)) = (class(reflection, "Player"), name(reflection, "PlayerAdded")) {
             let weak = Rc::downgrade(engine);
             let reflection_for_enter = engine.reflection.clone();
             let server = options.server();
@@ -423,6 +425,11 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             accessories::install(&mut engine.state.borrow_mut(), reflection, server, options.edit_mode());
             body_colors::install(&mut engine.state.borrow_mut(), reflection);
             let mut hooks = engine.hooks.borrow_mut();
+            hooks.instance_freed.push(Box::new(move |state, id| {
+                if !state.collection.departures.spawned.is_empty() && state.dom.at(id).class == player {
+                    state.collection.departures.spawned.retain(|&seen| seen != id);
+                }
+            }));
             // Joining player setup (containers, team auto-assignment + Team.PlayerAdded, Players.PlayerAdded) runs before
             // Players.ChildAdded (measured in Studio 0.747, tools/parity/probes/loopback/team_join.luau).
             hooks.before_child_added.push(Box::new(move |state, hooks, id, old, new| {
@@ -718,7 +725,10 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
                 notify_changed(&mut state, &engine.reflection, &engine.hooks.borrow(), id, selected, previous);
                 if old.is_none() && next.is_some() && matches!(state.dom.raw_get(id, navigation), Some(Value::Bool(true))) {
                     drop(state);
-                    context_actions::in_services::selection_started(lua, engine)?;
+                    let result = context_actions::in_services::selection_started(lua, engine);
+                    // A Cancel may have made crossings on its own thread. The setter is recorded on this one.
+                    boundary::enter(lua.state());
+                    result?;
                 }
                 Ok(())
             }));

@@ -692,6 +692,16 @@ pub fn add_cost(seconds: f64) {
     });
 }
 
+/// Work of the setter itself, even after it called a handler. A host action outside an access has no setter.
+#[doc(hidden)]
+pub fn add_setter_cost(seconds: f64) {
+    with(|recorder| {
+        if let Some(access) = recorder.accesses.last_mut().filter(|access| access.crossing.is_none()) {
+            access.ahead += seconds;
+        }
+    });
+}
+
 /// What a change cost beyond the price of what made it (the ViewportFrames that follow a camera), added to that crossing: a property's
 /// write is recorded once it's done, so the write under way gets it then; a method and a Parent's write are recorded before the change,
 /// and the last crossing is theirs. With no script running (`running`) the change is the engine's own, a tween's step, and no crossing's.

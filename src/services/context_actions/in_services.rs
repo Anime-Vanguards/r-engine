@@ -60,7 +60,11 @@ pub fn run(lua: &Lua, engine: &Rc<Engine>, names: &Names, (name, handler): (&Str
     }
     crate::dispatch::lua::globals::memory_category_from(lua, &thread, handler.binder.as_ref());
     let args = LuaMultiValue::from([lua.create_string(name.as_bytes())?.into(), enum_item_value(lua, engine, state)?, object]);
-    let ran = if nested { scheduler::resume_own(lua, engine, &thread, args, Report::Callback) } else { scheduler::resume_apart(lua, engine, &thread, args, Report::Callback) };
+    let ran = if nested {
+        crate::dispatch::boundary::with_preserved_crossing(|| scheduler::resume_own(lua, engine, &thread, args, Report::Callback))
+    } else {
+        scheduler::resume_apart(lua, engine, &thread, args, Report::Callback)
+    };
     Ok(match ran {
         Ran::Returned(values) => passes(names, values.first()),
         Ran::Yielded => false,
@@ -78,6 +82,10 @@ pub fn run(lua: &Lua, engine: &Rc<Engine>, names: &Names, (name, handler): (&Str
 /// The Cancel a bind or an unbind hands a handler (the module's comment), inside a script's call (`nested`) or not
 #[doc(hidden)]
 pub fn cancel(lua: &Lua, engine: &Rc<Engine>, names: &Names, name: &Str, handler: &Handler, nested: bool) -> LuaResult<()> {
+    cancel_for(lua, engine, names, name, handler, nested, crate::dispatch::boundary::add_cost)
+}
+
+fn cancel_for(lua: &Lua, engine: &Rc<Engine>, names: &Names, name: &Str, handler: &Handler, nested: bool, book: fn(f64)) -> LuaResult<()> {
     if handler.function.is_none() {
         return Ok(());
     }
@@ -86,7 +94,9 @@ pub fn cancel(lua: &Lua, engine: &Rc<Engine>, names: &Names, name: &Str, handler
     let object = {
         let mut dom = engine.state.borrow_mut();
         dom.sched.charge(cost::ACTION_CANCELLED);
-        crate::dispatch::boundary::add_cost(cost::ACTION_CANCELLED);
+        if !dom.sched.is_muted() {
+            book(cost::ACTION_CANCELLED);
+        }
         let object = core::create_named(&mut dom, reflection, class, "InputObject");
         let zero = Value::Vector3(dom::Vector3::new(0.0, 0.0, 0.0));
         let input_none = names.input_none.map_or(Value::Nil, Value::EnumItem);
@@ -134,9 +144,16 @@ pub fn selection_started(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     drop(state);
     for &key in &names.nav_keys {
         let (hit, looked) = covered(engine, &names, &Input::Item(key));
-        charge(engine, looked as f64 * cost::ACTION_INPUT_COMPARED);
+        let seconds = looked as f64 * cost::ACTION_INPUT_COMPARED;
+        {
+            let state = engine.state.borrow();
+            state.sched.charge(seconds);
+            if !state.sched.is_muted() {
+                crate::dispatch::boundary::add_setter_cost(seconds);
+            }
+        }
         if let Some((name, handler)) = hit {
-            cancel(lua, engine, &names, &name, &handler, nested)?;
+            cancel_for(lua, engine, &names, &name, &handler, nested, crate::dispatch::boundary::add_setter_cost)?;
         }
     }
     Ok(())

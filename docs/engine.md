@@ -618,6 +618,8 @@ A deferred signal waiter cancelled before its turn keeps the cost of queueing th
 
 Dynamic integer reads on plain tables use the lookup result. In addition to the instruction, a successful search in the hash part costs 9.14 ns and a miss there costs 8.27 ns. An out-of-array read without hash storage costs 2.58 ns extra. Array slots, fixed-index instructions and metatable lookups have no such extra charge. This applies to interpreted script work including clocked x64 execution. The profiler books these charges on the read. The calibration counters are `integerhits`, `integermisses` and `integerempty`.
 
+`Players:GetPlayerByUserId` charges the 0.4 µs conversion fee only when a supplied value fails its cast. An omitted or nil ID still raises the missing-argument error.
+
 In Studio play an error costs more early on. Each side pays an extra 120 µs for each of its first 32 script throws. The first throw in each heartbeat adds 20 µs, plus another 120 µs if it is among those 32. Coroutines in one VM share these counts. Propagating a wrapped coroutine's failure to its caller can count twice. The measurements used protected calls. Uncaught errors and failed module imports have no separate calibration.
 
 `os.clock`, `tick`, `DateTime`, `elapsedTime`, and `GetServerTimeNow` advance within each frame by deterministic, client-calibrated work charges so frame-budgeted scripts behave like they do in Roblox:

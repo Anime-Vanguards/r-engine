@@ -811,6 +811,7 @@ pub unsafe fn newindex_slow(state: *mut ffi::lua_State) {
             let price = write_refused_price(std::slice::from_raw_parts(text.cast::<u8>(), length), level);
             super::cfunction::charge_raised_extra(state, price);
         }
+        crate::boundary::access_end(state, true);
         raise_top(state, level)
     }
 }

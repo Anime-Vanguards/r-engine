@@ -238,10 +238,19 @@ pub fn refused_number(engine: &Engine, info: &PropertyInfo, number: f64) -> Opti
     })
 }
 
+// Number conversion precedes the write crossing. Keep the clock and its attribution muted together.
+fn charge_number_conversion(engine: &Engine, seconds: f64) {
+    let Ok(state) = engine.state.try_borrow() else { return };
+    state.sched.charge(seconds);
+    if !state.sched.is_muted() {
+        crate::boundary::add_change_cost(seconds, true);
+    }
+}
+
 /// A number property's value for a value that is no number nor a numeric string: 0, at what a client spends on the conversion it
 /// fails (cost.rs CONVERSION_FAILED; a client raises nothing).
 fn conversion_failed(engine: &Engine) -> f64 {
-    super::cfunction::charge_error_work(engine, crate::cost::CONVERSION_FAILED);
+    charge_number_conversion(engine, crate::cost::CONVERSION_FAILED);
     0.0
 }
 
@@ -259,7 +268,7 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
                     Some(number) => {
                         // (what a client's parse of the numeric string costs, for the members measured: cost.rs numeric_string)
                         if let Some(extra) = crate::cost::numeric_string(&engine.reflection.class(info.owner).name, name, engine.options.server()) {
-                            super::cfunction::charge_error_work(engine, extra);
+                            charge_number_conversion(engine, extra);
                         }
                         number
                     }

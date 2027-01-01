@@ -28407,6 +28407,26 @@ mod teardown_accounting {
     }
 
     #[test]
+    fn text_measurement_belongs_to_the_call() {
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        run(&lua, &engine, r#"
+            _G.t = game:GetService("TextService")
+            _G.p = Instance.new("GetTextBoundsParams")
+            _G.p.Text = "Hello"
+            _G.p.Font = Font.fromEnum(Enum.Font.SourceSans)
+            _G.font, _G.box = Enum.Font.SourceSans, Vector2.new(500, 500)
+        "#);
+        let report = profile(&lua, || {
+            run(&lua, &engine, "_G.t:GetTextSize('Hello', 14, _G.font, _G.box)\n_G.t:GetTextBoundsAsync(_G.p)");
+        });
+        assert_eq!(report["zero_time"], true);
+        for name in [".GetTextSize", ".GetTextBoundsAsync"] {
+            assert!(member(&report, name) >= cost::TEXT_MEASURED);
+        }
+    }
+
+    #[test]
     fn failed_destroy_leaves_the_live_charge_for_the_exit() {
         let sample = |fail| {
             let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
@@ -28420,6 +28440,25 @@ mod teardown_accounting {
         };
         let exit = |report: &Json| seconds(report, "instance_api_charged_ms_per_s");
         close(exit(&sample(true)), exit(&sample(false)));
+    }
+
+    #[test]
+    fn cancel_does_not_take_the_replacement_bind_charge() {
+        let sample = |read| {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            engine_lua::modules::interpret_all(&lua, &engine);
+            run(&lua, &engine, &format!(r#"
+                _G.cas = game:GetService("ContextActionService")
+                _G.cas:BindAction("same", function() if {read} then local _ = workspace.Name end end, false)
+            "#));
+            profile(&lua, || {
+                run(&lua, &engine, "_G.cas:BindActionAtPriority('same', function() end, false, 1)");
+            })
+        };
+        let name = ".BindActionAtPriority";
+        let nested = sample(true);
+        assert!(member(&nested, ".Name") > 0.0);
+        close(member(&nested, name), member(&sample(false), name));
     }
 
     #[test]
@@ -28453,6 +28492,22 @@ mod teardown_accounting {
     }
 
     #[test]
+    fn missing_user_id_is_not_a_failed_cast() {
+        let sample = |arg: &str| {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            engine_lua::modules::interpret_all(&lua, &engine);
+            run(&lua, &engine, "_G.players = game:GetService('Players')");
+            let report = profile(&lua, || {
+                run(&lua, &engine, &format!("assert(not pcall(function() _G.players:GetPlayerByUserId({arg}) end))"));
+            });
+            member(&report, ".GetPlayerByUserId")
+        };
+        let missing = sample("");
+        close(sample("nil"), missing);
+        close(sample("{}") - missing, cost::ARGUMENT_REFUSED);
+    }
+
+    #[test]
     fn later_children_are_counted_on_their_own_pass() {
         let (lua, engine) = start();
         run(&lua, &engine, "local root = Instance.new('Folder', workspace) root.Name = 'Root' Instance.new('Folder', root)");
@@ -28468,6 +28523,29 @@ mod teardown_accounting {
         assert_eq!(destroyed() - before, 1);
         assert!(engine_lua::instance::destroy(&lua, &engine, child).is_ok());
         assert_eq!(destroyed() - before, 2);
+    }
+
+    #[test]
+    fn navigation_work_belongs_to_the_pending_selection_write() {
+        let sample = |key: &str| {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            engine_lua::modules::interpret_all(&lua, &engine);
+            run(&lua, &engine, &format!(r#"
+                local gui = game:GetService("GuiService")
+                gui.GuiNavigationEnabled = true
+                _G.gui, _G.button = gui, Instance.new("TextButton")
+                game:GetService("ContextActionService"):BindAction("nav", function() workspace:GetAttribute("test") end, false{key})
+            "#));
+            profile(&lua, || {
+                run(&lua, &engine, "local _ = workspace.Name\n_G.gui.SelectedObject = _G.button");
+            })
+        };
+        let empty = sample("");
+        for (key, extra) in [(", Enum.KeyCode.Down", 0.0), (", Enum.KeyCode.Left", cost::ACTION_CANCELLED)] {
+            let report = sample(key);
+            close(member(&report, ".Name"), member(&empty, ".Name"));
+            close(member(&report, ".SelectedObject") - member(&empty, ".SelectedObject"), 18.0 * cost::ACTION_INPUT_COMPARED + extra);
+        }
     }
 
     #[test]
@@ -28565,6 +28643,176 @@ mod teardown_accounting {
     }
 
     #[test]
+    fn refused_camera_and_selection_writes_own_their_errors() {
+        for (target, value, name) in [
+            ("workspace.CurrentCamera", "bad", "Workspace.CurrentCamera"),
+            ("gui.SelectedObject", "bad", "GuiService.SelectedObject"),
+            ("cam.ViewportSize", "size", "Camera.ViewportSize"),
+            ("cam.CFrame", "bad", "Camera.CFrame"),
+        ] {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            engine_lua::modules::interpret_all(&lua, &engine);
+            let report = profile(&lua, || {
+                run(&lua, &engine, &format!(r#"
+                    local cam, gui = workspace.CurrentCamera, game:GetService("GuiService")
+                    local size, bad = cam.ViewportSize, Instance.new("Folder")
+                    local _ = workspace.Name
+                    assert(not pcall(function() {target} = {value} end))
+                "#));
+            });
+            let row = report["by_site_count"].as_array().unwrap().iter().find(|r| r["kind"] == "set" && r["member"] == name).unwrap();
+            assert_eq!(row["count"], 1);
+            assert_eq!(row["unchanged_writes"], 0);
+            assert!(seconds(row, "cost_ms_per_s") > 0.0);
+        }
+    }
+
+    #[test]
+    fn protected_receiver_error_in_engine_luau_keeps_the_outer_price() {
+        for method in ["workspace.CurrentCamera.WorldToViewportPoint", "game:GetService('ContentProvider').PreloadAsync"] {
+            let sample = |fail| {
+                let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+                engine_lua::modules::interpret_all(&lua, &engine);
+                let env = test_script::environment(&lua, &engine);
+                let inner = lua.load_in("=r-engine.receiver", "local f, bad, fail = ... if fail then assert(not pcall(f, bad)) end", &env).unwrap();
+                env.put("inner", inner).unwrap();
+                let script = test_script::compile(&lua, &format!("local f = {method} workspace:GetAttribute('a') inner(f, workspace, {fail})"), env);
+                profile(&lua, || {
+                    script.call_one(&[]).unwrap();
+                    // Whole-call pricing runs after the engine's protected call returns.
+                    engine.state.borrow().sched.charge_priced(cost::ACTION_BOUND);
+                })
+            };
+            let ok = sample(false);
+            let bad = sample(true);
+            close(seconds(&bad, "instance_api_charged_ms_per_s"), seconds(&ok, "instance_api_charged_ms_per_s"));
+            close(member(&bad, ".GetAttribute"), member(&ok, ".GetAttribute"));
+        }
+    }
+
+    #[test]
+    fn muted_service_calls_leave_the_outer_crossing_alone() {
+        let sample = |call| {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            engine_lua::modules::interpret_all(&lua, &engine);
+            run(&lua, &engine, r#"
+                _G.cam, _G.text = workspace.CurrentCamera, game:GetService("TextService")
+                _G.font, _G.box = Enum.Font.SourceSans, Vector2.new(500, 500)
+                _G.method = _G.cam.WorldToViewportPoint
+            "#);
+            let env = test_script::environment(&lua, &engine);
+            let script = test_script::compile(&lua, call, env);
+            profile(&lua, || {
+                run(&lua, &engine, "local _ = workspace.Name");
+                let muted = engine.state.borrow().sched.muted.clone();
+                muted.set(1);
+                script.call_one(&[]).unwrap();
+                muted.set(0);
+                engine.state.borrow().sched.charge_priced(cost::ACTION_BOUND);
+            })
+        };
+        let empty = sample("");
+        for call in [
+            "_G.text:GetTextSize('Hello', 14, _G.font, _G.box)",
+            "_G.cam.FieldOfView = 'invalid'",
+            "assert(not pcall(function() _G.cam.CFrame = {} end))",
+            "assert(not pcall(_G.method, workspace))",
+        ] {
+            let report = sample(call);
+            close(seconds(&report, "instance_api_charged_ms_per_s"), seconds(&empty, "instance_api_charged_ms_per_s"));
+            close(member(&report, ".Name"), member(&empty, ".Name"));
+        }
+    }
+
+    #[test]
+    fn nested_refusal_keeps_navigation_and_immediate_changes_separate() {
+        let sample = |fail| {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            engine_lua::modules::interpret_all(&lua, &engine);
+            engine.state.borrow_mut().sched.signal_mode = SignalMode::Immediate;
+            run(&lua, &engine, &format!(r#"
+                local gui, button, part = game:GetService("GuiService"), Instance.new("TextButton"), Instance.new("Part")
+                gui.GuiNavigationEnabled = true
+                _G.gui, _G.button = gui, button
+                local function callback()
+                    if {fail} then assert(not pcall(function() button.AbsoluteSize = Vector2.zero end)) end
+                    part.Transparency = "invalid"
+                    _G.ran = true
+                end
+                game:GetService("ContextActionService"):BindAction("nav", callback, false, Enum.KeyCode.Left)
+                button.SelectionGained:Connect(function() _G.immediate = true end)
+            "#));
+            profile(&lua, || {
+                run(&lua, &engine, "_G.gui.SelectedObject = _G.button assert(_G.ran and _G.immediate)");
+            })
+        };
+        let ok = sample(false);
+        let bad = sample(true);
+        close(member(&bad, ".SelectedObject"), member(&ok, ".SelectedObject"));
+        close(member(&bad, ".Transparency"), member(&ok, ".Transparency"));
+        assert!(member(&bad, ".AbsoluteSize") > 0.0);
+    }
+
+    #[test]
+    fn profiling_preserves_service_work_totals() {
+        for (case, body) in [
+            ("valid", "players:GetPlayerByUserId(123)"),
+            ("table", "assert(not pcall(function() players:GetPlayerByUserId({}) end))"),
+            ("missing", "assert(not pcall(function() players:GetPlayerByUserId() end))"),
+            ("nil", "assert(not pcall(function() players:GetPlayerByUserId(nil) end))"),
+            ("text", "text:GetTextSize('Hello', 14, Enum.Font.SourceSans, Vector2.new(500,500)) text:GetTextBoundsAsync(params)"),
+            ("bind", "cas:BindAction('a', cb, false) cas:BindAction('a', cb, false)"),
+            ("nav", "cas:BindAction('a', cb, false, Enum.KeyCode.Left) gui.SelectedObject = button"),
+            ("cast", "assert(not pcall(function() workspace.CurrentCamera = button end))"),
+            ("readonly", "assert(not pcall(function() cam.ViewportSize = cam.ViewportSize end))"),
+            ("number", "cam.FieldOfView = '1' cam.FieldOfView = 'invalid'"),
+            ("receiver", "assert(not pcall(cam.WorldToViewportPoint, workspace)) assert(not pcall(game:GetService('ContentProvider').PreloadAsync, workspace))"),
+            ("nested", "cas:BindAction('a', function() assert(not pcall(function() button.AbsoluteSize = Vector2.zero end)) end, false, Enum.KeyCode.Left) gui.SelectedObject = button"),
+        ] {
+            let sample = |enabled| {
+                let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+                engine_lua::modules::interpret_all(&lua, &engine);
+                let script = format!(r#"
+                    local players, text = game:GetService("Players"), game:GetService("TextService")
+                    local params = Instance.new("GetTextBoundsParams")
+                    params.Font = Font.fromEnum(Enum.Font.SourceSans)
+                    params.Text = "Hello"
+                    local cas, gui = game:GetService("ContextActionService"), game:GetService("GuiService")
+                    gui.GuiNavigationEnabled = true
+                    local button, cam = Instance.new("TextButton"), workspace.CurrentCamera
+                    local function cb() local _ = workspace.Name end
+                    {body}
+                "#);
+                let execute = || { run(&lua, &engine, &script); };
+                if enabled { profile(&lua, execute); } else { execute(); }
+                engine.state.borrow().sched.work_total().to_bits()
+            };
+            let off = sample(false);
+            let on = sample(true);
+            assert_eq!(off, on, "{case}");
+        }
+    }
+
+
+    #[test]
+    fn field_of_view_owns_its_number_conversion() {
+        let sample = |value: &str| {
+            let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+            engine_lua::modules::interpret_all(&lua, &engine);
+            profile(&lua, || {
+                run(&lua, &engine, &format!("local c = workspace.CurrentCamera local _ = workspace.Name c.FieldOfView = {value}"));
+            })
+        };
+        let number = sample("1");
+        let parse = cost::numeric_string("Camera", "FieldOfView", false).unwrap();
+        for (value, extra) in [("'1'", parse), ("'invalid'", cost::CONVERSION_FAILED)] {
+            let report = sample(value);
+            close(member(&report, ".Name"), member(&number, ".Name"));
+            close(member(&report, ".FieldOfView") - member(&number, ".FieldOfView"), extra);
+        }
+    }
+
+    #[test]
     fn cancelled_waiter_keeps_only_the_queue() {
         let (lua, engine) = start();
         engine.state.borrow_mut().sched.signal_mode = SignalMode::Deferred;
@@ -28599,6 +28847,32 @@ mod teardown_accounting {
             }
             assert!(member(&short, ".Invoke") >= cost::BINDABLE_INVOKE);
         }
+    }
+
+    #[test]
+    fn freeing_a_player_retires_only_its_spawn_history() {
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        let class = engine.reflection.class_id("Player").unwrap();
+        let make = || {
+            let mut state = engine.state.borrow_mut();
+            let id = crate::instance::create_named(&mut state, &engine.reflection, class, "Player");
+            state.collection.departures.spawned.push(id);
+            state.dom.pin(id);
+            id
+        };
+        let gone = make();
+        let kept = make();
+        engine.state.borrow_mut().dom.unpin(gone);
+        engine_lua::raw::collect(&lua, &engine).unwrap();
+        {
+            let state = engine.state.borrow();
+            assert!(state.dom.get(gone).is_none());
+            assert!(!state.collection.departures.spawned.contains(&gone));
+            assert!(state.collection.departures.spawned.contains(&kept));
+        }
+        engine.state.borrow_mut().dom.unpin(kept);
+        engine_lua::raw::collect(&lua, &engine).unwrap();
+        assert!(!engine.state.borrow().collection.departures.spawned.contains(&kept));
     }
 
     #[test]

@@ -184,6 +184,14 @@ fn device_scale(engine: &Engine) -> f64 {
     if engine.options.server() { 1.0 } else { engine.options.pixel_scale }
 }
 
+fn charge_measurement(engine: &Engine) {
+    let state = engine.state.borrow();
+    state.sched.charge(crate::cost::TEXT_MEASURED);
+    if !state.sched.is_muted() {
+        crate::boundary::add_cost(crate::cost::TEXT_MEASURED);
+    }
+}
+
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let Some(class) = reflection.class_id("TextService") else { return };
@@ -212,7 +220,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             engine.missing(lua, "TextService", &format!("GetTextSize of {} (no open font file to measure it with; measured as SourceSans)", face.load))?;
         }
         let sized = face.sized.unwrap_or(Sized { table: fonts().source_sans, size: 1.0 });
-        engine.state.borrow().sched.charge(crate::cost::TEXT_MEASURED);
+        charge_measurement(engine);
         let (x, y) = measure(sized, &text, size, limit, device_scale(engine));
         let size = Value::Vector2(rbx_dom_weak::types::Vector2::new(crate::gui::text::text_bounds(x) as f32, crate::gui::text::text_bounds(y) as f32));
         Ok(values([convert::to_lua(lua, engine, &size)?]))
@@ -278,7 +286,7 @@ fn get_text_bounds(lua: &Lua, engine: &Rc<Engine>, service: crate::InstanceId, a
         };
         engine.missing(lua, "TextService", &missing)?;
     }
-    engine.state.borrow().sched.charge(crate::cost::TEXT_MEASURED);
+    charge_measurement(engine);
     // (Size stores 1 to 100, whole: convert::number_for; a value from elsewhere measures within them)
     let size = if size.is_nan() { 1.0 } else { size.trunc().clamp(1.0, 100.0) };
     let limit = if width > 0.0 { width } else { f64::INFINITY };

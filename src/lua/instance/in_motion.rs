@@ -74,10 +74,14 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
             return Ok(());
         }
         Member::Property { property, setter, write, .. } => {
+            let refused = || {
+                // A failed conversion still owns the error. It cannot be skipped as an unchanged write.
+                cross_set(engine, &engine.state.borrow(), id, name, 0.0, true);
+            };
             // (an Instance's cast comes before the property's own setter and its being read only)
             if let Some(property) = property {
                 let info = engine.reflection.property(property);
-                convert::cast_instance(engine, info, class, value)?;
+                convert::cast_instance(engine, info, class, value).inspect_err(|_| refused())?;
                 if let LuaValue::Number(number) = value && info.refuses.passes_over(*number) && (!info.read_only || write == WriteGate::Granted) {
                     write_passed_over(engine, id, name, &write_plan(engine, class, name));
                     return Ok(());
@@ -157,10 +161,12 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                 // (the value is cast first, as for a property it may write: `ClassName = {}` raises "string expected, got table",
                 // `AbsoluteSize = 5` "Vector2 expected, got number", and a value it casts "Property is read only"; a number property
                 // takes any value; measured in Roblox 0.747, a client and a server: capability_property_names.luau)
-                convert::coerce(lua, engine, &info, value)?;
+                let cast = convert::coerce(lua, engine, &info, value);
+                refused();
+                cast?;
                 return raise(format!("Unable to assign property {}. Property is read only", key_text(key)));
             }
-            let coerced = convert::coerce(lua, engine, &info, value)?;
+            let coerced = convert::coerce(lua, engine, &info, value).inspect_err(|_| refused())?;
             if passes_over(engine, id, &info, &coerced) {
                 write_passed_over(engine, id, name, &write_plan(engine, class, name));
                 return Ok(());
