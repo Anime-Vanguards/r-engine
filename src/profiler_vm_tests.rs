@@ -221,6 +221,29 @@ fn a_reprediction_is_a_key_at_another_slot() {
     assert!(outcomes.get("repredicted").copied().unwrap_or(0) >= 999 && !outcomes.contains_key("metatable_table"), "a displaced own field with a metatable: {outcomes:?}");
 }
 
+#[test]
+fn optional_builtin_arguments_report_the_guard_that_declined() {
+    let source = r##"
+        local function check(t, s, last)
+            assert(string.byte(s, 1, last) == 97)
+            assert(select("#", table.unpack(t, 1)) == 1)
+            assert(select("#", table.unpack(t, 1, last)) == 1)
+        end
+        check({7}, "a", "1")
+        local function extract(f) return bit32.extract(7, f, 1, false) end
+        local function replace(f) return bit32.replace(7, 0, f, 1, false) end
+        assert(not pcall(extract, 32))
+        assert(not pcall(replace, 32))
+    "##;
+    let (summary, json) = profile("optional_args", Kinds::CACHES, 0, source);
+    let builtins = json["builtins"].as_array().unwrap_or_else(|| panic!("{summary}"));
+    for (name, reason) in [("string.byte", "types"), ("table.unpack", "args"), ("table.unpack", "types"),
+        ("bit32.extract", "values"), ("bit32.replace", "values")] {
+        let row = builtins.iter().find(|row| row["name"] == name).unwrap_or_else(|| panic!("no {name}: {builtins:#?}"));
+        assert_eq!(row["declines"][reason].as_u64(), Some(1), "{row}");
+    }
+}
+
 /// A builtin's declined calls say why, from the conditions of its fast path: string.byte asked for several results, table.insert
 /// with a position (three arguments), string.sub while a collector step is owed, and calls in an unsafe environment; a call the
 /// fast path served counts as fast

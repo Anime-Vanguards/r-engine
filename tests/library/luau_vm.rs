@@ -29,6 +29,83 @@ fn vms() -> impl Iterator<Item = (bool, Lua)> {
     })
 }
 
+#[test]
+fn pattern_errors_keep_search_work_once() -> Result<()> {
+    use r_engine::cost;
+    for (jit, lua) in vms() {
+        lua.sandbox()?;
+        cost::set_work_counting(&lua, true);
+        let read = lua.create_scalar(c"steps", |lua, _| {
+            Ok(unsafe { (*cost::lua_workcounters(lua.state())).hostops[cost::MATCHSTEPS_SLOT] } as f64)
+        })?;
+        let probe: Function = lua.load("=pattern_errors", r#"
+            local steps = ...
+            return function(case)
+                if case == 1 then
+                    assert(not pcall(string.match, "1", "%d["))
+                    assert(not pcall(string.find, "1", "%d["))
+                    local nextMatch = string.gmatch("1", "%d[")
+                    assert(not pcall(nextMatch))
+                    assert(not pcall(string.gsub, "1", "%d[", ""))
+                elseif case == 2 then
+                    assert(not pcall(string.gsub, "12", "%d", function(d)
+                        if d == "2" then error("stop") end
+                        return d
+                    end))
+                elseif case == 3 then
+                    assert(not pcall(string.gsub, "1", "%d", "%2"))
+                elseif case == 4 then
+                    local text, n = string.gsub("12", "%d", "x", 2)
+                    assert(text == "xx" and n == 2)
+                elseif case == 5 then
+                    assert(string.gsub("12", "%d[", "", 0) == "12")
+                elseif case == 6 then
+                    assert(not pcall(string.match, "1", "(%d"))
+                elseif case == 7 then
+                    local start = steps()
+                    local text, n = string.gsub("12", "%d", function(d)
+                        assert(steps() - start == tonumber(d))
+                        return d
+                    end, 2)
+                    assert(text == "12" and n == 2)
+                elseif case == 8 then
+                    local text, n = string.gsub(string.rep("1", 4096), "%d", "x", 4096)
+                    assert(text == string.rep("x", 4096) and n == 4096)
+                elseif case == 9 then
+                    assert(not pcall(string.gsub, "aab", "b", "%2"))
+                else
+                    assert(string.gsub("aab", "b", "c", 1) == "aac")
+                end
+            end
+        "#)?.call_one(&[Value::Function(read)])?.read()?;
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        assert_eq!(probe.is_native()?, jit);
+        let counts = || unsafe {
+            let c = &*cost::lua_workcounters(lua.state());
+            (c.hostops[cost::MATCHSTEPS_SLOT], c.hostops[cost::MATCHCLASSES_SLOT], c.hostops[cost::STRSCANNED_SLOT])
+        };
+        for (case, expected) in [
+            (1i32, (4, 4, 0)), (2, (2, 2, 0)), (3, (1, 1, 0)), (4, (2, 2, 0)),
+            (5, (0, 0, 0)), (6, (2, 1, 0)), (7, (2, 2, 0)), (8, (4096, 4096, 0)),
+        ] {
+            let before = counts();
+            probe.call_void(&[case.into()])?;
+            let after = counts();
+            assert_eq!((after.0 - before.0, after.1 - before.1, after.2 - before.2), expected, "jit {jit}, case {case}");
+        }
+        // With optimized literal search the span ends at b. Otherwise each of
+        // the three positions costs one match entry and one literal comparison.
+        for case in [9i32, 10] {
+            let before = counts();
+            probe.call_void(&[case.into()])?;
+            let after = counts();
+            let delta = (after.0 - before.0, after.1 - before.1, after.2 - before.2);
+            assert!(matches!(delta, (0, 0, 3) | (6, 0, 0)), "jit {jit}, case {case}: {delta:?}");
+        }
+    }
+    Ok(())
+}
+
 /// Printed signs from strings and tween_args (Studio 0.751). Check the bits independently of
 /// formatting, with literals, runtime operands and signed payloads from string.unpack.
 #[test]
@@ -61,6 +138,48 @@ fn scalar_nan_signs_and_formats() -> Result<()> {
         for optimization in 0..=2 {
             let code = Compiler { optimization, ..Compiler::default() }.compile(source)?;
             lua.load_bytecode("=scalar", &code, None)?.call_void(&[])?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn sparse_table_move_counts_destination_writes() -> Result<()> {
+    use r_engine::cost;
+    for (jit, lua) in vms() {
+        lua.sandbox()?;
+        cost::set_work_counting(&lua, true);
+        let probe: Function = lua.load("=sparse_move", r#"
+            return function(case)
+                if case == 1 then
+                    local dst = {}
+                    assert(table.move({}, 1, 1000000000, 2, dst) == dst and next(dst) == nil)
+                elseif case == 2 then
+                    local src, dst = {[4] = "a", [8] = "b"}, {[105] = 1, [400] = 2}
+                    table.move(src, 1, 100, 101, dst)
+                    assert(dst[104] == "a" and dst[108] == "b" and dst[105] == nil and dst[400] == 2)
+                elseif case == 3 then
+                    local t = {[101] = "a", [102] = "b"}
+                    table.move(t, 101, 200, 102)
+                    assert(t[101] == "a" and t[102] == "a" and t[103] == "b")
+                elseif case == 4 then
+                    local t = {}
+                    table.move(t, 1, 64, 1)
+                    assert(next(t) == nil)
+                elseif case == 5 then
+                    assert(not pcall(table.move, {}, 1, 100, 2, table.freeze({})))
+                else
+                    table.move({}, 1, 3, 10, {})
+                end
+            end
+        "#)?.call_one(&[])?.read()?;
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        assert_eq!(probe.is_native()?, jit);
+        let moved = || unsafe { (*cost::lua_workcounters(lua.state())).hostops[cost::MOVED_SLOT] };
+        for (case, expected) in [(1i32, 0), (2, 3), (3, 3), (4, 64), (5, 0), (6, 3)] {
+            let before = moved();
+            probe.call_void(&[case.into()])?;
+            assert_eq!(moved() - before, expected, "jit {jit}, case {case}");
         }
     }
     Ok(())
@@ -107,6 +226,41 @@ fn rejected_table_operations_charge_only_completed_items() -> Result<()> {
         probe.call_void(&[case.into()])?;
         let after = counts();
         assert_eq!((after.0 - before.0, after.1 - before.1, after.2 - before.2), expected, "case {case}");
+    }
+    Ok(())
+}
+
+#[test]
+fn table_find_keeps_comparisons_when_equality_raises() -> Result<()> {
+    use r_engine::cost;
+    for (jit, lua) in vms() {
+        lua.sandbox()?;
+        cost::set_work_counting(&lua, true);
+        let read = lua.create_scalar(c"scanned", |lua, _| {
+            Ok(unsafe { (*cost::lua_workcounters(lua.state())).hostops[cost::SCANNED_SLOT] } as f64)
+        })?;
+        let probe: Function = lua.load("=find_error", r#"
+            local scanned = ...
+            local calls, start = 0, scanned()
+            local mt = {__eq = function()
+                calls += 1
+                assert(scanned() - start == calls)
+                if calls == 2 then error("comparison failed") end
+                return false
+            end}
+            local function item() return setmetatable({}, mt) end
+            local items, needle = {item(), item(), item()}, item()
+            return function()
+                local ok, err = pcall(table.find, items, needle)
+                assert(not ok and calls == 2 and string.find(err, "comparison failed", 1, true))
+            end
+        "#)?.call_one(&[Value::Function(read)])?.read()?;
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        assert_eq!(probe.is_native()?, jit);
+        let scanned = || unsafe { (*cost::lua_workcounters(lua.state())).hostops[cost::SCANNED_SLOT] };
+        let before = scanned();
+        probe.call_void(&[])?;
+        assert_eq!(scanned() - before, 2, "jit {jit}");
     }
     Ok(())
 }

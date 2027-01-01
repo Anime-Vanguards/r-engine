@@ -461,14 +461,14 @@ const BuiltinShape kBuiltins[] = {
     {"bit32.bor", 2, -1, R_LE1, "nn", 'n', 0},
     {"bit32.bxor", 2, -1, R_LE1, "nn", 'n', 0},
     {"bit32.btest", 2, -1, R_LE1, "nn", 'n', 0},
-    {"bit32.extract", 2, -1, R_LE1, "nn", 'n', 0},
+    {"bit32.extract", 2, -1, R_LE1, "nnn", 0, 0},
     BS2("bit32.lrotate", "nn"),
     BS2("bit32.lshift", "nn"),
-    {"bit32.replace", 3, -1, R_LE1, "nnn", 'n', 0},
+    {"bit32.replace", 3, -1, R_LE1, "nnnn", 0, 0},
     BS2("bit32.rrotate", "nn"),
     BS2("bit32.rshift", "nn"),
     BS1("type", ""),
-    {"string.byte", 2, -1, R_BYTE, "sn", 0, 0},
+    {"string.byte", 2, -1, R_BYTE, "snn", 0, 0},
     {"string.char", 0, 7, R_LE1, "", 'n', B_GC | B_GCFIRST},
     BS1("string.len", "s"),
     BS1("typeof", ""),
@@ -2205,6 +2205,13 @@ static int declinereason(lua_State* L, Closure* cl, const Instruction* pc, int o
         if (v && !argtype(v, i < listed ? shape.types[i] : shape.rest))
             return LUA_PROFILE_DECLINE_TYPES;
     }
+    if (bfid == LBF_TABLE_UNPACK && nparams != 1)
+    {
+        if (nparams != 3)
+            return LUA_PROFILE_DECLINE_ARGS;
+        if (!ttisnumber(arg(1)) || !ttisnumber(arg(2)))
+            return LUA_PROFILE_DECLINE_TYPES;
+    }
     if (shape.flags & B_TOSTRING)
     {
         const TValue* v = arg(0);
@@ -2223,7 +2230,7 @@ static int declinereason(lua_State* L, Closure* cl, const Instruction* pc, int o
         // (the bytes the range holds: as many results as that, or one for a vararg call)
         TString* ts = tsvalue(arg(0));
         int i = int(nvalue(arg(1)));
-        int j = nparams >= 3 ? (ttisnumber(arg(2)) ? int(nvalue(arg(2))) : 0) : i;
+        int j = nparams >= 3 ? int(nvalue(arg(2))) : i;
         if (i >= 1 && j >= i && j <= int(ts->len) && (j - i + 1) != (nresults < 0 ? 1 : nresults))
             return LUA_PROFILE_DECLINE_RESULTS;
         return LUA_PROFILE_DECLINE_VALUES;

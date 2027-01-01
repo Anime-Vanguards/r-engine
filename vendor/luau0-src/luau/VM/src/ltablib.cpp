@@ -127,13 +127,13 @@ static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t, 
         luaG_readonlyerror(L);
 
     int n = e - f + 1; // number of elements to move
-    luaE_worklib(L, LUA_WORK_MOVED, n);
     if (shift)
         luaC_coldmove(L, dst, n);
 
     if (unsigned(f) - 1 < unsigned(src->sizearray) && unsigned(t) - 1 < unsigned(dst->sizearray) &&
         unsigned(f) - 1 + unsigned(n) <= unsigned(src->sizearray) && unsigned(t) - 1 + unsigned(n) <= unsigned(dst->sizearray))
     {
+        luaE_worklib(L, LUA_WORK_MOVED, n);
         TValue* srcarray = src->array;
         TValue* dstarray = dst->array;
 
@@ -163,6 +163,8 @@ static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t, 
         int srcta = lua_absindex(L, srct);
         int dstta = lua_absindex(L, dstt);
 
+        // Sparse moves write only the keys they clear or copy to the destination.
+        int moved = 0;
         int te = t + (n - 1);
 
         // temporary table to hold elements from source that are being moved
@@ -188,6 +190,7 @@ static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t, 
             {
                 lua_pushnil(L);
                 lua_rawseti(L, dstta, ikey);
+                moved++;
             }
 
             lua_pop(L, 2);
@@ -198,13 +201,16 @@ static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t, 
         {
             int ikey = lua_tointeger(L, -2);
             lua_rawseti(L, dstta, ikey - f + t);
+            moved++;
             lua_pop(L, 1);
         }
 
         lua_pop(L, 1);
+        luaE_worklib(L, LUA_WORK_MOVED, moved);
     }
     else
     {
+        luaE_worklib(L, LUA_WORK_MOVED, n);
         if (t > e || t <= f || dst != src)
         {
             for (int i = 0; i < n; ++i)
@@ -681,6 +687,7 @@ static int tfind(lua_State* L)
         return 1;
     }
 
+    // Count each comparison before __eq can raise, just as sort_less does.
     if (FFlag::LuauNoOverflows)
     {
         // cast to unsigned to avoid a signed integer overflow
@@ -688,16 +695,12 @@ static int tfind(lua_State* L)
         {
             const TValue* e = luaH_getnum(t, i);
             if (ttisnil(e))
-            {
-                luaE_worklib(L, LUA_WORK_SCANNED, int(i - unsigned(init)));
                 break;
-            }
 
             StkId v = L->base + 1;
-
+            luaE_worklib(L, LUA_WORK_SCANNED, 1);
             if (equalobj(L, v, e))
             {
-                luaE_worklib(L, LUA_WORK_SCANNED, int(i - unsigned(init)) + 1);
                 lua_pushinteger(L, i);
                 return 1;
             }
@@ -709,16 +712,12 @@ static int tfind(lua_State* L)
         {
             const TValue* e = luaH_getnum(t, i);
             if (ttisnil(e))
-            {
-                luaE_worklib(L, LUA_WORK_SCANNED, i - init);
                 break;
-            }
 
             StkId v = L->base + 1;
-
+            luaE_worklib(L, LUA_WORK_SCANNED, 1);
             if (equalobj(L, v, e))
             {
-                luaE_worklib(L, LUA_WORK_SCANNED, i - init + 1);
                 lua_pushinteger(L, i);
                 return 1;
             }

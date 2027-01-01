@@ -206,6 +206,14 @@ typedef struct MatchState
     uint64_t classes; // the character class tests among them (LUA_WORK_MATCHCLASSES)
 } MatchState;
 
+// A pattern error or a replacement can unwind the caller before it books the search.
+static void countmatch(MatchState* ms)
+{
+    luaE_worklib(ms->L, LUA_WORK_MATCHSTEPS, ms->steps);
+    luaE_worklib(ms->L, LUA_WORK_MATCHCLASSES, ms->classes);
+    ms->steps = ms->classes = 0;
+}
+
 // recursive function
 static const char* match(MatchState* ms, const char* s, const char* p);
 
@@ -216,7 +224,10 @@ static int check_capture(MatchState* ms, int l)
 {
     l -= '1';
     if (l < 0 || l >= ms->level || ms->capture[l].len == CAP_UNFINISHED)
+    {
+        countmatch(ms);
         luaL_error(ms->L, "invalid capture index %%%d", l + 1);
+    }
     return l;
 }
 
@@ -226,6 +237,7 @@ static int capture_to_close(MatchState* ms)
     for (level--; level >= 0; level--)
         if (ms->capture[level].len == CAP_UNFINISHED)
             return level;
+    countmatch(ms);
     luaL_error(ms->L, "invalid pattern capture");
 }
 
@@ -236,7 +248,10 @@ static const char* classend(MatchState* ms, const char* p)
     case L_ESC:
     {
         if (p == ms->p_end)
+        {
+            countmatch(ms);
             luaL_error(ms->L, "malformed pattern (ends with '%%')");
+        }
         return p + 1;
     }
     case '[':
@@ -246,7 +261,10 @@ static const char* classend(MatchState* ms, const char* p)
         do
         { // look for a `]'
             if (p == ms->p_end)
+            {
+                countmatch(ms);
                 luaL_error(ms->L, "malformed pattern (missing ']')");
+            }
             if (*(p++) == L_ESC && p < ms->p_end)
                 p++; // skip escapes (e.g. `%]')
         } while (*p != ']');
@@ -355,7 +373,10 @@ static int singlematch(MatchState* ms, const char* s, const char* p, const char*
 static const char* matchbalance(MatchState* ms, const char* s, const char* p)
 {
     if (p >= ms->p_end - 1)
+    {
+        countmatch(ms);
         luaL_error(ms->L, "malformed pattern (missing arguments to '%%b')");
+    }
     if (*s != *p)
         return NULL;
     else
@@ -412,7 +433,10 @@ static const char* start_capture(MatchState* ms, const char* s, const char* p, i
     const char* res;
     int level = ms->level;
     if (level >= LUA_MAXCAPTURES)
+    {
+        countmatch(ms);
         luaL_error(ms->L, "too many captures");
+    }
     ms->capture[level].init = s;
     ms->capture[level].len = what;
     ms->level = level + 1;
@@ -445,7 +469,10 @@ static const char* match_capture(MatchState* ms, const char* s, int l)
 static const char* match(MatchState* ms, const char* s, const char* p)
 {
     if (ms->matchdepth-- == 0)
+    {
+        countmatch(ms);
         luaL_error(ms->L, "pattern too complex");
+    }
     ms->steps++;
 
     lua_State* L = ms->L;
@@ -504,7 +531,10 @@ init: // using goto's to optimize tail recursion
                 char previous;
                 p += 2;
                 if (*p != '[')
+                {
+                    countmatch(ms);
                     luaL_error(ms->L, "missing '[' after '%%f' in pattern");
+                }
                 ep = classend(ms, p); // points to what is next
                 previous = (s == ms->src_init) ? '\0' : *(s - 1);
                 if (!matchbracketclass(uchar(previous), p, ep - 1) && matchbracketclass(uchar(*s), p, ep - 1))
@@ -939,6 +969,7 @@ static int str_gsub(lua_State* L)
     if (DFFlag::LuauOptimizeStringGsub && !anchor && lp > 0 && isliteralpattern(p, lp))
     {
         // replacement strings without escapes can be appended as is; this is determined on the first match
+        const char* uncounted = src;
         int plainrepl = -1;
         const char* repl = NULL;
         size_t repll = 0;
@@ -968,12 +999,16 @@ static int str_gsub(lua_State* L)
             else
             {
                 reprepstate(&ms);
+                luaE_worklib(L, LUA_WORK_STRSCANNED, e + lp - uncounted);
+                uncounted = e + lp;
                 add_value(&ms, &b, e, e + lp, tr);
             }
 
             src = e + lp;
         }
 
+        if (src > uncounted)
+            luaE_worklib(L, LUA_WORK_STRSCANNED, src - uncounted);
         // findliteral rejects a short tail without scanning it.
         if (n < max_s && lp <= size_t(ms.src_end - src))
             luaE_worklib(L, LUA_WORK_STRSCANNED, size_t(ms.src_end - src));
@@ -988,6 +1023,7 @@ static int str_gsub(lua_State* L)
             if (e)
             {
                 n++;
+                countmatch(&ms);
                 add_value(&ms, &b, src, e, tr);
             }
             if (e && e > src) // non empty match?
@@ -999,12 +1035,9 @@ static int str_gsub(lua_State* L)
             if (anchor)
                 break;
         }
+        countmatch(&ms);
     }
     luaL_addlstring(&b, src, ms.src_end - src);
-    // (a literal pattern's search read the string's bytes; a pattern counted its steps)
-    luaE_worklib(L, LUA_WORK_STRSCANNED, ms.steps + ms.classes == 0 ? size_t(src - ms.src_init) : 0);
-    luaE_worklib(L, LUA_WORK_MATCHSTEPS, ms.steps);
-    luaE_worklib(L, LUA_WORK_MATCHCLASSES, ms.classes);
     luaL_pushresult(&b);
     lua_pushinteger(L, n); // number of substitutions
     return 2;

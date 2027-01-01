@@ -1,0 +1,58 @@
+# Topic: count the destination writes of a sparse table.move
+#
+# What it does: book actual clears and copies in the sparse loop and the
+# full range in either dense loop. A resize can change which loop runs.
+# Why upstream lacks it: the emulator prices moved elements on its work clock.
+
+diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
+--- a/luau/VM/src/ltablib.cpp
++++ b/luau/VM/src/ltablib.cpp
+@@ -127,13 +127,13 @@
+         luaG_readonlyerror(L);
+ 
+     int n = e - f + 1; // number of elements to move
+-    luaE_worklib(L, LUA_WORK_MOVED, n);
+     if (shift)
+         luaC_coldmove(L, dst, n);
+ 
+     if (unsigned(f) - 1 < unsigned(src->sizearray) && unsigned(t) - 1 < unsigned(dst->sizearray) &&
+         unsigned(f) - 1 + unsigned(n) <= unsigned(src->sizearray) && unsigned(t) - 1 + unsigned(n) <= unsigned(dst->sizearray))
+     {
++        luaE_worklib(L, LUA_WORK_MOVED, n);
+         TValue* srcarray = src->array;
+         TValue* dstarray = dst->array;
+ 
+@@ -163,6 +163,8 @@
+         int srcta = lua_absindex(L, srct);
+         int dstta = lua_absindex(L, dstt);
+ 
++        // Sparse moves write only the keys they clear or copy to the destination.
++        int moved = 0;
+         int te = t + (n - 1);
+ 
+         // temporary table to hold elements from source that are being moved
+@@ -188,6 +190,7 @@
+             {
+                 lua_pushnil(L);
+                 lua_rawseti(L, dstta, ikey);
++                moved++;
+             }
+ 
+             lua_pop(L, 2);
+@@ -198,13 +201,16 @@
+         {
+             int ikey = lua_tointeger(L, -2);
+             lua_rawseti(L, dstta, ikey - f + t);
++            moved++;
+             lua_pop(L, 1);
+         }
+ 
+         lua_pop(L, 1);
++        luaE_worklib(L, LUA_WORK_MOVED, moved);
+     }
+     else
+     {
++        luaE_worklib(L, LUA_WORK_MOVED, n);
+         if (t > e || t <= f || dst != src)
+         {
+             for (int i = 0; i < n; ++i)

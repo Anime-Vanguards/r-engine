@@ -1,0 +1,53 @@
+# Topic: table.find comparisons before an error in __eq
+#
+# What it does: book non-nil comparisons when they start on both metamethod
+# paths. The raw search still counts its comparisons in one batch.
+# Why upstream lacks it: the emulator prices each comparison on its work clock.
+
+diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
+--- a/luau/VM/src/ltablib.cpp
++++ b/luau/VM/src/ltablib.cpp
+@@ -681,6 +681,7 @@
+         return 1;
+     }
+ 
++    // Count each comparison before __eq can raise, just as sort_less does.
+     if (FFlag::LuauNoOverflows)
+     {
+         // cast to unsigned to avoid a signed integer overflow
+@@ -688,16 +689,12 @@
+         {
+             const TValue* e = luaH_getnum(t, i);
+             if (ttisnil(e))
+-            {
+-                luaE_worklib(L, LUA_WORK_SCANNED, int(i - unsigned(init)));
+                 break;
+-            }
+ 
+             StkId v = L->base + 1;
+-
++            luaE_worklib(L, LUA_WORK_SCANNED, 1);
+             if (equalobj(L, v, e))
+             {
+-                luaE_worklib(L, LUA_WORK_SCANNED, int(i - unsigned(init)) + 1);
+                 lua_pushinteger(L, i);
+                 return 1;
+             }
+@@ -709,16 +706,12 @@
+         {
+             const TValue* e = luaH_getnum(t, i);
+             if (ttisnil(e))
+-            {
+-                luaE_worklib(L, LUA_WORK_SCANNED, i - init);
+                 break;
+-            }
+ 
+             StkId v = L->base + 1;
+-
++            luaE_worklib(L, LUA_WORK_SCANNED, 1);
+             if (equalobj(L, v, e))
+             {
+-                luaE_worklib(L, LUA_WORK_SCANNED, i - init + 1);
+                 lua_pushinteger(L, i);
+                 return 1;
+             }
