@@ -152,19 +152,30 @@ fn can_share_plan_props(
     true
 }
 
+/// A MaterialVariant's maps, as its reference page lists them: each as a Content, and all but the EmissiveMask as an asset id too. Only
+/// a plugin may write them, so data/reflection.json lacks them and the engine keeps a file's beside the properties.
+#[doc(hidden)]
+pub const VARIANT_MAPS: [&str; 9] = [
+    "ColorMap", "ColorMapContent", "EmissiveMaskContent", "MetalnessMap", "MetalnessMapContent", "NormalMap", "NormalMapContent", "RoughnessMap",
+    "RoughnessMapContent",
+];
+
 /// What a client's copy of a solid (a PartOperation) takes beside its properties: the values its file or the operation that made
 /// it gave it that the engine does not model, its mesh, the asset that holds its mesh and the size it was made at among them. A
 /// recording draws the client's copy from them; without them it drew no solid a place saves. Both sides share one block, so a
-/// copy costs no mesh data. A MaterialVariant's and a TerrainDetail's take theirs too: their maps (ColorMapContent and the rest),
-/// which only a plugin writes and the dump does not list, and without which a part of the variant drew as its plain colour. Other
+/// copy costs no mesh data. A MaterialVariant's takes its maps ([`VARIANT_MAPS`]), without which a part of the variant drew as its
+/// plain colour, and nothing else its file gave it (SerializedOverrides is one rbx-dom's database marks NotReplicated). Other
 /// classes' copies take none: what draws them replicates as properties.
 fn unmodeled_values(reflection: &Reflection, filter: &Filter, instance: &crate::dispatch::dom::Instance) -> Option<crate::dispatch::project::Unmodeled> {
     if !instance.has_cold() {
         return None;
     }
     let held = instance.cold().unmodeled.as_ref()?;
-    let class = reflection.class(instance.class);
-    (filter.solid.is_some_and(|solid| class.is_a(solid)) || filter.mapped.contains(&Some(instance.class))).then(|| held.clone())
+    if filter.variant == Some(instance.class) {
+        let maps: Vec<_> = held.iter_but(|name| !VARIANT_MAPS.contains(&name)).map(|(name, value)| (name.to_string(), value)).collect();
+        return (!maps.is_empty()).then(|| crate::dispatch::project::Unmodeled::of(&maps));
+    }
+    reflection.class(instance.class).is_a(filter.solid?).then(|| held.clone())
 }
 
 #[allow(clippy::too_many_arguments)]

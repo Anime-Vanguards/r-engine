@@ -548,9 +548,9 @@ pub struct Filter {
     /// PartOperation, whose copies take their mesh ([`unmodeled_values`])
     #[doc(hidden)]
     pub solid: Option<ClassId>,
-    /// MaterialVariant and TerrainDetail, whose copies take their maps ([`unmodeled_values`])
+    /// MaterialVariant, whose copies take their maps ([`unmodeled_values`])
     #[doc(hidden)]
-    pub mapped: [Option<ClassId>; 2],
+    pub variant: Option<ClassId>,
     /// The server's Players, set at the join: a lone client's frame is routed by view while it holds another player ([`flush`])
     #[doc(hidden)]
     pub players: Option<InstanceId>,
@@ -588,7 +588,7 @@ impl Filter {
             seat: ["SeatPart", "Occupant"].map(|name| reflection.name_id(name)),
             gui: reflection.class_id("PlayerGui"),
             solid: reflection.class_id("PartOperation"),
-            mapped: ["MaterialVariant", "TerrainDetail"].map(|name| reflection.class_id(name)),
+            variant: reflection.class_id("MaterialVariant"),
             velocities: ["AssemblyLinearVelocity", "AssemblyAngularVelocity"].map(|name| reflection.name_id(name)),
             world: reflection.class_id("WorldRoot"),
             ..Filter::default()

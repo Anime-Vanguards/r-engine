@@ -10527,12 +10527,13 @@ return {
 }
 
 /// The maps a place saves of a MaterialVariant reach the recording of a loopback client, which draws the variant's parts by them:
-/// under the names rbx-dom gives them (ColorMapContent for the file's ColorMap), from .rbxl and .rbxlx alike, and a clone's the
+/// under the names rbx-dom gives them (ColorMapContent for an older file's ColorMap), from .rbxl and .rbxlx alike, and a clone's the
 /// server makes later. The client's copies held none, so a played place's parts drew in their plain colour. What a script may write
-/// of the variant arrives as before.
+/// of the variant arrives as before, and what else its file gives it that the engine does not model stays on the server
+/// (SerializedOverrides, which rbx-dom's database marks NotReplicated).
 #[test]
 fn a_places_material_variants_reach_the_clients_recording_with_their_maps() {
-    use rbx_dom_weak::types::{Content, Enum, Variant};
+    use rbx_dom_weak::types::{BinaryString, Content, Enum, Variant};
     use rbx_dom_weak::{InstanceBuilder, WeakDom, ustr};
     let dir = scratch("place-variants");
     let harness = dir.join("Variants.luau");
@@ -10552,39 +10553,58 @@ return {
 "##,
     )
     .unwrap();
-    const MAPS: [(&str, &str); 4] = [
+    const MAPS: [(&str, &str); 5] = [
         ("ColorMapContent", "rbxassetid://101"), ("NormalMapContent", "rbxassetid://102"),
         ("RoughnessMapContent", "rbxassetid://103"), ("MetalnessMapContent", "rbxassetid://104"),
+        ("EmissiveMaskContent", "rbxassetid://105"),
     ];
-    for xml in [false, true] {
+    for file in ["variants.rbxl", "variants.rbxlx", "older.rbxlx"] {
         let variant = InstanceBuilder::new("MaterialVariant")
             .with_name("Bricks")
             .with_property("BaseMaterial", Enum::from_u32(256))
             .with_property("StudsPerTile", 7.0f32)
+            .with_property("SerializedOverrides", BinaryString::from(b"overrides".to_vec()))
             .with_properties(MAPS.map(|(name, uri)| (name, Content::from_uri(uri))));
         let service = InstanceBuilder::new("MaterialService").with_property("Use2022MaterialsXml", true).with_child(variant);
         let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(service));
-        let place = dir.join(if xml { "variants.rbxlx" } else { "variants.rbxl" });
-        let file = std::fs::File::create(&place).unwrap();
-        if xml {
-            rbx_xml::to_writer_default(file, &dom, dom.root().children()).unwrap();
+        let place = dir.join(file);
+        let mut bytes = Vec::new();
+        if file.ends_with(".rbxlx") {
+            rbx_xml::to_writer_default(&mut bytes, &dom, dom.root().children()).unwrap();
         } else {
-            rbx_binary::to_writer(file, &dom, dom.root().children()).unwrap();
+            rbx_binary::to_writer(&mut bytes, &dom, dom.root().children()).unwrap();
         }
-        let out = dir.join(format!("out-{xml}"));
+        if file.starts_with("older") {
+            // (a place saved before the Content properties holds the maps as strings, ColorMap and the rest)
+            let text = String::from_utf8(bytes).unwrap().replace("MapContent\"", "Map\"").replace("uri>", "url>");
+            assert!(text.contains("name=\"ColorMap\""), "{text}");
+            bytes = text.into_bytes();
+        }
+        std::fs::write(&place, bytes).unwrap();
+        let out = dir.join(format!("out-{file}"));
         let words: Vec<String> =
             ["--harness", &harness.to_string_lossy(), "--snapshot", &place.to_string_lossy(), "--seconds", "0.5", "--run-context", "loopback", "--out", &out.to_string_lossy()].iter().map(|s| s.to_string()).collect();
         let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
         assert_eq!(summary["status"], "ok", "{summary}");
         let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap();
         for (name, studs) in [("Bricks", 7.0f32), ("Later", 3.0)] {
-            let held = scene.descendants().find(|instance| instance.class == "MaterialVariant" && instance.name == name).unwrap_or_else(|| panic!("xml {xml}: no {name}"));
+            let held = scene.descendants().find(|instance| instance.class == "MaterialVariant" && instance.name == name).unwrap_or_else(|| panic!("{file}: no {name}"));
             for (map, uri) in MAPS {
-                assert!(matches!(held.properties.get(&ustr(map)), Some(Variant::Content(content)) if content.as_uri() == Some(uri)), "xml {xml}: {name}'s {map}: {:?}", held.properties);
+                assert!(matches!(held.properties.get(&ustr(map)), Some(Variant::Content(content)) if content.as_uri() == Some(uri)), "{file}: {name}'s {map}: {:?}", held.properties);
             }
-            assert_eq!(held.properties.get(&ustr("StudsPerTile")), Some(&Variant::Float32(studs)), "xml {xml}: {name}");
+            assert_eq!(held.properties.get(&ustr("StudsPerTile")), Some(&Variant::Float32(studs)), "{file}: {name}");
+            assert_eq!(held.properties.get(&ustr("SerializedOverrides")), None, "{file}: {name}");
         }
     }
+}
+
+/// VARIANT_MAPS is every image property of a MaterialVariant in data/reflection-security.json, in its order
+#[test]
+fn a_material_variants_maps_are_what_the_security_data_lists() {
+    let security: serde_json::Value = serde_json::from_slice(crate::data::REFLECTION_SECURITY).unwrap();
+    let variant = security["extend"].as_array().unwrap().iter().find(|class| class["name"] == "MaterialVariant").unwrap();
+    let images: Vec<_> = variant["properties"].as_array().unwrap().iter().filter(|property| property["content"] == "Image").map(|property| property["name"].as_str().unwrap()).collect();
+    assert_eq!(images, crate::loopback::replicate::in_services::VARIANT_MAPS);
 }
 
 /// The solids of a server on a thread of its own reach its client's recording with their meshes: those the place has at the join,
