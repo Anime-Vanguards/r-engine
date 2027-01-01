@@ -1,0 +1,15 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio edit session's plugin code (Studio's MCP server, automatic graphics mode and edit quality), two captures agree, recording studio_query_wedge_sides.txt (verbatim below)
+# captured: 2027-01-02
+wedge +X nil
+seam back Right d 0.950 n 0 0 1.000
+seam slope Right d 1.260 n 0 0.949 -0.316
+short nil
+left of seam Left d 0.950 n 0 0 1.000
+right of seam Right d 0.950 n 0 0 1.000
+gap nil
+wedge -X Right d 0.950 n 0 0 1.000
+wedge -Y Right d 1.000 n 0 0 1.000
+wedge +Z nil
+corner +X nil
+corner -Y Right d 1.000 n 1.000 0 0
+corner -Z Right d 1.000 n 1.000 0 0

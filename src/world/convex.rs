@@ -13,9 +13,10 @@
 //!   (measured: a point above a slope inside the box is found by the first two, a region beside a turned wedge's corners but in
 //!   its box's world box by the Region3 query), as the spatial grid files it.
 //! - A ray enters through the face it crosses last among those it enters, the first of those in [`Hull`]'s order when two are
-//!   crossed at once (measured: a ray down onto a corner wedge's ridge takes the left slope); a ray lying in a face's plane misses
-//!   (along a wedge's side or back face, down a corner wedge's right face), as does one that only touches an edge (up a wedge's
-//!   bottom front edge). Not matched: a ray that only touches a corner wedge's apex from the side hits it on a client.
+//!   crossed at once (measured: a ray down onto a corner wedge's ridge takes the left slope). A ray along a face's plane misses on
+//!   local +X and +Z, but can enter on -X, -Y or -Z (Studio 0.751, tools/parity/probes/studio_query_wedge_sides.luau).
+//!   A ray that only touches an edge misses (up a wedge's bottom front edge). Not matched: a ray that only touches a corner
+//!   wedge's apex from the side hits it on a client.
 //! - A cast ball, box or wedge meets it by a client's own cast (query/convex_cast.rs). A shape that grows on the way meets it by
 //!   separating axes (both shapes' face normals and their edges' cross products), its Position from the two shapes' touching
 //!   features ([`contact`]).
@@ -38,8 +39,8 @@ pub struct Face {
     pub offset: f32,
     corners: [u8; 4],
     count: u8,
-    /// One of its box's faces (not a slope): a ray lying in its plane misses
-    boxed: bool,
+    /// A ray lying in this face's plane misses the hull.
+    open_for_rays: bool,
 }
 
 impl Face {
@@ -70,7 +71,8 @@ impl Hull {
         let face = |normal: Vec3, offset: f32, corners: &[u8]| {
             let mut array = [0u8; 4];
             array[..corners.len()].copy_from_slice(corners);
-            Face { normal, offset, corners: array, count: corners.len() as u8, boxed: offset != 0.0 }
+            let open_for_rays = offset != 0.0 && normal.max_element() > 0.0;
+            Face { normal, offset, corners: array, count: corners.len() as u8, open_for_rays }
         };
         let unit = |v: Vec3| v.normalize_or(Vec3::Y);
         match kind {
@@ -131,9 +133,9 @@ impl Hull {
 
     /// Where a ray from `o` along `d` (its length the reach) first enters it: (fraction of `d`, the face's normal), or None. It
     /// enters through the last face it crosses into, the first in the faces' order of those crossed at once (within a millionth);
-    /// one lying in the plane of one of its box's faces misses, one lying in a slope's plane is inside it there (measured: along a
-    /// wedge's slope through its centre it enters the side face it reaches); one starting inside or on it, only touching it or
-    /// reaching it only at its end misses. Worked in doubles, the fraction a float.
+    /// a ray along a box face's plane counts as inside on the negative side and outside on the positive side. A ray along a
+    /// slope's plane counts as inside there. One starting inside or on the hull, only touching it or reaching it only at its
+    /// end misses. Worked in doubles, the fraction a float.
     pub fn ray(&self, o: Vec3, d: Vec3) -> Option<(f32, Vec3)> {
         let (o, d) = (o.as_dvec3(), d.as_dvec3());
         let (mut enter, mut exit) = (f64::NEG_INFINITY, f64::INFINITY);
@@ -143,7 +145,7 @@ impl Hull {
             let distance = n.dot(o) - f64::from(face.offset);
             let speed = n.dot(d);
             if speed.abs() < 1e-12 {
-                if distance > 0.0 || (face.boxed && distance >= 0.0) {
+                if distance > 0.0 || (face.open_for_rays && distance == 0.0) {
                     return None;
                 }
                 continue;
