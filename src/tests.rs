@@ -13232,6 +13232,50 @@ fn detached_frame_and_image_leaves_skip_the_client_widget_supplement() {
 }
 
 #[test]
+fn client_clone_prices_screen_and_billboard_trees_outside_the_data_model() {
+    use super::RunContext::{Client, Edit, Server};
+    for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local function Copy(Source)
+                Source:Clone()
+                local T = os.clock()
+                for _ = 1, 32 do Source:Clone() end
+                return (os.clock() - T) * 1e6 / 32
+            end
+            local Loose = Instance.new("Folder")
+            local Live = Instance.new("Folder", game:GetService("ReplicatedStorage"))
+            local function Check(Class, Children, Expected)
+                local Source = Instance.new(Class)
+                if Children then
+                    local Row = Instance.new("Frame", Source)
+                    Instance.new("Frame", Row)
+                    Instance.new("ImageLabel", Source)
+                    Instance.new("TextLabel", Source)
+                    Instance.new("Frame", Source).Archivable = false
+                end
+                Source.Parent = Live
+                Copy(Source)
+                local Attached = Copy(Source)
+                Source.Parent = nil
+                local Bare = Attached - Copy(Source)
+                Source.Parent = Loose
+                local Nested = Attached - Copy(Source)
+                local Saving = if @CLIENT@ then Expected else 0
+                assert(math.abs(Bare - Saving) < 0.05, Bare)
+                assert(math.abs(Nested - Saving) < 0.05, Nested)
+            end
+            Check("ScreenGui", false, 1.082)
+            Check("ScreenGui", true, 7.082)
+            Check("BillboardGui", true, 6)
+            Check("Frame", true, 0)
+            Check("Folder", true, 0)
+        "#.replace("@CLIENT@", if run_context == Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
 fn clone_prices_widgets_only_in_client_script_copies() {
     use super::RunContext;
     for (mode, run_context) in [("play", RunContext::Client), ("play", RunContext::Server), ("edit", RunContext::Edit)] {
@@ -13245,7 +13289,7 @@ fn clone_prices_widgets_only_in_client_script_copies() {
             local Skip = Instance.new("Frame", Frame)
             Skip.Archivable = false
             Instance.new("TextLabel", Skip)
-            local Control = Instance.new("ScreenGui")
+            local Control = Instance.new("ScreenGui", game:GetService("ReplicatedStorage"))
             Instance.new("TextBox", Control)
             Instance.new("ImageButton", Control)
             local function Copy(Source)

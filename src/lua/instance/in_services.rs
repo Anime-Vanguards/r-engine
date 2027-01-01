@@ -1095,10 +1095,13 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             let folder = if client_clone { engine.reflection.class_id("Folder") } else { None };
             let root = state.dom.at(id);
             let detached_leaf = root.parent.is_none() && root.children.is_empty();
+            // A template under a loose Folder is still outside the DataModel.
+            let detached_gui = client_clone && matches!(&*engine.reflection.class(root.class).name, "ScreenGui" | "BillboardGui")
+                && !crate::dispatch::services::in_data_model(&state, id);
             let mut keys = 0;
             let mut properties = 0;
             let mut tags = 0;
-            for &(_, node) in pairs {
+            for &(source, node) in pairs {
                 let instance = state.dom.at(node);
                 let class = instance.class;
                 if script_clone {
@@ -1111,13 +1114,11 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
                 }
                 let mut price = if Some(class) == folder { crate::dispatch::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
                 if client_clone {
-                    let supplement = match &*engine.reflection.class(class).name {
-                        "Frame" | "ImageLabel" => !detached_leaf,
-                        "CanvasGroup" | "TextLabel" | "TextButton" => true,
-                        _ => false,
-                    };
-                    if supplement {
-                        price += crate::dispatch::cost::CLONE_WIDGET;
+                    match &*engine.reflection.class(class).name {
+                        "ScreenGui" if detached_gui && source == id => price = crate::dispatch::cost::CLONE_SCREEN_GUI,
+                        "Frame" | "ImageLabel" if detached_leaf || detached_gui => {}
+                        "Frame" | "ImageLabel" | "CanvasGroup" | "TextLabel" | "TextButton" => price += crate::dispatch::cost::CLONE_WIDGET,
+                        _ => {}
                     }
                 }
                 work += price;
