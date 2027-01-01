@@ -69,13 +69,14 @@ static int utflen(lua_State* L)
     int posj = u_posrelat(luaL_optinteger(L, 3, -1), len);
     luaL_argcheck(L, 1 <= posi && --posi <= (int)len, 2, "initial position out of string");
     luaL_argcheck(L, --posj < (int)len, 3, "final position out of string");
-    if (posi <= posj)
-        luaE_worklib(L, LUA_WORK_UTF8BYTES, posj - posi + 1);
+    // The last character can extend past posj. A bad sequence stops the walk early.
+    const int start = posi;
     while (posi <= posj)
     {
         const char* s1 = utf8_decode(s + posi, NULL);
         if (s1 == NULL)
         {                                 // conversion error?
+            luaE_worklib(L, LUA_WORK_UTF8BYTES, posi - start);
             lua_pushnil(L);               // return nil ...
             lua_pushinteger(L, posi + 1); // ... and current position
             return 2;
@@ -83,6 +84,8 @@ static int utflen(lua_State* L)
         posi = (int)(s1 - s);
         n++;
     }
+    if (posi > start)
+        luaE_worklib(L, LUA_WORK_UTF8BYTES, posi - start);
     lua_pushinteger(L, n);
     return 1;
 }
@@ -107,18 +110,23 @@ static int codepoint(lua_State* L)
         luaL_error(L, "string slice too long");
     n = (int)(pose - posi) + 1;
     luaL_checkstack(L, n, "string slice too long");
-    luaE_worklib(L, LUA_WORK_UTF8BYTES, n);
+    const char* start = s + (posi - 1);
     n = 0;
     se = s + pose;
-    for (s += posi - 1; s < se;)
+    for (s = start; s < se;)
     {
         int code;
-        s = utf8_decode(s, &code);
-        if (s == NULL)
+        const char* next = utf8_decode(s, &code);
+        if (next == NULL)
+        {
+            luaE_worklib(L, LUA_WORK_UTF8BYTES, s - start);
             luaL_error(L, "invalid UTF-8 code");
+        }
+        s = next;
         lua_pushinteger(L, code);
         n++;
     }
+    luaE_worklib(L, LUA_WORK_UTF8BYTES, s - start);
     return n;
 }
 

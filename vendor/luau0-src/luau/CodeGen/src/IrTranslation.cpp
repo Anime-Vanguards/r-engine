@@ -127,6 +127,7 @@ static void checkArithOperandTag(IrBuilder& build, IrOp& fallback, int reg, uint
 
     IrOp tagOp = build.inst(IrCmd::LOAD_TAG, build.vmReg(reg));
 
+    // In clocked code the work block already charged this instruction. A VM exit at pcpos would charge it again.
     if (!build.function.workClocked && type == (tag == LUA_TNUMBER ? LBC_TYPE_NUMBER : LBC_TYPE_VECTOR))
     {
         build.inst(IrCmd::CHECK_TAG, tagOp, build.constTag(tag), build.vmExit(pcpos));
@@ -657,7 +658,7 @@ static void translateInstBinaryNumeric(IrBuilder& build, int ra, int rb, int rc,
     if ((FFlag::LuauCodegenRuntimeFeedback ? vectorA && vectorB : bcTypes.a == LBC_TYPE_VECTOR && bcTypes.b == LBC_TYPE_VECTOR) &&
         (tm == TM_ADD || tm == TM_SUB || tm == TM_MUL || tm == TM_DIV || tm == TM_IDIV))
     {
-        if (FFlag::LuauCodegenRuntimeFeedback)
+        if (FFlag::LuauCodegenRuntimeFeedback || build.function.workClocked)
         {
             checkArithOperandTag(build, fallback, rb, LUA_TVECTOR, bcTypes.a, pcpos);
             checkArithOperandTag(build, fallback, rc, LUA_TVECTOR, bcTypes.b, pcpos);
@@ -750,7 +751,7 @@ static void translateInstBinaryNumeric(IrBuilder& build, int ra, int rb, int rc,
             build.inst(IrCmd::STORE_TVALUE, build.vmReg(ra), result);
         }
 
-        if (FFlag::LuauCodegenRuntimeFeedback)
+        if (FFlag::LuauCodegenRuntimeFeedback || build.function.workClocked)
             translateBinaryNumericFallbackIfRequired(build, fallback, ra, opb, opc, tm, pcpos);
 
         return;
@@ -759,7 +760,7 @@ static void translateInstBinaryNumeric(IrBuilder& build, int ra, int rb, int rc,
              (FFlag::LuauCodegenRuntimeFeedback ? !isGenericArithFeedback(recordedA) && vectorB : bcTypes.b == LBC_TYPE_VECTOR) &&
              (tm == TM_MUL || tm == TM_DIV || tm == TM_IDIV))
     {
-        if (FFlag::LuauCodegenRuntimeFeedback)
+        if (FFlag::LuauCodegenRuntimeFeedback || build.function.workClocked)
         {
             if (rb != -1)
                 checkArithOperandTag(build, fallback, rb, LUA_TNUMBER, bcTypes.a, pcpos);
@@ -839,7 +840,7 @@ static void translateInstBinaryNumeric(IrBuilder& build, int ra, int rb, int rc,
                                                 : bcTypes.a == LBC_TYPE_VECTOR && !isUserdataBytecodeType(bcTypes.b)) &&
              (tm == TM_MUL || tm == TM_DIV || tm == TM_IDIV))
     {
-        if (FFlag::LuauCodegenRuntimeFeedback)
+        if (FFlag::LuauCodegenRuntimeFeedback || build.function.workClocked)
         {
             checkArithOperandTag(build, fallback, rb, LUA_TVECTOR, bcTypes.a, pcpos);
 
@@ -985,7 +986,7 @@ static void translateInstBinaryNumeric(IrBuilder& build, int ra, int rb, int rc,
         return;
     }
 
-    if (FFlag::LuauCodegenRuntimeFeedback)
+    if (FFlag::LuauCodegenRuntimeFeedback || build.function.workClocked)
     {
         // fast-path: number
         if (rb != -1)
@@ -1133,7 +1134,7 @@ void translateInstMinus(IrBuilder& build, const Instruction* pc, int pcpos)
 
     if (bcTypes.a == LBC_TYPE_VECTOR || (FFlag::LuauCodegenRuntimeFeedback && recordedA == LBC_TYPE_VECTOR))
     {
-        if (FFlag::LuauCodegenRuntimeFeedback)
+        if (FFlag::LuauCodegenRuntimeFeedback || build.function.workClocked)
             checkArithOperandTag(build, fallback, rb, LUA_TVECTOR, bcTypes.a, pcpos);
         else
             build.inst(IrCmd::CHECK_TAG, build.inst(IrCmd::LOAD_TAG, build.vmReg(rb)), build.constTag(LUA_TVECTOR), build.vmExit(pcpos));
@@ -1161,7 +1162,7 @@ void translateInstMinus(IrBuilder& build, const Instruction* pc, int pcpos)
             build.inst(IrCmd::STORE_TVALUE, build.vmReg(ra), va);
         }
 
-        if (FFlag::LuauCodegenRuntimeFeedback)
+        if (FFlag::LuauCodegenRuntimeFeedback || build.function.workClocked)
             translateBinaryNumericFallbackIfRequired(build, fallback, ra, build.vmReg(rb), build.vmReg(rb), TM_UNM, pcpos);
 
         return;
@@ -1211,7 +1212,7 @@ void translateInstMinus(IrBuilder& build, const Instruction* pc, int pcpos)
         return;
     }
 
-    if (FFlag::LuauCodegenRuntimeFeedback)
+    if (FFlag::LuauCodegenRuntimeFeedback || build.function.workClocked)
     {
         checkArithOperandTag(build, fallback, rb, LUA_TNUMBER, bcTypes.a, pcpos);
     }

@@ -1,0 +1,39 @@
+# Topic: Keep nested script sort counts
+#
+# What it does: Gate each sort counter at its increment so an exempt sort never rewinds script work.
+# Why upstream lacks it: The script work clock and its exempt frames are local to the emulator.
+
+diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
+--- a/luau/VM/src/ltablib.cpp
++++ b/luau/VM/src/ltablib.cpp
+@@ -428,5 +428,5 @@
+     setobj2s(L, L->top + 2, r);
+     L->top += 3; // safe because of LUA_MINSTACK guarantee
+-    if (!L->global->workoff)
++    if (luaE_scriptwork(L))
+     {
+         L->global->work.sortcalls++;
+@@ -458,5 +458,5 @@
+     LUAU_ASSERT(unsigned(i) < unsigned(n) && unsigned(j) < unsigned(n)); // contract maintained in sort_less after predicate call
+
+-    if (!L->global->workoff)
++    if (luaE_scriptwork(L))
+     {
+         L->global->work.sortcompares++;
+@@ -601,16 +601,5 @@
+
+     if (n > 0)
+-    {
+-        // (sort_less and sort_func count as they go: a sort no script asked for gives its counts back)
+-        uint64_t compares = L->global->work.sortcompares, calls = L->global->work.sortcalls;
+-        bool counted = luaE_scriptwork(L);
+         sort_rec(L, t, 0, n - 1, n, pred);
+-        if (!counted)
+-        {
+-            L->global->work.sortcompares = compares;
+-            L->global->work.sortcalls = calls;
+-            luaE_workmark(L->global, luaE_workbit(LUA_WBIT_SORTCOMPARES) | luaE_workbit(LUA_WBIT_SORTCALLS));
+-        }
+-    }
+     return 0;
+ }

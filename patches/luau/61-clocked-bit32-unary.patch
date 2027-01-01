@@ -1,0 +1,17 @@
+# Topic: Single-argument bit32 calls on the work clock
+#
+# What it does: Keep the interpreter fallback for one-argument band, bor, bxor and btest.
+# Why upstream lacks it: Only the emulator counts the instructions and C call on that path.
+
+diff --git a/luau/CodeGen/src/IrTranslateBuiltins.cpp b/luau/CodeGen/src/IrTranslateBuiltins.cpp
+--- a/luau/CodeGen/src/IrTranslateBuiltins.cpp
++++ b/luau/CodeGen/src/IrTranslateBuiltins.cpp
+@@ -461,4 +461,8 @@
+ )
+ {
++    // With one argument the VM declines the fastcall and counts the ordinary library call.
++    if (build.function.workClocked && nparams == 1)
++        return {BuiltinImplType::None, -1};
++
+     if (nparams < 1 || nparams > kBit32BinaryOpUnrolledParams || nresults > 1)
+         return {BuiltinImplType::None, -1};

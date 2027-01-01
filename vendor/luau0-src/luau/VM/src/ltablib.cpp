@@ -427,7 +427,7 @@ static int sort_func(lua_State* L, const TValue* l, const TValue* r)
     setobj2s(L, L->top + 1, l);
     setobj2s(L, L->top + 2, r);
     L->top += 3; // safe because of LUA_MINSTACK guarantee
-    if (!L->global->workoff)
+    if (luaE_scriptwork(L))
     {
         L->global->work.sortcalls++;
         luaE_workmarkbit(L->global, LUA_WBIT_SORTCALLS);
@@ -457,7 +457,7 @@ inline int sort_less(lua_State* L, LuaTable* t, int i, int j, SortPredicate pred
     int n = t->sizearray;
     LUAU_ASSERT(unsigned(i) < unsigned(n) && unsigned(j) < unsigned(n)); // contract maintained in sort_less after predicate call
 
-    if (!L->global->workoff)
+    if (luaE_scriptwork(L))
     {
         L->global->work.sortcompares++;
         luaE_workmarkbit(L->global, LUA_WBIT_SORTCOMPARES);
@@ -600,18 +600,7 @@ static int tsort(lua_State* L)
     lua_settop(L, 2); // make sure there are two arguments
 
     if (n > 0)
-    {
-        // (sort_less and sort_func count as they go: a sort no script asked for gives its counts back)
-        uint64_t compares = L->global->work.sortcompares, calls = L->global->work.sortcalls;
-        bool counted = luaE_scriptwork(L);
         sort_rec(L, t, 0, n - 1, n, pred);
-        if (!counted)
-        {
-            L->global->work.sortcompares = compares;
-            L->global->work.sortcalls = calls;
-            luaE_workmark(L->global, luaE_workbit(LUA_WBIT_SORTCOMPARES) | luaE_workbit(LUA_WBIT_SORTCALLS));
-        }
-    }
     return 0;
 }
 

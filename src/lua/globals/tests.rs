@@ -244,6 +244,170 @@ fn tiered_jit_call_threshold_keeps_work_counting_and_respects_disabled_jit() {
     }
 }
 
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+#[test]
+fn work_clocked_arithmetic_counts_a_mistyped_local_once() {
+    use crate::{cost, lua::modules, luau::Function};
+    if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
+        return;
+    }
+    // A table read leaves the tag unknown until the arithmetic guard. Parameter guards run before any opcode.
+    let source = r#"--!native
+        return {7, vector.create(7, 0, 0)},
+            function(t) local v: Vector3 = t[1] return -v end,
+            function(t) local v: Vector3 = t[1] return v + v end,
+            function(t) local v: Vector3 = t[1] return v * 3 end,
+            function(t) local v: Vector3 = t[1] return 3 * v end,
+            function(t) local n: number = t[2] return (-n).X end,
+            function(t) local n: number = t[2] return (n * 3).X end
+    "#;
+    let run = |jit: bool, native: bool| {
+        let job = crate::env_track::Job::new([
+            ("R_ENGINE_WORK_JIT_THRESHOLD", Some("2")),
+            ("R_ENGINE_DISABLE_WORK_JIT", (!jit).then_some("1")),
+        ]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let engine = Engine::new(Options::default()).unwrap();
+        modules::interpret_modules(&engine);
+        let emulator = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+        let lua = &emulator.lua;
+        cost::set_work_native(lua, native);
+        let chunk = modules::load(lua, &emulator.engine, || lua.load("=Arithmetic", source)).unwrap();
+        let values = chunk.call(&[]).unwrap();
+        cost::set_work_counting(lua, true);
+        let snapshot = || unsafe { *cost::lua_workcounters(lua.state()) };
+        let mut results = Vec::new();
+        for (i, expected) in [-7, 14, 21, 21, -7, 21].into_iter().enumerate() {
+            let f = values[i + 1].read::<Function>().unwrap();
+            let call = || f.call_one(&[values[0].clone()]).unwrap().read::<i32>().unwrap();
+            for _ in 0..4 {
+                assert_eq!(call(), expected);
+            }
+            assert_eq!(is_native(lua, &f), jit);
+            let before = snapshot();
+            assert_eq!(call(), expected);
+            let after = snapshot();
+            let delta = |a: &[u64], b: &[u64]| a.iter().zip(b).map(|(x, y)| x - y).collect::<Vec<_>>();
+            let ops = delta(&after.ops, &before.ops);
+            let nativeops = delta(&after.nativeops, &before.nativeops);
+            let charged = if native { &nativeops } else { &ops };
+            // ADD, MUL, MULK and MINUS. Each test body executes just one of these.
+            assert_eq!(charged[33] + charged[35] + charged[41] + charged[51], 1, "case {i}, jit={jit}, native={native}");
+            results.push((ops, nativeops, delta(&after.hostops, &before.hostops), after.ccalls - before.ccalls));
+        }
+        results
+    };
+    for native in [false, true] {
+        assert_eq!(run(false, native), run(true, native));
+    }
+}
+
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+fn check_clocked_library(source: &str, expected: i32, check: impl Fn(&crate::cost::VmCounters, &crate::cost::VmCounters)) {
+    use crate::{cost, lua::modules, luau::{Function, Value}};
+    if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
+        return;
+    }
+    let run = |jit: bool| {
+        let job = crate::env_track::Job::new([
+            ("R_ENGINE_WORK_JIT_THRESHOLD", Some("2")),
+            ("R_ENGINE_DISABLE_WORK_JIT", (!jit).then_some("1")),
+        ]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let engine = Engine::new(Options::default()).unwrap();
+        modules::interpret_modules(&engine);
+        let emulator = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+        let lua = &emulator.lua;
+        // A direct load needs the safe environment for FASTCALL, just like a sandboxed module.
+        unsafe { crate::luau::ffi::lua_setsafeenv(lua.state(), crate::luau::ffi::LUA_GLOBALSINDEX, 1) };
+        let outer = lua.load("=Outer", "local less = ... table.sort({2, 1}, less)").unwrap();
+        let outer = cost::engine_luau(lua, outer).unwrap();
+        let chunk = modules::load(lua, &emulator.engine, || lua.load("=Library", source)).unwrap();
+        let f = chunk.call_one(&[]).unwrap().read::<Function>().unwrap();
+        cost::set_work_counting(lua, true);
+        let args = [7.into(), Value::Function(outer)];
+        let call = || f.call_one(&args).unwrap().read::<i32>().unwrap();
+        for _ in 0..4 {
+            assert_eq!(call(), expected);
+        }
+        assert_eq!(is_native(lua, &f), jit);
+        let snapshot = || unsafe { *cost::lua_workcounters(lua.state()) };
+        let before = snapshot();
+        assert_eq!(call(), expected);
+        let after = snapshot();
+        let delta = |a: &[u64], b: &[u64]| a.iter().zip(b).map(|(x, y)| x - y).collect::<Vec<_>>();
+        let counts = (delta(&after.ops, &before.ops), delta(&after.nativeops, &before.nativeops),
+            delta(&after.hostops, &before.hostops), after.ccalls - before.ccalls);
+        (before, after, counts)
+    };
+    let (before, after, interpreted) = run(false);
+    let (compiled_before, compiled_after, compiled) = run(true);
+    check(&before, &after);
+    check(&compiled_before, &compiled_after);
+    assert_eq!(interpreted, compiled);
+}
+
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+#[test]
+fn work_clocked_unary_bit32_keeps_four_library_calls() {
+    check_clocked_library(r#"--!native
+        return function(n)
+            return bit32.band(n) + bit32.bor(n) + bit32.bxor(n) + (if bit32.btest(n) then 1 else 0)
+        end
+    "#, 22, |before, after| assert_eq!(after.ccalls - before.ccalls, 4));
+}
+
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+#[test]
+fn work_clocked_exempt_sort_keeps_the_script_comparators_own_sort() {
+    check_clocked_library(r#"--!native
+        return function(n, outer)
+            local items = {n, 1}
+            outer(function(a, b)
+                table.sort(items, function(x, y) return x < y end)
+                return a < b
+            end)
+            return items[1]
+        end
+    "#, 1, |before, after| {
+        assert_eq!((after.sortcompares - before.sortcompares, after.sortcalls - before.sortcalls), (1, 1));
+    });
+}
+
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+#[test]
+fn work_clocked_utf8_counts_complete_sequences_up_to_an_error() {
+    check_clocked_library(r#"--!native
+        local euro, bad = "\u{20ac}", "a\255tail"
+        return function()
+            local count, pos = utf8.len(bad)
+            local ok = pcall(utf8.codepoint, bad, 1, -1)
+            if count or ok or pos ~= 2 then return 0 end
+            return utf8.len(euro, 1, 1) + utf8.codepoint(euro, 1, 1)
+        end
+    "#, 8365, |before, after| {
+        let slot = crate::cost::UTF8BYTES_SLOT;
+        assert_eq!(after.hostops[slot] - before.hostops[slot], 2 * (1 + 3));
+    });
+}
+
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+#[test]
+fn work_clocked_literal_search_skips_an_impossibly_short_tail() {
+    check_clocked_library(r#"--!native
+        return function()
+            if string.find("abc", "abc", 2, true) or string.find("xy", "abc") then return 0 end
+            local s = string.gsub("abcZ", "abc", "!")
+            return if s == "!Z" then string.find("abcd", "bc") else 0
+        end
+    "#, 2, |before, after| {
+        let delta = |slot: usize| after.hostops[slot] - before.hostops[slot];
+        // Without literal gsub optimization, the pattern matcher bills steps instead.
+        let gsub = if delta(crate::cost::MATCHSTEPS_SLOT) == 0 { 3 } else { 0 };
+        assert_eq!(delta(crate::cost::STRSCANNED_SLOT), 3 + gsub);
+    });
+}
+
 // For e = 2^-27 in double precision and 2^-13 in single, (1+e)*(1-e) rounds to 1.
 // Fusing the addition of -1 would give -e² instead of zero. Arguments keep both lerps out of constant folding.
 #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]

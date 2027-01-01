@@ -460,6 +460,10 @@ static BuiltinImplResult translateBuiltinBit32MultiargOp(
     int pcpos
 )
 {
+    // With one argument the VM declines the fastcall and counts the ordinary library call.
+    if (build.function.workClocked && nparams == 1)
+        return {BuiltinImplType::None, -1};
+
     if (nparams < 1 || nparams > kBit32BinaryOpUnrolledParams || nresults > 1)
         return {BuiltinImplType::None, -1};
 

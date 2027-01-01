@@ -690,9 +690,11 @@ static int str_find_aux(lua_State* L, int find)
     if (find && (lua_toboolean(L, 4) || nospecials(p, lp)))
     {
         // do a plain search
-        const char* s2 = lmemfind(s + init - 1, ls - init + 1, p, lp);
-        // (the bytes it read: up to the match's end, or the rest of the string)
-        luaE_worklib(L, LUA_WORK_STRSCANNED, s2 ? size_t(s2 - s) + lp - size_t(init - 1) : ls - size_t(init - 1));
+        size_t remaining = ls - size_t(init - 1);
+        const char* s2 = lmemfind(s + init - 1, remaining, p, lp);
+        // lmemfind rejects an oversized needle before reading the haystack.
+        if (lp <= remaining)
+            luaE_worklib(L, LUA_WORK_STRSCANNED, s2 ? size_t(s2 - s) + lp - size_t(init - 1) : remaining);
         if (s2)
         {
             lua_pushinteger(L, (int)(s2 - s + 1));
@@ -965,8 +967,8 @@ static int str_gsub(lua_State* L)
             src = e + lp;
         }
 
-        // (the search that found no more read the rest of the string: patches/luau/15-input-size-work.patch)
-        if (n < max_s)
+        // findliteral rejects a short tail without scanning it.
+        if (n < max_s && lp <= size_t(ms.src_end - src))
             luaE_worklib(L, LUA_WORK_STRSCANNED, size_t(ms.src_end - src));
     }
     else
