@@ -1864,6 +1864,128 @@ Method("HttpService", "GetSecret", function(_, Name)
 	return Found
 end)
 
+-- ConfigService's testing values, and the ConfigSnapshot GetConfigAsync answers where a client profile's `web.config` gives the
+-- experience's config (profile.luau): typeof "Object", its GetValue a key's value or nil. Nothing but a testing value updates it. The
+-- setters are every server's, with a profile or without: a value set before a host gives the config (lua/stubs.rs set_profile) is in
+-- the first snapshot. Measured in Studio 0.751, a play test's server of a published place (config_testing_values.luau):
+--
+-- - A snapshot keeps the values it was made with, a new one the testing values there are. SetTestingValue, and ClearTestingValue of a
+--   key that has one, make every snapshot Outdated at once and fire its UpdateAvailable, each call again, outdated already or not.
+-- - Refresh takes the values there are, turns Outdated off and fires GetValueChangedSignal with the value for each key whose testing
+--   value is another than the snapshot held: one set again, to an equal value too, or cleared, but not one set and cleared since, nor
+--   one that was nothing and is nothing.
+-- - A table is converted as a BindableEvent's argument is (lua/bindable.rs), once, as it is set: {1, 2, Key = "v"} is {1, 2}, a
+--   dictionary's keys are strings, and whatever a table may hold stays in it (a Vector3, a function, an Instance). Each GetValue
+--   answers a new table of it, whose length counts a hole (3 for {"a", nil, "c"}, where a BindableEvent's has 1). By itself only a
+--   boolean, a number, a string or a table is a testing value: another type changes nothing and logs an error, and what is null to
+--   the engine (a thread, a newproxy, an Enum) is set as nothing.
+-- - A key is any string parameter (string_param): an EnumItem is its name, a table "{}".
+do
+	local HOLDS = { boolean = true, number = true, string = true, table = true }
+	local Testing, Writes = {}, 0 -- (Testing: key -> { Value }, a new table for each set)
+	local function Fresh(Value)
+		if type(Value) == "buffer" then
+			return buffer.fromstring(buffer.tostring(Value))
+		elseif type(Value) ~= "table" then
+			-- (an Enum is null inside a table too, which lua/bindable.rs lets through)
+			return if typeof(Value) == "Enum" or typeof(Value) == "Enums" then nil else Value
+		end
+		local Copy = table.create(table.maxn(Value))
+		for Key, Item in Value do
+			Copy[Key] = Fresh(Item)
+		end
+		return Copy
+	end
+	local function Written(Key, Entry)
+		Testing[Key] = Entry
+		Writes += 1
+		R.FireUpdateSignals()
+	end
+	-- (the arguments of both were checked, and warned about, before they run: lua/arguments.rs CHECKED_EMULATED)
+	Method("ConfigService", "SetTestingValue", function(_, Key, Value)
+		Key = R.StringParam(Key, 1, true)
+		local Type = R.CastName(Value)
+		if Type == "null" then
+			Value = nil
+		elseif not HOLDS[type(Value)] then
+			R.LogLine("error", `ConfigService: Testing value type {Type} for key {Key} is unsupported.`)
+			return
+		end
+		Written(Key, { Value = R.Copied(Value) })
+	end)
+	Method("ConfigService", "ClearTestingValue", function(_, Key)
+		Key = R.StringParam(Key, 1, true)
+		if Testing[Key] then
+			Written(Key, nil)
+		else
+			R.LogLine("warn", `ConfigService: Testing value not found for key "{Key}".`)
+		end
+	end)
+
+	-- (a snapshot's own parameter, which nothing checked; a table is copied as any method's is, so a cyclic one raises)
+	local function KeyText(Key)
+		local Text = R.StringArgument(Key, 1)
+		if type(Key) == "table" then
+			R.Copied(Key)
+		end
+		return Text
+	end
+	R.ConfigSnapshot = function(Values)
+		local Snapshot = newproxy(true)
+		local Meta = getmetatable(Snapshot)
+		local Changed = {}
+		local Held, Seen = table.clone(Testing), Writes
+		local function Read(Key)
+			local Entry = Held[Key]
+			return Fresh(if Entry then Entry.Value else Values[Key])
+		end
+		local Members = {
+			Error = Enum.ConfigSnapshotErrorState.None,
+			UpdateAvailable = R.NewUpdateSignal(),
+			GetValue = function(_, Key)
+				return Read(KeyText(Key))
+			end,
+			GetValueChangedSignal = function(_, Key)
+				Key = KeyText(Key)
+				Changed[Key] = Changed[Key] or R.NewSignal(Key .. "Changed")
+				return Changed[Key]
+			end,
+		}
+		Members.Refresh = function()
+			local Before, Was = Held, {}
+			for Key in Changed do
+				Was[Key] = Read(Key)
+			end
+			Held, Seen = table.clone(Testing), Writes
+			for Key, Signal in Changed do
+				local Value = Read(Key)
+				if Held[Key] ~= Before[Key] and not (Value == nil and Was[Key] == nil) then
+					R.FireSignal(Signal, Value)
+				end
+			end
+		end
+		Meta.__index = function(_, Key)
+			if Key == "Outdated" then
+				return Seen ~= Writes
+			end
+			local Value = Members[Key]
+			if Value == nil then
+				error(`{Key} is not a valid member of ConfigSnapshot`, 0)
+			end
+			return Value
+		end
+		Meta.__newindex = function(_, Key)
+			error(`{Key} cannot be assigned to`, 0)
+		end
+		R.Register(Snapshot, "Object")
+		Meta.__tostring = function()
+			return "ConfigSnapshot"
+		end
+		Meta.__metatable = "The metatable is locked"
+		return Snapshot
+	end
+end
+
 -- InsertService:LoadAsset: the asset as the asset worker downloads it, in a Model, or the failure of a server
 -- that cannot reach the web (R.LoadedAsset at the end of this file).
 

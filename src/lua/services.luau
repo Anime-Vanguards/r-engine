@@ -28,6 +28,7 @@ function StringParam.Read(Value, Argument)
 	end
 	return CastStringParam(Value, Argument)
 end
+R.StringArgument = StringParam.Read -- (server.luau)
 local Options = R.Options
 local Cost = R.Cost
 local Mute = R.Mute

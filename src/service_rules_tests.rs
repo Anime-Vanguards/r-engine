@@ -2,7 +2,8 @@
 //! makes, the services a game script gets, a TextChannelWindow's children, Faces and Axes casts, the Player members rbx-dom lacks,
 //! GuiService.CoreGuiNavigationEnabled and VoiceChatInternal.VoiceChatState, Roblox's top bar (TopbarInset, GetInsetArea) and
 //! CollectionService:CreateCollection (tools/parity/probes instance_new_refusals, service_access, parent_rules, player_members,
-//! gui_members, topbar_inset, inset_area, collection_*).
+//! gui_members, topbar_inset, inset_area, collection_*). And when a server has ConfigService's testing values and how long their
+//! snapshots' signals live (the rest of them: loopback/config_testing_values).
 
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::EntriesInLualib as _;
@@ -434,4 +435,163 @@ fn ten_thousand_finds_among_ten_thousand_children_are_answered_from_an_index() {
     // (the first 200 finds search the list: they compare twice its length, and then the index is built)
     assert!(indexed >= 19_800, "{indexed} finds from the index");
     assert!(took < std::time::Duration::from_secs(20), "{took:?}");
+}
+
+/// A server whose experience has a config
+fn configured() -> Options {
+    Options { profile: config(r#"{"Coins":5}"#), ..server() }
+}
+
+/// A client profile whose web answers a server's GetConfigAsync with these values
+fn config(values: &str) -> crate::client_profile::ClientProfile {
+    crate::client_profile::ClientProfile::parse(&format!(r#"{{"web":{{"config":{values}}}}}"#)).unwrap()
+}
+
+/// ConfigService's testing values are a server's with no profile too (lua/server.luau): neither method reports itself, and the values set
+/// and cleared before a host gives the experience's config (lua::stubs::set_profile; a harness gives one as the run starts) are in the
+/// first snapshot, over the config's own. A key that is no string is its text as any string parameter's, warned about once. Until there is
+/// a config GetConfigAsync fails as it does without testing values.
+#[test]
+fn testing_values_set_before_there_is_a_config_are_in_its_first_snapshot() {
+    let (lua, engine) = start(server());
+    let lines = run_script(
+        &lua,
+        &engine,
+        r#"
+            local Service = game:GetService("ConfigService")
+            Service:SetTestingValue("Coins", 7)
+            Service:SetTestingValue("Gone", 1)
+            Service:ClearTestingValue("Gone")
+            Service:SetTestingValue(Enum.Material.Wood, "by item")
+            Service:SetTestingValue({}, "by table")
+            Service:SetTestingValue(5, "by number")
+            print(pcall(Service.GetConfigAsync, Service))
+        "#,
+        31.0,
+    );
+    assert_eq!(
+        lines,
+        [
+            "warn: argument #1 expects a string, but EnumItem was passed",
+            "warn: argument #1 expects a string, but table was passed",
+            "print: false ConfigService: Failed to load config",
+        ]
+    );
+    crate::lua::stubs::set_profile(&lua, &engine, config(r#"{"Coins":5,"Gone":2,"Other":3}"#)).unwrap();
+    let after = run_script(
+        &lua,
+        &engine,
+        r#"
+            local Service = game:GetService("ConfigService")
+            local Snapshot = Service:GetConfigAsync()
+            print(Snapshot.Outdated, Snapshot:GetValue("Coins"), Snapshot:GetValue("Gone"), Snapshot:GetValue("Other"))
+            print(Snapshot:GetValue("Wood"), Snapshot:GetValue("{}"), Snapshot:GetValue("5"))
+            Service:ClearTestingValue("Coins")
+            Snapshot:Refresh()
+            print(Snapshot:GetValue("Coins"))
+        "#,
+        1.0,
+    );
+    assert_eq!(after[lines.len()..], ["print: false 7 2 3", "print: by item by table by number", "print: 5"]);
+}
+
+/// What the scripts of a config test share: the service, and how often each named handler heard an update
+const HEARING: &str = r#"
+local Service = game:GetService("ConfigService")
+_G.Heard = _G.Heard or {}
+local function Hear(Name)
+    return function() _G.Heard[Name] = (_G.Heard[Name] or 0) + 1 end
+end
+local function Write()
+    Service:SetTestingValue("Coins", 1)
+    task.wait()
+    local Names = {}
+    for Name, Times in _G.Heard do table.insert(Names, Name .. " " .. Times) end
+    table.sort(Names)
+    print(table.concat(Names, ", "))
+end
+"#;
+
+/// A ConfigSnapshot's UpdateAvailable is kept as long as something can hear it, and no longer (lua/stubs.rs Updates): a snapshot alone
+/// or the signal's value alone, through which a script may still connect, and a connected handler or a waiting thread, once the
+/// collector took both. What was disconnected, has fired its once or was only read goes with its value, at the next write.
+#[test]
+fn a_config_snapshots_update_signal_lives_while_something_can_hear_it() {
+    let (lua, engine) = start(configured());
+    let run = |source: &str| {
+        let from = engine.state.borrow().output.entries.len();
+        let lines = run_script(&lua, &engine, &format!("{HEARING}\n{source}"), 5.0);
+        // (twice: the first collection may be one that was under way)
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        lines[from..].to_vec()
+    };
+    let signals = || engine.state.borrow().signals.counts().0;
+    run("Service:GetConfigAsync() Write()");
+    run("Write()");
+    let before = signals();
+    run(r#"
+        _G.Snapshot = Service:GetConfigAsync()
+        Service:GetConfigAsync().UpdateAvailable:Connect(Hear("connected"))
+        _G.Connection = Service:GetConfigAsync().UpdateAvailable:Connect(Hear("held connection"))
+        _G.Signal = Service:GetConfigAsync().UpdateAvailable
+        Service:GetConfigAsync().UpdateAvailable:Once(Hear("once"))
+        task.spawn(function()
+            Service:GetConfigAsync().UpdateAvailable:Wait()
+            Hear("waited")()
+        end)
+        Service:GetConfigAsync().UpdateAvailable:Connect(Hear("disconnected")):Disconnect()
+        local _ = Service:GetConfigAsync().UpdateAvailable
+        Service:GetConfigAsync()
+    "#);
+    assert_eq!(signals(), before + 9);
+    assert_eq!(run("Write()"), ["print: connected 1, held connection 1, once 1, waited 1"]);
+    assert_eq!(signals(), before + 6, "the disconnected one, the one only read and the one never read went");
+    assert_eq!(run("Write()"), ["print: connected 2, held connection 2, once 1, waited 1"]);
+    assert_eq!(signals(), before + 4, "so did those that were heard once");
+    assert_eq!(
+        run(r#"
+            _G.Snapshot.UpdateAvailable:Connect(Hear("from the snapshot"))
+            _G.Late = _G.Signal:Connect(Hear("from the signal"))
+            _G.Snapshot, _G.Signal = nil, nil
+            Write()
+        "#),
+        ["print: connected 3, from the signal 1, from the snapshot 1, held connection 3, once 1, waited 1"]
+    );
+    assert_eq!(
+        run("_G.Connection:Disconnect() _G.Late:Disconnect() Write()"),
+        ["print: connected 4, from the signal 1, from the snapshot 2, held connection 3, once 1, waited 1"]
+    );
+    assert_eq!(signals(), before + 2, "the two connected handlers are left");
+}
+
+/// A server that asks for its config again and again and sets no testing value keeps no signal for each: the next snapshots let go of
+/// those of the last. A slot let go of is another signal's from then on, whose value no later collection forgets.
+#[test]
+fn config_snapshots_nothing_holds_leave_no_signals() {
+    let (lua, engine) = start(configured());
+    let signals = || engine.state.borrow().signals.counts().0;
+    run_script(&lua, &engine, "game:GetService('ConfigService'):GetConfigAsync()", 1.0);
+    let before = signals();
+    for _ in 0..10 {
+        run_script(&lua, &engine, "for _ = 1, 20 do local _ = game:GetService('ConfigService'):GetConfigAsync().UpdateAvailable end", 10.0);
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+    }
+    assert!(signals() <= before + 40, "{} signals after 200 snapshots, {before} before them", signals());
+
+    let slots = engine.state.borrow().signals.capacity().0;
+    run_script(
+        &lua,
+        &engine,
+        "game:GetService('ConfigService'):SetTestingValue('Coins', 1)
+        _G.Event = Instance.new('BindableEvent')
+        _G.Signal = _G.Event.Event
+        Instance.new('Folder')",
+        0.0,
+    );
+    assert_eq!(engine.state.borrow().signals.capacity().0, slots, "the event took a slot that was let go of");
+    lua.gc_collect().unwrap();
+    assert!(crate::lua::raw::collect(&lua, &engine).unwrap() > 0, "the folder was collected");
+    run_script(&lua, &engine, "assert(rawequal(_G.Event.Event, _G.Signal), 'another value of the event')", 0.0);
 }

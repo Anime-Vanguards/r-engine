@@ -865,98 +865,16 @@ R.WebMethods = function(Added)
 end
 R.ProfileMethods()
 
--- The experience's config as the web gives a server: a ConfigSnapshot of the profile's `web.config`, typeof "Object", whose
--- GetValue answers a key's value or nil. It comes after the web's other answers' 0.3 s. Nothing but a testing value updates it.
--- A server with no config to reach (an unpublished place) gets none, testing values set or not (services.luau).
---
--- Testing values (Studio 0.751, a play test's server of a published place: config_testing_values.luau): a snapshot keeps the
--- values it was made with. SetTestingValue, and ClearTestingValue of a key that has one, make every snapshot Outdated at once
--- and fire its UpdateAvailable, each call again, outdated already or not; Refresh then takes the values there are, turns
--- Outdated off and fires GetValueChangedSignal with the value for each key whose testing value is another than it held: one set
--- again, to an equal value too, or cleared, but not one set and cleared since. A new snapshot has the testing values from the
--- start. A table is a new copy at each GetValue. A value a config cannot hold (a datatype, an Instance, a function) is dropped
--- without a word. (Only a snapshot whose UpdateAvailable was read is kept, for its event: a server may ask for one every minute.)
-local Testing, Writes, Listened = {}, 0, {} -- (Testing: key -> { Value }, a new table for each set)
-local function Written(Key, Entry)
-	Testing[Key] = Entry
-	Writes += 1
-	for _, UpdateAvailable in Listened do
-		R.FireSignal(UpdateAvailable)
-	end
-end
-local function ConfigSnapshot(Values)
-	local Snapshot = newproxy(true)
-	local Meta = getmetatable(Snapshot)
-	local Changed = {}
-	local Held, Seen = table.clone(Testing), Writes
-	local function Read(Key)
-		local Entry = Held[Key]
-		return Copied(if Entry then Entry.Value else Values[Key])
-	end
-	local Members = {
-		Error = Enum.ConfigSnapshotErrorState.None,
-		GetValue = function(_, Key)
-			return Read(tostring(Key))
-		end,
-		GetValueChangedSignal = function(_, Key)
-			Key = tostring(Key)
-			Changed[Key] = Changed[Key] or R.NewSignal("ValueChanged")
-			return Changed[Key]
-		end,
-	}
-	Members.Refresh = function()
-		local Before = Held
-		Held, Seen = table.clone(Testing), Writes
-		for Key, Signal in Changed do
-			if Held[Key] ~= Before[Key] then
-				R.FireSignal(Signal, Read(Key))
-			end
-		end
-	end
-	Meta.__index = function(_, Key)
-		if Key == "Outdated" then
-			return Seen ~= Writes
-		elseif Key == "UpdateAvailable" and not Members.UpdateAvailable then
-			Members.UpdateAvailable = R.NewSignal("UpdateAvailable")
-			table.insert(Listened, Members.UpdateAvailable)
-		end
-		local Value = Members[Key]
-		if Value == nil then
-			error(`{Key} is not a valid member of ConfigSnapshot`, 0)
-		end
-		return Value
-	end
-	Meta.__newindex = function(_, Key)
-		error(`{Key} cannot be assigned to`, 0)
-	end
-	R.Register(Snapshot, "Object")
-	Meta.__tostring = function()
-		return "ConfigSnapshot"
-	end
-	Meta.__metatable = "The metatable is locked"
-	return Snapshot
-end
-if R.Side == "server" then
-	local HOLDS = { boolean = true, number = true, string = true, table = true }
-	Method("ConfigService", "SetTestingValue", function(_, Key, Value)
-		if HOLDS[type(Value)] then
-			Written(tostring(Key), { Value = Copied(Value) })
-		end
-	end)
-	Method("ConfigService", "ClearTestingValue", function(_, Key)
-		Key = tostring(Key)
-		if Testing[Key] then
-			Written(Key, nil)
-		end
-	end)
-end
+-- The experience's config as the web gives a server: a ConfigSnapshot of the profile's `web.config` (server.luau R.ConfigSnapshot, with
+-- the testing values), after the web's other answers' 0.3 s. A server with no config to reach (an unpublished place) gets none, testing
+-- values set or not (services.luau), and a client is refused first (sides.rs).
 Wrap("ConfigService", "GetConfigAsync", function(Stub, Self, ...)
 	local Values = Web("config")
 	if Values == nil or R.Side ~= "server" then
 		return Stub(Self, ...)
 	end
 	task.wait(WEB_SECONDS)
-	return ConfigSnapshot(Values)
+	return R.ConfigSnapshot(Values)
 end)
 
 -- A client whose player arrived by a teleport: TeleportService.LocalPlayerArrivedFromTeleport "fires when the Players.LocalPlayer

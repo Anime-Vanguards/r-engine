@@ -46,6 +46,64 @@ fn cached_clip(lua: &Lua, engine: &Engine, uri: &str, sequences: bool) -> LuaRes
     }
 }
 
+/// The UpdateAvailable signals of the ConfigSnapshots scripts were given (server.luau), oldest first. One write fires them all, and
+/// each is kept as long as something can hear it: a connected handler or a waiting thread, which the signal's store holds by itself,
+/// or a script that could still connect, since it holds the signal's value or the snapshot, which holds that value. Nothing here
+/// holds a value, so the collector takes those no script has ([`super::raw::signal_userdata`] is a weak cache), and the signal goes
+/// at the next [`Updates::sweep`].
+#[derive(Default)]
+struct Updates {
+    signals: Vec<crate::startup::signal::SignalId>,
+    /// How many there are when the next one sweeps first: twice those the last sweep left, so a server that asks for a config again
+    /// and again and sets nothing holds no more than that
+    due: usize,
+}
+
+impl Updates {
+    /// Lets go of the signals nothing can hear any more
+    fn sweep(&mut self, engine: &Engine) -> LuaResult<()> {
+        let mut heard = Vec::with_capacity(self.signals.len());
+        for signal in std::mem::take(&mut self.signals) {
+            let collected = super::raw::signal_userdata(engine, signal)?.is_some_and(|value| value.is_nil());
+            let signals = &mut engine.state.borrow_mut().signals;
+            if collected && !signals.has_handlers(signal) {
+                signals.free_collected(signal);
+            } else {
+                heard.push(signal);
+            }
+        }
+        self.due = (heard.len() * 2).max(16);
+        self.signals = heard;
+        Ok(())
+    }
+}
+
+/// `R.NewUpdateSignal()`, another snapshot's UpdateAvailable, and `R.FireUpdateSignals()`, which fires each of them, the newest
+/// snapshot's first (measured: tools/parity/probes/loopback/config_testing_values.luau)
+fn update_signals(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
+    let updates = Rc::new(std::cell::RefCell::new(Updates::default()));
+    let (e, all) = (engine.clone(), updates.clone());
+    r.put("NewUpdateSignal", lua.create_scalar(c"", move |lua, _| {
+        let mut updates = all.borrow_mut();
+        if updates.signals.len() >= updates.due {
+            updates.sweep(&e)?;
+        }
+        let signal = types::new_signal(&e, "UpdateAvailable");
+        updates.signals.push(signal);
+        signal_value(lua, &e, signal)
+    })?)?;
+    let e = engine.clone();
+    r.put("FireUpdateSignals", lua.create_action(c"", move |_, _| {
+        let mut updates = updates.borrow_mut();
+        updates.sweep(&e)?;
+        let mut state = e.state.borrow_mut();
+        for &signal in updates.signals.iter().rev() {
+            core::fire(&mut state, signal, Vec::new());
+        }
+        Ok(())
+    })?)
+}
+
 pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let r = lua.create_table()?;
     if engine.options.physics { r.put("HumanoidPhysics", true)?; }
@@ -728,14 +786,16 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::shared_table::buffer_name(lua, &e, &held)
     })?)?;
     // A value given to a method's string parameter as a client reads it (convert.rs `string_param`: warned about with the script's
-    // stack and cast to text), and the warning alone (`warn_string_param`): the string parameters of the service stubs
+    // stack and cast to text; `quiet`: cast alone, for a method whose arguments were checked and warned about before it runs,
+    // arguments.rs CHECKED_EMULATED), and the warning alone (`warn_string_param`): the string parameters of the service stubs
     let e = engine.clone();
     r.put(
         "StringParam",
         lua.create_scalar(c"", move |lua, input| {
             let value = input.first().cloned().unwrap_or_default();
             let argument = LuaValue::argument::<usize>(input, 1)?;
-            lua.create_string(super::convert::string_param(lua, &e, &value, argument, true)?)
+            let quiet = LuaValue::argument::<Option<bool>>(input, 2)?;
+            lua.create_string(super::convert::string_param(lua, &e, &value, argument, quiet != Some(true))?)
         })?,
     )?;
     let e = engine.clone();
@@ -2005,6 +2065,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     crate::startup::world::lift::install(lua, engine, &r)?;
     // A server's own services (DataStores, MemoryStores, MessagingService, the server side of remotes)
     if engine.options.server() {
+        update_signals(lua, engine, &r)?;
         let server = modules::load_engine_luau_in(lua, engine, SERVER, "=r-interface.server", Some(shared))?;
         crate::startup::cost::engine_luau(lua, server)?.call_void(&[(&r).into()])?;
         if let LuaValue::Function(set_join_data) = r.lookup("SetJoinData")? {

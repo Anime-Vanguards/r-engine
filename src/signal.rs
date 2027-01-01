@@ -207,6 +207,14 @@ impl Signals {
         self.freed.push(id);
     }
 
+    /// [`Self::free`] of a signal whose value was collected: there is none left to forget, so [`Self::take_freed`] does not name it
+    /// (its slot may be another signal's by then, whose value that would forget)
+    #[doc(hidden)]
+    pub fn free_collected(&mut self, id: SignalId) {
+        self.free(id);
+        self.freed.pop();
+    }
+
     /// The signals freed since this was last called: the collector's own and those a hook of a freed instance let go
     /// of (a track's marker signals). Their slots are reused, so what scripts were handed for them must be forgotten
     /// with them (lua::raw): a script asking for the slot's next signal got the dead one's userdata, and its handlers
