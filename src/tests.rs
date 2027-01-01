@@ -17376,6 +17376,34 @@ fn bindable_removal_ancestry_and_many_handler_signals_cost_what_studio_measured(
     );
 }
 
+/// A Debris timer has no script caller. Its destruction must not inflate the last method a script called.
+#[test]
+fn debris_expiry_leaves_the_last_boundary_crossing_alone() {
+    fn last_call(lifetime: u32) -> f64 {
+        let temp = crate::test_temp::Temp::new("boundary-debris");
+        let path = temp.join("data.json");
+        let (lua, engine) = start();
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 20, phase: Some("all".into()) });
+        crate::luau_profile::install(&lua);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &format!(r#"
+            local Item = Instance.new("Folder")
+            game:GetService("Debris"):AddItem(Item, {lifetime})
+            Item:GetAttribute("Missing")
+        "#));
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("timer step");
+        crate::boundary::finish().expect("report");
+        assert_eq!(engine.state.borrow().sched.debris.len(), usize::from(lifetime != 0));
+        let report: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let row = report["by_site_count"].as_array().unwrap().iter()
+            .find(|row| row["script"] == "Test" && row["member"] == "Instance.GetAttribute").expect("last method");
+        assert_eq!(row["count"], 1);
+        row["cost_ms_per_s"].as_f64().unwrap()
+    }
+    assert_eq!(last_call(0), last_call(60));
+}
+
 /// The boundary profiler (src/boundary.rs) books each crossing from a script into the engine to the line of the game's Luau
 /// that made it, with the cost the work clock charged: a property read and write by Class.Member, a method, an event connect,
 /// a datatype operation (booked to the call before it, among the VM's host calls), a task thread; a write of what the property holds counts as unchanged

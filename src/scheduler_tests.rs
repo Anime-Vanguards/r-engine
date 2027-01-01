@@ -743,6 +743,31 @@ fn structural_cost_cancelled_signal_waiter_pays_no_resume() {
 }
 
 #[test]
+fn refused_task_has_its_own_boundary_charge() {
+    let (lua, engine) = start();
+    let temp = crate::test_temp::Temp::new("refused-task");
+    let out = temp.join("data.json");
+    crate::boundary::begin(crate::boundary::Config { out: out.clone(), top: 5, phase: None });
+    crate::luau_profile::install(&lua);
+    run(&lua, &engine, r#"
+        local thread = task.delay(60, function() end)
+        assert(not pcall(task.spawn, thread))
+        task.cancel(thread)
+    "#);
+    crate::boundary::finish().unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(out).unwrap()).unwrap();
+    let rows = report["by_site_count"].as_array().unwrap();
+    let charge = |name: &str| {
+        let row = rows.iter().find(|row| row["member"] == name).unwrap_or_else(|| panic!("{name} missing in {rows:?}"));
+        assert_eq!(row["count"], 1);
+        row["cost_ms_per_s"].as_f64().unwrap() * 1e-3
+    };
+    assert_eq!(report["zero_time"], true);
+    assert!((charge("task.delay") - (crate::cost::THREAD + crate::cost::DELAYED)).abs() < 1e-13);
+    assert!(charge("task.spawn") >= crate::cost::TASK_REFUSED - 1e-13);
+}
+
+#[test]
 fn deferred_budget_and_errors() {
     let (lua, engine) = start();
     // The emergency flush budget leaves the next job pending instead of silently losing it

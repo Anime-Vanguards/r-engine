@@ -197,7 +197,7 @@ fn to_thread(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, call: &
     match value {
         LuaValue::Thread(thread) => {
             if let Some(state) = engine.state.borrow().sched.task_state(thread) {
-                charge_refused(engine);
+                charge_refused(lua, engine, call);
                 return raise(format!("Cannot call task.{call} on a thread that is already '{state}' in the task library"));
             }
             Ok((thread.clone(), true))
@@ -221,7 +221,7 @@ fn refuse_arguments(lua: &Lua, engine: &Engine, is_thread: bool, has_extra: bool
         && has_extra
         && unsafe { crate::luau::ffi::lua_costatus(lua.state(), thread.state()) } != crate::luau::ffi::LUA_COSUS
     {
-        charge_refused(engine);
+        charge_refused(lua, engine, call);
         return raise(format!("cannot {call} non-suspended coroutine with arguments"));
     }
     Ok(())
@@ -278,12 +278,9 @@ fn task_seconds(lua: &Lua, engine: &Engine, value: &LuaValue, call: &str) -> Res
 
 /// What one of the task library's refusals of a thread (already 'deferred', 'delayed' or 'waiting'; task.spawn of one it cannot
 /// resume, given arguments) costs a client beyond the error's own price (cost.rs TASK_REFUSED), charged as it raises
-fn charge_refused(engine: &Engine) {
-    let state = engine.state.borrow();
-    state.sched.charge(crate::rigs::cost::TASK_REFUSED);
-    if !state.sched.is_muted() {
-        crate::rigs::boundary::add_cost(crate::rigs::cost::TASK_REFUSED);
-    }
+fn charge_refused(lua: &Lua, engine: &Engine, call: &str) {
+    // The refusal and the error that follows belong to this call, not the previous crossing.
+    charge_thread_at(lua, engine, call, crate::rigs::cost::TASK_REFUSED);
 }
 
 /// Charges `seconds` for a task thread call using an already-borrowed [`crate::rigs::State`].
@@ -445,7 +442,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 // server (tools/parity/probes/task_spawn_dead.luau, 2026-12-18), where a 0.747 client logged the error instead
                 if is_thread && !scheduler::can_resume(engine, &thread) {
                     if args.0.len() > 1 || scheduler::not_suspended(engine, &thread) {
-                        charge_refused(engine);
+                        charge_refused(lua, engine, "spawn");
                         return raise(scheduler::NOT_SUSPENDED_ARGUMENTS);
                     }
                     charge_thread_at(lua, engine, "spawn", crate::rigs::cost::THREAD_NOT_RESUMED);
@@ -1241,7 +1238,7 @@ fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, point: WaitPoint) -
     // task library`, without a position: measured in a 0.747 playing client and a server, task_states.luau)
     let refused = engine.state.borrow().sched.task_state(&thread);
     if let Some(state) = refused {
-        charge_refused(engine);
+        charge_refused(lua, engine, "wait");
         return raise(format!("Cannot call task.wait on a thread that is already '{state}' in the task library"));
     }
     let delay = match task_seconds(lua, engine, args.get(0), "wait") {

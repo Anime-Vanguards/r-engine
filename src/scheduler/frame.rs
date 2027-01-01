@@ -232,7 +232,11 @@ fn engine_timers(lua: &Lua, engine: &Rc<Engine>, limit: Option<f64>) -> LuaResul
             Next::Debris(item) => {
                 // (a client's Debris destroys the item in the engine's own step, outside any script: no script pays for it)
                 let muted = Muted::raise(&engine.state.borrow().sched.muted);
-                let _ = instance::destroy(lua, engine, item);
+                // Muting the clock leaves the profiler's last crossing intact. The timer has no owner for destroy's add_cost.
+                boundary::with_preserved_crossing(|| {
+                    boundary::Crossing::default().restore();
+                    let _ = instance::destroy(lua, engine, item);
+                });
                 drop(muted);
             }
             Next::Warning(warning) => engine.warn(String::from(warning)),
