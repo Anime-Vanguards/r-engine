@@ -285,9 +285,9 @@ export const ERROR_IS_THE_ANSWER = {
 	"server/core_services_sync": "the probe asks what a game script gets of a service it can't have, and that is nil",
 };
 
-// A probe's options, from a line "-- parity: identity=4 device=desktop rendered".
-export function probeOptions(name) {
-	const probe = fs.readFileSync(path.join(PROBES, `${name}.luau`), "utf8");
+// A probe's options, from a line "-- parity: identity=4 device=desktop rendered" (`loopback`: a paired probe's)
+export function probeOptions(name, loopback = false) {
+	const probe = fs.readFileSync(path.join(loopback ? PROBES_LOOPBACK : PROBES, `${name}.luau`), "utf8");
 	const match = probe.match(/--\s*parity:([^\r\n]*)/);
 	const options = {};
 	for (const word of match ? match[1].trim().split(/\s+/).filter(Boolean) : []) {
@@ -906,8 +906,9 @@ function capture(names, server = false, loopback = false) {
 	// (a probe captured in Studio's edit session, as a plugin's code, which no capture command runs: README.md says how)
 	const studio = names.filter(name => !loopback && probeOptions(name).capture === "studio");
 	for (const name of studio) console.error(`parity: ${name}: captured in a Studio edit session by hand, left out (README.md)`);
-	// (a probe of what the capture command's engine lacks, a Studio beta's members, captured in a Studio play test: README.md says how)
-	const hand = names.filter(name => !loopback && probeOptions(name).capture === "hand");
+	// (a probe of what the capture command's engine lacks, a Studio beta's members or a published place, captured in a Studio play
+	// test: README.md says how)
+	const hand = names.filter(name => probeOptions(name, loopback).capture === "hand");
 	for (const name of hand) console.error(`parity: ${name}: captured in a Studio play test by hand, left out (README.md)`);
 	names = names.filter(name => !topbar.includes(name) && !studio.includes(name) && !hand.includes(name));
 	if (!names.length) return;
