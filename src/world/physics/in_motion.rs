@@ -789,6 +789,10 @@ impl PhysicsInMotion for Physics {
             let meta = &self.bodies.meta[id];
             let members = &self.bodies.parts[meta.parts.clone()];
             self.events.woke(members);
+            // (what a body that changes hands touches goes on touching it: one asleep has to look at it again, or the touch would end)
+            if members.iter().any(|&part| self.handed.contains(part)) {
+                for &part in members { self.broad.wake.extend(self.events.touches.partners(part).filter_map(|other| self.bodies.find(other))); }
+            }
             // Studio 0.747 events/removal-phase: the mover's invalid pose was published on
             // the preceding step. The incremental layout retires that lane before integration.
             if meta.invalid_rotation && state.dom.get(meta.root).is_some()

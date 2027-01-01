@@ -70,8 +70,8 @@
 //! is made, re-pointed, enabled or disabled, when its home or a part's world or class changes and when a
 //! part is freed), and the walks take up those alone: a part's joints that cannot link (Part1 nil,
 //! disabled, the other part in another world) cost its writes and reads nothing, as on a client. What a
-//! walk finds is kept ([`Component`], for each of its parts) until something it depends on changes: a
-//! link among its parts, or a part's Anchored, Massless, RootPriority, Size or Name ([`stored`], from
+//! walk finds is kept ([`Component`], for each of its parts) until a link among its parts changes, its
+//! assemblies until a part's Anchored, Massless, RootPriority, Size or Name does ([`stored`], from
 //! every write); so AssemblyRootPart, AssemblyMass and AssemblyCenterOfMass reads, and moves, walk no
 //! joint while nothing changed, as a client keeps its assemblies resolved (Studio 0.747, headless: those
 //! reads 0.03 to 0.08 us at 100 to 10,000 welds, linking or not). What a client does pay for is charged
@@ -310,6 +310,7 @@ pub fn forget(state: &mut State, id: InstanceId) {
     for joint in joints.attached.remove(&id).unwrap_or_default() {
         joints.detach(joint);
     }
+    joints.keeps_set_owner(id, false);
     joints.detach_listed(id);
     for joint in joints.listed.remove(&id).unwrap_or_default() {
         joints.detach_listed(joint);
@@ -1139,6 +1140,7 @@ fn settle_with_skip(
     let places = placed_from(state, setup, assembly, cframe_of(state, setup, assembly.nodes[0].part));
     let mut placed = 0;
     let mut changed = 0;
+    let held = state.ownership.may_go() && anchored(state, setup, assembly.nodes[0].part);
     let mut placing = PlacingGuard::new(state);
     for (index, node) in assembly.nodes.iter().enumerate() {
         step();
@@ -1159,6 +1161,7 @@ fn settle_with_skip(
             // (each side has its own simulation step, which poses the parts itself)
             if !stepped {
                 placing.joints.joint_placed(node.part);
+                if held { placing.ownership.carried(node.part, &current, &target); }
             }
             unread::note(&mut placing, node.part, current);
         }
@@ -1437,7 +1440,8 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
         // gives again)
         if state.joints.regroups() {
             state.joints.regroup(id);
-            if let Some(found) = component(state, reflection, &setup, id) {
+            // (for the owners of bodies `bodies_held` finds these by itself)
+            if state.joints.stirs() && let Some(found) = component(state, reflection, &setup, id) {
                 state.joints.regrouped.extend(found.anchored.borrow().iter().copied());
             }
         }
@@ -1472,7 +1476,14 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
 /// placed again from that one, each a float step off at most, and with the same one none is (Studio 0.751, a server's, 88 writes and
 /// the RootPriority steps of tools/parity/probes/weld_places_reroot.luau).
 fn ranked_again(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, part: InstanceId, root: InstanceId) {
-    if state.joints.quiet > 0 || (part != root && !root_first(state, reflection, part, root)) {
+    if state.joints.quiet > 0 {
+        return;
+    }
+    if part != root && !root_first(state, reflection, part, root) {
+        // (a score that is no number ranks by the walk's order: assemblies_of)
+        if !root_rank(state, reflection, setup, part).2.is_nan() && let Some(found) = state.joints.components.get(&part) {
+            found.best.set(Some(root));
+        }
         return;
     }
     if state.joints.batch > 0 {
@@ -1717,13 +1728,7 @@ fn link_started(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup
 /// other part): the path a client works a part's motion out along (world/gravity.rs hold_path).
 #[doc(hidden)]
 pub fn root_path(state: &mut State, reflection: &Reflection, part: InstanceId) -> Vec<InstanceId> {
-    let Some(setup) = setup_of(state) else { return vec![part] };
-    let Some(found) = component(state, reflection, &setup, part) else { return vec![part] };
-    let path = match found.kept_path(part) {
-        Some(path) => path,
-        None => tree_path(&assemblies_of(state, reflection, &setup, &found, part, None, true), part).unwrap_or_default(),
-    };
-    let mut parts: Vec<InstanceId> = path.iter().map(|&(_, parent)| parent).collect();
+    let mut parts: Vec<InstanceId> = in_engine::path_to(state, reflection, part).iter().map(|&(_, parent)| parent).collect();
     parts.push(part);
     parts
 }
@@ -1951,13 +1956,16 @@ fn attach(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Set
             places[parent] * across(state, reflection, setup, link, order[parent].0)
         });
     }
+    let held = !found.anchored.borrow().is_empty();
     for (index, &(part, ..)) in order.iter().enumerate() {
         let target = places[index];
-        if cframe_of(state, setup, part) != target {
+        let current = cframe_of(state, setup, part);
+        if current != target {
             place(state, reflection, hooks, setup, part, &target);
+            if held { state.ownership.carried(part, &current, &target); }
         }
     }
-    if found.anchored.borrow().is_empty() {
+    if !held {
         found.best.set(Some(plan.root));
     }
     found.settled.set(true);
@@ -2333,8 +2341,10 @@ fn leaf_reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, se
     };
     if !anchored(state, setup, part) {
         let target = cframe_of(state, setup, neighbour) * (Affine3A::IDENTITY * across(state, reflection, setup, joint, neighbour));
-        if cframe_of(state, setup, part) != target {
+        let current = cframe_of(state, setup, part);
+        if current != target {
             place(state, reflection, hooks, setup, part, &target);
+            state.ownership.carried(part, &current, &target);
         }
     }
     found.settled.set(true);

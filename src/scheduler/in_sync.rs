@@ -83,6 +83,7 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
     if !edit_mode {
         crate::session::world::camera_state::sample(engine);
         run_hooks(lua, engine, Phase::Simulation, game_delta)?;
+        crate::session::world::ownership::simulated(engine);
         // (departed players' characters and Players whose time came, destroyed where task.delay threads resume: services/players.rs)
         crate::session::services::players::destroy_due(lua, engine, at)?;
         // (the Heartbeat step begins with the task.wait resumptions: work in them lengthens the next frame's dt, work before them this

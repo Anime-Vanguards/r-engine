@@ -1,0 +1,156 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 3502x1637), three sessions agree on every line, recording studio_anchored_character_state-2026-12-31
+# frame time: server / client, over 3 seconds just after each session's lines: 97.9 fps (mean 10.2 ms, sd 2.4 ms, 0.1-18.6 ms) / 98.2 fps (mean 10.2 ms, sd 2.4 ms, 0.1-18.7 ms), 107.6 fps (mean 9.3 ms, sd 1.6 ms, 0.1-14.3 ms) / 108.0 fps (mean 9.3 ms, sd 1.6 ms, 0.1-14.3 ms), 84.9 fps (mean 11.8 ms, sd 2.8 ms, 0.1-26.9 ms) / 84.7 fps (mean 11.8 ms, sd 2.9 ms, 0.1-26.6 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-31
+server: loose, PlatformStand on by the server: PlatformStanding first
+server: loose, PlatformStand off by the server: Running first
+server: loose, Sit on by the server: Seated first
+server: loose, Sit off by the server: Running first
+server: loose, ChangeState Physics by the server: none first
+server: loose, ChangeState GettingUp by the server: none first
+server: anchored, PlatformStand on by the server: PlatformStanding; reads PlatformStanding
+server: anchored, PlatformStand off by the server: none; reads PlatformStanding
+server: anchored, let go after the server's PlatformStand off: Running; reads Running
+server: anchored, Sit on by the server: Seated; reads Seated
+server: anchored, Sit off by the server: none; reads Seated
+server: anchored, let go after the server's Sit off: Running; reads Running
+server: anchored, ChangeState Physics by the server: none; reads Running
+server: anchored, let go after the server's ChangeState Physics: none; reads Running
+server: anchored, ChangeState GettingUp by the server: none; reads Running
+server: loose, PlatformStand on by the client: PlatformStanding first
+server: loose, PlatformStand off by the client: Running first
+server: loose, Sit on by the client: Seated first
+server: loose, Sit off by the client: Running first
+server: loose, ChangeState Physics by the client: Physics first
+server: loose, ChangeState GettingUp by the client: GettingUp first
+server: anchored, PlatformStand on by the client: none; reads Running
+server: anchored, PlatformStand off by the client: none; reads Running
+server: anchored, let go after the client's PlatformStand off: none; reads Running
+server: anchored, Sit on by the client: Seated
+server: anchored, Sit on by the client: reads Seated
+server: anchored, Sit off by the client: none
+server: anchored, Sit off by the client: reads Seated
+server: anchored, let go after the client's Sit off: Running
+server: anchored, let go after the client's Sit off: reads Running
+server: anchored, ChangeState Physics by the client: none; reads Running
+server: anchored, let go after the client's ChangeState Physics: Physics; reads Physics
+server: anchored, ChangeState GettingUp by the client: none; reads Running
+server: loose, Jump by the server: Jumping first
+server: anchored, Jump by the server: none; reads Running, Jump false
+server: anchored, let go after the server's Jump: none; reads Running, Jump false
+server: anchored, Jump and PlatformStand on by the server: PlatformStanding; reads PlatformStanding, Jump false
+server: anchored, let go after the server's Jump and PlatformStand on: none; reads PlatformStanding, Jump false
+server: loose, Seat:Sit by the server: Seated first
+server: anchored, Seat:Sit by the server: Seated; reads Seated
+server: an NPC, PlatformStand on by the server: PlatformStanding; reads PlatformStanding
+server: an NPC, PlatformStand off by the server: none; reads PlatformStanding
+server: an NPC, let go after the server's PlatformStand off: Running; reads Running
+server: an NPC, Sit on by the server: Seated; reads Seated
+server: an NPC, Sit off by the server: none; reads Seated
+server: an NPC, let go after the server's Sit off: Running; reads Running
+server: an NPC, ChangeState Physics by the server: none; reads Running
+server: anchored, Neck destroyed by the server: Dead; reads Dead, Health 0, Died 1
+server: anchored, let go after the server's Neck destroyed: none; reads Dead, Health 0, Died 0
+server: anchored, Head destroyed by the server: Dead; reads Dead, Health 0, Died 1
+server: anchored, let go after the server's Head destroyed: none; reads Dead, Health 0, Died 0
+server: anchored, ChangeState Dead by the server: none; reads Running, Health 100, Died 0
+server: anchored, let go after the server's ChangeState Dead: none; reads Running, Health 100, Died 0
+server: an NPC, Neck destroyed by the server: Dead; reads Dead, Health 0, Died 1
+server: an NPC, let go after the server's Neck destroyed: none; reads Dead, Health 0, Died 0
+server: an NPC, Head destroyed by the server: Dead; reads Dead, Health 0, Died 1
+server: an NPC, let go after the server's Head destroyed: none; reads Dead, Health 0, Died 0
+server: an NPC, ChangeState Dead by the server: none; reads Running, Health 100, Died 0
+server: an NPC, let go after the server's ChangeState Dead: none; reads Running, Health 100, Died 0
+server: anchored, Neck destroyed by the client: Dead; reads Dead, Health 0, Died 1
+server: anchored, let go after the client's Neck destroyed: none; reads Dead, Health 0, Died 0
+server: anchored, ChangeState Dead by the client: Dead; reads Dead, Health 0, Died 1
+server: anchored, let go after the client's ChangeState Dead: none; reads Dead, Health 0, Died 0
+server: falling, Anchored by the server: none; reads Freefall
+server: falling, PlatformStand on by the server: PlatformStanding; reads PlatformStanding
+server: falling, PlatformStand off by the server: none; reads PlatformStanding
+server: falling, let go after the server's PlatformStand off: Freefall; reads Freefall
+server: standing, Jump, Anchored at Jumping by the server: Jumping; reads Jumping, Jump false
+server: standing, let go after the server's Jump, Anchored at Jumping: Freefall, Landed, Running; reads Running, Jump false
+server: anchored and seated, Sit on by the server: Seated; reads Seated
+server: anchored and seated, Jump by the server: none; reads Seated, Jump false
+server: anchored and seated, let go after the server's Jump: none; reads Seated, Jump false
+server: anchored on a Seat, Seat:Sit by the server: Seated; reads Seated
+server: anchored on a Seat, Jump by the server: none; reads Seated, Jump false
+server: anchored on a Seat, let go after the server's Jump: none; reads Seated, Jump false
+server: walking, PlatformStand on and Anchored for a frame by the server: PlatformStanding; reads PlatformStanding
+client: loose, PlatformStand on by the server: PlatformStanding first
+client: loose, PlatformStand off by the server: Running first
+client: loose, Sit on by the server: Seated first
+client: loose, Sit off by the server: Running first
+client: loose, ChangeState Physics by the server: none first
+client: loose, ChangeState GettingUp by the server: none first
+client: anchored, PlatformStand on by the server: PlatformStanding; reads PlatformStanding
+client: anchored, PlatformStand off by the server: Running; reads Running
+client: anchored, let go after the server's PlatformStand off: none; reads Running
+client: anchored, Sit on by the server: Seated; reads Seated
+client: anchored, Sit off by the server: Running; reads Running
+client: anchored, let go after the server's Sit off: none; reads Running
+client: anchored, ChangeState Physics by the server: none; reads Running
+client: anchored, let go after the server's ChangeState Physics: none; reads Running
+client: anchored, ChangeState GettingUp by the server: none; reads Running
+client: loose, PlatformStand on by the client: PlatformStanding first
+client: loose, PlatformStand off by the client: Running first
+client: loose, Sit on by the client: Seated first
+client: loose, Sit off by the client: Running first
+client: loose, ChangeState Physics by the client: Physics first
+client: loose, ChangeState GettingUp by the client: GettingUp first
+client: anchored, PlatformStand on by the client: PlatformStanding; reads PlatformStanding
+client: anchored, PlatformStand off by the client: Running; reads Running
+client: anchored, let go after the client's PlatformStand off: none; reads Running
+client: anchored, Sit on by the client: Seated
+client: anchored, Sit on by the client: reads Seated
+client: anchored, Sit off by the client: Running
+client: anchored, Sit off by the client: reads Running
+client: anchored, let go after the client's Sit off: none
+client: anchored, let go after the client's Sit off: reads Running
+client: anchored, ChangeState Physics by the client: Physics; reads Physics
+client: anchored, let go after the client's ChangeState Physics: none; reads Physics
+client: anchored, ChangeState GettingUp by the client: GettingUp, Running; reads Running
+client: loose, Jump by the server: Jumping first
+client: anchored, Jump by the server: none; reads Running, Jump false
+client: anchored, let go after the server's Jump: none; reads Running, Jump false
+client: anchored, Jump and PlatformStand on by the server: PlatformStanding; reads PlatformStanding, Jump false
+client: anchored, let go after the server's Jump and PlatformStand on: none; reads PlatformStanding, Jump false
+client: loose, Seat:Sit by the server: Seated first
+client: anchored, Seat:Sit by the server: Seated; reads Seated
+client: an NPC, PlatformStand on by the server: PlatformStanding; reads PlatformStanding
+client: an NPC, PlatformStand off by the server: Running; reads Running
+client: an NPC, let go after the server's PlatformStand off: none; reads Running
+client: an NPC, Sit on by the server: Seated; reads Seated
+client: an NPC, Sit off by the server: Running; reads Running
+client: an NPC, let go after the server's Sit off: none; reads Running
+client: an NPC, ChangeState Physics by the server: none; reads Running
+client: anchored, Neck destroyed by the server: Dead; reads Dead, Health 0, Died 1
+client: anchored, let go after the server's Neck destroyed: none; reads Dead, Health 0, Died 0
+client: anchored, Head destroyed by the server: Dead; reads Dead, Health 0, Died 1
+client: anchored, let go after the server's Head destroyed: none; reads Dead, Health 0, Died 0
+client: anchored, ChangeState Dead by the server: none; reads Running, Health 100, Died 0
+client: anchored, let go after the server's ChangeState Dead: none; reads Running, Health 100, Died 0
+client: an NPC, Neck destroyed by the server: Dead; reads Dead, Health 0, Died 1
+client: an NPC, let go after the server's Neck destroyed: none; reads Dead, Health 0, Died 0
+client: an NPC, Head destroyed by the server: Dead; reads Dead, Health 0, Died 1
+client: an NPC, let go after the server's Head destroyed: none; reads Dead, Health 0, Died 0
+client: an NPC, ChangeState Dead by the server: none; reads Running, Health 100, Died 0
+client: an NPC, let go after the server's ChangeState Dead: none; reads Running, Health 100, Died 0
+client: anchored, Neck destroyed by the client: Dead; reads Dead, Health 0, Died 1
+client: anchored, let go after the client's Neck destroyed: none; reads Dead, Health 0, Died 0
+client: anchored, ChangeState Dead by the client: Dead; reads Dead, Health 0, Died 1
+client: anchored, let go after the client's ChangeState Dead: none; reads Dead, Health 0, Died 0
+client: falling, Anchored by the server: none; reads Freefall
+client: falling, PlatformStand on by the server: PlatformStanding; reads PlatformStanding
+client: falling, PlatformStand off by the server: Running, Freefall; reads Freefall
+client: falling, let go after the server's PlatformStand off: none; reads Freefall
+client: standing, Jump, Anchored at Jumping by the server: Jumping, Freefall; reads Freefall, Jump false
+client: standing, let go after the server's Jump, Anchored at Jumping: Landed, Running; reads Running, Jump false
+client: anchored and seated, Sit on by the server: Seated; reads Seated
+client: anchored and seated, Jump by the server: none; reads Seated, Jump false
+client: anchored and seated, let go after the server's Jump: none; reads Seated, Jump false
+client: anchored on a Seat, Seat:Sit by the server: Seated; reads Seated
+client: anchored on a Seat, Jump by the server: none; reads Seated, Jump false
+client: anchored on a Seat, let go after the server's Jump: none; reads Seated, Jump false
+client: walking, PlatformStand on and Anchored for a frame by the server: PlatformStanding; reads PlatformStanding

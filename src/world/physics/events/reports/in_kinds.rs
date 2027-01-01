@@ -31,6 +31,12 @@ pub struct Reports {
     /// Server: who spoke for a pair of two players' parts last, and until when the other is not heard ([`ECHO`])
     #[doc(hidden)]
     pub spoke: BTreeMap<PartPair, (InstanceId, u64)>,
+    /// Server: the list of the open pairs a look at them goes through, kept for the next
+    #[doc(hidden)]
+    pub looked: Vec<PartPair>,
+    /// Server: the grants past this one went out since the open touches were looked at for their bodies' new owners
+    #[doc(hidden)]
+    pub since: Option<u64>,
 }
 
 #[doc(hidden)]
@@ -56,6 +62,13 @@ pub struct Open {
     /// The ends whose Touched fired and whose TouchEnded has not
     #[doc(hidden)]
     pub reported: u8,
+    /// Whether no Touched fired for it, as nobody moved either end when it began: its TouchEnded does if somebody does by then
+    #[doc(hidden)]
+    pub unheard: bool,
+    /// The pair's other owner, whose word counts once this one speaks for it no more: its body, its grant, and whether it has named the pair
+    /// under it
+    #[doc(hidden)]
+    pub other: Option<(InstanceId, u64, bool)>,
 }
 
 /// A pair by its parts' order, its ends' bits with it.
@@ -70,7 +83,7 @@ impl Reports {
     pub fn taken_over(&mut self, pair: PartPair) -> u8 {
         if self.open.is_empty() { return 0; }
         let (key, _) = keyed([pair.0, pair.1], 0);
-        let Some(open) = self.open.remove(&key) else { return 0 };
+        let Some(open) = self.open.remove(&key).filter(|open| !open.unheard) else { return 0 };
         // (back in the caller's order)
         if key == pair { open.reported } else { (open.reported & 1) << 1 | open.reported >> 1 }
     }

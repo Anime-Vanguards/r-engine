@@ -1,0 +1,16 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its two clients (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the clients' views 1196x1248 and 1582x1661, either first), three sessions agree on every line, recording held_touches_players-2026-12-29
+# frame time: server / first client / second client, over 240 Heartbeats in each session: 234.6 fps (mean 4.26 ms, sd 1.42 ms) / 93.3 fps (mean 10.72 ms, sd 1.55 ms) / 205.9 fps (mean 4.86 ms, sd 2.50 ms), 239.2 fps (mean 4.18 ms, sd 1.01 ms) / 238.2 fps (mean 4.20 ms, sd 1.18 ms) / 81.3 fps (mean 12.31 ms, sd 8.02 ms), 234.2 fps (mean 4.27 ms, sd 1.35 ms) / 228.7 fps (mean 4.37 ms, sd 1.93 ms) / 199.5 fps (mean 5.01 ms, sd 2.61 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test with two players, and read what the three scripts printed from LogService:GetLogHistory() on the first client
+# captured: 2026-12-29
+server: mover given last, held, given, held as the sensor goes; in Touched; out TouchEnded
+server: mover given last, held, given, loose again as the sensor goes; in Touched; out TouchEnded
+server: mover given last, given, held, held as the sensor goes; in Touched; out TouchEnded
+server: mover given last, given, held, loose again as the sensor goes; in Touched; out TouchEnded
+server: mover given last, both at once, held as the sensor goes; in Touched; out TouchEnded
+server: mover given last, both at once, loose again as the sensor goes; in Touched; out TouchEnded
+server: sensor given last, held, given, held as the sensor goes; in Touched; out TouchEnded
+server: sensor given last, held, given, loose again as the sensor goes; in Touched; out TouchEnded
+server: sensor given last, given, held, held as the sensor goes; in Touched; out TouchEnded
+server: sensor given last, given, held, loose again as the sensor goes; in Touched; out TouchEnded
+server: sensor given last, both at once, held as the sensor goes; in Touched; out TouchEnded
+server: sensor given last, both at once, loose again as the sensor goes; in Touched; out TouchEnded

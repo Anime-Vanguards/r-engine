@@ -148,5 +148,47 @@
 			"line": "server: the client's Play, frames after its TimeLength: 0: Played 2 or 3; plays after each: most, some, some, some",
 			"why": "r-engine's client ends its Sound a frame after the wait, alike for every Sound, so each later Play() finds it still playing and fires no Played: the server hears the first pass only. In Studio the end comes before some of the later Play() calls, and the server hears those"
 		}
+	],
+	"let_go_teleport": [
+		{
+			"line": "server: character on loose part, not the root: weld destroyed, CFrame: the other part moves true",
+			"why": "in Studio a loose part that a character which is the root itself lets go of goes along with a CFrame written to the character in that frame, on both sides (0.751, three sessions); r-engine's part stays, as it becomes the server's when it splits off"
+		},
+		{
+			"line": "client: character on loose part, not the root: weld destroyed, CFrame: the other part moves true",
+			"why": "in Studio a loose part that a character which is the root itself lets go of goes along with a CFrame written to the character in that frame, on both sides (0.751, three sessions); r-engine's part stays, as it becomes the server's when it splits off"
+		}
+	],
+	"linked_owner": [
+		{
+			"line": "server: far, server and player: before server / player; linked player automatic / player automatic; apart player automatic / player automatic; a frame later player automatic / player automatic; 15 later server automatic / server automatic",
+			"why": "only the reading \"a frame later\" differs, r-engine has server automatic / server automatic there: what a script leaves to automatic ownership in Heartbeat, by linking parts with different owners or with SetNetworkOwnershipAuto, isn't decided at the next Heartbeat in Studio and is by the fifteenth (0.751, three sessions); r-engine decides as that frame ends"
+		},
+		{
+			"line": "server: far, player and player, automatic set while linked: before player / player; linked player / player; set player automatic / player automatic; apart player automatic / player automatic; a frame later player automatic / player automatic; 15 later server automatic / server automatic",
+			"why": "only the reading \"a frame later\" differs, r-engine has server automatic / server automatic there: what a script leaves to automatic ownership in Heartbeat, by linking parts with different owners or with SetNetworkOwnershipAuto, isn't decided at the next Heartbeat in Studio and is by the fifteenth (0.751, three sessions); r-engine decides as that frame ends"
+		},
+		{
+			"line": "server: near, player and server: before player / server; linked server automatic / server automatic; apart server automatic / server automatic; a frame later server automatic / server automatic; 15 later player automatic / player automatic",
+			"why": "only the reading \"a frame later\" differs, r-engine has player automatic / player automatic there: what a script leaves to automatic ownership in Heartbeat, by linking parts with different owners or with SetNetworkOwnershipAuto, isn't decided at the next Heartbeat in Studio and is by the fifteenth (0.751, three sessions); r-engine decides as that frame ends"
+		}
+	],
+	"studio_anchored_character_state": [
+		{
+			"line": "server: anchored, Sit on by the client: Seated",
+			"why": "Studio's server takes the Sit that a client writes on its own character while that is anchored (0.751, three sessions); r-engine's server doesn't hear of it"
+		},
+		{
+			"line": "server: anchored, Sit on by the client: reads Seated",
+			"why": "Studio's server takes the Sit that a client writes on its own character while that is anchored (0.751, three sessions); r-engine's server doesn't hear of it"
+		},
+		{
+			"line": "server: anchored, Sit off by the client: reads Seated",
+			"why": "Studio's server takes the Sit that a client writes on its own character while that is anchored (0.751, three sessions); r-engine's server doesn't hear of it"
+		},
+		{
+			"line": "server: anchored, let go after the client's Sit off: Running",
+			"why": "Studio's server takes the Sit that a client writes on its own character while that is anchored (0.751, three sessions); r-engine's server doesn't hear of it"
+		}
 	]
 }

@@ -1,0 +1,16 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording written_again-2026-12-30
+# frame time: server / client, over 3 seconds just after the lines: 148.7 fps (mean 6.7 ms, sd 1.6 ms, 4.0-13.1 ms) / 104.6 fps (mean 9.6 ms, sd 1.7 ms, 5.0-14.2 ms), 224.1 fps (mean 4.5 ms, sd 2.1 ms, 0.0-19.2 ms) / 231.0 fps (mean 4.3 ms, sd 1.7 ms, 0.0-11.1 ms), 75.8 fps (mean 13.2 ms, sd 2.4 ms, 7.9-23.9 ms) / 80.0 fps (mean 12.5 ms, sd 1.9 ms, 8.0-23.1 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: the character: server
+server: nothing else is the player's, a velocity: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: nothing else is the player's, a velocity, another: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: nothing else is the player's, a CFrame, another: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: a part far away is, a velocity: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: a part far away is, a velocity, another: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: a part far away is, a velocity, the same: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: a part far away is, a CFrame: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: a part far away is, a CFrame, another: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: a part far away is, a velocity, a CFrame: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: a part far away is, a CFrame, a velocity: player (automatic), server (automatic), server (automatic), server (automatic), player (automatic), player (automatic), player (automatic)
+server: the part far away: player

@@ -1,0 +1,68 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording given_held_owner-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 89.4 fps (mean 11.2 ms, sd 1.0 ms, 8.9-14.1 ms) / 87.7 fps (mean 11.4 ms, sd 1.0 ms, 8.7-14.1 ms), 97.6 fps (mean 10.2 ms, sd 0.9 ms, 8.0-12.5 ms) / 95.9 fps (mean 10.4 ms, sd 0.9 ms, 8.0-13.5 ms), 153.6 fps (mean 6.5 ms, sd 1.1 ms, 3.5-11.0 ms) / 168.2 fps (mean 5.9 ms, sd 0.8 ms, 3.3-9.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: Anchored, given in PreAnimation, let go in the next PreAnimation, no call: before server; player player player player; next frame server server server server; then server server server server
+server: Anchored, given in PreAnimation, let go in the next PreAnimation, a call: before server; player player player player; next frame server server server server; then server server server server
+server: Anchored, given in PreAnimation, let go in the next PreSimulation, no call: before server; player player player; next frame server server server server; then server server server server
+server: Anchored, given in PreAnimation, let go in the next PreSimulation, a call: before server; player player player; next frame server server server server; then server server server server
+server: Anchored, given in PreAnimation, let go in the next PostSimulation, no call: before server; player player; next frame server server server server; then server server server server
+server: Anchored, given in PreAnimation, let go in the next PostSimulation, a call: before server; player player; next frame server server server server; then server server server server
+server: Anchored, given in PreAnimation, let go in the next Heartbeat, no call: before server; player; next frame player player player player; then server server server server
+server: Anchored, given in PreAnimation, let go in the next Heartbeat, a call: before server; player; next frame player player player player; then server server server server
+server: Anchored, given in PreSimulation, let go in the next PreAnimation, no call: before server; player player player player; next frame server server server server; then server server server server
+server: Anchored, given in PreSimulation, let go in the next PreAnimation, a call: before server; player player player player; next frame server server server server; then server server server server
+server: Anchored, given in PreSimulation, let go in the next PreSimulation, no call: before server; player player player; next frame server server server server; then server server server server
+server: Anchored, given in PreSimulation, let go in the next PreSimulation, a call: before server; player player player; next frame server server server server; then server server server server
+server: Anchored, given in PreSimulation, let go in the next PostSimulation, no call: before server; player player; next frame server server server server; then server server server server
+server: Anchored, given in PreSimulation, let go in the next PostSimulation, a call: before server; player player; next frame server server server server; then server server server server
+server: Anchored, given in PreSimulation, let go in the next Heartbeat, no call: before server; player; next frame player player player player; then server server server server
+server: Anchored, given in PreSimulation, let go in the next Heartbeat, a call: before server; player; next frame player player player player; then server server server server
+server: Anchored, given in PostSimulation, let go in the next PreAnimation, no call: before server; player player player player; next frame server server server server; then server server server server
+server: Anchored, given in PostSimulation, let go in the next PreAnimation, a call: before server; player player player player; next frame server server server server; then server server server server
+server: Anchored, given in PostSimulation, let go in the next PreSimulation, no call: before server; player player player; next frame server server server server; then server server server server
+server: Anchored, given in PostSimulation, let go in the next PreSimulation, a call: before server; player player player; next frame server server server server; then server server server server
+server: Anchored, given in PostSimulation, let go in the next PostSimulation, no call: before server; player player; next frame server server server server; then server server server server
+server: Anchored, given in PostSimulation, let go in the next PostSimulation, a call: before server; player player; next frame server server server server; then server server server server
+server: Anchored, given in PostSimulation, let go in the next Heartbeat, no call: before server; player; next frame player player player player; then server server server server
+server: Anchored, given in PostSimulation, let go in the next Heartbeat, a call: before server; player; next frame player player player player; then server server server server
+server: Anchored, given in Heartbeat, let go in the next PreAnimation, no call: before server; player player player player; next frame server server server server; then server server server server
+server: Anchored, given in Heartbeat, let go in the next PreAnimation, a call: before server; player player player player; next frame server server server server; then server server server server
+server: Anchored, given in Heartbeat, let go in the next PreSimulation, no call: before server; player player player; next frame server server server server; then server server server server
+server: Anchored, given in Heartbeat, let go in the next PreSimulation, a call: before server; player player player; next frame server server server server; then server server server server
+server: Anchored, given in Heartbeat, let go in the next PostSimulation, no call: before server; player player; next frame server server server server; then server server server server
+server: Anchored, given in Heartbeat, let go in the next PostSimulation, a call: before server; player player; next frame server server server server; then server server server server
+server: Anchored, given in Heartbeat, let go in the next Heartbeat, no call: before server; player; next frame player player player player; then server server server server
+server: Anchored, given in Heartbeat, let go in the next Heartbeat, a call: before server; player; next frame player player player player; then server server server server
+server: Weld, given in PreAnimation, let go in the next PreAnimation, no call: before server; player player player player; next frame server server server server; then server server server server
+server: Weld, given in PreAnimation, let go in the next PreAnimation, a call: before server; player player player player; next frame server server server server; then server server server server
+server: Weld, given in PreAnimation, let go in the next PreSimulation, no call: before server; player player player; next frame server server server server; then server server server server
+server: Weld, given in PreAnimation, let go in the next PreSimulation, a call: before server; player player player; next frame server server server server; then server server server server
+server: Weld, given in PreAnimation, let go in the next PostSimulation, no call: before server; player player; next frame server server server server; then server server server server
+server: Weld, given in PreAnimation, let go in the next PostSimulation, a call: before server; player player; next frame server server server server; then server server server server
+server: Weld, given in PreAnimation, let go in the next Heartbeat, no call: before server; player; next frame player player player player; then server server server server
+server: Weld, given in PreAnimation, let go in the next Heartbeat, a call: before server; player; next frame player player player player; then server server server server
+server: Weld, given in PreSimulation, let go in the next PreAnimation, no call: before server; player player player player; next frame server server server server; then server server server server
+server: Weld, given in PreSimulation, let go in the next PreAnimation, a call: before server; player player player player; next frame server server server server; then server server server server
+server: Weld, given in PreSimulation, let go in the next PreSimulation, no call: before server; player player player; next frame server server server server; then server server server server
+server: Weld, given in PreSimulation, let go in the next PreSimulation, a call: before server; player player player; next frame server server server server; then server server server server
+server: Weld, given in PreSimulation, let go in the next PostSimulation, no call: before server; player player; next frame server server server server; then server server server server
+server: Weld, given in PreSimulation, let go in the next PostSimulation, a call: before server; player player; next frame server server server server; then server server server server
+server: Weld, given in PreSimulation, let go in the next Heartbeat, no call: before server; player; next frame player player player player; then server server server server
+server: Weld, given in PreSimulation, let go in the next Heartbeat, a call: before server; player; next frame player player player player; then server server server server
+server: Weld, given in PostSimulation, let go in the next PreAnimation, no call: before server; player player player player; next frame server server server server; then server server server server
+server: Weld, given in PostSimulation, let go in the next PreAnimation, a call: before server; player player player player; next frame server server server server; then server server server server
+server: Weld, given in PostSimulation, let go in the next PreSimulation, no call: before server; player player player; next frame server server server server; then server server server server
+server: Weld, given in PostSimulation, let go in the next PreSimulation, a call: before server; player player player; next frame server server server server; then server server server server
+server: Weld, given in PostSimulation, let go in the next PostSimulation, no call: before server; player player; next frame server server server server; then server server server server
+server: Weld, given in PostSimulation, let go in the next PostSimulation, a call: before server; player player; next frame server server server server; then server server server server
+server: Weld, given in PostSimulation, let go in the next Heartbeat, no call: before server; player; next frame player player player player; then server server server server
+server: Weld, given in PostSimulation, let go in the next Heartbeat, a call: before server; player; next frame player player player player; then server server server server
+server: Weld, given in Heartbeat, let go in the next PreAnimation, no call: before server; player player player player; next frame server server server server; then server server server server
+server: Weld, given in Heartbeat, let go in the next PreAnimation, a call: before server; player player player player; next frame server server server server; then server server server server
+server: Weld, given in Heartbeat, let go in the next PreSimulation, no call: before server; player player player; next frame server server server server; then server server server server
+server: Weld, given in Heartbeat, let go in the next PreSimulation, a call: before server; player player player; next frame server server server server; then server server server server
+server: Weld, given in Heartbeat, let go in the next PostSimulation, no call: before server; player player; next frame server server server server; then server server server server
+server: Weld, given in Heartbeat, let go in the next PostSimulation, a call: before server; player player; next frame server server server server; then server server server server
+server: Weld, given in Heartbeat, let go in the next Heartbeat, no call: before server; player; next frame player player player player; then server server server server
+server: Weld, given in Heartbeat, let go in the next Heartbeat, a call: before server; player; next frame player player player player; then server server server server

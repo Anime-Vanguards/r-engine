@@ -215,6 +215,7 @@ impl Joints {
         self.list_changes += 1;
         let order = order.filter(|_| parts[0] != parts[1]);
         self.listed_stamps.insert(joint, Listing { stamp: self.list_changes, made, order });
+        self.mark(parts, self.list_changes);
     }
 
     #[doc(hidden)]
@@ -222,7 +223,8 @@ impl Joints {
         let gone = self.link(joint).map(|link| Link { left: Some(self.list_changes + 1), ..link });
         let Some(places) = self.listed_parts.remove(&joint) else { return };
         self.list_changes += 1;
-        self.listed_stamps.remove(&joint);
+        if let Some(listing) = self.listed_stamps.remove(&joint) { self.mark(places.map(|(part, _)| part), listing.stamp); }
+        if !self.keepers.is_empty() { self.parted.extend(places.map(|(part, _)| part)); }
         if self.pair_constraints.remove(&joint) {
             for (part, _) in places {
                 self.unread.assembly_changed(part);

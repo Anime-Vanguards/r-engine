@@ -1,0 +1,60 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording released_owner-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 84.8 fps (mean 11.8 ms, sd 1.0 ms, 9.0-15.0 ms) / 82.7 fps (mean 12.1 ms, sd 2.8 ms, 9.0-47.0 ms), 140.9 fps (mean 7.1 ms, sd 1.3 ms, 4.0-12.0 ms) / 134.3 fps (mean 7.4 ms, sd 1.4 ms, 5.0-12.9 ms), 82.0 fps (mean 12.2 ms, sd 3.1 ms, 8.1-35.1 ms) / 85.1 fps (mean 11.8 ms, sd 1.9 ms, 8.0-28.1 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: Anchored off in PreAnimation, no call: player player player player; next frame server server server server; then server server server server
+server: Anchored off in PreAnimation, SetNetworkOwner(nil) on another part in that callback: player player player player; next frame server server server server; then server server server server
+server: Anchored off in PreAnimation, SetNetworkOwner(nil) on another part in the next one: player player player player; next frame server server server server; then server server server server
+server: Anchored off in PreAnimation, SetNetworkOwner(player) on another part in that callback: player player player player; next frame server server server server; then server server server server
+server: Anchored off in PreAnimation, SetNetworkOwner(player) on another part in the next one: player player player player; next frame server server server server; then server server server server
+server: Anchored off in PreAnimation, SetNetworkOwnershipAuto() on another part in that callback: player player player player; next frame server server server server; then server server server server
+server: Anchored off in PreAnimation, SetNetworkOwnershipAuto() on another part in the next one: player player player player; next frame server server server server; then server server server server
+server: Anchored off in PreSimulation, no call: player player player; next frame server server server server; then server server server server
+server: Anchored off in PreSimulation, SetNetworkOwner(nil) on another part in that callback: player player player; next frame server server server server; then server server server server
+server: Anchored off in PreSimulation, SetNetworkOwner(nil) on another part in the next one: player player player; next frame server server server server; then server server server server
+server: Anchored off in PreSimulation, SetNetworkOwner(player) on another part in that callback: player player player; next frame server server server server; then server server server server
+server: Anchored off in PreSimulation, SetNetworkOwner(player) on another part in the next one: player player player; next frame server server server server; then server server server server
+server: Anchored off in PreSimulation, SetNetworkOwnershipAuto() on another part in that callback: player player player; next frame server server server server; then server server server server
+server: Anchored off in PreSimulation, SetNetworkOwnershipAuto() on another part in the next one: player player player; next frame server server server server; then server server server server
+server: Anchored off in PostSimulation, no call: player player; next frame server server server server; then server server server server
+server: Anchored off in PostSimulation, SetNetworkOwner(nil) on another part in that callback: player player; next frame server server server server; then server server server server
+server: Anchored off in PostSimulation, SetNetworkOwner(nil) on another part in the next one: player player; next frame server server server server; then server server server server
+server: Anchored off in PostSimulation, SetNetworkOwner(player) on another part in that callback: player player; next frame server server server server; then server server server server
+server: Anchored off in PostSimulation, SetNetworkOwner(player) on another part in the next one: player player; next frame server server server server; then server server server server
+server: Anchored off in PostSimulation, SetNetworkOwnershipAuto() on another part in that callback: player player; next frame server server server server; then server server server server
+server: Anchored off in PostSimulation, SetNetworkOwnershipAuto() on another part in the next one: player player; next frame server server server server; then server server server server
+server: Anchored off in Heartbeat, no call: player; next frame player player player player; then server server server server
+server: Anchored off in Heartbeat, SetNetworkOwner(nil) on another part in that callback: player; next frame player player player player; then server server server server
+server: Anchored off in Heartbeat, SetNetworkOwner(nil) on another part in the next one: player; next frame player player player player; then server server server server
+server: Anchored off in Heartbeat, SetNetworkOwner(player) on another part in that callback: player; next frame player player player player; then server server server server
+server: Anchored off in Heartbeat, SetNetworkOwner(player) on another part in the next one: player; next frame player player player player; then server server server server
+server: Anchored off in Heartbeat, SetNetworkOwnershipAuto() on another part in that callback: player; next frame player player player player; then server server server server
+server: Anchored off in Heartbeat, SetNetworkOwnershipAuto() on another part in the next one: player; next frame player player player player; then server server server server
+server: weld destroyed in PreAnimation, no call: player player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreAnimation, SetNetworkOwner(nil) on another part in that callback: player player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreAnimation, SetNetworkOwner(nil) on another part in the next one: player player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreAnimation, SetNetworkOwner(player) on another part in that callback: player player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreAnimation, SetNetworkOwner(player) on another part in the next one: player player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreAnimation, SetNetworkOwnershipAuto() on another part in that callback: player player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreAnimation, SetNetworkOwnershipAuto() on another part in the next one: player player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreSimulation, no call: player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreSimulation, SetNetworkOwner(nil) on another part in that callback: player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreSimulation, SetNetworkOwner(nil) on another part in the next one: player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreSimulation, SetNetworkOwner(player) on another part in that callback: player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreSimulation, SetNetworkOwner(player) on another part in the next one: player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreSimulation, SetNetworkOwnershipAuto() on another part in that callback: player player player; next frame server server server server; then server server server server
+server: weld destroyed in PreSimulation, SetNetworkOwnershipAuto() on another part in the next one: player player player; next frame server server server server; then server server server server
+server: weld destroyed in PostSimulation, no call: player player; next frame server server server server; then server server server server
+server: weld destroyed in PostSimulation, SetNetworkOwner(nil) on another part in that callback: player player; next frame server server server server; then server server server server
+server: weld destroyed in PostSimulation, SetNetworkOwner(nil) on another part in the next one: player player; next frame server server server server; then server server server server
+server: weld destroyed in PostSimulation, SetNetworkOwner(player) on another part in that callback: player player; next frame server server server server; then server server server server
+server: weld destroyed in PostSimulation, SetNetworkOwner(player) on another part in the next one: player player; next frame server server server server; then server server server server
+server: weld destroyed in PostSimulation, SetNetworkOwnershipAuto() on another part in that callback: player player; next frame server server server server; then server server server server
+server: weld destroyed in PostSimulation, SetNetworkOwnershipAuto() on another part in the next one: player player; next frame server server server server; then server server server server
+server: weld destroyed in Heartbeat, no call: player; next frame player player player player; then server server server server
+server: weld destroyed in Heartbeat, SetNetworkOwner(nil) on another part in that callback: player; next frame player player player player; then server server server server
+server: weld destroyed in Heartbeat, SetNetworkOwner(nil) on another part in the next one: player; next frame player player player player; then server server server server
+server: weld destroyed in Heartbeat, SetNetworkOwner(player) on another part in that callback: player; next frame player player player player; then server server server server
+server: weld destroyed in Heartbeat, SetNetworkOwner(player) on another part in the next one: player; next frame player player player player; then server server server server
+server: weld destroyed in Heartbeat, SetNetworkOwnershipAuto() on another part in that callback: player; next frame player player player player; then server server server server
+server: weld destroyed in Heartbeat, SetNetworkOwnershipAuto() on another part in the next one: player; next frame player player player player; then server server server server

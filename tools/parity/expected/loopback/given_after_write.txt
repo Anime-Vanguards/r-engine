@@ -1,0 +1,16 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording given_after_write-2026-12-29
+# frame time: server / client, over 240 Heartbeats at each session's start: 238.3 fps (mean 4.20 ms, sd 1.48 ms, 0.00-8.99 ms) / 237.4 fps (mean 4.21 ms, sd 1.64 ms, 0.00-8.99 ms), 83.7 fps (mean 11.95 ms, sd 1.79 ms, 8.91-20.14 ms) / 80.1 fps (mean 12.48 ms, sd 2.04 ms, 9.94-23.08 ms), 79.1 fps (mean 12.65 ms, sd 1.51 ms, 9.93-20.99 ms) / 77.5 fps (mean 12.91 ms, sd 1.61 ms, 10.00-22.02 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: Anchored, nothing: player (automatic), written server (automatic), after the call server (automatic), loose server (automatic), then server (automatic), at last player (automatic)
+server: Anchored, given to the player: player (automatic), written server (automatic), after the call player, loose player (automatic), then player (automatic), at last player (automatic)
+server: Anchored, kept: player (automatic), written server (automatic), after the call server, loose server (automatic), then server (automatic), at last player (automatic)
+server: Anchored, automatic: player (automatic), written server (automatic), after the call server (automatic), loose server (automatic), then server (automatic), at last player (automatic)
+server: Anchored, kept, given to the player: player (automatic), written server (automatic), after the call player, loose player (automatic), then player (automatic), at last player (automatic)
+server: Anchored, given to the player, automatic: player (automatic), written server (automatic), after the call player (automatic), loose player (automatic), then player (automatic), at last player (automatic)
+server: Folder, nothing: player (automatic), written server (automatic), after the call server (automatic), loose server (automatic), then server (automatic), at last player (automatic)
+server: Folder, given to the player: player (automatic), written server (automatic), after the call player, loose player (automatic), then player (automatic), at last player (automatic)
+server: Folder, kept: player (automatic), written server (automatic), after the call server, loose server (automatic), then server (automatic), at last player (automatic)
+server: Folder, automatic: player (automatic), written server (automatic), after the call server (automatic), loose server (automatic), then server (automatic), at last player (automatic)
+server: Folder, kept, given to the player: player (automatic), written server (automatic), after the call player, loose player (automatic), then player (automatic), at last player (automatic)
+server: Folder, given to the player, automatic: player (automatic), written server (automatic), after the call player (automatic), loose player (automatic), then player (automatic), at last player (automatic)

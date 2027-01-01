@@ -9,6 +9,29 @@ use glam::Vec3;
 use crate::luau::prelude::*;
 use std::rc::Rc;
 
+/// Server: a script sets the owner of `root`'s assembly, or leaves it to automatic ownership (`owner` None). A part of it that a script had
+/// given an owner before it was joined on has the new one too, also when it is alone again (Studio 0.751:
+/// tools/parity/probes/loopback/linked_owner.luau; one linked to a player's character, which isn't measured, keeps its own).
+fn set_owner(engine: &Engine, root: InstanceId, owner: Option<Option<InstanceId>>) {
+    let mut state = engine.state.borrow_mut();
+    let state = &mut *state;
+    let mut set = std::mem::take(&mut state.ownership.work.set);
+    set.clear();
+    // (whichever are fewer: the parts linked to it, or those a script had given an owner)
+    let mut left = state.ownership.manual.len() + state.ownership.linked.len();
+    if left > 0 && !state.ownership.characters.contains_key(&root) && !joints::in_engine::owned_linked(state, &engine.reflection, root, &mut left, &mut set) {
+        set.extend(state.ownership.manual.keys().chain(state.ownership.linked.keys()).inspect(|_| joints::in_kinds::step()).copied());
+    }
+    set.retain(|&part| {
+        part != root && (state.ownership.manual.contains_key(&part) || state.ownership.linked.contains_key(&part))
+            && state.dom.get(part).is_some() && joints::root_part(state, &engine.reflection, part) == Some(root)
+    });
+    for &part in set.iter().chain([&root]) { state.ownership.set(part, owner, engine.options.physics); }
+    // (automatic now: one of these that comes off keeps the owner the assembly has till automatic ownership decides)
+    if owner.is_none() && engine.options.physics { state.ownership.linked.extend(set.iter().map(|&part| (part, root))); }
+    state.ownership.work.set = set;
+}
+
 pub fn install(engine: &Rc<Engine>) {
     let reflection = &engine.reflection;
     let name = |text: &str| reflection.name_id(text);
@@ -134,10 +157,11 @@ pub fn install(engine: &Rc<Engine>) {
             let roots = mechanism_roots(&mut state, &engine.reflection, id);
             if roots.iter().any(|&root| joints::is_anchored(&state, root)) { vec![root] } else { roots }
         };
-        for root in roots {
-            engine.state.borrow_mut().ownership.set(root, Some(owner), engine.options.physics);
+        for &root in &roots {
+            set_owner(engine, root, Some(owner));
+            engine.state.borrow_mut().joints.owned = engine.options.physics;
         }
-        if engine.options.physics { super::super::ownership::update(engine); }
+        if engine.options.physics { super::super::ownership::owner_set(engine, &roots); }
         Ok(none())
     }));
     add(base_part, "SetNetworkOwnershipAuto", method(move |_, engine, id, _| {
@@ -145,8 +169,8 @@ pub fn install(engine: &Rc<Engine>) {
             return raise(refused);
         }
         let root = owner_root(engine, id);
-        engine.state.borrow_mut().ownership.set(root, None, engine.options.physics);
-        if engine.options.physics { super::super::ownership::update(engine); }
+        set_owner(engine, root, None);
+        if engine.options.physics { super::super::ownership::owner_set(engine, &[root]); }
         Ok(none())
     }));
     add(base_part, "CanSetNetworkOwnership", method(|lua, engine, id, _| match ownership_refused(engine, id) {

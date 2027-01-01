@@ -1,0 +1,40 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its two clients (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the clients' views 1196x1248 and 1582x1661, either first), three sessions agree on every line, recording anchored_keeps_owner_players-2026-12-29
+# frame time: server / first client / second client, over 240 Heartbeats in each session: 44.1 fps (mean 22.66 ms, sd 15.31 ms) / 21.4 fps (mean 46.75 ms, sd 31.17 ms) / 36.7 fps (mean 27.28 ms, sd 18.64 ms), 53.7 fps (mean 18.64 ms, sd 7.61 ms) / 50.9 fps (mean 19.65 ms, sd 6.66 ms) / 46.8 fps (mean 21.39 ms, sd 7.60 ms), 53.2 fps (mean 18.80 ms, sd 7.11 ms) / 47.4 fps (mean 21.08 ms, sd 5.54 ms) / 27.6 fps (mean 36.22 ms, sd 22.25 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test with two players, and read what the three scripts printed from LogService:GetLogHistory() on the first client
+# captured: 2026-12-29
+server: Anchored, first (automatic): the server's Humanoid hears the first player's walk true, its copy moved false, loose first (automatic), then first (automatic)
+server: Folder, first (automatic): the server's Humanoid hears the first player's walk true, its copy moved false, loose first (automatic), then first (automatic)
+server: Camera, first (automatic): the server's Humanoid hears the first player's walk true, its copy moved false, loose first (automatic), then first (automatic)
+server: Anchored, second: the server's Humanoid hears the first player's walk true, its copy moved false, loose second (automatic), then first (automatic)
+server: Folder, second: the server's Humanoid hears the first player's walk true, its copy moved false, loose second (automatic), then first (automatic)
+server: Camera, second: the server's Humanoid hears the first player's walk true, its copy moved false, loose second (automatic), then first (automatic)
+server: Anchored, server: the server's Humanoid hears the first player's walk true, its copy moved false, loose server (automatic), then first (automatic)
+server: Folder, server: the server's Humanoid hears the first player's walk true, its copy moved false, loose server (automatic), then first (automatic)
+server: Camera, server: the server's Humanoid hears the first player's walk true, its copy moved false, loose server (automatic), then first (automatic)
+server: let go, CFrame: moved 0
+server: let go, anchored, CFrame: moved 10
+server: let go, CFrame, anchored: moved 10
+client1: Anchored, the first's: this copy walked false
+client1: Folder, the first's: this copy walked false
+client1: Camera, the first's: this copy walked true
+client1: Anchored, the second's: this copy walked false
+client1: Folder, the second's: this copy walked false
+client1: Camera, the second's: this copy walked false
+client1: Anchored, the server's: this copy walked false
+client1: Folder, the server's: this copy walked false
+client1: Camera, the server's: this copy walked false
+client1: let go, CFrame: moved 0
+client1: let go, anchored, CFrame: moved 0
+client1: let go, CFrame, anchored: moved 10
+client2: Anchored, the first's: this copy walked false
+client2: Folder, the first's: this copy walked false
+client2: Camera, the first's: this copy walked false
+client2: Anchored, the second's: this copy walked false
+client2: Folder, the second's: this copy walked false
+client2: Camera, the second's: this copy walked true
+client2: Anchored, the server's: this copy walked false
+client2: Folder, the server's: this copy walked false
+client2: Camera, the server's: this copy walked false
+client2: let go, CFrame: moved 0
+client2: let go, anchored, CFrame: moved 10
+client2: let go, CFrame, anchored: moved 10

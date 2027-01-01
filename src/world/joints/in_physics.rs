@@ -76,6 +76,12 @@ impl JointsInPhysics for Joints {
                 let into = into.unwrap_or_else(|| alone(into_part));
                 let from = from.unwrap_or_else(|| alone(from_part));
                 let taken = from.parts();
+                if fresh { *into.beyond.borrow_mut() = self.beyond_of([into_part].iter()); }
+                if let Some(both) = into.beyond.borrow_mut().as_mut()
+                    && let Some(beyond) = from.beyond.borrow_mut().take().or_else(|| self.beyond_of(taken.iter())) {
+                    both.mark ^= beyond.mark;
+                    both.keepers.extend(beyond.keepers);
+                }
                 {
                     let mut links = into.links.borrow_mut();
                     let mut anchored = into.anchored.borrow_mut();

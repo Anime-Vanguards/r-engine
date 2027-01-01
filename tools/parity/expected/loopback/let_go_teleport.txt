@@ -1,0 +1,86 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording let_go_teleport-2026-12-29
+# frame time: server / client, over 4 seconds just after each session's lines: 165.9 fps (mean 6.0 ms, sd 0.9 ms, 3.9-12.0 ms) / 162.3 fps (mean 6.2 ms, sd 1.0 ms, 2.9-10.0 ms), 156.1 fps (mean 6.4 ms, sd 1.4 ms, 3.0-12.0 ms) / 166.0 fps (mean 6.0 ms, sd 1.1 ms, 2.6-10.3 ms), 180.6 fps (mean 5.5 ms, sd 0.9 ms, 2.9-8.9 ms) / 176.2 fps (mean 5.7 ms, sd 1.0 ms, 3.6-10.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: character on anchored part: weld destroyed, CFrame: arrives false
+server: character on anchored part: weld destroyed, CFrame: the other part moves false
+server: character on anchored part: weld destroyed, Position: arrives false
+server: character on anchored part: weld destroyed, Position: the other part moves false
+server: character on anchored part: weld destroyed, PivotTo: arrives false
+server: character on anchored part: weld destroyed, PivotTo: the other part moves false
+server: character on anchored part: weld off, CFrame: arrives false
+server: character on anchored part: weld off, CFrame: the other part moves false
+server: character on anchored part: part loose, CFrame: arrives false
+server: character on anchored part: part loose, CFrame: the other part moves false
+server: character on anchored part: weld destroyed, a frame, CFrame: arrives true
+server: character on anchored part: weld destroyed, a frame, CFrame: the other part moves false
+server: character on anchored part: CFrame, weld destroyed: arrives true
+server: character on anchored part: CFrame, weld destroyed: the other part moves true
+server: character on two welds to an anchored part: one destroyed, CFrame: arrives true
+server: character on two welds to an anchored part: one destroyed, CFrame: the other part moves true
+server: character on loose part, the root: weld destroyed, CFrame: arrives false
+server: character on loose part, the root: weld destroyed, CFrame: the other part moves false
+server: character on loose part, not the root: weld destroyed, CFrame: arrives true
+server: character on loose part, not the root: weld destroyed, CFrame: the other part moves true
+server: character on seat: weld destroyed, CFrame: arrives false
+server: character on seat: weld destroyed, CFrame: the other part moves false
+server: character on nothing, anchored itself: loose, CFrame: arrives true
+server: NPC on anchored part: weld destroyed, CFrame: arrives true
+server: NPC on anchored part: weld destroyed, CFrame: the other part moves false
+server: part on anchored part: weld destroyed, CFrame: arrives true
+server: part on anchored part: weld destroyed, CFrame: the other part moves false
+server: character on anchored part: weld destroyed, given to the player, CFrame: arrives false
+server: character on anchored part: weld destroyed, given to the player, CFrame: the other part moves false
+server: character on anchored part: weld destroyed, taken, CFrame: arrives true
+server: character on anchored part: weld destroyed, taken, CFrame: the other part moves false
+server: character on anchored part: weld destroyed, CFrame, taken: arrives true
+server: character on anchored part: weld destroyed, CFrame, taken: the other part moves false
+server: character on loose part, the root: weld destroyed, taken, CFrame: arrives true
+server: character on loose part, the root: weld destroyed, taken, CFrame: the other part moves false
+server: character on loose part, the root: weld destroyed, CFrame, taken: arrives true
+server: character on loose part, the root: weld destroyed, CFrame, taken: the other part moves false
+server: NPC on anchored part: weld destroyed, given to the player, CFrame: arrives true
+server: NPC on anchored part: weld destroyed, given to the player, CFrame: the other part moves false
+server: part on anchored part: weld destroyed, given to the player, CFrame: arrives true
+server: part on anchored part: weld destroyed, given to the player, CFrame: the other part moves false
+client: character on anchored part: weld destroyed, CFrame: arrives false
+client: character on anchored part: weld destroyed, CFrame: the other part moves false
+client: character on anchored part: weld destroyed, Position: arrives false
+client: character on anchored part: weld destroyed, Position: the other part moves false
+client: character on anchored part: weld destroyed, PivotTo: arrives false
+client: character on anchored part: weld destroyed, PivotTo: the other part moves false
+client: character on anchored part: weld off, CFrame: arrives false
+client: character on anchored part: weld off, CFrame: the other part moves false
+client: character on anchored part: part loose, CFrame: arrives false
+client: character on anchored part: part loose, CFrame: the other part moves false
+client: character on anchored part: weld destroyed, a frame, CFrame: arrives true
+client: character on anchored part: weld destroyed, a frame, CFrame: the other part moves false
+client: character on anchored part: CFrame, weld destroyed: arrives true
+client: character on anchored part: CFrame, weld destroyed: the other part moves true
+client: character on two welds to an anchored part: one destroyed, CFrame: arrives true
+client: character on two welds to an anchored part: one destroyed, CFrame: the other part moves true
+client: character on loose part, the root: weld destroyed, CFrame: arrives false
+client: character on loose part, the root: weld destroyed, CFrame: the other part moves false
+client: character on loose part, not the root: weld destroyed, CFrame: arrives true
+client: character on loose part, not the root: weld destroyed, CFrame: the other part moves true
+client: character on seat: weld destroyed, CFrame: arrives false
+client: character on seat: weld destroyed, CFrame: the other part moves false
+client: character on nothing, anchored itself: loose, CFrame: arrives true
+client: NPC on anchored part: weld destroyed, CFrame: arrives true
+client: NPC on anchored part: weld destroyed, CFrame: the other part moves false
+client: part on anchored part: weld destroyed, CFrame: arrives true
+client: part on anchored part: weld destroyed, CFrame: the other part moves false
+client: character on anchored part: weld destroyed, given to the player, CFrame: arrives false
+client: character on anchored part: weld destroyed, given to the player, CFrame: the other part moves false
+client: character on anchored part: weld destroyed, taken, CFrame: arrives true
+client: character on anchored part: weld destroyed, taken, CFrame: the other part moves false
+client: character on anchored part: weld destroyed, CFrame, taken: arrives true
+client: character on anchored part: weld destroyed, CFrame, taken: the other part moves false
+client: character on loose part, the root: weld destroyed, taken, CFrame: arrives true
+client: character on loose part, the root: weld destroyed, taken, CFrame: the other part moves false
+client: character on loose part, the root: weld destroyed, CFrame, taken: arrives true
+client: character on loose part, the root: weld destroyed, CFrame, taken: the other part moves false
+client: NPC on anchored part: weld destroyed, given to the player, CFrame: arrives true
+client: NPC on anchored part: weld destroyed, given to the player, CFrame: the other part moves false
+client: part on anchored part: weld destroyed, given to the player, CFrame: arrives true
+client: part on anchored part: weld destroyed, given to the player, CFrame: the other part moves false

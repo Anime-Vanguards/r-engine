@@ -1,0 +1,52 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording let_go_local_character-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 75.1 fps (mean 13.3 ms, sd 5.2 ms, 9.0-47.6 ms) / 82.9 fps (mean 12.1 ms, sd 3.0 ms, 8.9-40.4 ms), 95.3 fps (mean 10.5 ms, sd 1.9 ms, 8.0-27.1 ms) / 96.8 fps (mean 10.3 ms, sd 1.0 ms, 7.9-19.1 ms), 77.6 fps (mean 12.9 ms, sd 1.9 ms, 10.0-24.0 ms) / 81.4 fps (mean 12.3 ms, sd 1.6 ms, 7.7-19.9 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: character, written on the client: not written (here it is the character), let go, anchored, CFrame: 10, 10, loose 0
+server: character, written on the client: not written (here it is the character), let go, CFrame, anchored: 10, 10, loose 10
+server: character, written on the client: not written (here it is the character), CFrame, let go, anchored: 10, 10, loose 0
+server: character, written on the client: not written (here it is the character), let go, CFrame: 0, 0, loose 0
+server: character, written on the client: the NPC (here it is the character), let go, anchored, CFrame: 10, 10, loose 0
+server: character, written on the client: the NPC (here it is the character), let go, CFrame, anchored: 10, 10, loose 10
+server: character, written on the client: the NPC (here it is the character), CFrame, let go, anchored: 10, 10, loose 0
+server: character, written on the client: the NPC (here it is the character), let go, CFrame: 0, 0, loose 0
+server: character, written on the client: nil (here it is the character), let go, anchored, CFrame: 10, 10, loose 0
+server: character, written on the client: nil (here it is the character), let go, CFrame, anchored: 10, 10, loose 10
+server: character, written on the client: nil (here it is the character), CFrame, let go, anchored: 10, 10, loose 0
+server: character, written on the client: nil (here it is the character), let go, CFrame: 0, 0, loose 0
+server: NPC, written on the client: not written (here it is the character), let go, anchored, CFrame: 10, 10, loose 10
+server: NPC, written on the client: not written (here it is the character), let go, CFrame, anchored: 10, 10, loose 10
+server: NPC, written on the client: not written (here it is the character), CFrame, let go, anchored: 10, 10, loose 10
+server: NPC, written on the client: not written (here it is the character), let go, CFrame: 10, 10, loose 10
+server: NPC, written on the client: the NPC (here it is the character), let go, anchored, CFrame: 10, 10, loose 10
+server: NPC, written on the client: the NPC (here it is the character), let go, CFrame, anchored: 10, 10, loose 10
+server: NPC, written on the client: the NPC (here it is the character), CFrame, let go, anchored: 10, 10, loose 10
+server: NPC, written on the client: the NPC (here it is the character), let go, CFrame: 10, 10, loose 10
+server: NPC, written on the client: nil (here it is the character), let go, anchored, CFrame: 10, 10, loose 10
+server: NPC, written on the client: nil (here it is the character), let go, CFrame, anchored: 10, 10, loose 10
+server: NPC, written on the client: nil (here it is the character), CFrame, let go, anchored: 10, 10, loose 10
+server: NPC, written on the client: nil (here it is the character), let go, CFrame: 10, 10, loose 10
+client: character, written on the client: not written (here it is the character), let go, anchored, CFrame: 0, 0, loose 0
+client: character, written on the client: not written (here it is the character), let go, CFrame, anchored: 10, 10, loose 10
+client: character, written on the client: not written (here it is the character), CFrame, let go, anchored: 0, 0, loose 0
+client: character, written on the client: not written (here it is the character), let go, CFrame: 0, 0, loose 0
+client: character, written on the client: the NPC (here it is the NPC), let go, anchored, CFrame: 0, 0, loose 0
+client: character, written on the client: the NPC (here it is the NPC), let go, CFrame, anchored: 10, 10, loose 10
+client: character, written on the client: the NPC (here it is the NPC), CFrame, let go, anchored: 0, 0, loose 0
+client: character, written on the client: the NPC (here it is the NPC), let go, CFrame: 0, 0, loose 0
+client: character, written on the client: nil (here it is nil), let go, anchored, CFrame: 0, 0, loose 0
+client: character, written on the client: nil (here it is nil), let go, CFrame, anchored: 10, 10, loose 10
+client: character, written on the client: nil (here it is nil), CFrame, let go, anchored: 0, 0, loose 0
+client: character, written on the client: nil (here it is nil), let go, CFrame: 0, 0, loose 0
+client: NPC, written on the client: not written (here it is the character), let go, anchored, CFrame: 10, 10, loose 10
+client: NPC, written on the client: not written (here it is the character), let go, CFrame, anchored: 10, 10, loose 10
+client: NPC, written on the client: not written (here it is the character), CFrame, let go, anchored: 10, 10, loose 10
+client: NPC, written on the client: not written (here it is the character), let go, CFrame: 10, 10, loose 10
+client: NPC, written on the client: the NPC (here it is the NPC), let go, anchored, CFrame: 10, 10, loose 10
+client: NPC, written on the client: the NPC (here it is the NPC), let go, CFrame, anchored: 10, 10, loose 10
+client: NPC, written on the client: the NPC (here it is the NPC), CFrame, let go, anchored: 10, 10, loose 10
+client: NPC, written on the client: the NPC (here it is the NPC), let go, CFrame: 10, 10, loose 10
+client: NPC, written on the client: nil (here it is nil), let go, anchored, CFrame: 10, 10, loose 10
+client: NPC, written on the client: nil (here it is nil), let go, CFrame, anchored: 10, 10, loose 10
+client: NPC, written on the client: nil (here it is nil), CFrame, let go, anchored: 10, 10, loose 10
+client: NPC, written on the client: nil (here it is nil), let go, CFrame: 10, 10, loose 10

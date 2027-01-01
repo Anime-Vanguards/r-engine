@@ -1,0 +1,68 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line (in one of four sessions of an earlier form with the given parts alone, 5 of the 16 parts let go in Heartbeat were the server's one frame earlier), recording held_between_owner-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 94.9 fps (mean 10.5 ms, sd 1.2 ms, 3.0-19.0 ms) / 94.5 fps (mean 10.6 ms, sd 1.0 ms, 8.0-14.0 ms), 92.2 fps (mean 10.8 ms, sd 1.4 ms, 8.0-23.2 ms) / 94.9 fps (mean 10.5 ms, sd 1.2 ms, 8.0-20.9 ms), 95.9 fps (mean 10.4 ms, sd 1.0 ms, 8.0-16.1 ms) / 95.6 fps (mean 10.5 ms, sd 0.9 ms, 8.0-13.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: far, given, Anchored in PreAnimation, let go in that callback, no call: player, player player player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreAnimation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreAnimation, let go in PreSimulation, no call: player, player player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreAnimation, let go in PreSimulation, SetNetworkOwner(nil) on another part: player, player player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreAnimation, let go in PostSimulation, no call: player, player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreAnimation, let go in PostSimulation, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreAnimation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: far, given, Anchored in PreAnimation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: far, given, Anchored in PreSimulation, let go in that callback, no call: player, player player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreSimulation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreSimulation, let go in PostSimulation, no call: player, player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreSimulation, let go in PostSimulation, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PreSimulation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: far, given, Anchored in PreSimulation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: far, given, Anchored in PostSimulation, let go in that callback, no call: player, player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PostSimulation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: far, given, Anchored in PostSimulation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: far, given, Anchored in PostSimulation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: far, given, Anchored in Heartbeat, let go in that callback, no call: player, player; next frame player player player player; then server server server server
+server: far, given, Anchored in Heartbeat, let go in that callback, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: far, given, welded in PreAnimation, let go in that callback, no call: player, player player player player; next frame server server server server; then server server server server
+server: far, given, welded in PreAnimation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player player player; next frame server server server server; then server server server server
+server: far, given, welded in PreAnimation, let go in PreSimulation, no call: player, player player player; next frame server server server server; then server server server server
+server: far, given, welded in PreAnimation, let go in PreSimulation, SetNetworkOwner(nil) on another part: player, player player player; next frame server server server server; then server server server server
+server: far, given, welded in PreAnimation, let go in PostSimulation, no call: player, player player; next frame server server server server; then server server server server
+server: far, given, welded in PreAnimation, let go in PostSimulation, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: far, given, welded in PreAnimation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: far, given, welded in PreAnimation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: far, given, welded in PreSimulation, let go in that callback, no call: player, player player player; next frame server server server server; then server server server server
+server: far, given, welded in PreSimulation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player player; next frame server server server server; then server server server server
+server: far, given, welded in PreSimulation, let go in PostSimulation, no call: player, player player; next frame server server server server; then server server server server
+server: far, given, welded in PreSimulation, let go in PostSimulation, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: far, given, welded in PreSimulation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: far, given, welded in PreSimulation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: far, given, welded in PostSimulation, let go in that callback, no call: player, player player; next frame server server server server; then server server server server
+server: far, given, welded in PostSimulation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: far, given, welded in PostSimulation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: far, given, welded in PostSimulation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: far, given, welded in Heartbeat, let go in that callback, no call: player, player; next frame player player player player; then server server server server
+server: far, given, welded in Heartbeat, let go in that callback, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: near, automatic, Anchored in PreSimulation, let go in that callback, no call: player, player player player; next frame server server server server; then server server server server
+server: near, automatic, Anchored in PreSimulation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player player; next frame server server server server; then server server server server
+server: near, automatic, Anchored in PreSimulation, let go in PostSimulation, no call: player, player player; next frame server server server server; then server server server server
+server: near, automatic, Anchored in PreSimulation, let go in PostSimulation, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: near, automatic, Anchored in PreSimulation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: near, automatic, Anchored in PreSimulation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: near, automatic, Anchored in PostSimulation, let go in that callback, no call: player, player player; next frame server server server server; then server server server server
+server: near, automatic, Anchored in PostSimulation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: near, automatic, Anchored in PostSimulation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: near, automatic, Anchored in PostSimulation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: near, automatic, Anchored in Heartbeat, let go in that callback, no call: player, player; next frame player player player player; then server server server server
+server: near, automatic, Anchored in Heartbeat, let go in that callback, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: near, automatic, welded in PreSimulation, let go in that callback, no call: player, player player player; next frame server server server server; then server server server server
+server: near, automatic, welded in PreSimulation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player player; next frame server server server server; then server server server server
+server: near, automatic, welded in PreSimulation, let go in PostSimulation, no call: player, player player; next frame server server server server; then server server server server
+server: near, automatic, welded in PreSimulation, let go in PostSimulation, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: near, automatic, welded in PreSimulation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: near, automatic, welded in PreSimulation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: near, automatic, welded in PostSimulation, let go in that callback, no call: player, player player; next frame server server server server; then server server server server
+server: near, automatic, welded in PostSimulation, let go in that callback, SetNetworkOwner(nil) on another part: player, player player; next frame server server server server; then server server server server
+server: near, automatic, welded in PostSimulation, let go in Heartbeat, no call: player, player; next frame player player player player; then server server server server
+server: near, automatic, welded in PostSimulation, let go in Heartbeat, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server
+server: near, automatic, welded in Heartbeat, let go in that callback, no call: player, player; next frame player player player player; then server server server server
+server: near, automatic, welded in Heartbeat, let go in that callback, SetNetworkOwner(nil) on another part: player, player; next frame player player player player; then server server server server

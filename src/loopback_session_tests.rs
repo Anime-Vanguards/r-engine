@@ -2675,7 +2675,8 @@ return {
                 hold.Part0, hold.Part1, hold.C0 = root, paw, CFrame.new(0, -root.Position.Y, 0)
                 hold.Parent, paw.Parent = paw, model
             end
-            -- (as a floor it is a little higher than the one there is)
+            -- (as a floor it is a little higher than the one there is. A character that sleeps wouldn't notice it)
+            root.AssemblyLinearVelocity = Vector3.new(0, -.1, 0)
             chair.CFrame = if case:find("floor") then CFrame.new(root.Position.X, -.4, 0) else root.CFrame
             RunService.PostSimulation:Wait()
             if case:find("limbs off") then set(model:GetChildren(), false) elseif case:find("seat off") then set({ chair }, false) end
@@ -3061,6 +3062,289 @@ return {
     ));
     assert!(has(&lines, "server print: near went to the player after 8, far stays the server's: true"), "{lines:?}");
     assert!(has(&lines, "server print: a velocity write took it back: true, the player's again after 181"), "{lines:?}");
+}
+
+/// A velocity the server writes keeps an automatic part from the player for a while, but for one the server gives to the player after it: that
+/// one is the player's still once it was anchored and is loose again. One the server kept or gave back to automatic ownership is the
+/// server's until those seconds are over (Studio 0.751: tools/parity/probes/loopback/given_after_write.luau).
+#[test]
+fn a_part_given_to_the_player_after_a_server_write_stays_the_players_once_it_was_anchored() {
+    let lines = lines(&run_pair(
+        "given-after-write",
+        r##"
+local Players = game:GetService("Players")
+return {
+    Server = function()
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        Players.CharacterAutoLoads = false
+        local Floor = Instance.new("Part")
+        Floor.Anchored, Floor.Size, Floor.Position, Floor.Parent = true, Vector3.new(256, 1, 256), Vector3.new(0, -.5, 0), workspace
+        Player:LoadCharacter()
+        task.wait(1)
+        local CALLS = {
+            nothing = function() end,
+            given = function(Part) Part:SetNetworkOwner(Player) end,
+            kept = function(Part) Part:SetNetworkOwner(nil) end,
+            automatic = function(Part) Part:SetNetworkOwnershipAuto() end,
+            ["given, automatic"] = function(Part) Part:SetNetworkOwner(Player) Part:SetNetworkOwnershipAuto() end,
+        }
+        local At = 0
+        for _, Name in { "nothing", "given", "kept", "automatic", "given, automatic" } do
+            for _, Way in { "Anchored", "weld" } do
+                At += 1
+                local Part = Instance.new("Part")
+                Part.Size, Part.Position, Part.Parent = Vector3.new(1, 1, 1), Vector3.new(At * 2 - 11, .5, 6), workspace
+                task.spawn(function()
+                    local Owners = {}
+                    local function Note()
+                        table.insert(Owners, if Part:GetNetworkOwner() == Player then "player" else "server")
+                    end
+                    task.wait(.5)
+                    Note()
+                    Part.AssemblyLinearVelocity = Vector3.new(0, 1, 0)
+                    task.wait(.3)
+                    Note()
+                    CALLS[Name](Part)
+                    task.wait(.3)
+                    local Box, Anchor, Weld = Instance.new("Folder"), Instance.new("Part"), Instance.new("Weld")
+                    if Way == "weld" then
+                        Anchor.Anchored, Anchor.CanCollide, Anchor.CFrame = true, false, Part.CFrame
+                        Weld.Part0, Weld.Part1, Weld.Parent, Anchor.Parent, Box.Parent = Anchor, Part, Box, Box, workspace
+                    else
+                        Part.Anchored = true
+                    end
+                    task.wait(.3)
+                    Part.Anchored = false
+                    Box:Destroy()
+                    Note()
+                    task.wait(.3)
+                    Note()
+                    task.wait(3)
+                    Note()
+                    print(`{Name}, {Way}: {table.concat(Owners, " ")}`)
+                end)
+            end
+        end
+        task.wait(5)
+    end,
+    Client = function() end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "9"],
+    ));
+    for way in ["Anchored", "weld"] {
+        for (call, owner) in [("nothing", "server"), ("given", "player"), ("kept", "server"), ("automatic", "server"), ("given, automatic", "player")] {
+            let wanted = format!("server print: {call}, {way}: player server {owner} {owner} player");
+            assert!(has(&lines, &wanted), "{wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// The three seconds a server's write keeps an automatic part from the player start at the first write: a second one two seconds later doesn't
+/// start them again, whether that part was all the player had or not (Studio 0.751: tools/parity/probes/loopback/written_again.luau).
+#[test]
+fn a_part_the_server_writes_to_twice_is_the_players_again_three_seconds_after_the_first() {
+    let lines = lines(&run_pair(
+        "written-again",
+        r##"
+local Players = game:GetService("Players")
+return {
+    Server = function()
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        Players.CharacterAutoLoads = false
+        local Floor = Instance.new("Part")
+        Floor.Anchored, Floor.Size, Floor.Position, Floor.Parent = true, Vector3.new(512, 1, 512), Vector3.new(0, -.5, 0), workspace
+        Player:LoadCharacter()
+        local Root = Player.Character.HumanoidRootPart
+        task.wait(1)
+        Root:SetNetworkOwner(nil)
+        local function Owner(Part)
+            return if Part:GetNetworkOwner() == Player then "player" else "server"
+        end
+        local function Made(X)
+            local Part = Instance.new("Part")
+            Part.Size, Part.Position, Part.Parent = Vector3.new(1, 1, 1), Vector3.new(X, .5, 0), workspace
+            return Part
+        end
+        for _, Other in { "nothing else", "a part far away" } do
+            local Far = if Other == "nothing else" then nil else Made(180)
+            if Far then
+                Far:SetNetworkOwner(Player)
+            end
+            for _, Again in { false, true } do
+                local Part = Made(10)
+                task.wait(.5)
+                local Seen = { Owner(Part) }
+                Part.AssemblyLinearVelocity = Vector3.new(0, 5, 0)
+                task.wait(2)
+                table.insert(Seen, Owner(Part))
+                if Again then
+                    Part.AssemblyLinearVelocity = Vector3.new(0, 6, 0)
+                end
+                task.wait(.5)
+                table.insert(Seen, Owner(Part))
+                task.wait(1)
+                table.insert(Seen, Owner(Part))
+                print(`{Other}, {if Again then "twice" else "once"}: {table.concat(Seen, " ")}, the character the {Owner(Root)}'s, {if Far then Owner(Far) else "none"}`)
+                Part:Destroy()
+            end
+        end
+    end,
+    Client = function() end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "21"],
+    ));
+    for (other, far) in [("nothing else", "none"), ("a part far away", "player")] {
+        for writes in ["once", "twice"] {
+            let wanted = format!("server print: {other}, {writes}: player server server player, the character the server's, {far}");
+            assert!(has(&lines, &wanted), "{wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// A server's write to a part that just became automatic, because it was held still or by SetNetworkOwnershipAuto, all in one callback:
+/// if a script had it as a player's, it is the server's at once and for three seconds. One written before, or the server's already, isn't
+/// held back (Studio 0.751: tools/parity/probes/loopback/held_then_written.luau).
+#[test]
+fn a_part_written_as_it_becomes_automatic_is_the_servers_at_once() {
+    let lines = lines(&run_pair(
+        "held-then-written",
+        r##"
+local Players = game:GetService("Players")
+return {
+    Server = function()
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        Players.CharacterAutoLoads = false
+        local Floor = Instance.new("Part")
+        Floor.Anchored, Floor.Size, Floor.Position, Floor.Parent = true, Vector3.new(256, 1, 256), Vector3.new(0, -.5, 0), workspace
+        Player:LoadCharacter()
+        task.wait(1)
+        local WAYS = {
+            anchored = function(Part)
+                Part.Anchored = true
+                Part.Anchored = false
+            end,
+            welded = function(Part)
+                local Anchor, Weld = Instance.new("Part"), Instance.new("Weld")
+                Anchor.Anchored, Anchor.CanCollide, Anchor.CFrame, Anchor.Parent = true, false, Part.CFrame, workspace
+                Weld.Part0, Weld.Part1, Weld.Parent = Anchor, Part, Anchor
+                Weld:Destroy()
+                Anchor:Destroy()
+            end,
+            automatic = function(Part)
+                Part:SetNetworkOwnershipAuto()
+            end,
+        }
+        local At = 0
+        for Name, Way in WAYS do
+            for _, Case in { "player: way, write", "player: write, way", "player: server, way, write", "server: way, write", "server: player, way, write" } do
+                At += 1
+                local Part = Instance.new("Part")
+                Part.Size, Part.Position, Part.Parent = Vector3.new(1, 1, 1), Vector3.new((At % 8) * 2 - 8, .5, if At > 7 then 6 else 8), workspace
+                task.spawn(function()
+                    local Seen = {}
+                    local function Note()
+                        table.insert(Seen, (if Part:GetNetworkOwner() == Player then "player" else "server") .. (if Part:GetNetworkOwnershipAuto() then "*" else ""))
+                    end
+                    task.wait(.3)
+                    local First, Steps = Case:match("^(%a+): (.+)$")
+                    Part:SetNetworkOwner(if First == "player" then Player else nil)
+                    task.wait(.3)
+                    Note()
+                    for Step in Steps:gmatch("%a+") do
+                        if Step == "way" then
+                            Way(Part)
+                        elseif Step == "write" then
+                            Part.AssemblyLinearVelocity = Vector3.new(0, 1, 0)
+                        else
+                            Part:SetNetworkOwner(if Step == "player" then Player else nil)
+                        end
+                    end
+                    Note()
+                    task.wait(.3)
+                    Note()
+                    task.wait(1.2)
+                    Note()
+                    task.wait(2)
+                    Note()
+                    print(`{Name}, {Case}: {table.concat(Seen, " ")}`)
+                end)
+            end
+        end
+        task.wait(5)
+    end,
+    Client = function() end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "9"],
+    ));
+    for way in ["anchored", "welded", "automatic"] {
+        for (case, owners) in [
+            ("player: way, write", "player server* server* server* player*"),
+            ("player: write, way", "player player* player* player* player*"),
+            ("player: server, way, write", "player server* player* player* player*"),
+            ("server: way, write", "server server* player* player* player*"),
+            ("server: player, way, write", "server server* server* server* player*"),
+        ] {
+            let wanted = format!("server print: {way}, {case}: {owners}");
+            assert!(has(&lines, &wanted), "{wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// The Workspace's parts beside a player's character are that player's also while the character is in a WorldModel, loose or anchored: they
+/// go by where it is (Studio 0.751: tools/parity/probes/loopback/owner_near_world_model.luau).
+#[test]
+fn a_character_in_a_world_model_still_gets_the_workspaces_parts_beside_it() {
+    let lines = lines(&run_pair(
+        "near-world-model",
+        r##"
+local Players = game:GetService("Players")
+return {
+    Server = function()
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        Players.CharacterAutoLoads = false
+        for _, X in { 0, 3000 } do
+            local Floor = Instance.new("Part")
+            Floor.Anchored, Floor.Size, Floor.Position, Floor.Parent = true, Vector3.new(60, 1, 60), Vector3.new(X, -.5, 0), workspace
+        end
+        local World = Instance.new("WorldModel", workspace)
+        Player:LoadCharacter()
+        task.wait(1)
+        local Character = Player.Character
+        local Root = Character.HumanoidRootPart
+        local Height = Root.Position.Y
+        for _, Step in {
+            { "loose, in the WorldModel", function() Character.Parent = World end },
+            { "loose, moved there", function() Character:PivotTo(CFrame.new(3000, Height, 0)) end },
+            { "anchored, in the Workspace", function() Character.Parent, Root.Anchored = workspace, true end },
+            { "anchored, in the WorldModel", function() Character.Parent = World end },
+            { "anchored, moved there", function() Character:PivotTo(CFrame.new(0, Height, 0)) end },
+        } do
+            Step[2]()
+            local Parts, Owners = {}, {}
+            for At, X in { 0, 3000 } do
+                Parts[At] = Instance.new("Part")
+                Parts[At].Size, Parts[At].Position, Parts[At].Parent = Vector3.new(2, 2, 2), Vector3.new(X + 10, 1, 0), workspace
+            end
+            task.wait(1)
+            for At, Part in Parts do
+                Owners[At] = if Part:GetNetworkOwner() == Player then "player" else "server"
+                Part:Destroy()
+            end
+            print(`{Step[1]}: {table.concat(Owners, " ")}`)
+        end
+    end,
+    Client = function() end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "9"],
+    ));
+    for wanted in ["loose, in the WorldModel: player server", "loose, moved there: server player", "anchored, in the Workspace: server player",
+        "anchored, in the WorldModel: server player", "anchored, moved there: player server"] {
+        assert!(has(&lines, &format!("server print: {wanted}")), "{wanted}: {lines:#?}");
+    }
 }
 
 /// A local character can send motion upstream. The other client's write to the same copy must stay local.

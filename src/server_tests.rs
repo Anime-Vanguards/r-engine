@@ -3652,3 +3652,261 @@ fn the_first_load_may_be_one_with_avatar_rules() {
     );
     assert!(has(&lines, "print: loaded true") && has(&lines, "print: character true"), "{lines:?}");
 }
+
+/// A server without a client, whose player the harness let in (docs/cli.md `Context.Join`), with physics on: runs `source` with what a script
+/// can do about the owner of a part
+fn owners_without_a_client(source: &str) -> (Vec<String>, Rc<Engine>) {
+    let (lua, engine) = test_script::start(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() });
+    (run_in(&lua, &engine, &format!("{OWNERS_ALONE}\n{source}"), 30.0), engine)
+}
+
+const OWNERS_ALONE: &str = r#"
+    local RunService = game:GetService("RunService")
+    game:GetService("Players").CharacterAutoLoads = false
+    local Player = Context.Join()
+    local Platform = Instance.new("Part")
+    Platform.Anchored, Platform.Position, Platform.Parent = true, Vector3.new(0, 20, 50), workspace
+    local function Make(X)
+        local Part = Instance.new("Part")
+        Part.Position, Part.Parent = Vector3.new(X, 1e5, 0), workspace
+        return Part
+    end
+    local function Whose(Part)
+        local Owner = Part:GetNetworkOwner()
+        assert(Owner == nil or Owner == Player)
+        return `{if Owner then "player" else "server"}{if Part:GetNetworkOwnershipAuto() then ", automatic" else ""}`
+    end
+    local Does = {
+        Give = function(Part) Part:SetNetworkOwner(Player) end,
+        Server = function(Part) Part:SetNetworkOwner(nil) end,
+        Auto = function(Part) Part:SetNetworkOwnershipAuto() end,
+        Hold = function(Part) Part.Anchored = true end,
+        Free = function(Part) Part.Anchored = false end,
+        Frame = function() RunService.Heartbeat:Wait() end,
+        Move = function(Part) Part.CFrame += Vector3.yAxis end,
+        Weld = function(Part)
+            local Weld = Instance.new("WeldConstraint")
+            Weld.Part0, Weld.Part1, Weld.Parent = Platform, Part, Part
+        end,
+        Unweld = function(Part) Part.WeldConstraint:Destroy() end,
+    }
+"#;
+
+/// A thousand parts that hang on nothing are given owners one by one with ten times the work of a hundred, not a hundred times: a call goes
+/// through the assembly of its own part, not through every part with an owner. Without a client
+#[test]
+fn owners_given_one_by_one_take_work_by_their_number() {
+    let work = |parts: usize, gives: bool| {
+        let before = crate::world::joints::steps();
+        let (lines, _) = owners_without_a_client(&format!("local PARTS, GIVES = {parts}, {gives}\n{}", r#"
+            local Parts, Theirs = {}, 0
+            for Index = 1, PARTS do Parts[Index] = Make(Index * 10) end
+            Does.Frame()
+            if GIVES then
+                for _, Name in {"Give", "Server", "Give", "Auto", "Give"} do
+                    for _, Part in Parts do Does[Name](Part) end
+                end
+            end
+            for _, Part in Parts do if Part:GetNetworkOwner() == Player then Theirs += 1 end end
+            print("theirs", Theirs)
+        "#));
+        assert!(has(&lines, &format!("print: theirs {}", if gives { parts } else { 0 })), "{lines:?}");
+        (crate::world::joints::steps() - before) as i64
+    };
+    for parts in [100, 1000] {
+        let more = work(parts, true) - work(parts, false);
+        let (least, most) = (parts as i64 * 4, parts as i64 * 5 * 4);
+        assert!(more >= least && more <= most, "{more} more steps for {parts} parts given an owner five times, at least {least}, at most {most}");
+    }
+}
+
+/// Whether a body's mechanism has another assembly is kept for what joints link together, as they come and go (joints/in_engine.rs Beyond).
+/// Over random orders of all that changes it, with owners set in between, it stays what a walk through the joints finds. And as each of these
+/// writes returns, a body that is held has the owner a script set only if it has such a mechanism.
+#[test]
+fn whether_a_mechanism_has_another_assembly_is_what_a_walk_finds_in_random_orders() {
+    let (lua, engine) = test_script::start(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() });
+    run_in(&lua, &engine, "shared.Player, workspace.Gravity = Context.Join(), 0", 0.1);
+    let (workspace, class) = (engine.world().workspace, engine.reflection.class_id("Part").unwrap());
+    let (mut others, mut kept, mut now) = ([0; 2], 0, 0.1);
+    for round in 0..300 {
+        now += 1.0 / 60.0;
+        let lines = run_in(&lua, &engine, &format!("local SEED = {round}\n{}", r#"
+            local Random, Player = Random.new(SEED), shared.Player
+            local function Pick(List) return List[Random:NextInteger(1, #List)] end
+            local Model = workspace:FindFirstChild("Own") or Instance.new("Model", workspace)
+            Model.Name = "Own"
+            if SEED % 50 == 49 then Model:ClearAllChildren() end
+            if SEED % 50 == 49 or not shared.Parts then shared.Parts, shared.Ends, shared.Joints = {}, {}, shared.Joints or {} end
+            -- (Ends: attachments on parts, each with another one on it)
+            local Parts, Ends, Joints = shared.Parts, shared.Ends, shared.Joints
+            while #Parts < 14 do
+                local Part = Instance.new("Part")
+                Part.Anchored, Part.Position, Part.Parent = #Parts % 5 == 0, Vector3.new(#Parts * 10, 1e5, SEED), Model
+                table.insert(Parts, Part)
+                table.insert(Ends, Instance.new("Attachment", Part))
+                Instance.new("Attachment", Ends[#Ends]).Name = "Inner"
+            end
+            -- (with few of them more bodies hang alone, or have one joint to another assembly)
+            while #Joints < (if SEED // 50 % 2 == 0 then 24 else 8) do
+                local Joint = Instance.new(Pick({"WeldConstraint", "WeldConstraint", "Weld", "RopeConstraint", "BallSocketConstraint"}))
+                table.insert(Joints, Joint)
+            end
+            local Folder = workspace:FindFirstChildOfClass("Folder") or Instance.new("Folder", workspace)
+            local Does = {
+                function() Folder.Parent = if Folder.Parent == workspace then game.ServerStorage else workspace end,
+                function(Part) Part:SetNetworkOwner(Player) end,
+                function(Part) Part:SetNetworkOwner(nil) end,
+                function(Part) Part:SetNetworkOwnershipAuto() end,
+                function(Part) Part.Anchored = not Part.Anchored end,
+                function(Part) Part.Parent = if Part.Parent then nil else Model end,
+                function(Part) Part.CFrame += Vector3.yAxis end,
+                function(Part) Part.Position += Vector3.yAxis end,
+                function(Part) Part.Size = Vector3.one * Random:NextInteger(1, 4) end,
+                function(Part) Part.Massless = not Part.Massless end,
+                function(Part) Part.RootPriority = Random:NextInteger(-2, 2) end,
+                function(Part) Pick(Ends).Parent = Part end,
+                function() Pick(Ends).Parent = Model end,
+                function(Part)
+                    table.remove(Parts, table.find(Parts, Part))
+                    for Index = #Ends, 1, -1 do if Ends[Index]:IsDescendantOf(Part) then table.remove(Ends, Index) end end
+                    Part:Destroy()
+                end,
+            }
+            local function End()
+                local End = Pick(Ends)
+                return if Random:NextInteger(1, 2) == 1 then End.Inner else End
+            end
+            local function Link(Joint)
+                if Joint:IsA("Constraint") then
+                    Joint.Attachment0, Joint.Attachment1 = End(), End()
+                else
+                    Joint.Part0, Joint.Part1 = Pick(Parts), Pick(Parts)
+                end
+                Joint.Parent = if Random:NextInteger(1, 3) == 1 then Folder else workspace
+            end
+            for _, Part in Parts do
+                if not Part.Parent then Part.Parent = Model end
+                pcall(Part.SetNetworkOwner, Part, Player)
+            end
+            function shared.Change()
+                local Joint = Pick(Joints)
+                local Roll = Random:NextInteger(1, 8)
+                if Roll <= 4 then
+                    pcall(Pick(Does), Pick(Parts))
+                elseif Roll <= 6 then
+                    Link(Joint)
+                elseif Roll == 7 then
+                    Joint.Enabled = not Joint.Enabled
+                else
+                    Joint.Parent = nil
+                end
+            end
+        "#), now);
+        assert!(lines.is_empty(), "round {round}: {lines:?}");
+        for change in 0..12 {
+            if (round * 12 + change) % 11 == 0 { now += 1.0 / 60.0; }
+            let lines = run_in(&lua, &engine, "shared.Change()", now);
+            assert!(lines.is_empty(), "round {round}, change {change}: {lines:?}");
+            let state = &mut engine.state.borrow_mut();
+            assert!(state.joints.parted.is_empty(), "round {round}, change {change}: {:?}", state.joints.parted);
+            let set: Vec<_> = state.ownership.manual.keys().chain(&state.joints.keepers).copied().collect();
+            for part in set {
+                let root = crate::world::joints::root_part(state, &engine.reflection, part).unwrap_or(part);
+                let held = crate::world::joints::in_engine::is_anchored(state, root);
+                let other = crate::world::parts::mechanism_roots(state, &engine.reflection, part).len() > 1;
+                assert!(!held || other, "round {round}, change {change}: {part:?} is held alone with a set owner");
+                assert_eq!(state.joints.keepers.contains(&part), held, "round {round}, change {change}: {part:?}");
+            }
+        }
+        let state = &mut engine.state.borrow_mut();
+        crate::world::joints::check_index(state, &engine.reflection).unwrap_or_else(|message| panic!("round {round}: {message}"));
+        for part in state.dom.descendants_where(workspace, |_| true) {
+            if state.dom.at(part).class != class { continue; }
+            let other = crate::world::parts::mechanism_roots(state, &engine.reflection, part).len() > 1;
+            assert_eq!(crate::world::joints::in_engine::in_mechanism(state, &engine.reflection, part), other, "round {round}: {part:?}");
+            others[usize::from(other)] += 1;
+        }
+        kept += state.joints.keepers.len();
+    }
+    assert!(others[0] > 300 && others[1] > 300 && kept > 30, "{others:?} parts without another and with one, {kept} that kept a set owner");
+}
+
+/// A player nobody simulates for has a body as long as a script says so. One left to automatic ownership, or that lost its set owner as it
+/// was anchored, however briefly, is the server's once the frame ends
+#[test]
+fn without_a_client_an_automatic_part_is_the_servers_a_frame_later() {
+    let (lines, _) = owners_without_a_client(r#"
+        for Index, Steps in {
+            "Give Frame", "Give Frame Auto", "Give Auto", "Give Frame Hold Free", "Give Frame Hold Free Auto", "Give Frame Auto Hold Free",
+            "Give Frame Hold Frame Free", "Give Hold Free", "Give Frame Auto Frame Give", "Give Frame Hold Free Give", "Server Frame Auto",
+            "Give Frame Weld Unweld", "Give Frame Weld Move Frame Unweld",
+        } do
+            local Part, Seen = Make(Index * 10), {}
+            for _, Step in Steps:split(" ") do Does[Step](Part) end
+            table.insert(Seen, Whose(Part))
+            RunService.Heartbeat:Wait()
+            table.insert(Seen, Whose(Part))
+            for _ = 1, 10 do RunService.Heartbeat:Wait() end
+            table.insert(Seen, Whose(Part))
+            print(`{Steps}: {table.concat(Seen, "; ")}`)
+        end
+    "#);
+    let automatic = "player, automatic; server, automatic; server, automatic";
+    let expected = [
+        ("Give Frame", "player; player; player"),
+        ("Give Frame Auto", automatic),
+        ("Give Auto", automatic),
+        ("Give Frame Hold Free", automatic),
+        ("Give Frame Hold Free Auto", automatic),
+        ("Give Frame Auto Hold Free", automatic),
+        ("Give Frame Hold Frame Free", "server, automatic; server, automatic; server, automatic"),
+        ("Give Hold Free", automatic),
+        ("Give Frame Auto Frame Give", "player; player; player"),
+        ("Give Frame Hold Free Give", "player; player; player"),
+        ("Server Frame Auto", "server, automatic; server, automatic; server, automatic"),
+        ("Give Frame Weld Unweld", automatic),
+        ("Give Frame Weld Move Frame Unweld", "server, automatic; server, automatic; server, automatic"),
+    ];
+    assert_eq!(lines, expected.map(|(steps, seen)| format!("print: {steps}: {seen}")));
+}
+
+/// The same over random orders of all that: an automatic part is the server's as the next frame begins, any other whose the last call said,
+/// and nothing that a frame notes about owners is left
+#[test]
+fn without_a_client_nothing_of_a_frames_owners_is_left_in_random_orders() {
+    let (lines, engine) = owners_without_a_client(r#"
+        local Names = { "Give", "Give", "Server", "Auto", "Hold", "Free", "Free", "Move", "Weld", "Unweld" }
+        for Seed = 1, 150 do
+            local Random, Parts, Said, Log = Random.new(Seed), {}, {}, {}
+            for Index = 1, 3 do Parts[Index] = Make(Seed * 40 + Index * 10) end
+            for Frame = 1, 8 do
+                for _ = 1, Random:NextInteger(1, 5) do
+                    local Index, Name = Random:NextInteger(1, 3), Names[Random:NextInteger(1, #Names)]
+                    local Part = Parts[Index]
+                    local Welded, Held = Part:FindFirstChild("WeldConstraint") ~= nil, Part:IsGrounded()
+                    if Held and (Name == "Give" or Name == "Server" or Name == "Auto") or Name == "Weld" and Welded or Name == "Unweld" and not Welded then continue end
+                    table.insert(Log, `{Frame} {Name} {Index}`)
+                    Does[Name](Part)
+                    if Name == "Give" or Name == "Server" then Said[Part] = if Name == "Give" then "player" else "server" end
+                end
+                RunService.Heartbeat:Wait()
+                for Index, Part in Parts do
+                    if Part:IsGrounded() then continue end
+                    local Is = Whose(Part)
+                    if Is ~= "server, automatic" and Is ~= Said[Part] then print(`{Seed}: {Index} is {Is} after {table.concat(Log, ", ")}`) break end
+                end
+            end
+        end
+        print("done")
+    "#);
+    let state = engine.state.borrow();
+    let of = &state.ownership;
+    let left = [
+        ("held", of.held.len()), ("late", of.late.len()), ("free", of.free.len()), ("taken", of.taken.len()), ("seen", of.seen.len()),
+        ("corrections", of.corrections.len()), ("kept", of.kept.len()), ("changed", of.changed.len()), ("told", of.told.len()),
+        ("refused", of.refused.len()), ("returning", of.returning.len()), ("stepped", of.stepped.len()),
+    ];
+    assert!(left.iter().all(|&(_, count)| count == 0) && !of.deferred && !of.changed_all, "{left:?}");
+    assert_eq!(lines, ["print: done"], "{} go wrong", lines.len() - 1);
+}

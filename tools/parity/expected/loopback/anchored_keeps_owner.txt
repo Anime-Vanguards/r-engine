@@ -1,0 +1,64 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording anchored_keeps_owner-2026-12-29
+# frame time: server / client, over 240 Heartbeats at each session's start: 85.6 fps (mean 11.68 ms, sd 2.58 ms, 1.99-43.99 ms) / 107.1 fps (mean 9.34 ms, sd 1.59 ms, 5.96-13.89 ms), 91.7 fps (mean 10.91 ms, sd 1.08 ms, 8.94-15.93 ms) / 91.2 fps (mean 10.97 ms, sd 3.76 ms, 7.99-65.71 ms), 93.0 fps (mean 10.76 ms, sd 1.69 ms, 6.00-16.00 ms) / 107.7 fps (mean 9.28 ms, sd 1.07 ms, 6.97-12.01 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: character, Anchored: the server's copy moved false, its Humanoid hears of the walk true, owner none, the part beside it player (automatic)
+server: character, Anchored: loose player (automatic), then player (automatic), written true
+server: character, Anchored: walked on, x over 6 true, written true
+server: character, Anchored: teleported as it is loose, player (automatic), there true
+server: character, Folder: the server's copy moved false, its Humanoid hears of the walk true, owner none, the part beside it player (automatic)
+server: character, Folder: loose player (automatic), then player (automatic), written true
+server: character, Folder: walked on, x over 6 true, written true
+server: character, Folder: teleported as it is loose, player (automatic), there false
+server: character, Camera: the server's copy moved false, its Humanoid hears of the walk true, owner none, the part beside it player (automatic)
+server: character, Camera: loose player (automatic), then player (automatic), written true
+server: character, Camera: walked on, x over 6 true, written false
+server: character, Camera: teleported as it is loose, player (automatic), there true
+server: part, Anchored, the player's: loose player (automatic), then server (automatic)
+server: part, Anchored, the player's, written: loose server (automatic), then server (automatic)
+server: part, Anchored, the server's: loose server (automatic), then server (automatic)
+server: near part, Anchored, the player's: loose player (automatic), the server's in between false, then player (automatic)
+server: near part, Anchored, the server's: loose server (automatic), then player (automatic)
+server: part, Folder, the player's: loose player (automatic), then server (automatic)
+server: part, Folder, the player's, written: loose player (automatic), then server (automatic)
+server: part, Folder, the server's: loose server (automatic), then server (automatic)
+server: near part, Folder, the player's: loose player (automatic), the server's in between false, then player (automatic)
+server: near part, Folder, the server's: loose server (automatic), then player (automatic)
+server: part, Camera, the player's: loose player (automatic), then server (automatic)
+server: part, Camera, the player's, written: loose player (automatic), then server (automatic)
+server: part, Camera, the server's: loose server (automatic), then server (automatic)
+server: near part, Camera, the player's: loose player (automatic), the server's in between false, then player (automatic)
+server: near part, Camera, the server's: loose server (automatic), then player (automatic)
+server: thrown at one loose, given last: the server hears a touch true
+server: thrown at one loose, given first: the server hears a touch true
+server: thrown at one anchored: the server hears a touch false
+client: character, Anchored: the client's copy walked false, grounded true
+client: character, Anchored: the server's CFrame arrived true
+client: character, Anchored: walked on true
+client: character, Anchored: teleported as it is loose, there true
+client: character, Folder: the client's copy walked false, grounded true
+client: character, Folder: the server's CFrame arrived true
+client: character, Folder: walked on true
+client: character, Folder: teleported as it is loose, there false
+client: character, Camera: the client's copy walked true, grounded false
+client: character, Camera: the server's CFrame arrived false
+client: character, Camera: walked on true
+client: character, Camera: teleported as it is loose, there true
+client: part, Anchored, the player's: the client's push lifts its copy false
+client: part, Anchored, the player's, written: the client's push lifts its copy false
+client: part, Anchored, the server's: the client's push lifts its copy false
+client: near part, Anchored, the player's: the client's push lifts its copy false
+client: near part, Anchored, the server's: the client's push lifts its copy false
+client: part, Folder, the player's: the client's push lifts its copy false
+client: part, Folder, the player's, written: the client's push lifts its copy false
+client: part, Folder, the server's: the client's push lifts its copy false
+client: near part, Folder, the player's: the client's push lifts its copy false
+client: near part, Folder, the server's: the client's push lifts its copy false
+client: part, Camera, the player's: the client's push lifts its copy true
+client: part, Camera, the player's, written: the client's push lifts its copy true
+client: part, Camera, the server's: the client's push lifts its copy false
+client: near part, Camera, the player's: the client's push lifts its copy true
+client: near part, Camera, the server's: the client's push lifts its copy false
+client: thrown at one loose, given last: the client's copies touch true
+client: thrown at one loose, given first: the client's copies touch true
+client: thrown at one anchored: the client's copies touch true

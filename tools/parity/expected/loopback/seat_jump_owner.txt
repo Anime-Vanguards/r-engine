@@ -1,0 +1,18 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording seat_jump_owner-2026-12-29
+# frame time: server / client, over 240 Heartbeats at each session's start: 87.2 fps (mean 11.47 ms, sd 1.07 ms, 9.02-14.91 ms) / 84.8 fps (mean 11.80 ms, sd 1.63 ms, 8.63-25.89 ms), 207.9 fps (mean 4.81 ms, sd 2.56 ms, 0.00-24.00 ms) / 218.3 fps (mean 4.58 ms, sd 2.16 ms, 0.00-11.33 ms), 82.1 fps (mean 12.18 ms, sd 2.64 ms, 8.65-31.32 ms) / 93.9 fps (mean 10.65 ms, sd 1.68 ms, 5.99-14.11 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: on a Seat, the client's Jump: sat true, loose player (automatic), rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+server: on a Seat, the server's Jump: sat true, loose player (automatic), rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+server: on a Seat, the server's Sit off: sat true, loose player (automatic), stayed down, Jump false at the end, sits false
+server: on a Seat, the SeatWeld destroyed: sat true, loose player (automatic), stayed down, Jump false at the end, sits false
+server: standing, the client's Jump: rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+server: standing, the server's Jump: rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+server: standing, the server's second Jump: rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+client: on a Seat, the client's Jump: rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+client: on a Seat, the server's Jump: rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+client: on a Seat, the server's Sit off: stayed down, Jump false at the end, sits false
+client: on a Seat, the SeatWeld destroyed: stayed down, Jump false at the end, sits false
+client: standing, the client's Jump: rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+client: standing, the server's Jump: rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false
+client: standing, the server's second Jump: rose by the client's JumpPower true, Jump false on the way up, Jump false at the end, sits false

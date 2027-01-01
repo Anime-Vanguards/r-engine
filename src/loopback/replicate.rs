@@ -1261,12 +1261,16 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
     // (what no class sends is not logged: an Animator's Transform writes, every joint of a rig a frame)
     let unsent = filter.names.clone();
     let mut hooks = server.hooks.borrow_mut();
-    let (moving, reflection) = (filter.clone(), server.reflection.clone());
+    let (moving, reflection, workspace) = (filter.clone(), server.reflection.clone(), server.world().workspace);
     hooks.hierarchy_changed.push(Box::new(move |state, id, old, new| {
         let was = state.dom.at(id).flags & flags::REPLICATED != 0;
         let now = new.is_some_and(|parent| state.dom.at(parent).flags & flags::REPLICATED != 0) && !moving.withheld.holds(state, &reflection, id);
         if was != now {
             mark(state, &reflection, id, now, &moving.withheld);
+        }
+        // (into a server's Camera, say, or out of it)
+        if was != now && !state.ownership.kept.is_empty() && (if now { old } else { new }).is_some_and(|parent| state.dom.is_descendant_of(parent, workspace)) {
+            crate::world::joints::in_world::shown(state, &reflection, id);
         }
         let sent = state.dom.at(id).flags & flags::SENT != 0;
         // (a destroy in the containers takes the client's copy and the copies of what is below it, wherever the client has put

@@ -71,7 +71,15 @@ pub fn property_changed(state: &mut State, reflection: &Reflection, hooks: &Hook
     if !state.joints.unread.is_empty() && state.joints.setup.as_ref().is_some_and(|setup| setup.size == name || setup.material == Some(name)) {
         state.joints.unread.take(id);
     }
+    // (what only moves parts regroups none)
+    let regroups = state.joints.setup.as_ref().is_some_and(|setup| ![setup.cframe, setup.c0, setup.c1, setup.transform].contains(&name));
+    let was = state.joints.before_rank;
     changed(state, reflection, hooks, id, name, old);
+    if regroups && state.ownership.has_bodies() && !state.joints.root_stays(id, name, was) {
+        let anchored = state.joints.setup.as_ref().is_some_and(|setup| name == setup.anchored);
+        state.joints.may_reroot(id, name);
+        bodies_held(state, reflection, anchored.then_some(id));
+    }
     unread::put_back(state, reflection, hooks);
     super::super::gravity::assemblies_changed(state, reflection);
 }
@@ -158,8 +166,136 @@ pub fn reparented(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
     {
         moved_regroup(state, reflection, &setup, id);
     }
+    if state.ownership.has_bodies() {
+        bodies_held(state, reflection, None);
+    }
     unread::put_back(state, reflection, hooks);
     super::super::gravity::assemblies_changed(state, reflection);
+}
+
+/// Of the assemblies a write may have changed (that of `written`, a part whose `Anchored` it was, those of [`Joints::parted`], which a joint
+/// or constraint joined to another before, and of [`Joints::regrouped`], where a link or the root changed: [`Component::owners_due`]), the
+/// ones with a body that has an owner, as far as the write can have held it or let go of it. Where the assembly is loose, that body is its root
+/// or it has joined another's ([`Ownership::joins`]). Where it is anchored now, by itself or by a joint, a player's body in it is noted as held
+/// (`Ownership::kept`), however short, so that when it is let go decides how long the player has it, and not whether an update of ownership ran meanwhile (Studio 0.751:
+/// tools/parity/probes/loopback/held_between_owner.luau). It loses the owner a script set at once, so that one doesn't come back when it is
+/// let go before the next step (held_briefly_owner.luau), but for one of a mechanism, which keeps it for then (Roblox's documentation,
+/// physics/network-ownership "Assembly ownership"). What a batch changes waits for the next update (world/ownership.rs). Without rigid
+/// physics nothing is handed to a player by itself, so a set owner stays.
+fn bodies_held(state: &mut State, reflection: &Reflection, written: Option<InstanceId>) {
+    let mut parted = std::mem::take(&mut state.joints.parted);
+    if state.physics.is_none() || state.joints.quiet > 0 || state.joints.batch > 0 {
+        state.ownership.all_change();
+        return;
+    }
+    // (each assembly once, however many of its parts were regrouped)
+    let (mut walked, mut seen) = (FxHashSet::default(), FxHashSet::default());
+    // (whichever are fewer: the bodies with an owner, or the parts linked to these)
+    let all = state.ownership.owned_count();
+    let (mut few, mut roots, mut whole) = (true, Vec::new(), None);
+    for part in parted.drain(..) {
+        step();
+        if state.dom.get(part).is_none() { continue; }
+        walked.insert(root_part(state, reflection, part).unwrap_or(part));
+    }
+    state.joints.parted = parted;
+    if let Some(part) = written.filter(|&part| state.dom.get(part).is_some()) {
+        walked.insert(root_part(state, reflection, part).unwrap_or(part));
+        few = super::in_engine::owned_around(state, reflection, part, true, &mut seen, all, &mut roots);
+        // (what hangs on the other anchored ones of its component, any number, hangs there as it did)
+        if few {
+            walked.extend(seen.iter().copied().filter(|&part| is_anchored(state, part)));
+        } else {
+            whole = body_component(state, reflection, part).map(|(_, found)| found);
+        }
+    }
+    let regrouped = std::mem::take(&mut state.joints.regrouped);
+    for &part in regrouped.iter().filter(|_| written.is_none()) {
+        step();
+        if state.dom.get(part).is_none() { continue; }
+        // (a joint that links nothing before the write and after it, a constraint, a part put into another folder: all in there is as it was)
+        if body_component(state, reflection, part).is_some_and(|(_, found)| !found.owners_due.get()) { continue; }
+        walked.insert(root_part(state, reflection, part).unwrap_or(part));
+        few = few && super::in_engine::owned_around(state, reflection, part, false, &mut seen, all, &mut roots);
+    }
+    for part in written.iter().chain(&regrouped) {
+        if let Some(found) = state.joints.components.get(part) { found.owners_due.set(false); }
+    }
+    state.joints.regrouped = regrouped;
+    if walked.is_empty() { return; }
+    if !few {
+        roots.clear();
+        roots.extend(state.ownership.owned().inspect(|_| step()));
+    }
+    // (and what else hangs in one of them, if that was the last of its mechanism: however it ended, the set owners there go)
+    for &root in &walked {
+        step();
+        if is_anchored(state, root) { super::in_engine::keepers_alone(state, reflection, root, &mut roots); }
+    }
+    roots.sort_unstable();
+    roots.dedup();
+    // (an assembly that the write may have changed, by its root)
+    let reached = |root| walked.contains(&root) || whole.as_ref().is_some_and(|whole| whole.links.borrow().contains_key(&root));
+    roots.retain(|&part| state.dom.get(part).is_some() && reached(root_part(state, reflection, part).unwrap_or(part)));
+    // (again after one that changed another's set owner, so that their order decides nothing)
+    let mut again = true;
+    while std::mem::take(&mut again) {
+        for &root in &roots {
+            let of = root_part(state, reflection, root).unwrap_or(root);
+            // (the frame's end looks what its client has of it then)
+            if state.ownership.kept.contains(&root) { state.ownership.changes(root); }
+            // (it came off the assembly it was linked in, held or not)
+            let linked = state.ownership.linked.get(&root).copied();
+            let apart = linked.map(|with| state.dom.get(with).is_some().then(|| root_part(state, reflection, with).unwrap_or(with))).filter(|&with| with != Some(of));
+            if apart.is_some() { state.ownership.linked.remove(&root); }
+            if !is_anchored(state, of) {
+                state.joints.keeps_set_owner(root, false);
+                if of != root {
+                    again |= state.ownership.joins(root, of, state.sched.heartbeat_count);
+                    continue;
+                }
+                // (off now, not while something else held it)
+                if let Some(with) = apart.flatten().filter(|&with| reached(with)) { state.ownership.parts(root, with); }
+                continue;
+            }
+            // (held again since the simulation found it loose: when it is let go of this time decides)
+            state.ownership.free.remove(&root);
+            state.ownership.is_held(root);
+            let set = state.ownership.manual.contains_key(&root);
+            if set && super::in_engine::in_mechanism(state, reflection, root) {
+                state.joints.keeps_set_owner(root, true);
+            } else if set || state.ownership.held.contains_key(&root) {
+                state.joints.keeps_set_owner(root, false);
+                state.ownership.set_owner_goes(root, true);
+            }
+        }
+    }
+}
+
+/// Server: `id` and what is below it came into the clients' sight or went out of it within the Workspace: a body that hangs on it may be loose
+/// for its client from now on, or held again. The frame's end looks at the bodies linked to it, or at all that a player keeps if going through
+/// what is linked takes as long, over all that moved in the frame.
+#[doc(hidden)]
+pub fn shown(state: &mut State, reflection: &Reflection, id: InstanceId) {
+    if state.ownership.changed_all { return; }
+    if state.joints.quiet > 0 || state.joints.batch > 0 { return state.ownership.all_change(); }
+    let mut below = state.dom.descendants_where(id, |_| true);
+    below.push(id);
+    let (left, mut seen, mut found) = (state.ownership.kept.len().saturating_sub(state.ownership.shown), FxHashSet::default(), Vec::new());
+    let few = below.iter().all(|&id| {
+        // (a joint by the two parts it links, if it does)
+        let ends = super::in_engine::linked_pair(&state.joints, id);
+        ends.into_iter().flatten().map(|end| (end, false)).chain([(id, true)]).all(|(part, through)| {
+            // (no body is held where no part is anchored)
+            let held = body_component(state, reflection, part).map_or(is_anchored(state, part), |(_, found)| !found.anchored.borrow().is_empty());
+            !held || super::in_engine::owned_around(state, reflection, part, through, &mut seen, left, &mut found)
+        })
+    });
+    state.ownership.shown += seen.len();
+    if !few { return state.ownership.all_change(); }
+    for part in found {
+        if state.ownership.kept.contains(&part) { state.ownership.changes(part); }
+    }
 }
 
 /// BasePart Position / Orientation / Rotation: the part moves alone, in the assembly its joints leave without its WeldConstraints.
@@ -256,9 +392,12 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
             }
         }
     }
+    // (its parts aren't parted: it is back below)
+    let parted = state.joints.parted.len();
     for &weld in &welds {
         state.joints.detach_listed(weld);
     }
+    state.joints.parted.truncate(parted);
     let mut rewritten = welds.len();
     let order = in_order(state);
     // A later joint to the same part reads where the first put it (weld_writes_shapes.luau).

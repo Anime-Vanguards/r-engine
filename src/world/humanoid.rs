@@ -492,6 +492,8 @@ struct Frame {
     /// The Humanoid follows the state replicated by its current simulation owner.
     remote: bool,
     server: bool,
+    /// Server: a player has its body, whose own `Anchored` holds it ([`decide`])
+    held: bool,
     /// It walks into something AutoJumpEnabled makes it jump over ([`auto_jumps`])
     obstacle: bool,
 }
@@ -646,12 +648,13 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
             let water = in_water(state, reflection, names, id);
             control.borrow_mut().feedback(id, delta as f32, water)
         });
-        let remote = if engine.options.physics && engine.loopback.borrow().is_some() && let Some(part) = root {
+        let (remote, held) = if engine.options.physics && engine.loopback.borrow().is_some() && let Some(part) = root {
             let body = super::joints::grid_root(state, reflection, part);
-            super::ownership::remote(engine, state, body)
-        } else { copied };
+            let remote = super::ownership::remote(engine, state, body);
+            (remote, remote && engine.options.server() && super::joints::is_anchored(state, body))
+        } else { (copied, false) };
         if remote && engine.options.physics { release_controller(state, id); }
-        let frame = Frame { root, remote, server: engine.options.server(), physical: if remote { None } else { physical }, obstacle: false };
+        let frame = Frame { root, remote, server: engine.options.server(), held, physical: if remote { None } else { physical }, obstacle: false };
         walk(state, reflection, names, id, root, delta);
         if state.dom.boolean(id, names.evaluate) == Some(false) {
             if let Some(control) = state.humanoids.control.clone() { control.borrow_mut().release(state, id); }
@@ -692,6 +695,8 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
             if !engine.options.physics { engine.missing_unprompted("Humanoid", "Jump (the jump)"); }
         }
     }
+    // (a Jump the server sets is over at once and never jumps, not once it is loose either)
+    if frame.held { jump_taken(engine, names, id); }
     if engine.options.physics && !frame.remote {
         let face = frame.root.and_then(|root| face_camera(engine, names, id, root));
         sync_controller(engine, names, id, frame.root, face);
@@ -744,6 +749,7 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
         // receive_leave_seat)
         let drops = frame.server && state.humanoids.kept.get(&id).is_some_and(|kept| kept.jump)
             && state.dom.boolean(id, names.jump) != Some(true) && !super::physics::humanoid::seat::sits(state, id);
+        let [sit, platform] = [names.sit, names.platform_stand].map(|switch| frame.held && state.dom.boolean(id, switch) == Some(true));
         let Some(kept) = state.humanoids.kept.get_mut(&id) else { return Next::Stay };
         kept.jump &= !drops;
         kept.left_seat &= sent == Some(SEATED);
@@ -760,6 +766,18 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
                 return if kept.state == DEAD { Next::Stay } else { Next::Go(DEAD) };
             }
         }
+        // (while it is held by itself the server hears of its state that it died, no other, and steps none: one that a script tells to sit or
+        // to PlatformStand there does, and stays so whatever is switched off, until its player's client says how it is once it is loose. A
+        // player's character and an NPC a player has alike, Studio 0.751: tools/parity/probes/loopback/studio_anchored_character_state.luau)
+        let sent = if frame.held && kept.state != DEAD && sent != Some(DEAD) {
+            let on = |switch, state| kept.enabled(state) && switch;
+            let to = if on(sit, SEATED) { SEATED } else if on(platform, PLATFORM_STANDING) { PLATFORM_STANDING } else { kept.state };
+            // (the client's poses from before it heard of that say nothing about it, loose again by then or not)
+            if to != kept.state && let Some(root) = frame.root { state.ownership.moved_held(root); }
+            Some(to)
+        } else {
+            sent
+        };
         return match sent {
             // After a fall the parts are gone by the time the server's death reaches the client
             // (Studio 0.751, automation/paired/keyboard_fall_respawn). Only movement needs a root.
@@ -846,7 +864,9 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
         && upright(state, names, frame.root) < TOPPLES {
         return Next::Go(FALLING_DOWN);
     }
-    let Some(kept) = state.humanoids.kept.get(&id) else { return Next::Stay };
+    let Some(kept) = state.humanoids.kept.get_mut(&id) else { return Next::Stay };
+    // (its client's jump off an anchored seat leaves the ground now, in the step the seat has let go: leave_seat)
+    let leaves = std::mem::take(&mut kept.left_seat) && kept.state == JUMPING;
     if moves && let Some(sensors) = frame.physical {
         if kept.state == GETTING_UP {
             return if kept.enabled(RUNNING) && upright(state, names, frame.root) > STANDS { Next::Go(RUNNING) } else { Next::Stay };
@@ -856,7 +876,7 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
     match kept.state {
         _ if !moves => Next::Stay,
         GETTING_UP | CLIMBING => Next::Go(RUNNING),
-        JUMPING => Next::Go(FREEFALL),
+        JUMPING if !leaves => Next::Go(FREEFALL),
         SWIMMING => Next::Go(GETTING_UP),
         _ => Next::Stay,
     }
@@ -884,12 +904,15 @@ fn go(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame, to: u8)
         let Some(kept) = state.humanoids.kept.get_mut(&id) else { return };
         (std::mem::replace(&mut kept.state, to), kept.owned && kept.healthy[1] && kept.necked)
     };
-    if !frame.remote {
+    if !frame.remote || frame.held {
         for (left, switch) in [(SEATED, names.sit), (PLATFORM_STANDING, names.platform_stand)] {
             if from == left {
                 crate::lua::instance::set_property(engine, id, switch, Value::Bool(false));
             }
         }
+    }
+    // (a Jump the server set is done once the player's client says it jumped)
+    if !frame.remote || frame.server && to == JUMPING {
         jump_taken(engine, names, id);
     }
     if frame.server && (from == SEATED || to == SEATED) {
@@ -944,26 +967,37 @@ fn moved_none(state: &mut State, reflection: &Reflection, names: &Names, id: Ins
 
 /// A jump off a seat on the character's own client; whether it took the step. The client hears SeatPart, Sit, Jump, Seated(false, nil)
 /// and StateChanged in that order in its next step, and the SeatWeld's removal and the seat's Occupant once its server let go (Studio
-/// 0.751 through our own automation tool, a player on an anchored Seat). On an anchored seat the server moves the character, so the
-/// client asks it to jump; on a loose one the client jumps itself (`decide`), and so does the server while it steps the character the
-/// seat let go of. A Jump the server set is the server's.
+/// 0.751 through our own automation tool, a player on an anchored Seat). One whose own root is anchored stays seated and its Jump is over
+/// (the server's: tools/parity/probes/loopback/studio_anchored_character_state.luau; the client's own: seen once, no recording). An anchored
+/// seat lets go on the server, so the client asks for
+/// that and then jumps itself: the character rises by the client's JumpPower (tools/parity/probes/loopback/seat_jump_owner.luau). That
+/// it leaves the ground in the step the weld is gone is this engine's choice. On a loose seat the client jumps at once (`decide`), and
+/// so does the server while it steps the character the seat let go of. A Jump the server set is the server's.
 fn leave_seat(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame) -> bool {
-    {
+    let held = {
         let mut state = engine.state.borrow_mut();
         let state = &mut *state;
         let jumps = state.humanoids.kept.get(&id).is_some_and(|kept| kept.jump && !kept.jump_sent && kept.state == SEATED && kept.enabled(JUMPING));
+        let held = jumps && frame.root.is_some_and(|root| super::joints::is_anchored(state, root));
         if !jumps || frame.root.is_none() || super::physics::humanoid::seat::part(state, id).is_none()
             || state.dom.number(id, K::Health as NameId).is_some_and(|health| health <= 0.0)
-            || jump_power(state, names, id) <= 0.0 || !super::ownership::leave_seat(engine, state, id) {
+            || jump_power(state, names, id) <= 0.0 || !super::ownership::leave_seat(engine, state, id, held) {
             return false;
         }
-        super::physics::humanoid::seat::left(engine, state, id);
-        if !frame.remote {
-            return false;
+        if !held {
+            super::physics::humanoid::seat::left(engine, state, id);
+            if !frame.remote {
+                return false;
+            }
+            if let Some(kept) = state.humanoids.kept.get_mut(&id) {
+                kept.left_seat = true;
+            }
         }
-        if let Some(kept) = state.humanoids.kept.get_mut(&id) {
-            kept.left_seat = true;
-        }
+        held
+    };
+    if held {
+        jump_taken(engine, names, id);
+        return false;
     }
     crate::lua::instance::set_property(engine, id, names.sit, Value::Bool(false));
     jump_taken(engine, names, id);
@@ -1027,25 +1061,28 @@ fn jump_power(state: &State, names: &Names, id: InstanceId) -> f64 {
     state.dom.number(id, if with_power { names.jump_power } else { names.jump_height }).unwrap_or(0.0)
 }
 
-/// The Humanoids in the Workspace whose assembly is one of `bodies`, each after that assembly's root (world/ownership.rs).
-pub(super) fn moved_by(state: &mut State, reflection: &Reflection, bodies: &FxHashMap<InstanceId, u64>) -> Vec<(InstanceId, InstanceId)> {
-    let Some(names) = state.humanoids.names.clone() else { return Vec::new() };
-    let mut found = Vec::new();
+/// Adds the Humanoids in the Workspace whose assembly is one of `bodies`, each under that assembly's root: its first one (world/ownership.rs).
+pub(super) fn moved_by(state: &mut State, reflection: &Reflection, bodies: &FxHashMap<InstanceId, u64>, found: &mut FxHashMap<InstanceId, InstanceId>) {
+    let Some(names) = state.humanoids.names.clone() else { return };
     for place in 0..state.humanoids.placed.len() {
         let id = state.humanoids.placed[place];
         if let Some(root) = stepped_root(state, reflection, &names, id) {
             let body = super::joints::grid_root(state, reflection, root);
             if bodies.contains_key(&body) {
-                found.push((body, id));
+                found.entry(body).or_insert(id);
             }
         }
     }
-    found
 }
 
 /// Whether the Humanoid is Dead on this side.
 pub(super) fn is_dead(state: &State, id: InstanceId) -> bool {
     state.humanoids.kept.get(&id).is_some_and(|kept| kept.state == DEAD)
+}
+
+/// Whether a client's pose says that its Humanoid died
+pub(super) fn is_death(to: u8) -> bool {
+    to == DEAD
 }
 
 /// The state as a loopback run's server sends it to its client (NetworkHumanoidState, which no script reads and no Changed names).
