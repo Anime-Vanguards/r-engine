@@ -1067,6 +1067,14 @@ pub fn step_one(state: &mut State, reflection: &Reflection, names: &Names, game:
     let version = instance.version;
     let Some(playback) = state.sounds.kept.get_mut(&id) else { return StepOut::Drop };
     let load = playback.load;
+    // A destroyed, parent-locked Sound cannot come back. Keep its readable state, but stop polling it.
+    if load == Load::Waiting
+        && instance.parent.is_none()
+        && instance.has(crate::dom::flags::DESTROYED)
+        && instance.has(crate::dom::flags::PARENT_LOCKED)
+    {
+        return StepOut::Drop;
+    }
     // (an exact read lasts until this step, a start's anchor is fresh until it: wrap_of; one whose load completes here keeps it for
     // complete_load's step)
     playback.exact = false;

@@ -2915,6 +2915,56 @@ fn wait_for_child_and_services() {
     assert!(output.contains(&"print: timeout nil".to_string()), "{output:?}");
 }
 
+#[test]
+fn destroyed_sounds_leave_the_step_while_still_referenced() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Dead, Loose = Instance.new("Sound"), Instance.new("Sound")
+        for _, S in { Dead, Loose } do
+            S.SoundId = "rbxasset://sounds/action_swim.mp3"
+            S.Parent = workspace
+            S:Play()
+        end
+        task.wait()
+        task.wait()
+        assert(Dead.IsLoaded and Loose.IsLoaded)
+        Dead:Destroy()
+        Loose.Parent = nil
+        shared.Dead, shared.Loose = Dead, Loose
+        task.wait()
+        task.wait()
+        assert(not Dead.IsLoaded and not Loose.IsLoaded)
+        "#,
+    );
+    {
+        let state = engine.state.borrow();
+        assert_eq!(state.sounds.advancing_count, 0);
+        assert!(state.sounds.holding.is_empty());
+        assert_eq!(state.sounds.stepped.len(), 1, "only the detachable Sound can return");
+    }
+    run(
+        &lua,
+        &engine,
+        r#"
+        shared.Loose.Parent = workspace
+        task.wait()
+        task.wait()
+        assert(shared.Loose.IsLoaded and shared.Loose.IsPlaying)
+        shared.Loose:Destroy()
+        shared.Dead:Play()
+        task.wait()
+        task.wait()
+        assert(shared.Dead.IsPlaying and not shared.Dead.IsLoaded)
+        "#,
+    );
+    let state = engine.state.borrow();
+    assert!(state.sounds.stepped.is_empty());
+    assert!(state.sounds.kept.values().all(|sound| !sound.listed && !sound.advancing));
+}
+
 /// A newly parented instance still hits a weak key over a short burst of Luau collections
 /// (Studio 0.751, lifetime). Unreachable parentless instances are freed.
 #[test]
