@@ -278,6 +278,7 @@ const int kNativeOpsSlot = int(offsetof(lua_WorkCounters, nativeops) / sizeof(ui
 // a table's first touch in a frame, and a byte of table storage
 const int kColdTablesSlot = int(offsetof(lua_WorkCounters, coldtables) / sizeof(uint64_t));
 const int kStoredSlot = int(offsetof(lua_WorkCounters, stored) / sizeof(uint64_t));
+const int kCreateItemsSlot = int(offsetof(lua_WorkCounters, createitems) / sizeof(uint64_t));
 // what a builtin's fast path counts of its work besides its dispatch: an object it allocates, a new string, a number made a string
 const int kObjectsSlot = int(offsetof(lua_WorkCounters, objects) / sizeof(uint64_t));
 const int kRehashedSlot = int(offsetof(lua_WorkCounters, rehashed) / sizeof(uint64_t));
@@ -607,6 +608,8 @@ struct lua_ProfileState
     // a C function's node (-1: none): what the next booking holds past the last instruction's own dispatch is its (a CALL
     // reached it, or a Luau function it called returned to it)
     int ctarget = -1;
+    // The fallback CALL's size counter that its FASTCALL would also charge. Consumed with callstored.
+    int fastResultSlot = -1;
     // the table the instruction stepped last reaches first (an inline cache's: its operand, the environment for a global; NULL for
     // none), and what its first touch in the frame was charged since the last booking (luaP_coldtouch): its site's firsttouch
     LuaTable* owntable = NULL;
@@ -1439,7 +1442,10 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
     }
     // Both paths pay for the same results. Use the charged counters so allocations
     // inside the library include the fast path's object and byte prices too.
-    double fastwork = double(s->callstored) * s->prices[kStoredSlot];
+    int resultSlot = s->fastResultSlot;
+    s->fastResultSlot = -1;
+    // Fast table.create charges createitems instead of storage for the same array (luauF_tablecreate).
+    double fastwork = resultSlot == kCreateItemsSlot ? 0 : double(s->callstored) * s->prices[kStoredSlot];
     s->callstored = 0;
     if (dirty)
     {
@@ -1479,7 +1485,7 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
                     rest += charge;
                 if (s->splitting)
                     addmask(field ? dispatchkinds : restkinds, s->kinds[slot], charge);
-                if (s->bitFastPath[bit])
+                if (s->bitFastPath[bit] || slot == resultSlot)
                     fastwork += charge;
                 last[slot] = now[slot];
             }
@@ -2262,9 +2268,50 @@ static void resolve(lua_ProfileState* s, lua_State* L, const Instruction* pc)
     }
 }
 
+// Only the matching fallback CALL has its arguments in order. Keep the work of the same result shape,
+// never the moves of a positional insert or the extra values a fixed-result unpack discarded.
+static int fastResultSlot(const ProfFunction& f, int at, StkId ra, StkId top)
+{
+    if (f.fallbackof.empty() || !f.fallbackof[at])
+        return -1;
+
+    Instruction fast = f.code[f.fallbackof[at] - 1];
+    Instruction call = f.code[at];
+    int n = LUAU_INSN_B(call) == 0 ? int(top - ra - 1) : LUAU_INSN_B(call) - 1;
+    int results = LUAU_INSN_C(call) - 1;
+    StkId args = ra + 1;
+    switch (LUAU_INSN_A(fast))
+    {
+    case LBF_TABLE_CLEAR:
+        if (n >= 1 && results <= 0 && ttistable(args))
+            return kHostOpsSlot + LUA_WORK_MOVED;
+        break;
+    case LBF_TABLE_UNPACK:
+        if (results < 0 && n >= 1 && ttistable(args) &&
+            (n == 1 || (n == 3 && ttisnumber(args + 1) && nvalue(args + 1) == 1 && ttisnumber(args + 2) &&
+                        nvalue(args + 2) <= hvalue(args)->sizearray)))
+            return kHostOpsSlot + LUA_WORK_MOVED;
+        break;
+    case LBF_TABLE_CREATE:
+        if (n >= 1 && results <= 1 && ttisnumber(args))
+            return kCreateItemsSlot;
+        break;
+    case LBF_STRING_CHAR:
+        if (n >= 0 && n < 8 && results <= 1)
+        {
+            for (int i = 0; i < n; ++i)
+                if (!ttisnumber(args + i) || !(nvalue(args + i) > -1 && nvalue(args + i) < 256))
+                    return -1;
+            return kHostOpsSlot + LUA_WORK_STRCHARS;
+        }
+        break;
+    }
+    return -1;
+}
+
 // a CALL: a C function it reaches gets a node at this call site, and a frame (a Luau function it calls hangs under it; the
 // next step in this frame ends it), and what it does until the next step is its own
-static void callop(lua_ProfileState* s, lua_State* L, Closure* cl, const Instruction* pc, int at, int node, bool exempt)
+static void callop(lua_ProfileState* s, lua_State* L, Closure* cl, const Instruction* pc, int at, int node, bool exempt, const ProfFunction& f)
 {
     int reg = LUAU_INSN_A(*pc);
     int method = -1;
@@ -2291,6 +2338,8 @@ static void callop(lua_ProfileState* s, lua_State* L, Closure* cl, const Instruc
         s->cframe = true;
     }
     s->ctarget = cnode;
+    if (s->pricing)
+        s->fastResultSlot = fastResultSlot(f, at, ra, L->top);
 }
 
 // a fresh call of the function at L->ci (C entered the interpreter for it): its frame, if the profile followed one there, is
@@ -2438,7 +2487,7 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
         }
         case LOP_CALL:
         case LOP_CALLFB:
-            callop(s, L, cl, pc, at, node, exempt);
+            callop(s, L, cl, pc, at, node, exempt, f);
             break;
         case LOP_RETURN:
             if (s->lastframes && !s->lastframes->empty())

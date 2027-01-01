@@ -342,6 +342,89 @@ fn exact_native_lerps_round_the_product_as_the_interpreter_does() {
 
 #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
 #[test]
+fn work_clocked_buffer_reads_ignore_extra_arguments() {
+    use crate::{cost, lua::modules, luau::Function};
+    if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
+        return;
+    }
+    let vectors = std::env::var("R_ENGINE_LUAU_FLAGS").unwrap_or_default().split(',').any(|flag| flag == "FFlagLuauBufferVectorFastcalls=true");
+    let source = r#"
+        local b = buffer.create(16)
+        buffer.writeu8(b, 0, 37)
+        buffer.writef32(b, 4, 12.5)
+        local function hot(b, extra, offset)
+            local x = buffer.readu8(b, offset, extra)
+            local y = buffer.readf32(b, 4, extra)
+            local z = VECTOR_X
+            return x, y, z, buffer.readu8(b, 0)
+        end
+        local function loop(b, extra)
+            local sum = 0
+            for i = 1, 200 do sum += buffer.readu8(b, 0, extra) end
+            return sum
+        end
+        local function write(b, value) buffer.writeu8(b, 1, value) end
+        return b, hot, loop, write
+    "#.replace("VECTOR_X", if vectors { "buffer.readvectorf32x3(b, 4, extra).X" } else { "y" });
+    let run = |jit: bool| {
+        let job = crate::env_track::Job::new([
+            ("R_ENGINE_WORK_JIT_THRESHOLD", Some("16")),
+            ("R_ENGINE_DISABLE_WORK_JIT", (!jit).then_some("1")),
+        ]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let engine = Engine::new(Options::default()).unwrap();
+        modules::interpret_modules(&engine);
+        let emulator = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+        let lua = &emulator.lua;
+        // This direct load bypasses the safe module sandbox. Both tiers must be able to take FASTCALL.
+        unsafe { crate::luau::ffi::lua_setsafeenv(lua.state(), crate::luau::ffi::LUA_GLOBALSINDEX, 1) };
+        let chunk = modules::load(lua, &emulator.engine, || lua.load("=Read", &source)).unwrap();
+        let values = chunk.call(&[]).unwrap();
+        let b = &values[0];
+        let [hot, looping, write] = [1usize, 2, 3].map(|i| values[i].read::<Function>().unwrap());
+        cost::set_work_counting(lua, true);
+        cost::cold_tracking(lua, true);
+        cost::cold_frame(lua);
+        let snapshot = || unsafe { *cost::lua_workcounters(lua.state()) };
+        let measure = |f: &Function, body: &dyn Fn()| {
+            assert!(!is_native(lua, f));
+            let before = snapshot();
+            body();
+            let after = snapshot();
+            assert_eq!(is_native(lua, f), jit && !cfg!(target_arch = "aarch64"));
+            let delta = |a: &[u64], b: &[u64]| a.iter().zip(b).map(|(x, y)| x - y).collect::<Vec<_>>();
+            let ops = delta(&after.ops, &before.ops);
+            let native = delta(&after.nativeops, &before.nativeops);
+            let host = delta(&after.hostops, &before.hostops);
+            let fast3 = ops[60] + native[60]; // LOP_FASTCALL3
+            let bits = (cost::luau(&after) - cost::luau(&before)).to_bits();
+            (fast3, ops, native, host, after.ccalls - before.ccalls, after.coldcode - before.coldcode, bits)
+        };
+        let calls = measure(&hot, &|| {
+            for i in 0..32 {
+                let extra = if i % 2 == 0 { false.into() } else { 0.into() };
+                let result = hot.call(&[b.clone(), extra, 0.into()]).unwrap();
+                assert_eq!([0usize, 1, 2, 3].map(|i| result[i].read::<f64>().unwrap()), [37.0, 12.5, 12.5, 37.0]);
+            }
+        });
+        let osr = measure(&looping, &|| {
+            assert_eq!(looping.call_one(&[b.clone(), false.into()]).unwrap().read::<i32>().unwrap(), 7400);
+        });
+        assert_eq!((calls.0, osr.0), (if vectors { 96 } else { 64 }, 200));
+        assert_eq!((calls.4, osr.4), (0, 0), "reads should never fall back");
+        for _ in 0..32 {
+            write.call_void(&[b.clone(), 42.into()]).unwrap();
+        }
+        assert_eq!(is_native(lua, &write), jit && !cfg!(target_arch = "aarch64"));
+        assert!(write.call_void(&[b.clone(), false.into()]).is_err());
+        assert!(hot.call(&[b.clone(), false.into(), 16.into()]).is_err());
+        (calls, osr)
+    };
+    assert_eq!(run(false), run(true));
+}
+
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+#[test]
 fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
     if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
         return;

@@ -2632,6 +2632,79 @@ fn a_frame_events_first_handler_that_runs_pays_no_frame_handler() {
     assert_eq!(site["dispatch_ms"].as_f64(), Some(0.0), "{site}");
 }
 
+#[test]
+fn declined_builtin_results_keep_only_the_matching_fast_work() {
+    use crate::cost;
+    let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-14, "{a} vs {b} seconds");
+    let measure = |name: &str, body: &str, n: i32, safe: bool| {
+        let lua = Lua::new().unwrap();
+        #[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+        lua.set_eager_jit(false);
+        let state = main_state(&lua);
+        unsafe { crate::luau::ffi::lua_setsafeenv(state, crate::luau::ffi::LUA_GLOBALSINDEX, 1) };
+        let setup = if name == "table.insert" { "t[n] = nil" } else { "" };
+        let source = format!("local n = {n} local t = table.create(n, 7) {setup} return function(s, n) {body} end");
+        let probe: LuaFunction = lua.load("=Results", &source).unwrap().call_one(&[]).unwrap().read().unwrap();
+        let text = lua.create_string("abc").unwrap();
+        if !safe {
+            lua.load("=Unsafe", "getfenv()").unwrap().call_void(&[]).unwrap();
+        }
+        lua.gc_running(false).unwrap();
+        cost::set_work_counting(&lua, true);
+        let snapshot = || unsafe { *cost::lua_workcounters(state) };
+        let before = snapshot();
+        let prices = vm::prices(before.hostops[cost::PLACE_SLOT]).unwrap();
+        assert!(unsafe { vm::start(state, true, Some(&prices), None) });
+        unsafe { vm::phase(state, 1) };
+        let call = probe.call_void(&[text.into(), n.into()]);
+        unsafe { vm::stop(state) };
+        let after = snapshot();
+        let profile = unsafe { vm::results(state) };
+        unsafe { vm::free(state) };
+        call.unwrap();
+        let total = cost::counted(&after) - cost::counted(&before);
+        close(profile.engine_work + profile.nodes.iter().map(|node| node.work).sum::<f64>(), total);
+        let mut sites = profile.functions.iter().flat_map(|f| f.builtins.iter().map(move |site| (f, site)));
+        let (function, site) = sites.find(|(_, site)| vm::builtin_name(site.builtin) == Some(name)).unwrap();
+        assert_eq!(site.phase, 1);
+        assert!(site.node >= 0);
+        let phase = function.phase_lines.iter().find(|line| line.phase == site.phase).unwrap();
+        close(phase.work[site.pc], function.work[site.pc]);
+        assert_eq!(after.ccalls - before.ccalls, u64::from(!safe), "{name}");
+        assert_eq!(site.fast, u64::from(safe), "{name}");
+        assert_eq!(site.declines[vm::DECLINE_UNSAFE_ENV], u64::from(!safe));
+        let retained = if safe { function.work[site.pc] } else { site.fast_equivalent };
+        (retained, site.charged, total, function.work[site.pc])
+    };
+    let pair = |name: &str, body: &str, n: i32| {
+        let fast = measure(name, body, n, true);
+        let slow = measure(name, body, n, false);
+        close(slow.0, fast.0);
+        close(slow.1 - slow.0, slow.2 - fast.2);
+        slow.0 - slow.3 // exclude the FASTCALL dispatch
+    };
+    // Topic 14 reads overrides once per process. Exercise these optional opcodes in the flagged test run.
+    if std::env::var("R_ENGINE_LUAU_FLAGS").unwrap_or_default().split(',').any(|flag| flag == "FFlagLuauCompileTableBuiltinsCreateClear=true") {
+        let clear = |n| pair("table.clear", "table.clear(t)", n);
+        close(clear(512) - clear(8), 504.0 * cost::LUAU_MOVED * 1e-9);
+        let create = |n| pair("table.create", "return table.create(n)", n);
+        let (_, slot, _) = vm::table_bytes();
+        let array = 504.0 * (cost::LUAU_CREATE_ITEM + slot as f64 * cost::LUAU_ALLOCATED_BYTE);
+        close(create(512) - create(8), (array + cost::LUAU_LARGE_BLOCK) * 1e-9);
+    }
+    close(pair("table.unpack", "return table.unpack(t)", 8), 8.0 * cost::LUAU_MOVED * 1e-9);
+    // The input keeps "abc" interned. Both paths still look up three bytes.
+    let chars = pair("string.char", "return string.char(n,98,99)", 97);
+    close(chars, 3.0 * (cost::LUAU_STRING_CHAR + cost::LUAU_STRING_BYTE) * 1e-9);
+    for (name, body) in [
+        ("table.insert", "table.insert(t, 1, n)"),
+        ("table.unpack", "local a = table.unpack(t) return a"),
+    ] {
+        let slow = measure(name, body, 8, false);
+        close(slow.0, slow.3);
+    }
+}
+
 /// A declined allocating builtin pays for the same result as its fast path. Its fallback's
 /// instructions and C call add work; moving the allocation into C must not make it cheaper.
 #[test]

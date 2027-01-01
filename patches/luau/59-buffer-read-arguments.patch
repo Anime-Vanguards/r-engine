@@ -1,0 +1,56 @@
+# Topic: ignored arguments of native buffer reads
+#
+# What it does: check argument three as a number only for scalar writes. Reads accept extras, as in
+# lbuiltins.cpp. An exit at the fallback would charge instructions and a C call the interpreter skips.
+#
+# Why upstream lacks it: the emulator prices native work by the interpreter path (topic 37).
+
+diff --git a/luau/CodeGen/src/IrTranslateBuiltins.cpp b/luau/CodeGen/src/IrTranslateBuiltins.cpp
+index 9990e64..325c795 100644
+--- a/luau/CodeGen/src/IrTranslateBuiltins.cpp
++++ b/luau/CodeGen/src/IrTranslateBuiltins.cpp
+@@ -936,7 +936,7 @@ static BuiltinImplResult translateBuiltinStringLen(IrBuilder& build, int nparams
+ 
+ static void translateBufferArgsAndCheckBounds(
+     IrBuilder& build,
+-    int nparams,
++    bool write,
+     int arg,
+     IrOp args,
+     IrOp arg3,
+@@ -949,7 +949,7 @@ static void translateBufferArgsAndCheckBounds(
+     build.loadAndCheckTag(build.vmReg(arg), LUA_TBUFFER, build.vmExit(pcpos));
+     builtinCheckDouble(build, args, pcpos);
+ 
+-    if (nparams >= 3)
++    if (write)
+         builtinCheckDouble(build, arg3, pcpos);
+ 
+     buf = build.inst(IrCmd::LOAD_POINTER, build.vmReg(arg));
+@@ -978,7 +978,7 @@ static BuiltinImplResult translateBuiltinBufferRead(
+         return {BuiltinImplType::None, -1};
+ 
+     IrOp buf, intIndex;
+-    translateBufferArgsAndCheckBounds(build, nparams, arg, args, arg3, size, pcpos, buf, intIndex);
++    translateBufferArgsAndCheckBounds(build, false, arg, args, arg3, size, pcpos, buf, intIndex);
+ 
+     IrOp result = build.inst(readCmd, buf, intIndex, build.constTag(LUA_TBUFFER));
+ 
+@@ -1006,7 +1006,7 @@ static BuiltinImplResult translateBuiltinBufferWrite(
+         return {BuiltinImplType::None, -1};
+ 
+     IrOp buf, intIndex;
+-    translateBufferArgsAndCheckBounds(build, nparams, arg, args, arg3, size, pcpos, buf, intIndex);
++    translateBufferArgsAndCheckBounds(build, true, arg, args, arg3, size, pcpos, buf, intIndex);
+ 
+     IrOp numValue = builtinLoadDouble(build, arg3);
+ 
+@@ -1032,7 +1032,7 @@ static BuiltinImplResult translateBuiltinBufferReadVector(
+         return {BuiltinImplType::None, -1};
+ 
+     IrOp buf, intIndex;
+-    translateBufferArgsAndCheckBounds(build, nparams, arg, args, arg3, count * 4, pcpos, buf, intIndex);
++    translateBufferArgsAndCheckBounds(build, false, arg, args, arg3, count * 4, pcpos, buf, intIndex);
+ 
+     if constexpr (LUA_VECTOR_DOUBLE == 1)
+     {

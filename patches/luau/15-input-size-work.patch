@@ -698,10 +698,104 @@ index 6db087d..c882be3 100644
      lua_pushinteger(L, n); // number of substitutions
      return 2;
 diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
-index 7ffc489..40fce36 100644
+index 3b6b4c1..b535339 100644
 --- a/luau/VM/src/ltable.cpp
 +++ b/luau/VM/src/ltable.cpp
-@@ -752,7 +752,15 @@ static void countstored(lua_State* L, size_t bytes)
+@@ -478,11 +478,12 @@ static LUAU_FORCEINLINE const TValue* chainsearchtagged(const LuaTable* t, T key
+ }
+ 
+ template<typename T>
+-static int rawfindarray(const LuaTable* t, int startpos, T value, int valuetag)
++static int rawfindarray(const LuaTable* t, int startpos, T value, int valuetag, int& scanned)
+ {
+     LUAU_ASSERT(startpos >= 1);
+ 
+-    for (int i = startpos - 1; i < t->sizearray; ++i)
++    int i = startpos - 1;
++    for (; i < t->sizearray; ++i)
+     {
+         const TValue* e = &t->array[i];
+ 
+@@ -490,13 +491,17 @@ static int rawfindarray(const LuaTable* t, int startpos, T value, int valuetag)
+             break;
+ 
+         if (ttype(e) == valuetag && rawequalvalue(e, value))
++        {
++            scanned = i + 2 - startpos;
+             return i + 1;
++        }
+     }
+ 
++    scanned = i + 1 - startpos;
+     return 0;
+ }
+ 
+-static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TValue* value)
++static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TValue* value, int& scanned)
+ {
+     if (FFlag::LuauNoOverflows)
+     {
+@@ -508,6 +513,7 @@ static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TVal
+             if (ttisnil(e))
+                 return 0;
+ 
++            ++scanned;
+             if (luaO_rawequalObj(e, value))
+                 return i;
+         }
+@@ -521,6 +527,7 @@ static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TVal
+             if (ttisnil(e))
+                 return 0;
+ 
++            ++scanned;
+             if (luaO_rawequalObj(e, value))
+                 return i;
+         }
+@@ -598,15 +605,16 @@ int luaH_next(lua_State* L, LuaTable* t, StkId key)
+     return 0; // no more elements
+ }
+ 
+-int luaH_rawfind(LuaTable* t, int startpos, StkId value)
++int luaH_rawfind(LuaTable* t, int startpos, StkId value, int& scanned)
+ {
++    scanned = 0;
+     // If we start outside the array part, we only need to check the hash part
+     if (LUAU_UNLIKELY(unsigned(startpos) - 1 >= unsigned(t->sizearray)))
+     {
+         if (t->node == dummynode || startpos < 1)
+             return 0;
+ 
+-        return rawfindnode(t, startpos, value);
++        return rawfindnode(t, startpos, value, scanned);
+     }
+ 
+     int index = 0;
+@@ -616,19 +624,19 @@ int luaH_rawfind(LuaTable* t, int startpos, StkId value)
+     case LUA_TNIL:
+         break;
+     case LUA_TBOOLEAN:
+-        index = rawfindarray(t, startpos, bvalue(value), LUA_TBOOLEAN);
++        index = rawfindarray(t, startpos, bvalue(value), LUA_TBOOLEAN, scanned);
+         break;
+     case LUA_TLIGHTUSERDATA:
+-        index = rawfindarray(t, startpos, LightUserdataVal{pvalue(value), lightuserdatatag(value)}, LUA_TLIGHTUSERDATA);
++        index = rawfindarray(t, startpos, LightUserdataVal{pvalue(value), lightuserdatatag(value)}, LUA_TLIGHTUSERDATA, scanned);
+         break;
+     case LUA_TNUMBER:
+-        index = rawfindarray(t, startpos, nvalue(value), LUA_TNUMBER);
++        index = rawfindarray(t, startpos, nvalue(value), LUA_TNUMBER, scanned);
+         break;
+     case LUA_TVECTOR:
+-        index = rawfindarray(t, startpos, (const LUA_VECTOR_TYPE*)vvalue(value), LUA_TVECTOR);
++        index = rawfindarray(t, startpos, (const LUA_VECTOR_TYPE*)vvalue(value), LUA_TVECTOR, scanned);
+         break;
+     default:
+-        index = rawfindarray(t, startpos, gcvalue(value), ttype(value));
++        index = rawfindarray(t, startpos, gcvalue(value), ttype(value), scanned);
+         break;
+     }
+ 
+@@ -752,7 +760,15 @@ static void countstored(lua_State* L, size_t bytes)
      if (luaE_scriptinsn(L))
          L->global->work.stored += bytes;
      else if (luaP_state)
@@ -718,7 +812,7 @@ index 7ffc489..40fce36 100644
  }
  
  static void setarrayvector(lua_State* L, LuaTable* t, int size)
-@@ -970,9 +978,10 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -970,9 +986,10 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
          int nh = hashslotsused(t) + 1;
          // (the keys this rehash moves: the hash part's and the new one; the array part stays)
          if (luaE_scriptinsn(L))
@@ -731,7 +825,7 @@ index 7ffc489..40fce36 100644
          // (the hash part's size before, for a profile's rehash hook)
          int oldnodes = t->node == dummynode ? 0 : sizenode(t);
          resize(L, t, t->sizearray, nh);
-@@ -1031,9 +1040,11 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
+@@ -1031,9 +1048,11 @@ static void rehash(lua_State* L, LuaTable* t, int newintkey)
      }
  
      if (luaE_scriptinsn(L))
@@ -745,8 +839,21 @@ index 7ffc489..40fce36 100644
  
      // (the sizes before, for a profile's rehash hook)
      int oldasize = t->sizearray;
+diff --git a/luau/VM/src/ltable.h b/luau/VM/src/ltable.h
+index c2e1497..de79a2f 100644
+--- a/luau/VM/src/ltable.h
++++ b/luau/VM/src/ltable.h
+@@ -28,7 +28,7 @@ LUAI_FUNC void luaH_resizearray(lua_State* L, LuaTable* t, int nasize);
+ LUAI_FUNC void luaH_resizehash(lua_State* L, LuaTable* t, int nhsize);
+ LUAI_FUNC void luaH_free(lua_State* L, LuaTable* t, struct lua_Page* page);
+ LUAI_FUNC int luaH_next(lua_State* L, LuaTable* t, StkId key);
+-LUAI_FUNC int luaH_rawfind(LuaTable* t, int startpos, StkId value);
++LUAI_FUNC int luaH_rawfind(LuaTable* t, int startpos, StkId value, int& scanned);
+ LUAI_FUNC int luaH_getn(LuaTable* t);
+ LUAI_FUNC LuaTable* luaH_clone(lua_State* L, LuaTable* tt);
+ LUAI_FUNC void luaH_clear(LuaTable* tt);
 diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
-index 5488b45..4654402 100644
+index 5488b45..2ca0d1f 100644
 --- a/luau/VM/src/ltablib.cpp
 +++ b/luau/VM/src/ltablib.cpp
 @@ -235,7 +235,10 @@ static int tinsert(lua_State* L)
@@ -792,25 +899,19 @@ index 5488b45..4654402 100644
  
      // fast-path: direct array-to-stack copy
      if (i == 1 && int(n) <= t->sizearray)
-@@ -639,9 +646,17 @@ static int tfind(lua_State* L)
+@@ -638,7 +645,10 @@ static int tfind(lua_State* L)
+     // Fast array search can only be performed when metamethod is absent/not used, as it can mutate table and relocate stack
      if (!iscollectable(L->base + 1) || ttisnil(luaT_gettmbyobj(L, L->base + 1, TM_EQ)))
      {
-         if (int index = luaH_rawfind(t, init, L->base + 1))
-+        {
-+            luaE_worklib(L, LUA_WORK_SCANNED, index - init + 1);
+-        if (int index = luaH_rawfind(t, init, L->base + 1))
++        int scanned;
++        int index = luaH_rawfind(t, init, L->base + 1, scanned);
++        luaE_worklib(L, LUA_WORK_SCANNED, scanned);
++        if (index)
              lua_pushinteger(L, index);
-+        }
          else
-+        {
-+            // (a miss read the array part from init on, and the integer keys of the hash part after it)
-+            int scanned = t->sizearray >= init ? t->sizearray - init + 1 : 0;
-+            luaE_worklib(L, LUA_WORK_SCANNED, scanned + (t->node == &luaH_dummynode ? 0 : sizenode(t)));
              lua_pushnil(L);
-+        }
- 
-         return 1;
-     }
-@@ -653,12 +668,16 @@ static int tfind(lua_State* L)
+@@ -653,12 +663,16 @@ static int tfind(lua_State* L)
          {
              const TValue* e = luaH_getnum(t, i);
              if (ttisnil(e))
@@ -827,7 +928,7 @@ index 5488b45..4654402 100644
                  lua_pushinteger(L, i);
                  return 1;
              }
-@@ -670,12 +689,16 @@ static int tfind(lua_State* L)
+@@ -670,12 +684,16 @@ static int tfind(lua_State* L)
          {
              const TValue* e = luaH_getnum(t, i);
              if (ttisnil(e))
@@ -844,7 +945,7 @@ index 5488b45..4654402 100644
                  lua_pushinteger(L, i);
                  return 1;
              }
-@@ -694,6 +717,7 @@ static int tclear(lua_State* L)
+@@ -694,6 +712,7 @@ static int tclear(lua_State* L)
      if (tt->readonly)
          luaG_readonlyerror(L);
  

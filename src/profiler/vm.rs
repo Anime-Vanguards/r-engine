@@ -294,8 +294,9 @@ pub struct BuiltinSite {
     /// function's work
     pub charged: f64,
     /// What it would charge the same calls on the fast path, in seconds: the fast call's dispatch and the work the builtin counts
-    /// there (a new string, a number made a string, the objects and table storage it allocates), which both paths pay; so
-    /// `charged - fast_equivalent` is what the fast path would save
+    /// there for the same result shape. This includes the size of eligible results (a clear, unpack, create or char).
+    /// Table creation keeps its item charge and allocation work, without a second charge for array storage.
+    /// `charged - fast_equivalent` estimates the saving assuming the original builtin.
     pub fast_equivalent: f64,
     /// The builtin (an LBF id; [`builtin_name`])
     pub builtin: i32,

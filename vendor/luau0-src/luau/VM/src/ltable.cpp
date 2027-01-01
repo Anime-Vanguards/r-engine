@@ -803,11 +803,12 @@ static LUAU_FORCEINLINE const TValue* chainsearchtagged(const LuaTable* t, T key
 }
 
 template<typename T>
-static int rawfindarray(const LuaTable* t, int startpos, T value, int valuetag)
+static int rawfindarray(const LuaTable* t, int startpos, T value, int valuetag, int& scanned)
 {
     LUAU_ASSERT(startpos >= 1);
 
-    for (int i = startpos - 1; i < t->sizearray; ++i)
+    int i = startpos - 1;
+    for (; i < t->sizearray; ++i)
     {
         const TValue* e = &t->array[i];
 
@@ -815,13 +816,17 @@ static int rawfindarray(const LuaTable* t, int startpos, T value, int valuetag)
             break;
 
         if (ttype(e) == valuetag && rawequalvalue(e, value))
+        {
+            scanned = i + 2 - startpos;
             return i + 1;
+        }
     }
 
+    scanned = i + 1 - startpos;
     return 0;
 }
 
-static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TValue* value)
+static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TValue* value, int& scanned)
 {
     if (FFlag::LuauNoOverflows)
     {
@@ -833,6 +838,7 @@ static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TVal
             if (ttisnil(e))
                 return 0;
 
+            ++scanned;
             if (luaO_rawequalObj(e, value))
                 return i;
         }
@@ -846,6 +852,7 @@ static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TVal
             if (ttisnil(e))
                 return 0;
 
+            ++scanned;
             if (luaO_rawequalObj(e, value))
                 return i;
         }
@@ -922,15 +929,16 @@ int luaH_next(lua_State* L, LuaTable* t, StkId key)
     return 0; // no more elements
 }
 
-int luaH_rawfind(LuaTable* t, int startpos, StkId value)
+int luaH_rawfind(LuaTable* t, int startpos, StkId value, int& scanned)
 {
+    scanned = 0;
     // If we start outside the array part, we only need to check the hash part
     if (LUAU_UNLIKELY(unsigned(startpos) - 1 >= unsigned(t->sizearray)))
     {
         if (t->node == dummynode || startpos < 1)
             return 0;
 
-        return rawfindnode(t, startpos, value);
+        return rawfindnode(t, startpos, value, scanned);
     }
 
     int index = 0;
@@ -940,19 +948,19 @@ int luaH_rawfind(LuaTable* t, int startpos, StkId value)
     case LUA_TNIL:
         break;
     case LUA_TBOOLEAN:
-        index = rawfindarray(t, startpos, bvalue(value), LUA_TBOOLEAN);
+        index = rawfindarray(t, startpos, bvalue(value), LUA_TBOOLEAN, scanned);
         break;
     case LUA_TLIGHTUSERDATA:
-        index = rawfindarray(t, startpos, LightUserdataVal{pvalue(value), lightuserdatatag(value)}, LUA_TLIGHTUSERDATA);
+        index = rawfindarray(t, startpos, LightUserdataVal{pvalue(value), lightuserdatatag(value)}, LUA_TLIGHTUSERDATA, scanned);
         break;
     case LUA_TNUMBER:
-        index = rawfindarray(t, startpos, nvalue(value), LUA_TNUMBER);
+        index = rawfindarray(t, startpos, nvalue(value), LUA_TNUMBER, scanned);
         break;
     case LUA_TVECTOR:
-        index = rawfindarray(t, startpos, (const LUA_VECTOR_TYPE*)vvalue(value), LUA_TVECTOR);
+        index = rawfindarray(t, startpos, (const LUA_VECTOR_TYPE*)vvalue(value), LUA_TVECTOR, scanned);
         break;
     default:
-        index = rawfindarray(t, startpos, gcvalue(value), ttype(value));
+        index = rawfindarray(t, startpos, gcvalue(value), ttype(value), scanned);
         break;
     }
 

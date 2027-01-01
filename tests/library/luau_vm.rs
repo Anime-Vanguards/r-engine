@@ -66,6 +66,61 @@ fn scalar_nan_signs_and_formats() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn table_find_counts_only_compared_elements() -> Result<()> {
+    use r_engine::cost;
+    let lua = Lua::new()?;
+    lua.sandbox()?;
+    cost::set_work_counting(&lua, true);
+    let probe: Function = lua.load("=find", r#"
+        local t = table.create(4096)
+        t[1], t[3] = 7, 9
+        local sparse = {[1001] = 7, [1002] = 8}
+        local full = {1, 2, 3, 4, 5, 6, 7, 8}
+        local mt = {__eq = function(a, b) return a.id == b.id end}
+        local items = {setmetatable({id = 1}, mt), nil, setmetatable({id = 2}, mt)}
+        local needle = setmetatable({id = 2}, mt)
+        return function(case)
+            if case == 0 then
+                for i = 1, 128 do t["key" .. i] = true end
+            elseif case == 1 then return table.find(t, 9) or 0
+            elseif case == 2 then return table.find(t, 9, 2) or 0
+            elseif case == 3 then return table.find(t, 9, 3) or 0
+            elseif case == 4 then return table.find(t, nil) or 0
+            elseif case == 5 then table.clear(t)
+            elseif case == 6 then return table.find(sparse, 9, 1001) or 0
+            elseif case == 7 then return table.find(sparse, 8, 1001) or 0
+            elseif case == 8 then return table.find(full, 8) or 0
+            elseif case == 9 then return table.find(items, needle) or 0
+            elseif case == 10 then return table.find(items, needle, 3) or 0
+            end
+        end
+    "#)?.call_one(&[])?.read()?;
+    let scanned = || unsafe { (*cost::lua_workcounters(lua.state())).hostops[cost::SCANNED_SLOT] };
+    let check = |case: i32, index: i32, comparisons: u64| -> Result<()> {
+        let before = scanned();
+        let actual = probe.call_one(&[case.into()])?.read::<i32>()?;
+        assert_eq!((actual, scanned() - before), (index, comparisons), "case {case}");
+        Ok(())
+    };
+    for with_hash in [false, true] {
+        if with_hash {
+            probe.call_void(&[0.into()])?;
+        }
+        check(1, 0, 1)?;
+        check(2, 0, 0)?;
+        check(3, 3, 1)?;
+        check(4, 0, 0)?;
+    }
+    probe.call_void(&[5.into()])?;
+    check(1, 0, 0)?;
+    check(6, 0, 2)?;
+    check(7, 1002, 2)?;
+    check(8, 8, 8)?;
+    check(9, 0, 1)?;
+    check(10, 3, 1)
+}
+
 /// table.find fast path: holes, start index bounds, identity, __eq, and a frozen 191232-case hash
 /// recorded on the unpatched VM. Runs once interpreted and once with JIT (native codegen) enabled
 /// when the CPU supports it.
