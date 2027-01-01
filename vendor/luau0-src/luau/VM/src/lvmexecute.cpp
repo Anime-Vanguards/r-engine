@@ -159,7 +159,7 @@ LUAU_FASTFLAG(LuauRuntimeFeedback)
 // Counts each instruction the interpreter dispatches (lua_workcounters).
 // When DeferWork (CountWork && !SingleStep) is true, straight-line opcodes defer counting until basic-block exits.
 static_assert(LOP__COUNT + LUAU_INSN_COLD <= LUA_WORK_FIRSTSLOT, "cold opcode aliases must not overlap scalar work slots");
-static_assert(LOP__COUNT <= LUA_WORK_BUFFER_OVER_256 && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "low work counters must have their own slots");
+static_assert(LOP__COUNT <= LUA_WORK_FORMAT_OTHER && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "low work counters must have their own slots");
 #define VM_COUNT_OP(op) ((CountWork && !DeferWork) ? (void)(workops[uint8_t(op)]++) : (void)0)
 #define VM_COLD_TOUCH(L, o) do { if (CountWork) luaC_touch(L, o); } while (0)
 

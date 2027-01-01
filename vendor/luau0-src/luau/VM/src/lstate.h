@@ -544,6 +544,8 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
 #define luaE_workmarkhostop(g, slot) ((g)->workdirty |= luaE_workhostopbit(slot))
 
 // In hostops between the opcodes and their cold aliases. The gate is unpriced (0 off, 1 open, 2 paid).
+#define LUA_WORK_FORMAT_OTHER 116 // calls outside the decimal and two-string format tiers
+#define LUA_WORK_FORMAT_DECIMAL 117 // plain %d with a numeric argument
 #define LUA_WORK_BUFFER_OVER_256 118 // new buffers with more than 256 payload bytes
 #define LUA_WORK_HASH_REHASHED_OTHER 119 // hash units outside noninteger 8-to-8 rebuilds
 #define LUA_WORK_INTEGEREMPTY 121 // missing dynamic integer keys with no hash allocation

@@ -827,6 +827,8 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         let field_hits = lua.create_string("fieldhits")?;
         let integer_hits = lua.create_string("integerhits")?;
         let integer_misses = lua.create_string("integermisses")?;
+        let format_other = lua.create_string("formatother")?;
+        let format_decimal = lua.create_string("formatdecimal")?;
         let buffers_over_256 = lua.create_string("buffersover256")?;
         let hash_other = lua.create_string("hashother")?;
         let integer_empty = lua.create_string("integerempty")?;
@@ -918,6 +920,8 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                 result.raw_put(&field_hits, counters.hostops[crate::rigs::cost::FIELD_HITS_SLOT] as f64)?;
                 result.raw_put(&integer_hits, counters.hostops[crate::rigs::cost::INTEGER_HITS_SLOT] as f64)?;
                 result.raw_put(&integer_misses, counters.hostops[crate::rigs::cost::INTEGER_MISSES_SLOT] as f64)?;
+                result.raw_put(&format_other, counters.hostops[crate::rigs::cost::FORMAT_OTHER_SLOT] as f64)?;
+                result.raw_put(&format_decimal, counters.hostops[crate::rigs::cost::FORMAT_DECIMAL_SLOT] as f64)?;
                 result.raw_put(&buffers_over_256, counters.hostops[crate::rigs::cost::BUFFER_OVER_256_SLOT] as f64)?;
                 result.raw_put(&hash_other, counters.hostops[crate::rigs::cost::HASH_REHASHED_OTHER_SLOT] as f64)?;
                 result.raw_put(&integer_empty, counters.hostops[crate::rigs::cost::INTEGER_EMPTY_SLOT] as f64)?;

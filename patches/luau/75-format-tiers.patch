@@ -1,0 +1,84 @@
+# Topic: Plain decimal and two-string interpolation counters
+#
+# What it does: split the counted format calls by the conversion work they do.
+# Why upstream lacks it: the emulator prices this work in its stepping profiler.
+
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -159,7 +159,7 @@
+ // Counts each instruction the interpreter dispatches (lua_workcounters).
+ // When DeferWork (CountWork && !SingleStep) is true, straight-line opcodes defer counting until basic-block exits.
+ static_assert(LOP__COUNT + LUAU_INSN_COLD <= LUA_WORK_FIRSTSLOT, "cold opcode aliases must not overlap scalar work slots");
+-static_assert(LOP__COUNT <= LUA_WORK_BUFFER_OVER_256 && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "low work counters must have their own slots");
++static_assert(LOP__COUNT <= LUA_WORK_FORMAT_OTHER && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "low work counters must have their own slots");
+ #define VM_COUNT_OP(op) ((CountWork && !DeferWork) ? (void)(workops[uint8_t(op)]++) : (void)0)
+ #define VM_COLD_TOUCH(L, o) do { if (CountWork) luaC_touch(L, o); } while (0)
+ 
+diff --git a/luau/VM/src/lstrlib.cpp b/luau/VM/src/lstrlib.cpp
+--- a/luau/VM/src/lstrlib.cpp
++++ b/luau/VM/src/lstrlib.cpp
+@@ -1174,6 +1174,7 @@
+     size_t sfl;
+     const char* strfrmt = luaL_checklstring(L, arg, &sfl);
+     const char* strfrmt_end = strfrmt + sfl;
++    int interpolations = 0;
+     luaL_Strbuf b;
+     luaL_buffinit(L, &b);
+     while (strfrmt < strfrmt_end)
+@@ -1188,6 +1189,7 @@
+             if (++arg > top)
+                 luaL_error(L, "missing argument #%d", arg);
+ 
++            interpolations++;
+             luaL_addvalueany(&b, arg);
+         }
+         else
+@@ -1274,6 +1276,14 @@
+     }
+     if (luaE_scriptwork(L))
+     {
++        // The formats total pays the two-string base. Keep the two surcharges disjoint.
++        bool twoStrings = arg == 3 && interpolations == 2 && lua_type(L, 2) == LUA_TSTRING && lua_type(L, 3) == LUA_TSTRING;
++        if (!twoStrings)
++        {
++            bool decimal = sfl == 2 && strfrmt_end[-2] == '%' && strfrmt_end[-1] == 'd' && lua_type(L, 2) == LUA_TNUMBER;
++            L->global->work.hostops[decimal ? LUA_WORK_FORMAT_DECIMAL : LUA_WORK_FORMAT_OTHER]++;
++            luaE_workmarkbit(L->global, LUA_WBIT_LOWCOUNTERS);
++        }
+         L->global->work.formats++;
+         L->global->work.formatspecs += arg - 1;
+         luaE_workmark(L->global, luaE_workbit(LUA_WBIT_FORMATS) | luaE_workbit(LUA_WBIT_FORMATSPECS));
+diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
+--- a/luau/VM/src/lstate.h
++++ b/luau/VM/src/lstate.h
+@@ -544,6 +544,8 @@
+ #define luaE_workmarkhostop(g, slot) ((g)->workdirty |= luaE_workhostopbit(slot))
+ 
+ // In hostops between the opcodes and their cold aliases. The gate is unpriced (0 off, 1 open, 2 paid).
++#define LUA_WORK_FORMAT_OTHER 116 // calls outside the decimal and two-string format tiers
++#define LUA_WORK_FORMAT_DECIMAL 117 // plain %d with a numeric argument
+ #define LUA_WORK_BUFFER_OVER_256 118 // new buffers with more than 256 payload bytes
+ #define LUA_WORK_HASH_REHASHED_OTHER 119 // hash units outside noninteger 8-to-8 rebuilds
+ #define LUA_WORK_INTEGEREMPTY 121 // missing dynamic integer keys with no hash allocation
+diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+--- a/luau/VM/src/lprofile.cpp
++++ b/luau/VM/src/lprofile.cpp
+@@ -309,7 +309,7 @@
+ {
+     if (slot >= kHostOpsSlot + LUA_WORK_FIRSTSLOT && slot < kHostOpsSlot + 256)
+         return LUA_WBIT_HOSTOPS_BASE + (slot - (kHostOpsSlot + LUA_WORK_FIRSTSLOT));
+-    if (slot == kHostOpsSlot + LUA_WORK_BUFFER_OVER_256 || slot == kHostOpsSlot + LUA_WORK_HASH_REHASHED_OTHER ||
++    if ((slot >= kHostOpsSlot + LUA_WORK_FORMAT_OTHER && slot <= kHostOpsSlot + LUA_WORK_HASH_REHASHED_OTHER) ||
+         (slot >= kHostOpsSlot + LUA_WORK_INTEGEREMPTY && slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS))
+         return LUA_WBIT_LOWCOUNTERS;
+     if (slot >= kHostOpsSlot + LUA_WORK_ERRORBEATS && slot <= kHostOpsSlot + LUA_WORK_EARLYERRORS)
+@@ -1458,7 +1458,7 @@
+             // The low counters share one bit. Only integer reads are dispatch work.
+             if (bit == LUA_WBIT_LOWCOUNTERS)
+             {
+-                for (int hostop : {LUA_WORK_BUFFER_OVER_256, LUA_WORK_HASH_REHASHED_OTHER, LUA_WORK_INTEGEREMPTY, LUA_WORK_INTEGERMISSES, LUA_WORK_INTEGERHITS})
++                for (int hostop : {LUA_WORK_FORMAT_OTHER, LUA_WORK_FORMAT_DECIMAL, LUA_WORK_BUFFER_OVER_256, LUA_WORK_HASH_REHASHED_OTHER, LUA_WORK_INTEGEREMPTY, LUA_WORK_INTEGERMISSES, LUA_WORK_INTEGERHITS})
+                 {
+                     int slot = kHostOpsSlot + hostop;
+                     if (now[slot] != last[slot])

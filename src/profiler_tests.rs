@@ -2934,6 +2934,8 @@ fn tier_work(source: &str) -> crate::cost::VmCounters {
     let total = cost::counted(&after) - cost::counted(&before);
     assert!((booked - total).abs() < 1e-14, "{booked} vs {total}");
     let mut delta = after;
+    delta.formats -= before.formats;
+    delta.formatspecs -= before.formatspecs;
     for (count, start) in delta.hostops.iter_mut().zip(before.hostops) {
         *count -= start;
     }
@@ -2985,4 +2987,30 @@ fn work_tiers_hash_rebuilds() {
     let same = churn.hostops[cost::HASHREHASHED_SLOT] - 11;
     assert!(same > 0 && same.is_multiple_of(8));
     check(churn, same);
+}
+
+#[test]
+fn work_tiers_format_conversions() {
+    use crate::cost;
+    for (body, decimal, other, specs, ns) in [
+        ("string.format('%d', 23456)", 1, 0, 1, 47.313477),
+        ("local t = {'left', 'right'} local x = `{t[1]} and {t[2]}`", 0, 0, 2, 32.812256),
+        ("string.format('%* %*', 'a', 2)", 0, 1, 2, 102.0),
+        ("string.format('%* %*', 1, 'b')", 0, 1, 2, 102.0),
+        ("string.format('%s %s', 'a', 'b')", 0, 1, 2, 102.0),
+        ("string.format('%04d', 123)", 0, 1, 1, 102.0),
+        ("string.format('%d:%s', 123, 'x')", 0, 1, 2, 102.0),
+        ("string.format('%%')", 0, 1, 0, 102.0),
+    ] {
+        let c = tier_work(body);
+        assert_eq!((c.formats, c.formatspecs), (1, specs), "{body}");
+        assert_eq!((c.hostops[cost::FORMAT_DECIMAL_SLOT], c.hostops[cost::FORMAT_OTHER_SLOT]), (decimal, other), "{body}");
+        let mut stripped = c;
+        stripped.formats = 0;
+        stripped.hostops[cost::FORMAT_DECIMAL_SLOT] = 0;
+        stripped.hostops[cost::FORMAT_OTHER_SLOT] = 0;
+        assert_eq!(cost::host_instructions(&c), cost::host_instructions(&stripped));
+        let price = (cost::counted(&c) - cost::counted(&stripped)) * 1e9;
+        assert!((price - ns).abs() < 1e-5, "{body}: {price}");
+    }
 }

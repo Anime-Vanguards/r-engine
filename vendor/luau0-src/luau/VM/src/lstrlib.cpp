@@ -1174,6 +1174,7 @@ static int str_format(lua_State* L)
     size_t sfl;
     const char* strfrmt = luaL_checklstring(L, arg, &sfl);
     const char* strfrmt_end = strfrmt + sfl;
+    int interpolations = 0;
     luaL_Strbuf b;
     luaL_buffinit(L, &b);
     while (strfrmt < strfrmt_end)
@@ -1188,6 +1189,7 @@ static int str_format(lua_State* L)
             if (++arg > top)
                 luaL_error(L, "missing argument #%d", arg);
 
+            interpolations++;
             luaL_addvalueany(&b, arg);
         }
         else
@@ -1274,6 +1276,14 @@ static int str_format(lua_State* L)
     }
     if (luaE_scriptwork(L))
     {
+        // The formats total pays the two-string base. Keep the two surcharges disjoint.
+        bool twoStrings = arg == 3 && interpolations == 2 && lua_type(L, 2) == LUA_TSTRING && lua_type(L, 3) == LUA_TSTRING;
+        if (!twoStrings)
+        {
+            bool decimal = sfl == 2 && strfrmt_end[-2] == '%' && strfrmt_end[-1] == 'd' && lua_type(L, 2) == LUA_TNUMBER;
+            L->global->work.hostops[decimal ? LUA_WORK_FORMAT_DECIMAL : LUA_WORK_FORMAT_OTHER]++;
+            luaE_workmarkbit(L->global, LUA_WBIT_LOWCOUNTERS);
+        }
         L->global->work.formats++;
         L->global->work.formatspecs += arg - 1;
         luaE_workmark(L->global, luaE_workbit(LUA_WBIT_FORMATS) | luaE_workbit(LUA_WBIT_FORMATSPECS));

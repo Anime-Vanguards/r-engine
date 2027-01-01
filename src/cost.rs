@@ -2517,7 +2517,7 @@ pub use crate::luau::ffi::{lua_WorkCounters as VmCounters, lua_workcounters};
 /// A copy of the whole struct is 6,360 bytes, made at every resumption for a price that is asked for only when a
 /// resumption runs long. [`luau`] reads less than a third of it: the opcode slots the VM has opcodes for of `ops` and
 /// `nativeops` ([`ACTIVE_OP_SLOTS`]; the slots past them only when one of them counts, which no VM's do), the hostops no
-/// opcode reaches (two size counters, three integer key counts, three error counts and [`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,080 bytes, and the
+/// opcode reaches (four library counters, three integer key counts, three error counts and [`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,096 bytes, and the
 /// price is [`luau`]'s own of them: the same sum of the same numbers.
 pub struct KeptCounters {
     counters: Box<VmCounters>,
@@ -2551,7 +2551,7 @@ impl KeptCounters {
         let kept = &mut *self.counters;
         ops(&live.ops, &mut kept.ops, &mut self.tails[0]);
         ops(&live.nativeops, &mut kept.nativeops, &mut self.tails[1]);
-        kept.hostops[BUFFER_OVER_256_SLOT..=HASH_REHASHED_OTHER_SLOT].copy_from_slice(&live.hostops[BUFFER_OVER_256_SLOT..=HASH_REHASHED_OTHER_SLOT]);
+        kept.hostops[FORMAT_OTHER_SLOT..=HASH_REHASHED_OTHER_SLOT].copy_from_slice(&live.hostops[FORMAT_OTHER_SLOT..=HASH_REHASHED_OTHER_SLOT]);
         kept.hostops[INTEGER_EMPTY_SLOT..ERROR_GATE_SLOT].copy_from_slice(&live.hostops[INTEGER_EMPTY_SLOT..ERROR_GATE_SLOT]);
         kept.hostops[FIRST_SPECIAL_SLOT..].copy_from_slice(&live.hostops[FIRST_SPECIAL_SLOT..]);
         kept.ccalls = live.ccalls;
@@ -2804,7 +2804,9 @@ pub fn counted(c: &VmCounters) -> f64 {
         + c.cloneitems as f64 * LUAU_CLONE_ITEM
         + c.concatitems as f64 * LUAU_CONCAT_ITEM
         + c.splitparts as f64 * LUAU_SPLIT_PART
-        + c.formats as f64 * LUAU_FORMAT
+        + c.formats as f64 * LUAU_FORMAT_TWO_STRINGS
+        + c.hostops[FORMAT_DECIMAL_SLOT] as f64 * (LUAU_FORMAT_DECIMAL - LUAU_FORMAT_TWO_STRINGS)
+        + c.hostops[FORMAT_OTHER_SLOT] as f64 * (LUAU_FORMAT - LUAU_FORMAT_TWO_STRINGS)
         + c.coldtables as f64 * first.table
         + c.coldclosures as f64 * first.closure
         + c.coldprotos as f64 * first.proto
@@ -3011,6 +3013,9 @@ pub const DATA_ROOM_SLOT: usize = 221;
 /// The high range of hostops holding scalar counts (lua.h LUA_WORK_FIRSTSLOT is the first of them that the VM counts in)
 pub const FIRST_SPECIAL_SLOT: usize = DATA_SLOT;
 
+/// Subsets of formats outside two string interpolations (patches/luau/75-format-tiers.patch).
+pub const FORMAT_OTHER_SLOT: usize = 116;
+pub const FORMAT_DECIMAL_SLOT: usize = 117;
 /// Subsets of BUFFERS_SLOT and HASHREHASHED_SLOT outside their small tiers (patches/luau/74-buffer-hash-tiers.patch).
 pub const BUFFER_OVER_256_SLOT: usize = 118;
 pub const HASH_REHASHED_OTHER_SLOT: usize = 119;
@@ -3028,7 +3033,7 @@ pub const ERROR_GATE_SLOT: usize = 127;
 
 /// The engine instructions hostops counted: its opcodes' slots, without the slots that count other work
 pub fn host_instructions(c: &VmCounters) -> u64 {
-    c.hostops[..BUFFER_OVER_256_SLOT].iter().chain(&c.hostops[HASH_REHASHED_OTHER_SLOT + 1..INTEGER_EMPTY_SLOT]).chain(&c.hostops[ERROR_GATE_SLOT + 1..FIRST_SPECIAL_SLOT]).sum::<u64>()
+    c.hostops[..FORMAT_OTHER_SLOT].iter().chain(&c.hostops[HASH_REHASHED_OTHER_SLOT + 1..INTEGER_EMPTY_SLOT]).chain(&c.hostops[ERROR_GATE_SLOT + 1..FIRST_SPECIAL_SLOT]).sum::<u64>()
 }
 
 /// Cold per-frame Luau, in nanoseconds: what a client pays the first time in a frame a script touches a table, calls a Luau closure or
@@ -3398,6 +3403,10 @@ pub const LUAU_CLONE_ITEM: f64 = 2.4;
 pub const LUAU_CONCAT_ITEM: f64 = 5.0;
 pub const LUAU_SPLIT_PART: f64 = 11.7;
 pub const LUAU_FORMAT: f64 = 102.0;
+/// Studio 0.751 paired calls with warmed outputs, less the VM's other work. Plain %d (5 and 7 digits,
+/// two quiet sessions) and two %* string arguments (three-session median). New strings still pay separately.
+pub const LUAU_FORMAT_DECIMAL: f64 = 47.313477;
+pub const LUAU_FORMAT_TWO_STRINGS: f64 = 32.812256;
 
 /// What library and engine calls do by the size of their input, in nanoseconds (the VM's counts: [`SCANNED_SLOT`] and below), fitted
 /// on the parity bench's `libsize`, `json` and `gc` rows, each workload at three to five sizes (tools/cost-parity/fit.py sizes; numbers

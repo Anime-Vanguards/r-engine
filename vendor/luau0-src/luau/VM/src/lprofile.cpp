@@ -309,7 +309,7 @@ static int slotToWorkBit(int slot)
 {
     if (slot >= kHostOpsSlot + LUA_WORK_FIRSTSLOT && slot < kHostOpsSlot + 256)
         return LUA_WBIT_HOSTOPS_BASE + (slot - (kHostOpsSlot + LUA_WORK_FIRSTSLOT));
-    if (slot == kHostOpsSlot + LUA_WORK_BUFFER_OVER_256 || slot == kHostOpsSlot + LUA_WORK_HASH_REHASHED_OTHER ||
+    if ((slot >= kHostOpsSlot + LUA_WORK_FORMAT_OTHER && slot <= kHostOpsSlot + LUA_WORK_HASH_REHASHED_OTHER) ||
         (slot >= kHostOpsSlot + LUA_WORK_INTEGEREMPTY && slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS))
         return LUA_WBIT_LOWCOUNTERS;
     if (slot >= kHostOpsSlot + LUA_WORK_ERRORBEATS && slot <= kHostOpsSlot + LUA_WORK_EARLYERRORS)
@@ -1458,7 +1458,7 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
             // The low counters share one bit. Only integer reads are dispatch work.
             if (bit == LUA_WBIT_LOWCOUNTERS)
             {
-                for (int hostop : {LUA_WORK_BUFFER_OVER_256, LUA_WORK_HASH_REHASHED_OTHER, LUA_WORK_INTEGEREMPTY, LUA_WORK_INTEGERMISSES, LUA_WORK_INTEGERHITS})
+                for (int hostop : {LUA_WORK_FORMAT_OTHER, LUA_WORK_FORMAT_DECIMAL, LUA_WORK_BUFFER_OVER_256, LUA_WORK_HASH_REHASHED_OTHER, LUA_WORK_INTEGEREMPTY, LUA_WORK_INTEGERMISSES, LUA_WORK_INTEGERHITS})
                 {
                     int slot = kHostOpsSlot + hostop;
                     if (now[slot] != last[slot])

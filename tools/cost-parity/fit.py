@@ -58,7 +58,7 @@ INTERPRETED = {"c_simple": 0.48, "c_mod": 5.46, "c_tablek": 2.45, "c_tabledyn": 
 NATIVE = {"c_simple": 0.43, "c_mod": 0.65, "c_tablek": 0.42, "c_tabledyn": 0.75, "c_alloc": 1.74, "c_call": 3.25, "c_iter": 1.93,
           "c_fastcall": 0.90, "c_global": 0.27, "c_namecall": 3.25}
 LIBRARY = {"numtostr": 18.0, "newstring": 150.0, "sortcompare": 0.90, "sortcall": 9.7, "createitem": 2.30, "cloneitem": 2.4,
-           "concatitem": 5.0, "splitpart": 11.7, "format": 102.0, "formatspec": 0.0}
+           "concatitem": 5.0, "splitpart": 11.7, "format": 102.0, "formatdecimal": 47.313477, "formattwostrings": 32.812256, "formatspec": 0.0}
 # work by the size of a call's input (src/cost.rs LUAU_SCANNED and below, and json's prices)
 SIZES = {
     # table elements compared and moved, bytes of string and of pattern text scanned, pattern steps, buffer bytes
@@ -94,6 +94,9 @@ def classes(work, n, key="ops"):
 def features(work, n):
     """The Luau model's counts of a row other than its instructions, per operation of the row."""
     # Legacy captures lack subsets and retain their original prices.
+    formats = work.get("formats", 0)
+    general = work.get("formatother", formats)
+    decimal = work.get("formatdecimal", 0)
     large = work.get("buffersover256", work.get("buffers", 0))
     other = work.get("hashother", work.get("hashrehashed", 0))
     return {
@@ -106,7 +109,9 @@ def features(work, n):
         "cloneitem": work.get("cloneitems", 0) / n,
         "concatitem": work.get("concatitems", 0) / n,
         "splitpart": work.get("splitparts", 0) / n,
-        "format": work.get("formats", 0) / n,
+        "format": general / n,
+        "formatdecimal": decimal / n,
+        "formattwostrings": (formats - general - decimal) / n,
         "formatspec": work.get("formatspecs", 0) / n,
         "newstring": work.get("newstrings", 0) / n,
         "slowimport": work.get("slowimports", 0) / n,
