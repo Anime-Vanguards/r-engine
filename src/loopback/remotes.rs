@@ -279,6 +279,7 @@ fn to_link(to: To, link: &Bridge) -> bool {
     match to {
         To::All | To::View => true,
         To::Player(player) => link.player.get().is_some_and(|(held, _)| held == player),
+        To::Others(player) => link.player.get().is_none_or(|(held, _)| held != player),
     }
 }
 

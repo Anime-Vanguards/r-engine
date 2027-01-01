@@ -2795,6 +2795,159 @@ pub(crate) fn studio_project(name: &str) -> (crate::test_temp::Temp, PathBuf) {
     (dir, root)
 }
 
+/// [`studio_project`] with a Sound, Assets.Chime
+fn chime_project(name: &str) -> (crate::test_temp::Temp, PathBuf) {
+    let (project, root) = studio_project(name);
+    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
+    let nodes = std::fs::read_to_string(&snapshot).unwrap();
+    std::fs::write(&snapshot, nodes.replace("]}", r#",{"name":"Chime","className":"Sound","parent":5}]}"#)).unwrap();
+    (project, root)
+}
+
+/// What a client did to a Sound arrives though its copy is gone by then: destroyed and collected on the way.
+#[test]
+fn a_sound_a_client_plays_and_lets_go_plays_on_its_server() {
+    use crate::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec, test_script};
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let engine = Engine::new(loopback::side_options(&options, loopback::Side::Client)).unwrap();
+    loopback::ready_client(&engine);
+    let server = loopback::start_server(&Engine::new, &options, &ProjectSpec::default(), &|_| {}).unwrap();
+    let client = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+    loopback::link(server, &client.lua, &client.engine, loopback::Spec { latency: 3, ..loopback::Spec::default() }).unwrap();
+    run::begin_server(&client.lua, &client.engine, None, 1.0 / 60.0, 600).unwrap();
+    let on_server = |source: &'static str| client.engine.with_server(move |lua, server| drop(test_script::begin(lua, server, source, test_script::environment(lua, server)))).unwrap();
+    let on_client = |source: &str| drop(test_script::begin(&client.lua, &client.engine, source, test_script::environment(&client.lua, &client.engine)));
+    let step = |frames: u32| (0..frames).for_each(|_| loopback::step_sides(&client.lua, &client.engine, Some(1.0 / 60.0), 1.0 / 60.0).unwrap());
+    on_server("Instance.new('Sound', workspace).Name = 'Bell'");
+    step(8);
+    on_client("do local Bell = workspace.Bell Bell:Play() Bell:Destroy() end");
+    client.lua.gc_collect().unwrap();
+    client.lua.gc_collect().unwrap();
+    crate::lua::raw::collect(&client.lua, &client.engine).unwrap();
+    let class = client.engine.reflection.class_id("Sound").unwrap();
+    assert_eq!(client.engine.state.borrow_mut().dom.count_of_class(class), 0, "the copy is collected");
+    step(8);
+    on_server("workspace:SetAttribute('Playing', workspace.Bell.Playing)");
+    step(8);
+    on_client("assert(workspace:GetAttribute('Playing') == true, 'the one on the server does not play')");
+}
+
+/// What a client did in an earlier frame than the one it kicks itself in still arrives, on the way as its connection closes.
+#[test]
+fn a_sound_a_client_plays_before_its_kick_plays_on_its_server() {
+    let summary = run_pair(
+        "sound-kick",
+        r##"
+return {
+	Server = function(Context)
+		local Bell = Instance.new("Sound")
+		Bell.Name = "Bell"
+		Bell.Parent = workspace
+		task.wait(1.5)
+		print("plays", Bell.Playing, #game:GetService("Players"):GetPlayers())
+	end,
+	Client = function(Context)
+		local Bell = workspace:WaitForChild("Bell")
+		Bell:Play()
+		task.wait()
+		game:GetService("Players").LocalPlayer:Kick("bye")
+	end,
+}
+"##,
+        None,
+        &["--latency", "3"],
+    );
+    let lines = lines(&summary);
+    assert!(has(&lines, "server print: plays true 0"), "{lines:?}");
+}
+
+/// A Studio-only Sound that only a client has looked at, played there: the server makes its own for it, and another client that looks
+/// at it then finds it playing. With one client the server pairs the two as the message comes, with two the client does as it goes.
+#[test]
+fn a_studio_only_sound_a_client_plays_plays_on_the_server() {
+    let (_project, root) = chime_project("studio-sound");
+    let dir = scratch("studio-sound-run");
+    let harness = dir.join("Studio.luau");
+    std::fs::write(
+        &harness,
+        r##"
+local Storage, Players = game:GetService("ReplicatedStorage"), game:GetService("Players")
+return {
+	Server = function(Context)
+		task.wait(1)
+		local Chime = Storage.Assets.Chime
+		print("server's", Chime.Playing, Chime.TimePosition)
+	end,
+	Client = function(Context)
+		if Players.LocalPlayer.UserId == 41 then
+			local Chime = Storage.Assets.Chime
+			Chime:Play()
+			Chime.TimePosition = 3
+		else
+			task.wait(1.2)
+			local Chime = Storage.Assets.Chime
+			print("other's", Chime.Playing, Chime.TimePosition)
+		end
+	end,
+}
+"##,
+    )
+    .unwrap();
+    for profile in [r#"[{"identity":{"userId":41}}]"#, r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#] {
+        let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "2", "--run-context", "loopback", "--client-profile", profile].iter().map(|s| s.to_string()).collect();
+        let args = run::parse(&words, false).unwrap();
+        let (done, _) = run::execute(&args, &Host::default(), false).unwrap();
+        let lines = lines(&done.summary);
+        assert!(lines.iter().any(|line| line.ends_with("server's true 3")), "{profile}: {lines:?}");
+        assert!(!profile.contains("93") || lines.iter().any(|line| line.ends_with("other's true 3")), "{profile}: {lines:?}");
+    }
+}
+
+/// One that a client plays while the server has its folder out: the folder comes back with the client's copies, not with new ones beside them.
+#[test]
+fn a_studio_only_sound_played_while_its_folder_is_away_stays_one() {
+    let (_project, root) = chime_project("studio-sound-away");
+    let dir = scratch("studio-sound-away-run");
+    let harness = dir.join("Studio.luau");
+    std::fs::write(
+        &harness,
+        r##"
+local Storage, Players = game:GetService("ReplicatedStorage"), game:GetService("Players")
+return {
+	Server = function(Context)
+		task.wait(1)
+		local Assets = Storage.Assets
+		Assets.Parent = nil
+		task.wait(0.5)
+		Assets.Parent = Storage
+		task.wait(0.2)
+		print("server's", Assets.Chime.Playing)
+	end,
+	Client = function(Context)
+		local Assets = Storage.Assets
+		local Chime = Assets.Chime
+		task.wait(1.2)
+		if Players.LocalPlayer.UserId == 41 then
+			Chime:Play()
+		end
+		task.wait(0.8)
+		print(Players.LocalPlayer.UserId, #Assets:GetChildren(), Assets.Chime == Chime)
+	end,
+}
+"##,
+    )
+    .unwrap();
+    for profile in [r#"[{"identity":{"userId":41}}]"#, r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#] {
+        let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "3", "--run-context", "loopback", "--client-profile", profile].iter().map(|s| s.to_string()).collect();
+        let args = run::parse(&words, false).unwrap();
+        let (done, _) = run::execute(&args, &Host::default(), false).unwrap();
+        let lines = lines(&done.summary);
+        for wanted in ["server's false", "41 2 true", "93 2 true"].iter().filter(|wanted| !wanted.starts_with("93") || profile.contains("93")) {
+            assert!(lines.iter().any(|line| line.ends_with(wanted)), "{profile}, no {wanted}: {lines:?}");
+        }
+    }
+}
+
 /// The place's Studio-only instances stay lazy at the join: the client makes those its scripts look at itself, as a plain
 /// client run does, and the server's own (made after the join, when its scripts look) pair with the client's when a
 /// message names them: a remote both sides found, a part the server passes and writes, a part the client passes back

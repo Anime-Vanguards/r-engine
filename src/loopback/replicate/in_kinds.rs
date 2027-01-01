@@ -216,6 +216,8 @@ pub enum To {
     All,
     Player(InstanceId),
     View,
+    /// Those of [`To::View`] but this player's own client
+    Others(InstanceId),
 }
 
 /// Why a server instance the session's clients have (flagged sent) is not in one client's view ([`HiddenTable`]): it was

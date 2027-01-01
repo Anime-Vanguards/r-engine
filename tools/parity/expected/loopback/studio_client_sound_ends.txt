@@ -1,0 +1,76 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_client_sound_ends-2026-12-31
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 90.7 fps (mean 11.0 ms, sd 0.9 ms, 8.3-15.8 ms) / 90.0 fps (mean 11.1 ms, sd 0.9 ms, 8.1-14.1 ms), 89.1 fps (mean 11.2 ms, sd 1.0 ms, 8.5-16.0 ms) / 89.2 fps (mean 11.2 ms, sd 2.2 ms, 8.4-28.0 ms), 89.2 fps (mean 11.2 ms, sd 1.0 ms, 9.0-15.0 ms) / 88.7 fps (mean 11.3 ms, sd 1.1 ms, 8.8-19.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-31
+server: a longer asset next, the server's, at 0.5: Played Playing=1 | plays 0.5
+server: a longer asset next, the server's, at 1.53: Ended Played Playing=1 | plays 0.5
+server: a longer asset next, the server's, at 5: Ended | silent 0
+server: a shorter asset next, the server's, at 0.5: Played Playing=1 | plays 0.5
+server: a shorter asset next, the server's, at 1.3: Ended Played Playing=1 | plays 0.25
+server: a shorter asset next, the server's, at 2.5: Ended | silent 0
+server: a longer asset next, the client's, at 0.5: Played Playing=1 | plays 0.5
+server: a longer asset next, the client's, at 1.53: Ended Played Playing=1 | plays 0.5
+server: a longer asset next, the client's, at 5: Ended | silent 0
+server: the client's Play each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+server: the client's Play each TimeLength, at 1.5: Ended (its length) | silent 0
+server: the client's Resume each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+server: the client's Resume each TimeLength, at 1.5: Ended (its length) | silent 0
+server: the client's Resume each TimeLength, at 2.5: Resumed Playing=1 | plays 0.5
+server: the client's Playing each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+server: the client's Playing each TimeLength, at 1.5: Ended (its length) | silent 0
+server: the client's Playing each TimeLength, at 2.5: Playing=1 | plays 0.5
+server: the server's Play each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+server: the server's Play each TimeLength, at 1.5: Ended Played Playing=1 | plays 0.5
+server: the server's Play each TimeLength, at 2.5: Ended Played Playing=1 | plays 0.5
+server: played once by the server, at 0.5: Played Playing=1 | plays 0.5
+server: played once by the server, at 2: Ended (its length) | silent 0
+server: played once by the client, at 0.5: Played Playing=1 | plays 0.5
+server: played once by the client, at 2: Ended (its length) | silent 0
+server: the client's copy destroyed after its TimeLength, at 0.5: Played Playing=1 | plays 0.5
+server: the client's copy destroyed after its TimeLength, at 2: Ended (its length) | silent 0
+server: the client's Pause after its TimeLength, then Resume, at 0.5: Played Playing=1 | plays 0.5
+server: the client's Pause after its TimeLength, then Resume, at 1.25: Ended Paused | silent 0
+server: the client's Pause after its TimeLength, then Resume, at 2: Resumed Playing=1 | plays 0.5
+server: the client's Pause after its TimeLength, then Resume, at 4: Ended | silent 0
+server: respected, played once by the client, at 0.5: nothing | silent 0
+server: respected, played once by the client, at 2: nothing | silent 0
+server: respected, the client's Play each TimeLength, at 0.5: nothing | silent 0
+server: respected, the client's Play each TimeLength, at 1.5: nothing | silent 0
+client: a longer asset next, the server's, at 0.5: Played Playing=1 | plays 0.5
+client: a longer asset next, the server's, at 1.53: Played | plays 1.5
+client: a longer asset next, the server's, at 5: Ended | silent 0
+client: a shorter asset next, the server's, at 0.5: Played Playing=1 | plays 0.5
+client: a shorter asset next, the server's, at 1.3: Played Ended | silent 0
+client: a shorter asset next, the server's, at 2.5: nothing | silent 0
+client: a longer asset next, the client's, at 0.5: Played Playing=1 | plays 0.5
+client: a longer asset next, the client's, at 1.53: Ended Played Playing=1 | plays 0.5
+client: a longer asset next, the client's, at 5: Ended | silent 0
+client: the client's Play each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+client: the client's Play each TimeLength, at 1.5: (its length) | plays 0.5
+client: the client's Resume each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+client: the client's Resume each TimeLength, at 1.5: (its length) Ended | silent 0
+client: the client's Resume each TimeLength, at 2.5: Resumed Playing=1 | plays 0.5
+client: the client's Playing each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+client: the client's Playing each TimeLength, at 1.5: (its length) Ended | silent 0
+client: the client's Playing each TimeLength, at 2.5: Playing=1 | plays 0.5
+client: the server's Play each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+client: the server's Play each TimeLength, at 1.5: Played Ended | silent 0
+client: the server's Play each TimeLength, at 2.5: Played Playing=1 | plays 0.5
+client: played once by the server, at 0.5: Played Playing=1 | plays 0.5
+client: played once by the server, at 2: (its length) Ended | silent 0
+client: played once by the client, at 0.5: Played Playing=1 | plays 0.5
+client: played once by the client, at 2: (its length) Ended | silent 0
+client: the client's own, played once, at 0.5: Played Playing=1 | plays 0.5
+client: the client's own, played once, at 2: (its length) Ended | silent 0
+client: the client's copy destroyed after its TimeLength, at 0.5: Played Playing=1 | plays 0.5
+client: the client's copy destroyed after its TimeLength, at 2: (its length) | plays 1
+client: the client's own destroyed after its TimeLength, at 0.5: Played Playing=1 | plays 0.5
+client: the client's own destroyed after its TimeLength, at 2: (its length) | plays 1
+client: the client's Pause after its TimeLength, then Resume, at 0.5: Played Playing=1 | plays 0.5
+client: the client's Pause after its TimeLength, then Resume, at 1.25: Paused Playing=0 | silent 1
+client: the client's Pause after its TimeLength, then Resume, at 2: Resumed Playing=1 Ended | silent 0
+client: the client's Pause after its TimeLength, then Resume, at 4: nothing | silent 0
+client: respected, played once by the client, at 0.5: Played Playing=1 | plays 0.5
+client: respected, played once by the client, at 2: (its length) Ended | silent 0
+client: respected, the client's Play each TimeLength, at 0.5: Played Playing=1 | plays 0.5
+client: respected, the client's Play each TimeLength, at 1.5: (its length) | plays 0.5

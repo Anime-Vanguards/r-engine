@@ -123,9 +123,19 @@ pub fn install(engine: &Rc<Engine>) {
     // A moving BasePart cannot be a Sound.
     hooks.add_non_motion_hook(&watched, Box::new(move |state, id, name| {
         let inst = state.dom.at(id);
-        if inst.class != sound || state.sounds.writing {
+        if inst.class != sound {
             return;
         }
+        if state.sounds.teller.is_some()
+            && (name == n.playing || name == n.time_position)
+            && let Some(engine) = weak.upgrade()
+        {
+            loopback::written(&engine, state, &n, id, name);
+        }
+        if state.sounds.writing {
+            return;
+        }
+        let inst = state.dom.at(id);
         // Volume and SoundGroup cannot change playback/loop regions or Looped: carry the cached window across the
         // single version bump this write made so per-frame fades stay on step_one's fast path.
         if (name == n.volume || name == n.sound_group) && state.sounds.advancing_count > 0 {

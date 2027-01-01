@@ -1,6 +1,7 @@
 //! What the crate `engine` has of `world::sound`, which itself is in `sound`
 
 use super::*;
+use crate::loopback::in_engine::Endpoint;
 use crate::sound_wave::Wave;
 use crate::luau::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -40,7 +41,7 @@ pub struct Sounds {
     /// Those the step looks at: a load due or waiting, or playing and loaded
     #[doc(hidden)]
     pub stepped: Vec<InstanceId>,
-    /// The copies of a recorded loopback client that their server's Played reached, or its Stopped or TimePosition while they played, until
+    /// The Sounds of a recorded loopback side that the other side's Played reached, or its Stopped or TimePosition while they played, until
     /// the frame's messages are in ([`super::replicated_event`])
     #[doc(hidden)]
     pub called: Vec<InstanceId>,
@@ -48,7 +49,8 @@ pub struct Sounds {
     /// ends at rest has no Played left in that frame, before or after its Playing ([`super::replicated_playing`])
     #[doc(hidden)]
     pub rested: FxHashSet<InstanceId>,
-    /// How many times a loopback client has begun to take its server's messages of a frame ([`Playback::delivery`])
+    /// How many times a loopback client has begun to take its server's messages of a frame, or a server one client's
+    /// ([`Playback::delivery`])
     #[doc(hidden)]
     pub delivery: u32,
     /// A transport change of this module's own is being stored: the property hook leaves it alone
@@ -108,6 +110,20 @@ pub struct Sounds {
     /// The audio graph: wires, AudioPlayers, emitters and listeners (services/audio.rs; made at install)
     #[doc(hidden)]
     pub audio: Option<Box<crate::services::audio::Audio>>,
+    /// A loopback client's: its server hears of what its scripts do to its Sounds (sound/loopback.rs)
+    #[doc(hidden)]
+    pub teller: Option<Teller>,
+    /// SoundService, once something asked of its RespectFilteringEnabled (sound/loopback.rs)
+    #[doc(hidden)]
+    pub service: Option<InstanceId>,
+}
+
+/// What [`Sounds::teller`] goes by
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct Teller {
+    /// Pairs a Sound the client made of the place's snapshot with its server's (loopback/lazy.rs)
+    pub pair: fn(&Engine, &Rc<Endpoint>, InstanceId),
 }
 
 impl Default for Sounds {
@@ -139,6 +155,8 @@ impl Default for Sounds {
             sounds_dir: None,
             characters: None,
             audio: None,
+            teller: None,
+            service: None,
         }
     }
 }

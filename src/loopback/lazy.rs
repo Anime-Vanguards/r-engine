@@ -16,6 +16,7 @@
 
 
 
+use std::rc::Rc;
 use super::{Endpoint, Side};
 use crate::dispatch::{Engine, InstanceId};
 #[cfg(feature = "bundles")]
@@ -51,6 +52,16 @@ pub fn to_server(client: &Engine, endpoint: &Endpoint, id: InstanceId) -> Option
     let (_, server) = client.peer_server()?;
     let server_end = server.loopback()?;
     pair_lazily(client, endpoint, &server, &server_end, id, Side::Server)
+}
+
+/// A client's message about to go names its `id`: one the client made of the snapshot is paired with the server's now, as the server's
+/// mapping reads only the pairs (a pair that steps ahead pairs at the server's receive point: [`to_server_here`]). Not one below an
+/// instance that the server has out of the containers ([`write_arrives`]).
+#[doc(hidden)]
+pub fn pair_own(client: &Engine, endpoint: &Rc<Endpoint>, id: InstanceId) {
+    if !endpoint.bridge.ahead() && endpoint.lazy.borrow().origin.contains_key(&id) && client.peer_server().is_some_and(|(_, server)| write_arrives(&server, endpoint, id)) {
+        let _ = to_server(client, endpoint, id);
+    }
 }
 
 /// The server's instance for its client's `id` at the server's receive point, in a pair that steps ahead: the paired one, or the one

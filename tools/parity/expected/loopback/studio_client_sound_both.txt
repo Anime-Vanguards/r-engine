@@ -1,0 +1,44 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_client_sound_both-2026-12-31
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 95.0 fps (mean 10.5 ms, sd 1.1 ms, 7.0-14.5 ms) / 91.5 fps (mean 10.9 ms, sd 0.7 ms, 8.8-14.0 ms), 91.0 fps (mean 11.0 ms, sd 1.3 ms, 6.0-22.9 ms) / 89.4 fps (mean 11.2 ms, sd 1.3 ms, 7.0-17.9 ms), 121.8 fps (mean 8.2 ms, sd 1.1 ms, 5.9-13.0 ms) / 123.8 fps (mean 8.1 ms, sd 1.5 ms, 4.0-12.8 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-31
+server: both, the client's Play: Played Playing=1 | true 0.5
+server: both, the server's Play: TimePosition=0 | true 0.5
+server: both, the client's TimePosition 3: nothing | true 3.5
+server: both, the server's Play from there: TimePosition=3 | true 3.5
+server: both, the server's TimePosition 5: TimePosition=5 | true 5.5
+server: both, the client's Play from there: nothing | true 5.5
+server: both, the client's Pause: Paused Playing=0 | false 5.5
+server: both, the server's Pause: nothing | false 5.5
+server: both, the server's Resume: Resumed Playing=1 | true 6
+server: both, the client's Stop: Stopped Playing=0 | false 0
+server: both, the server's Stop: nothing | false 0
+server: both, the server's Play after it: Played Playing=1 | true 0.5
+server: both, the client's Play after it: nothing | true 0.5
+server: both, the server's last Stop: Stopped Playing=0 TimePosition=0 | false 0
+server: respected, the client's Play: nothing | false 0
+server: respected, the server's Play: Played Playing=1 | true 0.5
+server: respected, the server's TimePosition 1: TimePosition=1 | true 1.5
+server: respected, the client's Stop: nothing | true 2
+server: respected, the server's Play again: TimePosition=1 | true 1.5
+server: respected, the server's Stop: Stopped Playing=0 TimePosition=0 | false 0
+client: both, the client's Play: Played Playing=1 | true 0.5
+client: both, the server's Play: TimePosition=0 | true 0.5
+client: both, the client's TimePosition 3: TimePosition=3 | true 3.5
+client: both, the server's Play from there: TimePosition=3 | true 3.5
+client: both, the server's TimePosition 5: TimePosition=5 | true 5.5
+client: both, the client's Play from there: TimePosition=5 | true 5.5
+client: both, the client's Pause: Paused Playing=0 | false 5.5
+client: both, the server's Pause: nothing | false 5.5
+client: both, the server's Resume: Resumed Playing=1 | true 6
+client: both, the client's Stop: Stopped Playing=0 TimePosition=0 | false 0
+client: both, the server's Stop: nothing | false 0
+client: both, the server's Play after it: Played Playing=1 | true 0.5
+client: both, the client's Play after it: TimePosition=0 | true 0.5
+client: both, the server's last Stop: Stopped Playing=0 TimePosition=0 | false 0
+client: respected, the client's Play: Played Playing=1 | true 0.5
+client: respected, the server's Play: Played | true 1.5
+client: respected, the server's TimePosition 1: TimePosition=1 | true 1.5
+client: respected, the client's Stop: Stopped Playing=0 TimePosition=0 | false 0
+client: respected, the server's Play again: TimePosition=1 | false 1
+client: respected, the server's Stop: Stopped TimePosition=0 | false 0

@@ -28,6 +28,8 @@ pub struct Names {
     pub volume: NameId,
     pub sound_group: NameId,
     pub group: Option<ClassId>,
+    /// SoundService and its RespectFilteringEnabled
+    pub respects: Option<(ClassId, NameId)>,
 }
 
 impl Names {
@@ -38,6 +40,7 @@ impl Names {
             volume: name("Volume")?,
             sound_group: name("SoundGroup")?,
             group: reflection.class_id("SoundGroup"),
+            respects: reflection.class_id("SoundService").zip(name("RespectFilteringEnabled")),
             sound: reflection.class_id("Sound")?,
             sound_id: name("SoundId")?,
             playing: name("Playing")?,
@@ -118,16 +121,22 @@ pub struct Playback {
     /// heard anew once the frame's messages are in ([`super::Sounds::called`])
     #[doc(hidden)]
     pub anew: bool,
-    /// A recorded loopback client's copy whose playhead its server's TimePosition moved, among the messages being taken: a Played after
+    /// A recorded loopback side's Sound whose playhead the other side's TimePosition moved, among the messages being taken: a Played after
     /// it starts the copy over from there. Not one that got the place it read, nor one its own scripts moved since
     #[doc(hidden)]
     pub sought: bool,
-    /// A recorded loopback client's copy that its server's Played found playing, among the messages being taken: heard as a Play where one of
+    /// A recorded loopback side's Sound that the other side's Played found playing, among the messages being taken: heard as a Play where one of
     /// them starts it over, not for what its own scripts do in between ([`Playback::pending_play`] is of one that starts yet)
     #[doc(hidden)]
     pub replayed: bool,
-    /// Which of a loopback client's deliveries ([`super::Sounds::delivery`]) had begun last when its playhead started, or when its
-    /// server's Played was heard starting it over: a copy starts once among the messages of one, and a TimePosition after that moves it
+    /// How many steps a loopback client's playhead stands at the end it gets to ([`super::hold_of`])
+    #[doc(hidden)]
+    pub hold: u8,
+    /// How many of them it has stood there, since it last was short of its end
+    #[doc(hidden)]
+    pub stood: u8,
+    /// Which of a loopback side's deliveries ([`super::Sounds::delivery`]) had begun last when its playhead started, or when the
+    /// other side's Played was heard starting it over: a Sound starts once among the messages of one, and a TimePosition after that moves it
     #[doc(hidden)]
     pub delivery: u32,
     /// Its load completes without Changed or Loaded: a Sound in the DataModel since before anything asked of it (a mount's, a
@@ -178,6 +187,8 @@ impl Default for Playback {
             anew: false,
             sought: false,
             replayed: false,
+            hold: 0,
+            stood: 0,
             delivery: 0,
             quiet: false,
             exact: false,

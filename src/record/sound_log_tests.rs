@@ -933,6 +933,48 @@ return {{
     assert_eq!(brief(&rows(&server)), ["play 1 FromServer", "stop 1 FromServer"]);
 }
 
+/// A client's Stop and Play of a copy it took out of its world are heard as events alone on the server, whose Sound plays on: its recording
+/// has no stop, and the pause and the start that follow are no Play (Studio 0.751: tools/parity/probes/loopback/studio_client_sound_loaded.luau)
+#[test]
+fn a_recording_plays_on_through_the_calls_on_a_client_copy_out_of_its_world() {
+    let source = format!(
+        r#"{PRELUDE}
+return {{
+	Server = function(Context)
+		local A = New(TWO, "Tone")
+		local Heard = {{}}
+		for _, Name in {{ "Played", "Stopped" }} do
+			A[Name]:Connect(function() table.insert(Heard, Name) end)
+		end
+		task.wait(0.3)
+		A:Play()
+		task.wait(0.5)
+		print("heard", table.concat(Heard, " "), A.Playing)
+		A:Pause()
+		Frames(2)
+		A.Playing = true
+	end,
+	Client = function(Context)
+		local A = workspace:WaitForChild("Tone")
+		A.Played:Wait()
+		Frames(3)
+		A.Parent = nil
+		A:Play()
+		A:Stop()
+		Frames(3)
+		A:Play()
+	end,
+}}
+"#
+    );
+    let (server, _) = record_file("loopback-copy-away", &source, 1.0, &["--run-context", "loopback", "--record-side", "server"]);
+    let server: Json = serde_json::from_str(&server).unwrap();
+    // (its own Play, then the client's Stop and second Play: the first is of a playing copy, which fires no Played)
+    let heard = server["output"].as_array().unwrap().iter().filter_map(|line| line["message"].as_str()).find(|message| message.starts_with("heard"));
+    assert_eq!(heard, Some("heard Played Stopped Played true"));
+    assert_eq!(brief(&rows(&server)), ["play 1 Tone", "pause 1 Tone", "resume 1 Tone"]);
+}
+
 /// A loopback server that plays its Sound again in the frame it stopped or paused it: the client's copy is Playing all along, and is
 /// heard anew from where the server's starts (Studio 0.751: tools/parity/probes/loopback/studio_sound_again.luau)
 #[test]
@@ -965,13 +1007,15 @@ return {{
 
 /// The other ways a loopback server's calls of one frame leave its client's copy Playing all along: each closed voice is opened again
 /// once, as it closed (in a playback region too), a new Sound's copy that comes in Playing is heard once, and a Play that moves nothing
-/// is not heard: the client's own seeks before and after it stay seeks.
+/// is not heard: the client's own seeks before and after it stay seeks (SoundService.RespectFilteringEnabled keeps the client's Play from
+/// the server, whose Sound is at rest then).
 #[test]
 fn a_loopback_client_hears_each_start_of_a_playing_copy_once() {
     let source = format!(
         r#"{PRELUDE}
 return {{
 	Server = function(Context)
+		game:GetService("SoundService").RespectFilteringEnabled = true
 		Context.HoldJoin() Context.Join()
 		Frames(3)
 		local Resumed, Set, Held, Own = New(TWO, "Resumed"), New(TWO, "Set"), New(TWO, "Held"), New(TWO, "Own")
@@ -1031,6 +1075,134 @@ return {{
     assert!((passed("timePosition") - passed("time")).abs() < 0.001, "{region:?}");
 }
 
+/// A server's Play of a Sound its client plays already is a Play of a playing one: no Played on either side, and the client's copy goes back
+/// to the start in the voice it has, a seek (Studio 0.751, each half: tools/parity/probes/loopback/studio_client_sound_loaded.luau, the
+/// server's Sound plays from the client's Play on; studio_sound_seeks.luau, a second Play of the server's)
+#[test]
+fn a_server_playing_what_its_client_plays_takes_the_copy_back() {
+    let source = format!(
+        r#"{PRELUDE}
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local A = New(TWO, "Tone")
+		A.Played:Wait()
+		local Again = 0
+		A.Played:Connect(function()
+			Again += 1
+		end)
+		Frames(12)
+		A:Play()
+		Frames(6)
+		assert(Again == 0 and A.Playing and A.TimePosition < 0.15, `{{Again}} {{A.TimePosition}}`)
+	end,
+	Client = function(Context)
+		local A = workspace:WaitForChild("Tone")
+		Frames(2)
+		A:Play()
+		Frames(2)
+		A.Played:Connect(function()
+			error("a second Played")
+		end)
+	end,
+}}
+"#
+    );
+    let (client, summary) = record_file("loopback-both", &source, 0.6, &["--run-context", "loopback"]);
+    assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
+    let rows = rows(&serde_json::from_str(&client).unwrap());
+    assert_eq!(brief(&rows), ["play 1 Tone", "set 1 Tone"]);
+    assert_eq!(number(&rows[1], "timePosition"), 0.0);
+    assert!(number(&rows[1], "time") - number(&rows[0], "time") > 0.15, "{rows:?}");
+}
+
+/// A recorded server hears its client's calls as a client's recording hears its server's: a Played that moves nothing of a Sound it plays
+/// already is no Play, nor makes one of a seek in a later frame, the client's or the server's own; a Stop and a Play in one frame close the voice and open another.
+#[test]
+fn a_recorded_server_hears_its_clients_calls() {
+    let source = format!(
+        r#"{PRELUDE}
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local A = New(TWO, "Tone")
+		Frames(6)
+		local Count = 0
+		A.Played:Connect(function()
+			Count += 1
+		end)
+		A:Play()
+		Frames(8)
+		assert(Count == 2, Count)
+		A.TimePosition = 1
+		Frames(3)
+		A:SetAttribute("Moved", true)
+	end,
+	Client = function(Context)
+		local SoundService = game:GetService("SoundService")
+		local A = workspace:WaitForChild("Tone")
+		SoundService.RespectFilteringEnabled = true
+		A.Played:Wait()
+		A:Stop()
+		SoundService.RespectFilteringEnabled = false
+		A:Play()
+		Frames(2)
+		A.TimePosition = 0.5
+		A:GetAttributeChangedSignal("Moved"):Wait()
+		A:Stop() A:Play()
+	end,
+}}
+"#
+    );
+    let (server, summary) = record_file("loopback-server-hears", &source, 1.0, &["--run-context", "loopback", "--record-side", "server"]);
+    assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
+    let rows = rows(&serde_json::from_str(&server).unwrap());
+    assert_eq!(brief(&rows), ["play 1 Tone", "set 1 Tone", "set 1 Tone", "stop 1 Tone", "play 2 Tone"]);
+    assert_eq!([&rows[1], &rows[2], &rows[4]].map(|row| number(row, "timePosition")), [0.5, 1.0, 0.0]);
+}
+
+/// A client that seeks and plays its silent copy of a Sound in the frame its server plays it: the server's recording has the start over, as the
+/// server's own start was not among that client's messages.
+#[test]
+fn a_recorded_server_hears_a_clients_play_after_its_own() {
+    let source = format!(
+        r#"{PRELUDE}
+return {{
+	Server = function(Context)
+		Context.HoldJoin() Context.Join()
+		Frames(3)
+		local A = New(TWO, "Tone")
+		Frames(6)
+		A:SetAttribute("Go", true)
+		task.wait()
+		A:Play()
+		Frames(8)
+	end,
+	Client = function(Context)
+		local A = workspace:WaitForChild("Tone")
+		local SoundService = game:GetService("SoundService")
+		A:GetAttributeChangedSignal("Go"):Wait()
+		Frames(2)
+		assert(A.Playing)
+		-- (its copy is silenced for itself alone, so that its Play is one to tell the server of)
+		SoundService.RespectFilteringEnabled = true
+		A:Pause()
+		SoundService.RespectFilteringEnabled = false
+		A.TimePosition = 1
+		A:Play()
+	end,
+}}
+"#
+    );
+    let (server, summary) = record_file("loopback-server-first", &source, 0.6, &["--run-context", "loopback", "--record-side", "server"]);
+    assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
+    let rows = rows(&serde_json::from_str(&server).unwrap());
+    assert_eq!(brief(&rows), ["play 1 Tone", "set 1 Tone", "play 1 Tone"]);
+    assert_eq!([&rows[0], &rows[1], &rows[2]].map(|row| number(row, "timePosition")), [0.0, 1.0, 1.0]);
+}
+
 /// Each named Sound's rows as `event voice`, its voices numbered from 1 in the order they come.
 fn events_and_voices(rows: &[Json], names: &[&str]) -> Vec<String> {
     names.iter()
@@ -1066,6 +1238,7 @@ local function Looped(Name)
 end
 return {{
 	Server = function(Context)
+		game:GetService("SoundService").RespectFilteringEnabled = true
 		Context.HoldJoin() Context.Join()
 		Frames(3)
 		local Ask, Tell = Instance.new("RemoteFunction"), Instance.new("RemoteEvent")
@@ -1285,6 +1458,7 @@ fn a_servers_seek_to_where_the_copy_is_starts_nothing() {
 local NAMES = {{ "Equal", "After", "Faster", "Moved", "Exact", "ExactAfter" }}
 return {{
 	Server = function(Context)
+		game:GetService("SoundService").RespectFilteringEnabled = true
 		Context.HoldJoin() Context.Join()
 		Frames(3)
 		local Reached = Instance.new("RemoteEvent")
@@ -1364,6 +1538,7 @@ local NAMES = {{ "Twice", "Resumed", "Asked", "FrameBefore", "Halted", "Moved", 
 local HEARD = {{ "AssetAgain", "ReturnAgain", "OwnAgain", "StopAsset", "StopReturn" }}
 return {{
 	Server = function(Context)
+		game:GetService("SoundService").RespectFilteringEnabled = true
 		Context.HoldJoin() Context.Join()
 		Frames(3)
 		local Ask, Tell = Instance.new("RemoteFunction"), Instance.new("RemoteEvent")
@@ -1459,7 +1634,7 @@ return {{
 }}
 "#
     );
-    let (client, summary) = record_file("loopback-one-start", &source, 0.6, &["--run-context", "loopback"]);
+    let (client, summary) = record_file("loopback-one-start", &source, 0.62, &["--run-context", "loopback"]);
     assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");
     let rows = rows(&serde_json::from_str(&client).unwrap());
     let names = ["Twice", "Asked", "Resumed", "FrameBefore", "Halted", "Moved", "Asset", "LateAsset", "NewVoice", "Sought", "AssetAgain", "ReturnAgain", "OwnAgain", "StopAsset", "StopReturn"];
@@ -1686,6 +1861,8 @@ local function Do(S, Call)
 end
 return {{
 	Server = function(Context)
+		-- (every other recording: the client's calls stay with it, or the server's Sound does them too)
+		game:GetService("SoundService").RespectFilteringEnabled = {}
 		Context.HoldJoin() Context.Join()
 		Frames(3)
 		-- (both assets stay loaded)
@@ -1754,7 +1931,8 @@ return {{
 		end
 	end,
 }}
-"#
+"#,
+            run % 2 == 0
         );
         let (client, summary) = record_file(&format!("loopback-random-{run}"), &source, 0.6, &["--run-context", "loopback"]);
         assert_eq!(summary["errors"].as_u64(), Some(0), "{summary}");

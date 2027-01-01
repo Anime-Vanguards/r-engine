@@ -4607,3 +4607,262 @@ return {
         assert!(has(&lines, wanted), "no {wanted}: {lines:#?}");
     }
 }
+
+/// What a client's scripts do to a Sound of the server's reaches the server and the other clients: the calls' events, Playing and TimePosition,
+/// and nothing else. The other clients' copies fire Changed for TimePosition too, the server's Sound doesn't, and for each of several writes
+/// in a frame, which come after one another as they were made. Its author gets no echo, and
+/// with SoundService.RespectFilteringEnabled on it all stays there (Studio 0.751: tools/parity/probes/loopback/studio_client_sound.luau,
+/// studio_client_sound_players.luau).
+#[test]
+fn a_sound_a_client_plays_plays_on_the_server_and_the_other_clients() {
+    let summary = run_pair(
+        "client-sound",
+        r##"
+local Players, SoundService = game:GetService("Players"), game:GetService("SoundService")
+local function hear(sound)
+    local log = {}
+    for _, name in { "Played", "Paused", "Resumed", "Stopped" } do
+        sound[name]:Connect(function() table.insert(log, name) end)
+    end
+    sound.Changed:Connect(function(name) table.insert(log, `{name}={sound[name]}`) end)
+    return function(who)
+        print(who, #log == 0 and "nothing" or table.concat(log, " "), "|", sound.Playing, sound.TimePosition, sound.Volume)
+        table.clear(log)
+    end
+end
+return {
+    Server = function()
+        local sound = Instance.new("Sound")
+        sound.Name, sound.Parent = "Bell", workspace
+        local say = hear(sound)
+        task.wait(1)
+        for step = 1, 7 do
+            if step == 7 then SoundService.RespectFilteringEnabled = true end
+            task.wait(.3)
+            workspace:SetAttribute("Step", step)
+            task.wait(.3)
+            say(`{step} server`)
+        end
+    end,
+    Client = function()
+        local sound = workspace:WaitForChild("Bell")
+        local id = Players.LocalPlayer.UserId
+        local say = hear(sound)
+        workspace:GetAttributeChangedSignal("Step"):Connect(function()
+            local step = workspace:GetAttribute("Step")
+            if id == 41 then
+                if step == 1 then sound:Play()
+                elseif step == 2 then sound.TimePosition, sound.Volume = 3, 2
+                elseif step == 3 then sound:Pause() sound.Playing = true
+                elseif step == 4 then sound:Pause()
+                elseif step == 5 then sound:Resume()
+                elseif step == 6 then sound:Stop()
+                else sound:Play() end
+            end
+            task.wait(.3)
+            say(`{step} {id}`)
+        end)
+    end,
+}
+"##,
+        None,
+        &["--seconds", "6", "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#],
+    );
+    let lines = lines(&summary);
+    for wanted in ["1 server Played Playing=true | true 0 0.5", "1 41 Played Playing=true | true 0 0.5", "1 93 Played Playing=true | true 0 0.5",
+        "2 server nothing | true 3 0.5", "2 41 TimePosition=3 Volume=2 | true 3 2", "2 93 TimePosition=3 | true 3 0.5",
+        "3 server Paused Playing=true Playing=true | true 3 0.5", "3 41 Paused Playing=true Playing=true | true 3 2", "3 93 Paused Playing=true Playing=true | true 3 0.5",
+        "4 server Paused Playing=false | false 3 0.5", "4 41 Paused Playing=false | false 3 2", "4 93 Paused Playing=false | false 3 0.5",
+        "5 server Resumed Playing=true | true 3 0.5", "5 41 Resumed Playing=true | true 3 2", "5 93 Resumed Playing=true | true 3 0.5",
+        "6 server Stopped Playing=false | false 0 0.5", "6 41 Stopped Playing=false TimePosition=0 | false 0 2", "6 93 Stopped Playing=false TimePosition=0 | false 0 0.5",
+        "7 server nothing | false 0 0.5", "7 41 Played Playing=true | true 0 2", "7 93 nothing | false 0 0.5"] {
+        assert!(lines.iter().any(|line| line.ends_with(&format!("print: {wanted}"))), "no {wanted}: {lines:#?}");
+    }
+}
+
+/// A server's write of a Sound after a client's of the same frame is the last each client hears of it, also where the server had written
+/// it before the client's came (from an OnServerInvoke, which runs in its place among them) and however much else that frame changed before, between and after them.
+/// What it wrote before goes out as it was then: the other client reads it in a call that the server makes in between, and the client that
+/// writes ends with it, unless it writes the Sound again after hearing it (studio_client_sound_crossing.luau).
+#[test]
+fn a_servers_write_of_a_sound_after_a_clients_is_the_last_everywhere() {
+    for (latency, others) in [("1", 0), ("2", 0), ("1", 9000), ("2", 9000)] {
+        let harness = r##"
+local Players = game:GetService("Players")
+local NAMES = { "Seek", "Bell", "Once", "Mid" }
+return {
+    Server = function()
+        local Ask, Look, After, S = Instance.new("RemoteFunction"), Instance.new("RemoteFunction"), Instance.new("RemoteEvent"), {}
+        Ask.Name, Look.Name, After.Name = "Ask", "Look", "After"
+        for _, Name in NAMES do
+            S[Name] = Instance.new("Sound")
+            S[Name].Name, S[Name].Parent = Name, workspace
+        end
+        local function Others(Name) for Count = 1, OTHERS do workspace:SetAttribute(Name, Count) end end
+        Ask.OnServerInvoke = function()
+            Others("Before")
+            S.Seek.TimePosition = 5
+            S.Once.TimePosition = 5
+            S.Mid.TimePosition = 4
+            S.Mid.TimePosition = 5
+            S.Bell:Play()
+            for _, Player in Players:GetPlayers() do task.spawn(Look.InvokeClient, Look, Player) end
+            Others("Between")
+        end
+        After.OnServerEvent:Connect(function()
+            S.Seek.TimePosition = 7
+            S.Bell:Play()
+            Others("After")
+        end)
+        Ask.Parent, Look.Parent, After.Parent = workspace, workspace, workspace
+        task.wait(1.5)
+        print("server", S.Seek.TimePosition, S.Bell.Playing, S.Once.TimePosition, S.Mid.TimePosition)
+    end,
+    Client = function()
+        local Ask, After, S = workspace:WaitForChild("Ask"), workspace:WaitForChild("After"), {}
+        for _, Name in NAMES do S[Name] = workspace:WaitForChild(Name) end
+        workspace:WaitForChild("Look").OnClientInvoke = function()
+            print(Players.LocalPlayer.UserId, "in the call", S.Mid.TimePosition, S.Bell.Playing)
+        end
+        task.wait(0.5)
+        if Players.LocalPlayer.UserId == 41 then
+            task.spawn(Ask.InvokeServer, Ask)
+            S.Seek.TimePosition = 2
+            S.Once.TimePosition = 2
+            S.Mid.TimePosition = 2
+            S.Mid.TimePosition = 3
+            S.Bell:Play()
+            S.Bell:Stop()
+            After:FireServer()
+            task.wait()
+            S.Once.TimePosition = 3
+        end
+        task.wait(1)
+        print(Players.LocalPlayer.UserId, S.Seek.TimePosition, S.Bell.Playing, S.Once.TimePosition, S.Mid.TimePosition)
+    end,
+}
+"##;
+        let summary = run_pair(
+            "client-sound-last",
+            &harness.replace("OTHERS", &others.to_string()),
+            None,
+            &["--latency", latency, "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#],
+        );
+        let lines = lines(&summary);
+        let writer = if latency == "1" { "41 7 true 3 5" } else { "41 7 true 5 5" };
+        for line in ["server 7 true 3 3", "93 7 true 3 3", writer, "41 in the call 5 true", "93 in the call 5 true"] {
+            assert!(lines.iter().any(|have| have.ends_with(&format!("print: {line}"))), "latency {latency}, {others} others, {line}: {lines:#?}");
+        }
+    }
+}
+
+/// So does a Sound that comes back in that frame from the PlayerGui of the client that writes it, whether the other client had it before or
+/// not, and wherever among the writes it comes back.
+#[test]
+fn a_servers_write_of_a_sound_that_comes_back_is_the_last_everywhere() {
+    for latency in ["1", "2"] {
+        let summary = run_pair(
+            "client-sound-back",
+            r##"
+local Players = game:GetService("Players")
+local function Each(Do)
+    for _, Kind in { "New", "Old" } do
+        for _, How in { "Before", "Between", "First", "Last" } do Do(Kind .. How, How, Kind == "Old") end
+    end
+end
+return {
+    Server = function()
+        local Ask, After, S = Instance.new("RemoteFunction"), Instance.new("RemoteEvent"), {}
+        Ask.Name, After.Name = "Ask", "After"
+        while #Players:GetPlayers() < 2 do task.wait() end
+        local Gui = Players:GetPlayerByUserId(41):WaitForChild("PlayerGui")
+        Each(function(Name, _, Old)
+            S[Name] = Instance.new("Sound")
+            S[Name].Name, S[Name].Parent = Name, if Old then workspace else Gui
+        end)
+        task.wait(0.3)
+        Each(function(Name) S[Name].Parent = Gui end)
+        local function Write(At, First, Last)
+            Each(function(Name, How)
+                if How == First then S[Name].Parent = workspace end
+                S[Name].TimePosition = At
+                S[Name]:Play()
+                if How == Last then S[Name].Parent = workspace end
+            end)
+        end
+        Ask.OnServerInvoke = function() Write(5, "Before", "Between") end
+        After.OnServerEvent:Connect(function() Write(7, "First", "Last") end)
+        Ask.Parent, After.Parent = workspace, workspace
+    end,
+    Client = function()
+        local Ask, After, Me = workspace:WaitForChild("Ask"), workspace:WaitForChild("After"), Players.LocalPlayer
+        task.wait(0.8)
+        if Me.UserId == 41 then
+            local S = {}
+            Each(function(Name) S[Name] = Me.PlayerGui[Name] end)
+            task.spawn(Ask.InvokeServer, Ask)
+            Each(function(Name)
+                S[Name].TimePosition = 2
+                S[Name]:Play()
+                S[Name]:Stop()
+            end)
+            After:FireServer()
+        end
+        task.wait(0.7)
+        Each(function(Name)
+            local Copy = workspace:FindFirstChild(Name)
+            print(Me.UserId, Name, Copy and Copy.TimePosition, Copy and Copy.Playing)
+        end)
+    end,
+}
+"##,
+            None,
+            &["--latency", latency, "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#],
+        );
+        let lines = lines(&summary);
+        for who in ["41", "93"] {
+            for name in ["NewBefore", "NewBetween", "NewFirst", "NewLast", "OldBefore", "OldBetween", "OldFirst", "OldLast"] {
+                assert!(lines.iter().any(|line| line.ends_with(&format!("print: {who} {name} 7 true"))), "latency {latency}, {who} {name}: {lines:#?}");
+            }
+        }
+    }
+}
+
+/// The server and a client write one Sound at about the same time. With a latency of 1 the later write finds the earlier one there, and is the
+/// last on both sides (here the client's, a frame later); with 2 the two cross, and each side ends with the other's.
+#[test]
+fn writes_of_a_sound_from_both_sides_at_once_cross_from_a_latency_of_two() {
+    for (latency, wait, server, client) in [("1", 4, "2 false", "2 false"), ("2", 3, "2 false", "5 true")] {
+        let harness = r##"
+return {
+    Server = function()
+        local Seek, Bell = Instance.new("Sound"), Instance.new("Sound")
+        Seek.Name, Bell.Name = "Seek", "Bell"
+        Seek.Parent, Bell.Parent = workspace, workspace
+        task.wait(1)
+        workspace:SetAttribute("Go", true)
+        for _ = 1, 4 do task.wait() end
+        Seek.TimePosition = 5
+        Bell.Playing = true
+        task.wait(0.5)
+        print("server", Seek.TimePosition, Bell.Playing)
+    end,
+    Client = function()
+        local Seek, Bell = workspace:WaitForChild("Seek"), workspace:WaitForChild("Bell")
+        workspace:GetAttributeChangedSignal("Go"):Wait()
+        for _ = 1, WAIT + 1 do task.wait() end
+        Seek.TimePosition = 2
+        Bell.Playing = true
+        Bell.Playing = false
+        task.wait(0.5)
+        print("client", Seek.TimePosition, Bell.Playing)
+    end,
+}
+"##;
+        let summary = run_pair("client-sound-cross", &harness.replace("WAIT", &wait.to_string()), None, &["--latency", latency]);
+        let lines = lines(&summary);
+        for (side, end) in [("server", server), ("client", client)] {
+            assert!(has(&lines, &format!("{side} print: {side} {end}")), "latency {latency}, {side}: {lines:#?}");
+        }
+    }
+}

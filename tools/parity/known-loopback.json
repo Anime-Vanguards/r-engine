@@ -150,5 +150,11 @@
 			"line": "client: into a folder the client has destroyed, there: the client's copy is in Top, MaxSpeed 25",
 			"why": "The server moves the seat into a folder whose copy the client has destroyed. In Studio the client's copy goes into that destroyed folder, here to nil, as for any instance. Its writes reach the server in both."
 		}
+	],
+	"studio_client_sound_gaps": [
+		{
+			"line": "server: the client's Play, frames after its TimeLength: 0: Played 2 or 3; plays after each: most, some, some, some",
+			"why": "r-engine's client ends its Sound a frame after the wait, alike for every Sound, so each later Play() finds it still playing and fires no Played: the server hears the first pass only. In Studio the end comes before some of the later Play() calls, and the server hears those"
+		}
 	]
 }
