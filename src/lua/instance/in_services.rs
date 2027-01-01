@@ -785,6 +785,13 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
             && (common == new || state.dom.get(new).is_some_and(|target| target.parent == Some(common)))
         {
             crate::dispatch::cost::PARENT_LOOSE_RELINK
+        } else if leaves && script && engine.options.studio && !engine.options.edit_mode() && engine.options.run_context == RunContext::Client
+            && &*class.name == "Part" && instance.children.is_empty()
+            && let (Some(old), Some(new)) = (instance.parent, parent)
+            && old != new && !crate::dispatch::services::in_data_model(&state, old)
+        {
+            // Moving a leaf Part between separate detached containers, Studio 0.751, three clients.
+            146.125e-9
         } else if leaves && instance.parent.is_none() && instance.children.is_empty()
             && let Some(target) = parent.and_then(|p| state.dom.get(p))
         {
@@ -1113,6 +1120,9 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             // A template under a loose Folder is still outside the DataModel.
             let detached_gui = client_clone && matches!(&*engine.reflection.class(root.class).name, "ScreenGui" | "BillboardGui")
                 && !crate::dispatch::services::in_data_model(&state, id);
+            let mut effects_tree = client_clone && engine.options.studio && pairs.len() > 1
+                && matches!(&*engine.reflection.class(root.class).name, "Part" | "Model");
+            let (mut parts, mut effects) = (0usize, 0usize);
             let mut keys = 0;
             let mut properties = 0;
             let mut tags = 0;
@@ -1129,7 +1139,16 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
                 }
                 let mut price = if Some(class) == folder { crate::dispatch::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
                 if client_clone {
-                    match &*engine.reflection.class(class).name {
+                    let name = &*engine.reflection.class(class).name;
+                    if effects_tree {
+                        match name {
+                            "Part" => parts += 1,
+                            "Attachment" | "Beam" | "ParticleEmitter" => effects += 1,
+                            "Model" => {}
+                            _ => effects_tree = false,
+                        }
+                    }
+                    match name {
                         "ScreenGui" if detached_gui && source == id => price = crate::dispatch::cost::CLONE_SCREEN_GUI,
                         "Frame" | "ImageLabel" if detached_leaf || detached_gui => {}
                         "Frame" | "ImageLabel" | "CanvasGroup" | "TextLabel" | "TextButton" => price += crate::dispatch::cost::CLONE_WIDGET,
@@ -1139,6 +1158,11 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
                 work += price;
                 // (where each instance's price came from: cost.rs cloned_kinds)
                 touched.book_kinds_with(price, || crate::dispatch::cost::cloned_kinds(&engine.reflection, class));
+            }
+            // Studio 0.751: the detached 1- and 4-Part effects templates added 1.073 and
+            // 1.012 us per Part. Prorate sparse copies and cap at the measured three effects per Part.
+            if effects_tree && effects > 0 && parts > 0 && !crate::dispatch::services::in_data_model(&state, id) {
+                work += (effects as f64 / 3.0).min(parts as f64) * 1042.672e-9;
             }
             work += keys as f64 * crate::dispatch::cost::CLONE_ATTRIBUTE;
             work += properties as f64 * crate::dispatch::cost::CLONE_PROPERTY + tags as f64 * crate::dispatch::cost::CLONE_TAG;

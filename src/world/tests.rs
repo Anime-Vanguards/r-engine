@@ -7658,7 +7658,7 @@ fn a_part_a_move_leaves_where_it_is_costs_the_look_alone() {
         ("PivotKept", crate::cost::PIVOT_KEPT),
         ("PivotMoved", crate::cost::PIVOT_PART),
         ("BulkKept", crate::cost::BULK_KEPT),
-        ("BulkMoved", crate::cost::BULK_MOVED),
+        ("BulkMoved", crate::cost::STUDIO_BULK_FAST.0),
     ] {
         let want = 99.0 * each;
         // (a part that moves pays a little beyond its own price for what follows the move)

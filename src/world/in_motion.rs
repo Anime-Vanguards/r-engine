@@ -95,7 +95,7 @@ pub fn install(engine: &Rc<Engine>) {
         let base_part = reflection.class_id("BasePart");
         behaviors.add_method(world_root, bulk, method(move |lua, engine, _, args| {
             let BulkMoves { moves, mode } = bulk_moves(lua, engine, args, base_part)?;
-            // (the default mode fires every event; Studio: 1.03 us a part, FireCFrameChanged 0.42)
+            // The default mode fires every event.
             // (and how many changes each move counts for the children beside a MeshPart a part holds: cost.rs mesh_siblings, one with
             // FireCFrameChanged, a CFrame write's with every event)
             let cframe_only = mode.is_some_and(|item| &*engine.reflection.enum_item_info(item).name == "FireCFrameChanged");
@@ -104,6 +104,8 @@ pub fn install(engine: &Rc<Engine>) {
             } else {
                 (crate::startup::cost::BULK_MOVED_ALL_EVENTS, crate::startup::cost::part_changes("CFrame", false))
             };
+            let studio = engine.options.studio && !engine.options.edit_mode() && !engine.options.server();
+            let (moved, mut fixed) = if cframe_only { crate::startup::cost::STUDIO_BULK_FAST } else { crate::startup::cost::STUDIO_BULK_ALL };
             // (the frame's first BulkMoveTo runs the engine's code for it cold, and a part the frame had not touched is read cold with
             // the emitters it carries, one the frame before touched too for less: cost.rs Path::BulkMove, BULK_COLD_PART, BULK_AGAIN_CALL)
             let mut cold = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::startup::cost::Path::BulkMove);
@@ -151,7 +153,13 @@ pub fn install(engine: &Rc<Engine>) {
                 let state = engine.state.borrow();
                 let part = state.dom.at(id);
                 let siblings = if part.version == version { 0 } else { crate::startup::lua::instance::mesh_siblings(engine, &state, part.class, id) };
-                let own = if kept { crate::startup::cost::BULK_KEPT } else { each };
+                let own = if kept {
+                    crate::startup::cost::BULK_KEPT
+                } else if studio && &*engine.reflection.class(part.class).name == "Part" && state.dom.is_descendant_of(id, engine.world().workspace) {
+                    moved + std::mem::take(&mut fixed)
+                } else {
+                    each
+                };
                 let price = own + crate::startup::cost::mesh_siblings(siblings, changes);
                 state.sched.charge(price);
                 drop(state);

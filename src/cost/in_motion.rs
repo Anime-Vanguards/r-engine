@@ -118,6 +118,10 @@ pub const CONNECT_FIRST: f64 = 7.0e-6;
 /// share kept as the playtest measured it)
 pub const BULK_MOVED: f64 = 0.88e-6;
 pub const BULK_MOVED_ALL_EVENTS: f64 = 2.58e-6;
+/// Studio 0.751 playing client, medians of three warm 16/64 Part pairs. The fixed share
+/// is what remains above the existing dispatch cost. Only the first changed Part pays it.
+pub const STUDIO_BULK_FAST: (f64, f64) = (246.528e-9, 295.139e-9);
+pub const STUDIO_BULK_ALL: (f64, f64) = (391.493e-9, 175.694e-9);
 /// ... a part it is given the CFrame it has (the sessions of `PIVOT_KEPT`, FireCFrameChanged): the frame's second call 0.091 us a
 /// part, 0.078 in the other two sessions, against 1.04 a stud away
 pub const BULK_KEPT: f64 = 0.085e-6;

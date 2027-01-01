@@ -14994,6 +14994,67 @@ fn client_prices_tag_results_and_local_moves_in_detached_trees() {
 }
 
 #[test]
+fn studio_client_prices_moved_parts_beam_changes_and_detached_copies() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local function price(fn, n)
+            fn(1)
+            fn(2)
+            local start = os.clock()
+            for i = 1, n do fn(i) end
+            return (os.clock() - start) * 1e9 / n
+        end
+        local function near(name, value, target, tolerance)
+            assert(math.abs(value - target) < tolerance, name .. " " .. tostring(value))
+        end
+        local function bulk(mode, n)
+            local parts, a, b = {}, {}, {}
+            for i = 1, n do
+                local p = Instance.new("Part")
+                p.Anchored, p.Parent = true, workspace
+                parts[i], a[i], b[i] = p, CFrame.new(i, 3, 0), CFrame.new(i, 5, 0)
+            end
+            return price(function(i) workspace:BulkMoveTo(parts, if i % 2 == 1 then a else b, mode) end, 16)
+        end
+        local fast, all = Enum.BulkMoveMode.FireCFrameChanged, Enum.BulkMoveMode.FireAllEvents
+        near("fast slope", (bulk(fast, 64) - bulk(fast, 16)) / 48, 246.528, 1)
+        near("all slope", (bulk(all, 64) - bulk(all, 16)) / 48, 391.493, 1)
+        near("fast call", bulk(fast, 16), 4540, 60)
+        near("all call", bulk(all, 16), 6740, 60)
+        local p = Instance.new("Part")
+        local beam = Instance.new("Beam", p)
+        local function toggle(i) beam.Enabled = i % 2 == 0 end
+        local function width(i) beam.Width0 = i end
+        local function length(i) beam.TextureLength = i end
+        local function same() beam.Enabled = true end
+        local quiet = price(same, 128)
+        near("loose toggle", price(toggle, 128), 82, 6)
+        near("loose width", price(width, 128), 79, 6)
+        near("loose length", price(length, 128), 79, 6)
+        beam.Parent = nil
+        near("standalone", price(toggle, 128), 168, 6)
+        beam.Parent = p
+        p.Parent = workspace
+        near("live toggle", price(toggle, 128), 122, 6)
+        near("live width", price(width, 128), 115, 6)
+        near("live length", price(length, 128), 114, 6)
+        near("quiet", price(same, 128) - quiet, 0, 2)
+        p.Parent = nil
+        local a = Instance.new("Attachment", p)
+        Instance.new("ParticleEmitter", a)
+        local function copy() return p:Clone() end
+        local loose = price(copy, 32)
+        p.Parent = workspace
+        near("loose effect clone premium", loose - price(copy, 32), 1042.672, 8)
+        local x, y = Instance.new("Folder"), Instance.new("Folder")
+        local leaf = Instance.new("Part", x)
+        near("detached leaf", price(function(i) leaf.Parent = if i % 2 == 1 then y else x end, 128), 316, 12)
+    "#);
+}
+
+#[test]
 fn visible_change_on_a_label_prices_only_the_two_measured_placements() {
     use super::RunContext::{Client, Edit, Server};
     for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {

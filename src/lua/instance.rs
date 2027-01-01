@@ -523,6 +523,23 @@ pub fn finish_script_write(
     {
         price += crate::cost::text_input(input.bytes, changed);
     }
+    // Three Studio 0.751 playing clients, alternating writes on a Beam under a Part.
+    // Keep cold and toggle charges separate. Standalone Beams were not measured.
+    if changed && engine.reflection.class(class).flags & crate::reflection::class_flags::EFFECT != 0
+        && engine.options.studio && !engine.options.edit_mode() && !engine.options.server()
+        && &*engine.reflection.class(class).name == "Beam"
+        && instance.parent.is_some_and(|p| &*engine.reflection.class(state.dom.at(p).class).name == "Part")
+    {
+        price -= match (engine.reflection.name(name), place) {
+            ("TextureLength", 0) => 83.492e-9,
+            ("TextureLength", 1) => 79.727e-9,
+            ("Width0", 0) => 83.883e-9,
+            ("Width0", 1) => 78.555e-9,
+            ("Enabled", 0) => 86.789e-9,
+            ("Enabled", 1) => 77.945e-9,
+            _ => 0.0,
+        };
+    }
     price += studio_setter_price(engine, state, id, class, name, changed);
     let replicated = if changed && flags & wf::SERVER_REPLICATED != 0 { replicated_price(engine, state, id, plan, place) } else { 0.0 };
     let mut touched = state.sched.touched.borrow_mut();
