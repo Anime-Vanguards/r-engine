@@ -852,6 +852,40 @@ fn deferred_budget_and_errors() {
 }
 
 #[test]
+fn coroutine_thread_charges_have_their_own_boundary_sites() {
+    let (lua, engine) = start();
+    let temp = crate::test_temp::Temp::new("coroutine-boundary");
+    let out = temp.join("data.json");
+    crate::boundary::begin(crate::boundary::Config { out: out.clone(), top: 16, phase: None });
+    crate::luau_profile::install(&lua);
+    run(&lua, &engine, r#"
+        local thread = task.delay(60, function() end)
+        local co = coroutine.create(function() end)
+        local wrapped = coroutine.wrap(function() end)
+        assert(not pcall(coroutine.create, false))
+        assert(not pcall(coroutine.wrap, false))
+        task.cancel(thread)
+    "#);
+    crate::boundary::finish().unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(out).unwrap()).unwrap();
+    assert_eq!(report["zero_time"], true);
+    let rows = report["by_site_count"].as_array().unwrap();
+    for (name, count, seconds) in [
+        ("task.delay", 1, crate::cost::THREAD + crate::cost::DELAYED),
+        ("coroutine.create", 2, crate::cost::THREAD),
+        ("coroutine.wrap", 2, crate::cost::THREAD),
+    ] {
+        let sites = rows.iter().filter(|row| row["member"] == name).collect::<Vec<_>>();
+        assert_eq!(sites.len(), count, "{name} in {rows:?}");
+        for site in sites {
+            assert_eq!(site["count"], 1);
+            let charge = site["cost_ms_per_s"].as_f64().unwrap() * 1e-3;
+            assert!((charge - seconds).abs() < 1e-13, "{site}");
+        }
+    }
+}
+
+#[test]
 fn deferred_threads_survive_collected_cancelled_ones() {
     // Cancelled threads were listed by address forever, so a task.defer whose new thread was allocated where a
     // collected cancelled one had been never ran (a replay lost a third of its defers across Heartbeat:Wait)

@@ -505,7 +505,14 @@ static int luaB_xpcallcont(lua_State* L, int status)
 static int luaB_tostring(lua_State* L)
 {
     luaL_checkany(L, 1);
+    bool number = ttisnumber(L->base) && !L->global->mt[LUA_TNUMBER];
     luaL_tolstring(L, 1, NULL);
+    // luaL_tolstring formats the number itself, bypassing luaV_tostring.
+    if (number && luaE_scriptwork(L))
+    {
+        L->global->work.numtostr++;
+        luaE_workmarkbit(L->global, LUA_WBIT_NUMTOSTR);
+    }
     return 1;
 }
 

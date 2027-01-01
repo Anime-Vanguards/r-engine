@@ -2724,6 +2724,10 @@ fn declined_builtin_results_keep_only_the_matching_fast_work() {
         close(create(512) - create(8), (array + cost::LUAU_LARGE_BLOCK) * 1e-9);
     }
     close(pair("table.unpack", "return table.unpack(t)", 8), 8.0 * cost::LUAU_MOVED * 1e-9);
+    // Both paths truncate 8.5 to 8. At 9 the requested range reaches past the array.
+    close(pair("table.unpack", "return table.unpack(t, 1, n + 0.5)", 8), 8.0 * cost::LUAU_MOVED * 1e-9);
+    let past = measure("table.unpack", "return table.unpack(t, 1, n + 1)", 8, false);
+    close(past.0, past.3);
     // The input keeps "abc" interned. Both paths still look up three bytes.
     let chars = pair("string.char", "return string.char(n,98,99)", 97);
     close(chars, 3.0 * (cost::LUAU_STRING_CHAR + cost::LUAU_STRING_BYTE) * 1e-9);

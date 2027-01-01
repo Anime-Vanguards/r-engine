@@ -766,7 +766,20 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     // coroutine.create and wrap: the VM's, after charging the script for the thread as task.spawn does (lua/builtins.rs)
     let coroutine: LuaTable = exports.read("Coroutine")?;
     let native_coroutine: LuaTable = globals.read("coroutine")?;
-    let charge = charge_fn(lua, engine)?;
+    let e = engine.clone();
+    let charge = lua.create_action(c"", move |lua, input| {
+        let seconds = LuaValue::argument::<f64>(input, 0)?;
+        let state = e.state.borrow();
+        state.sched.charge(seconds);
+        // The raw create or wrap frame calls this action before checking its argument.
+        if crate::rigs::boundary::active() && !state.sched.is_muted()
+            && let Some((Some(name), true)) = lua.frame_name(1)
+        {
+            crate::rigs::boundary::enter(lua.state());
+            crate::rigs::boundary::record_named(crate::rigs::boundary::Kind::Method, "coroutine", &name, seconds);
+        }
+        Ok(())
+    })?;
     // (coroutine.create and wrap pass their new thread to inherit_thread_context)
     let inherit = lua.create_action(c"", |lua, input| {
         let thread = LuaValue::argument::<LuaThread>(input, 0)?;

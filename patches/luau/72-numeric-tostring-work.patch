@@ -1,0 +1,22 @@
+# Topic: Numeric tostring fallback work
+#
+# What it does: count the completed number conversion on the library path
+# just as luauF_tostring does. Leave host number metatables alone.
+# Why upstream lacks it: the emulator counts numeric conversions for its work clock.
+
+diff --git a/luau/VM/src/lbaselib.cpp b/luau/VM/src/lbaselib.cpp
+--- a/luau/VM/src/lbaselib.cpp
++++ b/luau/VM/src/lbaselib.cpp
+@@ -506,5 +506,12 @@
+ {
+     luaL_checkany(L, 1);
++    bool number = ttisnumber(L->base) && !L->global->mt[LUA_TNUMBER];
+     luaL_tolstring(L, 1, NULL);
++    // luaL_tolstring formats the number itself, bypassing luaV_tostring.
++    if (number && luaE_scriptwork(L))
++    {
++        L->global->work.numtostr++;
++        luaE_workmarkbit(L->global, LUA_WBIT_NUMTOSTR);
++    }
+     return 1;
+ }

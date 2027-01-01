@@ -331,6 +331,30 @@ fn table_find_fast_path() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn numeric_tostring_counts_indirect_library_calls() -> Result<()> {
+    use r_engine::cost;
+    let lua = Lua::new()?;
+    lua.sandbox()?;
+    let probe: Function = lua.load("=tostring_work", r#"
+        local functions = {tostring}
+        local obj = setmetatable({}, {__tostring = function() return "8" end})
+        return function(n)
+            assert(functions[1](n) == "8")
+            assert(functions[1]("8") == "8")
+            assert(functions[1](obj) == "8")
+            assert(tostring(n) == "8")
+            assert(not pcall(functions[1]))
+        end
+    "#)?.call_one(&[])?.read()?;
+    cost::set_work_counting(&lua, true);
+    let count = || unsafe { (*cost::lua_workcounters(lua.state())).numtostr };
+    let before = count();
+    probe.call_void(&[8i32.into()])?;
+    assert_eq!(count() - before, 2);
+    Ok(())
+}
+
 /// The buffer library has readvectorf32x2/x3 and writevectorf32x2/x3 and no x4 ones, as Roblox's reference lists them and a Studio
 /// 0.751 play test has them (tools/parity/expected/server/docs_buffer_vector.txt); the integer type and
 /// library are gone, and the binding's default libraries open none; the binding reads every value type by 0.747's tags

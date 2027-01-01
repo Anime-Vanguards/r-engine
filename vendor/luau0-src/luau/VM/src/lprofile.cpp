@@ -2296,7 +2296,7 @@ static int fastResultSlot(const ProfFunction& f, int at, StkId ra, StkId top)
     case LBF_TABLE_UNPACK:
         if (results < 0 && n >= 1 && ttistable(args) &&
             (n == 1 || (n == 3 && ttisnumber(args + 1) && nvalue(args + 1) == 1 && ttisnumber(args + 2) &&
-                        nvalue(args + 2) <= hvalue(args)->sizearray)))
+                        nvalue(args + 2) > -1 && nvalue(args + 2) < double(hvalue(args)->sizearray) + 1)))
             return kHostOpsSlot + LUA_WORK_MOVED;
         break;
     case LBF_TABLE_CREATE:
