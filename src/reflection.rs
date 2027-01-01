@@ -2245,7 +2245,10 @@ impl Reflection {
 
             if is_new || self.classes[id as usize].raw_defaults.is_none() {
                 let mut defaults = FxHashMap::default();
-                for (property_name, value) in &descriptor.default_properties {
+                // (sorted, as the classes: a name the dump lacks gets its id here, and a cached plan keeps ids (project/plan))
+                let mut given: Vec<_> = descriptor.default_properties.iter().collect();
+                crate::sort::by(&mut given, |a, b| a.0.cmp(b.0));
+                for (property_name, value) in given {
                     let raw = match value {
                         Variant::Enum(item) => {
                             // Lune: the enum named by the class's own property descriptor

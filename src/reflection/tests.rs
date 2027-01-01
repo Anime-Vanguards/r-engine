@@ -289,3 +289,16 @@ fn capability_properties_are_what_the_security_data_makes() {
     assert_eq!(reflection.restriction(lighting, style).map(|r| r.write), Some(Some(caps_of("PluginOrOpenCloud"))));
     assert_eq!(reflection.restriction(folder, K::Name as NameId), None);
 }
+
+/// Every process gives a name the same id: a place's compiled plan (`<state>/snapshot-plans`) keeps the ids of the properties it
+/// sets, and another process reads it. MaterialService's saved overrides (`PlasticName`) are names the dump lacks, which the
+/// rbx-dom supplement interns from a map whose order is the process's own; in order, they take their ids by name.
+#[test]
+fn names_the_dump_lacks_take_their_ids_in_order() {
+    let reflection = Reflection::load().unwrap();
+    let mut names: Vec<&str> = ENGINE_ONLY.iter().copied().filter(|name| name.ends_with("Name")).collect();
+    names.sort_unstable();
+    assert!(names.len() >= 40, "{names:?}");
+    let ids: Vec<_> = names.iter().map(|name| reflection.name_id(name).unwrap()).collect();
+    assert!(ids.is_sorted(), "{:?}", names.iter().zip(&ids).collect::<Vec<_>>());
+}
