@@ -7535,6 +7535,38 @@ fn pivot_to_builds_offsets_on_the_first_detached_model_write() {
 }
 
 #[test]
+fn rejected_pivot_targets_leave_the_pivot_path_cold() {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, r#"
+        local M = Instance.new("Model")
+        Instance.new("Part", M).Anchored = true
+        M.Parent = workspace
+        shared.Subject = M
+    "#);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let cold = || engine.state.borrow().sched.touched.borrow().path_cold(crate::cost::Path::Pivot);
+    let attempts = || engine.state.borrow().sched.touched.borrow().ops().pivots;
+    let before = attempts();
+    assert!(cold());
+    run(&lua, &engine, r#"
+        local M = shared.Subject
+        assert(not pcall(function() M:PivotTo() end))
+        assert(not pcall(function() M:PivotTo(Vector3.zero) end))
+        assert(not pcall(M.PivotTo, M, nil))
+        assert(not pcall(M.PivotTo, M, M))
+    "#);
+    assert_eq!(attempts() - before, 4);
+    assert!(cold());
+    run(&lua, &engine, "shared.Subject:PivotTo(CFrame.new(5, 0, 0))");
+    assert!(!cold());
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    assert!(cold());
+    run(&lua, &engine, "local M = shared.Subject; M.PivotTo(M, CFrame.identity)");
+    assert!(!cold());
+    assert_eq!(attempts() - before, 6);
+}
+
+#[test]
 fn pivot_to_pays_for_the_descendants_it_looks_at() {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");

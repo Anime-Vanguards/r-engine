@@ -107,7 +107,9 @@ unsafe fn namecall_fast(state: *mut ffi::lua_State, replaced: bool) -> Out {
         } else {
             lower_first
         };
-        charge_method(api, engine, id, class, name, &member, dispatch, true);
+        charge_method(api, id, class, name, &member, Some(dispatch), || {
+            ffi::lua_gettop(state) >= 2 && !ffi::lua_touserdatatagged(state, 2, lune_roblox::tags::CFRAME.into()).is_null()
+        });
         match member.call {
             // (a method a parallel part may not call, before its self and arguments: lua/thread_safety.rs; the C function's state
             // is the running thread's)

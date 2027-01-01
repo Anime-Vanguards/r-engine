@@ -720,11 +720,12 @@ pub unsafe fn method_member(api: &Api, class: ClassId, key: *const c_char, exact
 }
 
 /// What a method's call costs the work clock beyond the call itself, charged (and crossed for the boundary profile): the method's own
-/// price (cost.rs method, `extra` beside it), the instance's first touch in the frame, with `first_call` the method's first call in the
-/// frame (its code cold: cost.rs FIRST_CALL), and PivotTo's cold parts.
+/// price (cost.rs method) and the instance's first touch in the frame. A namecall also pays its dispatch cost and the method's
+/// first call in the frame (cost.rs FIRST_CALL). PivotTo pays for cold parts only with a valid target.
 #[doc(hidden)]
 #[inline]
-pub fn charge_method(api: &Api, engine: &Engine, id: InstanceId, class: ClassId, name: NameId, member: &Member, extra: f64, first_call: bool) {
+pub fn charge_method(api: &Api, id: InstanceId, class: ClassId, name: NameId, member: &Member, namecall_extra: Option<f64>, pivot_target: impl FnOnce() -> bool) {
+    let engine = api.engine();
     if crate::dispatch::cost::tally_enabled() {
         crate::dispatch::cost::tally_member("call", &engine.reflection.class(class).name, || engine.reflection.name(name).to_string());
     }
@@ -733,7 +734,7 @@ pub fn charge_method(api: &Api, engine: &Engine, id: InstanceId, class: ClassId,
         let mut touched = api.touched.borrow_mut();
         // (where the method's own price came from: cost.rs method_kinds)
         touched.book_kinds_with(member.cost as f64, || crate::dispatch::cost::method_kinds_for(&engine.reflection, class, engine.reflection.name(name)));
-        let first = if first_call {
+        let first = if namecall_extra.is_some() {
             touched.first_use_with(crate::dispatch::cost::MemberUse::Call, name, || crate::dispatch::cost::first_call_extra(engine.reflection.name(name)))
         } else {
             0.0
@@ -741,11 +742,11 @@ pub fn charge_method(api: &Api, engine: &Engine, id: InstanceId, class: ClassId,
         let touch = touched.touch(id.index, class, serial);
         // (GetPivot and GetExtentsSize read more than the instance: cost.rs method_alone)
         let alone = if member.alone > 0.0 { touched.alone_more(f64::from(member.alone), id.index, class, crate::dispatch::cost::Side::Pivot) } else { 0.0 };
-        member.cost as f64 + touch + alone + first + extra
+        member.cost as f64 + touch + alone + first + namecall_extra.unwrap_or(0.0)
     };
     // (PivotTo: the frame's first one, and the parts it carries and what hangs on them that the frame had not touched: cost.rs
     // Path::Pivot, priced here so the engine's Luau body is unchanged)
-    let cost = if api.touched.borrow().pivot_to == Some(name) { cost + linstance::pivot_cold(engine, id) } else { cost };
+    let cost = if api.touched.borrow().pivot_to == Some(name) { cost + linstance::pivot_cold(engine, id, pivot_target()) } else { cost };
     api.charge(cost);
     api.cross(crate::dispatch::boundary::Kind::Method, class, Some(name), false, id, cost, true);
 }
@@ -776,7 +777,7 @@ pub(crate) fn charge_value_call(engine: &Engine, id: InstanceId, name: NameId) {
     };
     let member = api.member(class, name);
     if !matches!(member.call, Call::NotMethod) {
-        charge_method(&api, engine, id, class, name, &member, 0.0, false);
+        charge_method(&api, id, class, name, &member, None, || true);
     }
 }
 
@@ -792,7 +793,9 @@ pub(crate) unsafe fn charge_luau_value_call(state: *mut ffi::lua_State, name: Na
         let Some(class) = engine.state.try_borrow().ok().and_then(|state| state.dom.get(id).map(|instance| instance.class)) else { return };
         let member = api.member(class, name);
         if !matches!(member.call, Call::NotMethod) {
-            charge_method(api, engine, id, class, name, &member, 0.0, false);
+            charge_method(api, id, class, name, &member, None, || {
+                ffi::lua_gettop(state) >= 2 && !ffi::lua_touserdatatagged(state, 2, lune_roblox::tags::CFRAME.into()).is_null()
+            });
         }
     }
 }
