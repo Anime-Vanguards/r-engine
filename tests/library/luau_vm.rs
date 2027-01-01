@@ -67,6 +67,51 @@ fn scalar_nan_signs_and_formats() -> Result<()> {
 }
 
 #[test]
+fn rejected_table_operations_charge_only_completed_items() -> Result<()> {
+    use r_engine::cost;
+    let lua = Lua::new()?;
+    lua.sandbox()?;
+    cost::set_work_counting(&lua, true);
+    let probe: Function = lua.load("=table_counts", r#"
+        local frozen = table.freeze({1, 2, 3})
+        return function(case)
+            if case == 1 then
+                local ok, err = pcall(table.create, 67108865)
+                assert(not ok and string.find(err, "table overflow", 1, true))
+            elseif case == 2 then
+                assert(not pcall(table.insert, frozen, 1, 0))
+                assert(not pcall(table.remove, frozen, 1))
+                local ok, err = pcall(table.move, {}, 1, 67108865, 1)
+                assert(not ok and string.find(err, "table overflow", 1, true))
+            elseif case == 3 then
+                assert(not pcall(table.concat, {}, "", 1, 1000000))
+                assert(not pcall(table.concat, {"x", "y", false}, "", 2, 99))
+            else
+                local t = table.create(3, "a")
+                table.insert(t, 2, "b")
+                table.remove(t, 1)
+                table.move(t, 2, 3, 1)
+                assert(table.concat(t, "-", 1, 2) == "a-a")
+                assert(table.concat(t, "", 3, 2) == "")
+                table.concat(t)
+                table.create(4)
+            end
+        end
+    "#)?.call_one(&[])?.read()?;
+    let counts = || unsafe {
+        let c = &*cost::lua_workcounters(lua.state());
+        (c.createitems, c.hostops[cost::MOVED_SLOT], c.concatitems)
+    };
+    for (case, expected) in [(1i32, (0, 0, 0)), (2, (0, 0, 0)), (3, (0, 0, 1)), (4, (7, 7, 5))] {
+        let before = counts();
+        probe.call_void(&[case.into()])?;
+        let after = counts();
+        assert_eq!((after.0 - before.0, after.1 - before.1, after.2 - before.2), expected, "case {case}");
+    }
+    Ok(())
+}
+
+#[test]
 fn table_find_counts_only_compared_elements() -> Result<()> {
     use r_engine::cost;
     let lua = Lua::new()?;
@@ -576,4 +621,37 @@ fn host_handle_and_reference_limits_keep_their_public_types() {
     drop(lua);
     assert!(!refs::at_capacity(&engine));
     engine.teardown();
+}
+
+#[test]
+fn char_counts_stop_at_the_first_invalid_argument() -> Result<()> {
+    use r_engine::cost;
+    let lua = Lua::new()?;
+    lua.sandbox()?;
+    cost::set_work_counting(&lua, true);
+    let probe: Function = lua.load("=char_counts", r#"
+        return function(value)
+            local function fails(f, message, ...)
+                local ok, err = pcall(f, ...)
+                assert(not ok and string.find(err, message, 1, true))
+            end
+            fails(string.char, "invalid value", 65, 256, 66)
+            fails(string.char, "number expected", false, 65)
+            fails(utf8.char, "value out of range", 65, 0x20ac, 0x110000, 66)
+            fails(utf8.char, "number expected", false)
+            assert(string.char("65", 66) == "AB")
+            assert(utf8.char("65") == "A")
+            string.char(value)
+            utf8.char(68, 69)
+        end
+    "#)?.call_one(&[])?.read()?;
+    let counts = || unsafe {
+        let c = &*cost::lua_workcounters(lua.state());
+        (c.hostops[cost::STRCHARS_SLOT], c.hostops[cost::UTF8CHARS_SLOT])
+    };
+    let before = counts();
+    probe.call_void(&[67.into()])?;
+    let after = counts();
+    assert_eq!((after.0 - before.0, after.1 - before.1), (4, 5));
+    Ok(())
 }

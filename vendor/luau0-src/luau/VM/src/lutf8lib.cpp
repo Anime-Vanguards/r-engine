@@ -157,8 +157,15 @@ static int luaO_utf8esc(char* buff, unsigned long x)
 // lighter replacement for pushutfchar; doesn't push any string onto the stack
 static int buffutfchar(lua_State* L, int arg, char* buff, const char** charstr)
 {
-    int code = luaL_checkinteger(L, arg);
-    luaL_argcheck(L, 0 <= code && code <= MAXUNICODE, arg, "value out of range");
+    int isnum;
+    int code = lua_tointegerx(L, arg, &isnum);
+    if (!isnum || code < 0 || code > MAXUNICODE)
+    {
+        luaE_worklib(L, LUA_WORK_UTF8CHARS, arg - 1);
+        if (!isnum)
+            luaL_typeerror(L, arg, lua_typename(L, LUA_TNUMBER));
+        luaL_argerror(L, arg, "value out of range");
+    }
     int l = luaO_utf8esc(buff, cast_to(long, code));
     *charstr = buff + UTF8BUFFSZ - l;
     return l;
@@ -177,7 +184,6 @@ static int utfchar(lua_State* L)
     const char* charstr;
 
     int n = lua_gettop(L); // number of arguments
-    luaE_worklib(L, LUA_WORK_UTF8CHARS, n);
     if (n == 1)
     { // optimize common case of single char
         int l = buffutfchar(L, 1, buff, &charstr);
@@ -194,6 +200,7 @@ static int utfchar(lua_State* L)
         }
         luaL_pushresult(&b);
     }
+    luaE_worklib(L, LUA_WORK_UTF8CHARS, n);
     return 1;
 }
 

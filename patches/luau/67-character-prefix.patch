@@ -1,0 +1,81 @@
+# Topic: count the prefix encoded before a bad character argument
+#
+# What it does: book the completed prefix on a type or range error and the full count
+# on success, using the conversion and type error of luaL_checkinteger.
+#
+# Why upstream lacks it: the emulator records the characters made by library calls.
+
+diff --git a/luau/VM/src/lstrlib.cpp b/luau/VM/src/lstrlib.cpp
+--- a/luau/VM/src/lstrlib.cpp
++++ b/luau/VM/src/lstrlib.cpp
+@@ -159,17 +159,24 @@
+     int n = lua_gettop(L); // number of arguments
+ 
+     luaL_Strbuf b;
+     char* ptr = luaL_buffinitsize(L, &b, n);
+-    luaE_worklib(L, LUA_WORK_STRCHARS, n);
+ 
+     for (int i = 1; i <= n; i++)
+     {
+-        int c = luaL_checkinteger(L, i);
+-        luaL_argcheck(L, uchar(c) == c, i, "invalid value");
++        int isnum;
++        int c = lua_tointegerx(L, i, &isnum);
++        if (!isnum || uchar(c) != c)
++        {
++            luaE_worklib(L, LUA_WORK_STRCHARS, i - 1);
++            if (!isnum)
++                luaL_typeerror(L, i, lua_typename(L, LUA_TNUMBER));
++            luaL_argerror(L, i, "invalid value");
++        }
+ 
+         *ptr++ = uchar(c);
+     }
++    luaE_worklib(L, LUA_WORK_STRCHARS, n);
+     luaL_pushresultsize(&b, n);
+     return 1;
+ }
+ 
+diff --git a/luau/VM/src/lutf8lib.cpp b/luau/VM/src/lutf8lib.cpp
+--- a/luau/VM/src/lutf8lib.cpp
++++ b/luau/VM/src/lutf8lib.cpp
+@@ -156,10 +156,17 @@
+ 
+ // lighter replacement for pushutfchar; doesn't push any string onto the stack
+ static int buffutfchar(lua_State* L, int arg, char* buff, const char** charstr)
+ {
+-    int code = luaL_checkinteger(L, arg);
+-    luaL_argcheck(L, 0 <= code && code <= MAXUNICODE, arg, "value out of range");
++    int isnum;
++    int code = lua_tointegerx(L, arg, &isnum);
++    if (!isnum || code < 0 || code > MAXUNICODE)
++    {
++        luaE_worklib(L, LUA_WORK_UTF8CHARS, arg - 1);
++        if (!isnum)
++            luaL_typeerror(L, arg, lua_typename(L, LUA_TNUMBER));
++        luaL_argerror(L, arg, "value out of range");
++    }
+     int l = luaO_utf8esc(buff, cast_to(long, code));
+     *charstr = buff + UTF8BUFFSZ - l;
+     return l;
+ }
+@@ -176,9 +183,8 @@
+     char buff[UTF8BUFFSZ];
+     const char* charstr;
+ 
+     int n = lua_gettop(L); // number of arguments
+-    luaE_worklib(L, LUA_WORK_UTF8CHARS, n);
+     if (n == 1)
+     { // optimize common case of single char
+         int l = buffutfchar(L, 1, buff, &charstr);
+         lua_pushlstring(L, charstr, l);
+@@ -193,8 +199,9 @@
+             luaL_addlstring(&b, charstr, l);
+         }
+         luaL_pushresult(&b);
+     }
++    luaE_worklib(L, LUA_WORK_UTF8CHARS, n);
+     return 1;
+ }
+ 
+ /*

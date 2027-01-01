@@ -160,15 +160,22 @@ static int str_char(lua_State* L)
 
     luaL_Strbuf b;
     char* ptr = luaL_buffinitsize(L, &b, n);
-    luaE_worklib(L, LUA_WORK_STRCHARS, n);
 
     for (int i = 1; i <= n; i++)
     {
-        int c = luaL_checkinteger(L, i);
-        luaL_argcheck(L, uchar(c) == c, i, "invalid value");
+        int isnum;
+        int c = lua_tointegerx(L, i, &isnum);
+        if (!isnum || uchar(c) != c)
+        {
+            luaE_worklib(L, LUA_WORK_STRCHARS, i - 1);
+            if (!isnum)
+                luaL_typeerror(L, i, lua_typename(L, LUA_TNUMBER));
+            luaL_argerror(L, i, "invalid value");
+        }
 
         *ptr++ = uchar(c);
     }
+    luaE_worklib(L, LUA_WORK_STRCHARS, n);
     luaL_pushresultsize(&b, n);
     return 1;
 }

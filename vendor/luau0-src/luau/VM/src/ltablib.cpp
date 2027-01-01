@@ -118,7 +118,7 @@ static bool tovalidintkey(lua_State* L, int idx, int f, int e, int* result)
     return false;
 }
 
-static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t, bool sparsemove)
+static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t, bool sparsemove, bool shift)
 {
     LuaTable* src = hvalue(L->base + (srct - 1));
     LuaTable* dst = hvalue(L->base + (dstt - 1));
@@ -127,6 +127,9 @@ static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t, 
         luaG_readonlyerror(L);
 
     int n = e - f + 1; // number of elements to move
+    luaE_worklib(L, LUA_WORK_MOVED, n);
+    if (shift)
+        luaC_coldmove(L, dst, n);
 
     if (unsigned(f) - 1 < unsigned(src->sizearray) && unsigned(t) - 1 < unsigned(dst->sizearray) &&
         unsigned(f) - 1 + unsigned(n) <= unsigned(src->sizearray) && unsigned(t) - 1 + unsigned(n) <= unsigned(dst->sizearray))
@@ -241,9 +244,7 @@ static int tinsert(lua_State* L)
         // move up elements if necessary
         if (1 <= pos && pos <= n)
         {
-            luaE_worklib(L, LUA_WORK_MOVED, n - pos + 1);
-            luaC_coldmove(L, hvalue(L->base), n - pos + 1);
-            moveelements(L, 1, 1, pos, n, pos + 1, /* sparsemove */ false);
+            moveelements(L, 1, 1, pos, n, pos + 1, /* sparsemove */ false, /* shift */ true);
         }
         break;
     }
@@ -267,9 +268,7 @@ static int tremove(lua_State* L)
         return 0;                // nothing to remove
     lua_rawgeti(L, 1, pos);      // result = t[pos]
 
-    luaE_worklib(L, LUA_WORK_MOVED, n - pos);
-    luaC_coldmove(L, hvalue(L->base), n - pos);
-    moveelements(L, 1, 1, pos + 1, n, pos, /* sparsemove */ false);
+    moveelements(L, 1, 1, pos + 1, n, pos, /* sparsemove */ false, /* shift */ true);
 
     lua_pushnil(L);
     lua_rawseti(L, 1, n); // t[n] = nil
@@ -305,20 +304,28 @@ static int tmove(lua_State* L)
             luaG_readonlyerror(L);
 
         bool sparsemove = shouldsparsemove(hvalue(L->base), dst, n);
-        luaE_worklib(L, LUA_WORK_MOVED, n);
 
         if (t > 0 && (t - 1) <= dst->sizearray && (t - 1 + n) > dst->sizearray)
         { // grow the destination table array
             luaH_resizearray(L, dst, t - 1 + n);
         }
 
-        moveelements(L, 1, tt, f, e, t, sparsemove);
+        moveelements(L, 1, tt, f, e, t, sparsemove, /* shift */ false);
     }
     lua_pushvalue(L, tt); // return destination table
     return 1;
 }
 
-static void addfield(lua_State* L, luaL_Strbuf* b, int i, LuaTable* t)
+static void countjoined(lua_State* L, int first, int64_t end)
+{
+    if (end > first && luaE_scriptwork(L))
+    {
+        L->global->work.concatitems += uint64_t(end - first);
+        luaE_workmarkbit(L->global, LUA_WBIT_CONCATITEMS);
+    }
+}
+
+static void addfield(lua_State* L, luaL_Strbuf* b, int i, LuaTable* t, int first)
 {
     if (t && (FFlag::LuauNoOverflows ? unsigned(i) - 1 : unsigned(i - 1)) < unsigned(t->sizearray) && ttisstring(&t->array[i - 1]))
     {
@@ -329,7 +336,10 @@ static void addfield(lua_State* L, luaL_Strbuf* b, int i, LuaTable* t)
     {
         int tt = lua_rawgeti(L, 1, i);
         if (tt != LUA_TSTRING && tt != LUA_TNUMBER)
+        {
+            countjoined(L, first, i);
             luaL_error(L, "invalid value (%s) at index %d in table for 'concat'", luaL_typename(L, -1), i);
+        }
         luaL_addvalue(b);
     }
 }
@@ -344,22 +354,19 @@ static int tconcat(lua_State* L)
     int last = luaL_opt(L, luaL_checkinteger, 4, lua_objlen(L, 1));
 
     LuaTable* t = hvalue(L->base);
-    if (last >= i && luaE_scriptwork(L))
-    {
-        L->global->work.concatitems += unsigned(last - i + 1);
-        luaE_workmarkbit(L->global, LUA_WBIT_CONCATITEMS);
-    }
+    int first = i;
 
     luaL_Strbuf b;
     luaL_buffinit(L, &b);
     for (; i < last; i++)
     {
-        addfield(L, &b, i, t);
+        addfield(L, &b, i, t, first);
         if (lsep != 0)
             luaL_addlstring(&b, sep, lsep);
     }
     if (i == last) // add last value (if interval was not empty)
-        addfield(L, &b, i, t);
+        addfield(L, &b, i, t, first);
+    countjoined(L, first, int64_t(last) + 1);
     luaL_pushresult(&b);
     return 1;
 }
@@ -609,11 +616,6 @@ static int tcreate(lua_State* L)
     int size = luaL_checkinteger(L, 1);
     if (size < 0)
         luaL_argerror(L, 1, "size out of range");
-    if (luaE_scriptwork(L))
-    {
-        L->global->work.createitems += unsigned(size);
-        luaE_workmarkbit(L->global, LUA_WBIT_CREATEITEMS);
-    }
 
     if (!lua_isnoneornil(L, 2))
     {
@@ -633,6 +635,11 @@ static int tcreate(lua_State* L)
         lua_createtable(L, size, 0);
     }
 
+    if (luaE_scriptwork(L))
+    {
+        L->global->work.createitems += unsigned(size);
+        luaE_workmarkbit(L->global, LUA_WBIT_CREATEITEMS);
+    }
     return 1;
 }
 
