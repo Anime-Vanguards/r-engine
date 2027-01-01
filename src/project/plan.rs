@@ -255,6 +255,13 @@ impl ModelPlan {
                         Some(entry) => entry.1 = value,
                         None => own.push((sibling.id, value)),
                     }
+                } else if sibling.view.is_some()
+                    && matches!(source.properties.get(&sibling.content), Some(Variant::Content(_)))
+                    && !own.iter().any(|(name, _)| *name == sibling.id)
+                {
+                    // (a Content saved with no URI, none or an object's, reads "" as its string, as when a script writes it. With nothing
+                    // stored the string would be its class's default: a ParticleEmitter's sparkles)
+                    own.push((sibling.id, Converted::Value(PlanVal::Text(text.add(b"")))));
                 }
             }
             // (a SpecialMesh's TextureId comes after its MeshType in a file: derived::copied_file_mesh)

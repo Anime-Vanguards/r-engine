@@ -66,3 +66,84 @@ fn a_files_content_is_stored_as_the_string_it_is_a_view_of() {
         }
     }
 }
+
+/// A place that saves a picture as none keeps that and no string beside it. The instance stores the empty string, as it does when a
+/// script writes Content.none. With nothing stored it has its class's default (an emitter's sparkles, a scroll bar's images, a sky's
+/// faces), and a server's PreloadAsync never returns from that picture. A Content of an object reads "" as its string too
+/// (tools/parity/probes/editable_image_content.luau). Every pair of every class; what the file leaves out stays out.
+#[test]
+fn a_files_empty_content_is_stored_as_an_empty_string() {
+    use crate::{RunContext, reflection::NameId, test_script, value::Value};
+    use rbx_dom_weak::{InstanceBuilder, types::{Content, Ref}};
+
+    let (lua, engine) = test_script::start_as(RunContext::Server);
+    let reflection = &engine.reflection;
+    let classes: Vec<(&str, Vec<(NameId, NameId)>)> =
+        reflection.classes.iter().map(|class| (&*class.name, reflection.content_siblings(class.id))).filter(|(_, pairs)| !pairs.is_empty()).collect();
+    let folder = |name: &str, saved: Option<Content>| {
+        let held = |(class, pairs): &(&str, Vec<(NameId, NameId)>)| {
+            InstanceBuilder::new(*class).with_properties(pairs.iter().filter_map(|&(_, view)| Some((reflection.name(view), saved.clone()?))))
+        };
+        InstanceBuilder::new("Folder").with_name(name).with_children(classes.iter().map(held))
+    };
+    let dom = WeakDom::new(
+        InstanceBuilder::new("DataModel")
+            .with_child(folder("none", Some(Content::none())))
+            .with_child(folder("object", Some(Content::from_referent(Ref::new()))))
+            .with_child(folder("left out", None)),
+    );
+    let plan = Arc::new(ModelPlan::new(reflection, &dom, dom.root().children()));
+    let parent = Some(engine.world().workspace);
+    for folders in [plan.instantiate(&engine, parent), plan.instantiate_shared(&engine, parent)] {
+        let state = engine.state.borrow();
+        for (folder, empty) in folders.into_iter().zip([true, true, false]) {
+            for (&id, (class, pairs)) in state.dom.children_of(folder).iter().zip(&classes) {
+                for &(text, view) in pairs {
+                    let held = state.dom.at(id).stored(text);
+                    let right = if empty { matches!(held, Some(Value::String(uri)) if uri.is_empty()) } else { held.is_none() };
+                    assert!(right && state.dom.at(id).stored(view).is_none(), "{class}.{}: {held:?}", reflection.name(text));
+                }
+            }
+        }
+    }
+    let lines = test_script::run_script(
+        &lua,
+        &engine,
+        r#"
+        for _, Folder in workspace:GetChildren() do
+            if Folder:IsA("Folder") then
+                task.spawn(function()
+                    game:GetService("ContentProvider"):PreloadAsync({ Folder }, function(Id) print(Folder.Name, Id) end)
+                    print(Folder.Name, "returned")
+                end)
+            end
+        end
+        "#,
+        1.0,
+    );
+    assert_eq!(lines, ["print: none returned", "print: object returned"].repeat(2), "a server never ends the default pictures of what is left out");
+}
+
+/// A URI goes before an empty Content, whether the string holds it or the other of a Decal's two Contents of one string
+#[test]
+fn a_files_uri_goes_before_an_empty_content() {
+    use crate::value::Value;
+    use rbx_dom_weak::{InstanceBuilder, types::{Content, ContentId}};
+
+    let uri = "rbxassetid://1";
+    let held = |class: &str, name: &str, value: Variant, empty: &str| InstanceBuilder::new(class).with_property(name, value).with_property(empty, Content::none());
+    let dom = WeakDom::new(
+        InstanceBuilder::new("DataModel")
+            .with_child(held("ParticleEmitter", "Texture", ContentId::from(uri).into(), "TextureContent"))
+            .with_child(held("Decal", "TextureContent", Content::from_uri(uri).into(), "ColorMapContent"))
+            .with_child(held("Decal", "ColorMapContent", Content::from_uri(uri).into(), "TextureContent")),
+    );
+    let engine = Engine::new(crate::Options::default()).unwrap();
+    let plan = Arc::new(ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
+    let texture = engine.reflection.name_id("Texture").unwrap();
+    for id in [plan.instantiate(&engine, None), plan.instantiate_shared(&engine, None)].concat() {
+        let state = engine.state.borrow();
+        let held = state.dom.at(id).stored(texture);
+        assert!(matches!(held, Some(Value::String(held)) if held.as_bytes() == uri.as_bytes()), "{held:?}");
+    }
+}
