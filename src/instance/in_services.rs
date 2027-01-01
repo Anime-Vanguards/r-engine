@@ -24,8 +24,12 @@ pub fn new_instance(
     if &*reflection.class(class).name == "GetTextBoundsParams" {
         state.dom.at_mut(id).set_flag(flags::PARENT_LOCKED, true);
     }
-    if let Some(parent) = parent {
-        set_parent(state, reflection, hooks, id, Some(parent))?;
+    if let Some(parent) = parent
+        && let Err(error) = set_parent(state, reflection, hooks, id, Some(parent))
+    {
+        // The rejected child never attached or acquired a userdata to queue it for collection.
+        let _ = state.dom.free(id);
+        return Err(error);
     }
     Ok(id)
 }

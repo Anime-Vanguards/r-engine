@@ -6019,8 +6019,36 @@ fn collection_service_follows_the_data_model() {
     assert!(output.iter().all(|l| !l.starts_with("error")), "{output:?}");
 }
 
+#[test]
+fn tag_holders_follow_removal_and_collection_without_a_query() {
+    let (lua, engine) = start();
+    let tag = crate::value::Str::from("HolderLifetime");
+    run(&lua, &engine, r#"
+        local item = Instance.new("Folder")
+        for _ = 1, 32 do
+            item:AddTag("HolderLifetime")
+            item:RemoveTag("HolderLifetime")
+        end
+        item:AddTag("HolderLifetime")
+        _G.Item = item
+    "#);
+    assert_eq!(engine.state.borrow().collection.holders[&tag].len(), 1);
+    run(&lua, &engine, r#"
+        local copy = _G.Item:Clone()
+        _G.Item:RemoveTag("HolderLifetime")
+        copy.Parent = workspace
+        copy:Destroy()
+        assert(copy:HasTag("HolderLifetime"))
+        _G.Copy = copy
+    "#);
+    assert_eq!(engine.state.borrow().collection.holders[&tag].len(), 1);
+    run(&lua, &engine, "_G.Copy = nil");
+    held(&lua, &engine);
+    assert!(!engine.state.borrow().collection.holders.contains_key(&tag));
+}
+
 /// Moving a tagged subtree into or out of the DataModel after an earlier holder of that tag was
-/// destroyed and collected skips the stale id in `CollectionState::holders` and keeps `TagAdded` /
+/// destroyed and collected keeps `TagAdded` /
 /// `TagRemoved` and instance tag signals in order.
 #[test]
 fn collection_service_tag_events_skip_collected_holder() {
@@ -25684,6 +25712,21 @@ fn is_property_modified_is_a_value_that_differs_from_the_default() {
     );
 }
 
+#[test]
+fn rejected_constructor_parent_releases_the_unpublished_slot() {
+    let (lua, engine) = start();
+    run(&lua, &engine, "_G.Target = Instance.new('Part', workspace)");
+    let before = held(&lua, &engine).0.instances;
+    run(&lua, &engine, r#"
+        for _ = 1, 32 do
+            local ok, err = pcall(Instance.new, "SurfaceAppearance", _G.Target)
+            assert(not ok and string.find(err, "only be parented to MeshParts"))
+        end
+        assert(#_G.Target:GetChildren() == 0)
+    "#);
+    assert_eq!(held(&lua, &engine).0.instances, before);
+}
+
 /// Studio 0.751, two client and two server sessions (surface_appearance_parent). Only the immediate parent matters.
 #[test]
 fn surface_appearance_parent_rejects_non_mesh_parts_before_a_move() {
@@ -28331,6 +28374,22 @@ mod teardown_accounting {
 
     fn close(actual: f64, expected: f64) {
         assert!((actual - expected).abs() < 1e-13, "{actual:e} != {expected:e}");
+    }
+
+    #[test]
+    fn a_refused_parent_write_is_not_a_redundant_store() {
+        for (target, accepted) in [("game:GetService('Lighting')", false), ("workspace", true)] {
+            let (lua, engine) = start();
+            engine_lua::modules::interpret_all(&lua, &engine);
+            run(&lua, &engine, &format!("_G.Target = {target} assert(_G.Target.Parent == game)"));
+            let report = profile(&lua, || {
+                run(&lua, &engine, &format!("assert(pcall(function() _G.Target.Parent = game end) == {accepted})"));
+            });
+            let rows = report["by_site_count"].as_array().unwrap();
+            let row = rows.iter().find(|r| r["kind"] == "set" && r["member"] == "Instance.Parent").unwrap();
+            assert_eq!(row["count"].as_u64(), Some(1));
+            assert_eq!(row["unchanged_writes"].as_u64(), Some(u64::from(accepted)));
+        }
     }
 
     #[test]

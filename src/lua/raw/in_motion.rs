@@ -389,7 +389,13 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                 // (priced by the reparenting itself: instance.rs set_parent adds its charge to this crossing; a write of the
                 // parent it has changes nothing and costs cost.rs PARENT_KEPT)
                 let changed = engine.state.borrow().dom.get(id).is_none_or(|instance| instance.parent != parent);
-                api.cross(crate::startup::boundary::Kind::Set, class, Some(K::Parent as NameId), false, id, 0.0, changed);
+                if crate::startup::boundary::active() {
+                    use r_engine_engine::instance::{in_luacore::Lock, parent_lock};
+                    // Class locks precede the same-parent check. Count the crossing, but never
+                    // recommend caching a write that would raise.
+                    let refused = !changed && parent_lock(&engine.state.borrow(), &engine.reflection, id) == Some(Lock::Class);
+                    api.cross(crate::startup::boundary::Kind::Set, class, Some(K::Parent as NameId), false, id, 0.0, changed || refused);
+                }
                 match linstance::in_services::write_parent(engine, id, parent) {
                     Ok(()) => {
                         if !changed {

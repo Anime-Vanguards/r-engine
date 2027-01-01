@@ -1178,6 +1178,9 @@ pub fn collect(lua: &Lua, engine: &Engine) -> LuaResult<usize> {
         let mut signals = Vec::new();
         for &id in &garbage {
             if let Some(instance) = state.dom.free(id) {
+                for tag in &instance.cold().tags {
+                    state.collection.forget_holder(tag, id);
+                }
                 if let Some(instance_signals) = &instance.cold().signals {
                     signals.extend(instance_signals.all());
                 }

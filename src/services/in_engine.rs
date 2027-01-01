@@ -226,10 +226,9 @@ pub struct CollectionState {
     pub tags: crate::value::TextMap<Str, (SignalId, SignalId)>,
     /// Whether any instance was ever given a tag (parent changes skip the tag walk until then)
     pub tagged: bool,
-    /// Every instance ever given each tag ([`note_tag`]; freed and untagged ones are skipped when
-    /// read): GetTagged looks at these instead of the whole DataModel
+    /// Distinct tag holders, including detached instances. GetTagged orders them by tree position.
     #[doc(hidden)]
-    pub holders: crate::value::TextMap<Str, Vec<InstanceId>>,
+    pub holders: crate::value::TextMap<Str, FxHashSet<InstanceId>>,
     /// Players leaving: what the leave reads, and the departed characters and Players waiting to be destroyed (players.rs)
     #[doc(hidden)]
     pub departures: players::Departures,
@@ -266,6 +265,17 @@ pub struct CollectionState {
 }
 
 impl CollectionState {
+    /// A tag was removed or its holder was collected. Destroy alone keeps the tag readable.
+    #[doc(hidden)]
+    pub fn forget_holder(&mut self, tag: &Str, id: InstanceId) {
+        if let Some(holders) = self.holders.get_mut(tag) {
+            holders.remove(&id);
+            if holders.is_empty() {
+                self.holders.remove(tag);
+            }
+        }
+    }
+
     /// Whether a script asked for any tag's signals (GetInstanceAddedSignal, GetInstanceRemovedSignal)
     #[inline]
     pub fn tagged_signals(&self) -> bool {
@@ -276,12 +286,7 @@ impl CollectionState {
 /// Records that `id` was given `tag` (whatever gave it: AddTag, Clone, a model import).
 pub fn note_tag(state: &mut State, id: InstanceId, tag: &Str) {
     state.collection.tagged = true;
-    match state.collection.holders.get_mut(tag) {
-        Some(holders) => holders.push(id),
-        None => {
-            state.collection.holders.insert(tag.clone(), vec![id]);
-        }
-    }
+    state.collection.holders.entry(tag.clone()).or_default().insert(id);
 }
 
 /// Whether `id` is the DataModel or inside it.

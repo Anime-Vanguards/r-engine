@@ -165,10 +165,8 @@ pub fn tagged_below(state: &mut State, root: InstanceId, tag: &Str) -> Vec<Insta
     let Some(holders) = state.collection.holders.get_mut(tag) else { return Vec::new() };
     let dom = &state.dom;
     holders.retain(|&id| dom.get(id).is_some_and(|instance| instance.cold().tags.contains(tag)));
-    let mut seen = rustc_hash::FxHashSet::default();
     let mut found: Vec<(Vec<u32>, InstanceId)> = holders
         .iter()
-        .filter(|&&id| seen.insert(id))
         .filter_map(|&id| {
             // (the child's place at each level from `root` down, which grows along its parent's children: preorder is their order)
             let mut path = Vec::new();
@@ -244,6 +242,7 @@ pub fn subtree_moved(state: &mut State, root: InstanceId, entered: bool) {
 
 /// Hooks.TagRemoved: GetInstanceRemovedSignal fires for instances in the DataModel (then TagRemoved, [`tag_event`]).
 pub fn tag_removed(state: &mut State, id: InstanceId, tag: &Str) {
+    state.collection.forget_holder(tag, id);
     if !in_data_model(state, id) {
         return;
     }
