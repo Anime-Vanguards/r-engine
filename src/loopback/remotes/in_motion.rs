@@ -2,8 +2,6 @@
 
 use super::*;
 use crate::reflection::NameId;
-use crate::scheduler::DispatchKind;
-use crate::scheduler::JobTarget;
 use crate::signal::ConnectionId;
 use crate::luau::prelude::*;
 use std::rc::Rc;
@@ -86,12 +84,7 @@ pub fn connecting(engine: &Engine, signal: SignalId) -> Result<(), Flow> {
 /// After a connection to `signal` was made: the events waiting on it go to it
 pub fn connected(engine: &Engine, signal: SignalId, connection: ConnectionId) {
     let Some(endpoint) = engine.loopback() else { return };
-    let Some(queue) = endpoint.remotes.queued.borrow_mut().remove(&signal) else { return };
-    let (_, resume) = crate::cost::signal_costs(crate::cost::SignalKind::Remote);
-    let mut state = engine.state.borrow_mut();
-    for values in queue.events {
-        state.sched.defer_handler(JobTarget::Handler { connection, kind: DispatchKind::Signal(crate::cost::SignalKind::Remote) }, values, resume, signal);
-    }
+    endpoint.remotes.replay(engine, signal, connection);
 }
 
 /// A callback member is being set (lua/instance.rs): refused on the wrong side

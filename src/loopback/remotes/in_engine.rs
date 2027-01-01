@@ -52,6 +52,22 @@ pub struct Remotes {
 }
 
 impl Remotes {
+    /// Only the first connection gets the backlog. Charge each enqueue here and leave the resume to the scheduler.
+    #[doc(hidden)]
+    pub fn replay(&self, engine: &crate::in_engine::Engine, signal: SignalId, connection: crate::signal::ConnectionId) {
+        use crate::{cost::{self, SignalKind}, scheduler::{DispatchKind, JobTarget}};
+
+        let Some(queue) = self.queued.borrow_mut().remove(&signal) else { return };
+        let kind = SignalKind::Remote;
+        let (enqueue, resume) = cost::signal_costs(kind);
+        let mut state = engine.state.borrow_mut();
+        let kinds = if state.sched.kinds.is_some() { cost::signal_kinds(kind).queue } else { 0 };
+        for values in queue.events {
+            state.sched.charge_queue(enqueue, kinds);
+            state.sched.defer_handler(JobTarget::Handler { connection, kind: DispatchKind::Signal(kind) }, values, resume, signal);
+        }
+    }
+
     /// Lets go of every Lua value held (the waiting callers, the queued events), as the side's VM goes
     pub fn release(&self) {
         self.calls.borrow_mut().clear();

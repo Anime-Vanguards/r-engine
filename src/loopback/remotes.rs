@@ -89,6 +89,16 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
         endpoint.remotes.text_channel.set(reflection.class_id("TextChannel"));
         endpoint.remotes.prompts.set(reflection.class_id("MarketplaceService"));
         endpoint.remotes.teleports.set(reflection.class_id("Player"));
+        // The collector recycles signal slots. A later remote must never inherit this one's backlog or drop count.
+        let end = endpoint.clone();
+        engine.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
+            let remotes = &end.remotes;
+            remotes.waiting.borrow_mut().remove(&id);
+            if let Some(signal) = remotes.event_id.get().and_then(|name| crate::transport::instance::existing_event(state, id, name)) {
+                remotes.queued.borrow_mut().remove(&signal);
+                remotes.discarded.borrow_mut().remove(&signal);
+            }
+        }));
     }
     let classes: Vec<_> = ["RemoteEvent", "UnreliableRemoteEvent"].iter().filter_map(|class| reflection.class_id(class).map(|id| (*class == "UnreliableRemoteEvent", id))).collect();
     let mut behaviors = engine.behaviors.borrow_mut();

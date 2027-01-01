@@ -5649,6 +5649,48 @@ const BUILD_UI: &str = r#"
     State.Buttons[1].Text = "changed"
 "#;
 
+#[test]
+fn freed_remotes_leave_no_backlog_for_reused_signals() {
+    use crate::loopback::{Bridge, Endpoint, Side, remotes, wire::Wire};
+
+    let (lua, engine) = start();
+    let bridge = Rc::new(Bridge::new(1));
+    let end = Rc::new(Endpoint::new(Side::Client, &bridge));
+    *engine.loopback.borrow_mut() = Some(end.clone());
+    remotes::install(&lua, &engine, Side::Client).unwrap();
+    run(&lua, &engine, r#"
+        Instance.new("RemoteEvent", workspace).Name = "Old"
+        Instance.new("RemoteEvent", workspace).Name = "Live"
+        Instance.new("UnreliableRemoteEvent", workspace).Name = "Dropped"
+        Instance.new("RemoteFunction", workspace).Name = "Pending"
+    "#);
+    let find = |name: &[u8]| engine.state.borrow().dom.find_child(engine.world().workspace, name).unwrap();
+    let (old, live, dropped, pending) = (find(b"Old"), find(b"Live"), find(b"Dropped"), find(b"Pending"));
+    for id in [old, live, dropped, pending] {
+        bridge.ids.borrow_mut().pair_both(id, id);
+    }
+    for id in [old, live, dropped] {
+        remotes::deliver_event(&lua, &engine, &end, &bridge, id, Box::new([Wire::Number(7.0)])).unwrap();
+    }
+    remotes::release_held(&engine);
+    remotes::deliver_invoke(&lua, &engine, &end, &bridge, pending, 1, Box::new([Wire::Number(8.0)])).unwrap();
+    let signal = |id| crate::instance::existing_event(&engine.state.borrow(), id, end.remotes.event_id.get().unwrap()).unwrap();
+    let (gone, kept, discarded) = (signal(old), signal(live), signal(dropped));
+    assert_eq!(end.remotes.queued.borrow().len(), 2);
+    assert_eq!(end.remotes.discarded.borrow()[&discarded], 1);
+    assert!(end.remotes.waiting.borrow().contains_key(&pending));
+
+    run(&lua, &engine, "workspace.Old:Destroy() workspace.Dropped:Destroy() workspace.Pending:Destroy()");
+    held(&lua, &engine);
+    assert!(engine.state.borrow().dom.get(old).is_none());
+    assert!(engine.state.borrow().dom.get(dropped).is_none());
+    assert!(engine.state.borrow().dom.get(pending).is_none());
+    assert!(!end.remotes.queued.borrow().contains_key(&gone));
+    assert!(!end.remotes.discarded.borrow().contains_key(&discarded));
+    assert!(!end.remotes.waiting.borrow().contains_key(&pending));
+    assert_eq!(end.remotes.queued.borrow()[&kept].events.len(), 1);
+}
+
 /// Destroy disconnects every connection of the instance and its descendants, and a destroyed
 /// tree nothing references is freed whole: the instances, their userdata and converted values,
 /// their signals and connections with the handlers, and the Luau heap. Built
@@ -28353,6 +28395,38 @@ mod teardown_accounting {
                     if flush { run(&lua, &engine, &format!("assert(_G.calls == {n})")); }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn replayed_remote_charges_each_enqueue_and_only_actual_resumes() {
+        use crate::loopback::{Bridge, Endpoint, Side, remotes, wire::Wire};
+
+        for cancel in [false, true] {
+            let (lua, engine) = start();
+            engine.state.borrow_mut().sched.signal_mode = SignalMode::Deferred;
+            let bridge = Rc::new(Bridge::new(1));
+            let end = Rc::new(Endpoint::new(Side::Client, &bridge));
+            *engine.loopback.borrow_mut() = Some(end.clone());
+            remotes::install(&lua, &engine, Side::Client).unwrap();
+            run(&lua, &engine, r#"Instance.new("RemoteEvent", workspace).Name = "Late" _G.seen = 0"#);
+            let id = engine.state.borrow().dom.find_child(engine.world().workspace, b"Late").unwrap();
+            bridge.ids.borrow_mut().pair_both(id, id);
+            let report = profile(&lua, || {
+                for n in [1.0, 2.0] {
+                    remotes::deliver_event(&lua, &engine, &end, &bridge, id, Box::new([Wire::Number(n)])).unwrap();
+                }
+                run(&lua, &engine, &format!(r#"
+                    local event = workspace.Late.OnClientEvent
+                    local first = event:Connect(function(n) _G.seen = _G.seen * 10 + n end)
+                    event:Connect(function() _G.seen = -1 end)
+                    if {cancel} then first:Disconnect() end
+                "#));
+            });
+            let (queue, resume) = cost::signal_costs(SignalKind::Remote);
+            close(seconds(&report, "event_dispatch_ms_per_s"), 2.0 * (queue + if cancel { 0.0 } else { resume }));
+            run(&lua, &engine, if cancel { "assert(_G.seen == 0)" } else { "assert(_G.seen == 12)" });
+            assert!(end.remotes.queued.borrow().is_empty());
         }
     }
 
