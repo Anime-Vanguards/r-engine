@@ -17,9 +17,22 @@ use crate::record::batch_profile::{Form, JobDone, JobProfile, JobRun};
 /// Why a run with a host has no `cpu` pass
 const CPU_PASS_SKIPPED: &str = "skipped: the run talks to its host (R_ENGINE_HOST_CALL), and a pass would run it again; the CPU figures are this run's, which the other kinds slow";
 
+fn irregular_schedule(args: &RecordArgs) -> Option<FrameSchedule> {
+    let listed = args.frame_times.as_ref()?;
+    listed.iter().enumerate().any(|(i, &at)| at != (i + 1) as f64 / args.fps).then(|| args.frame_schedule())
+}
+
+/// Frame zero precedes the schedule. Keep the unrounded moments here, even when playback rounds them.
+fn sample_time(frame: usize, fps: f64, schedule: Option<&FrameSchedule>) -> f64 {
+    match schedule {
+        Some(times) if frame > 0 => times.at(frame - 1),
+        _ => frame as f64 / fps,
+    }
+}
+
 /// How a profiled run ended, for its profile: `done`, or `None` when it failed
-fn ended(run: &mut crate::profiler::Run, done: Option<&Done>) {
-    let Some(done) = done else {
+fn ended(run: &mut crate::profiler::Run, done: Option<(&Done, &RecordArgs)>) {
+    let Some((done, args)) = done else {
         run.status = "failed".into();
         return;
     };
@@ -28,7 +41,9 @@ fn ended(run: &mut crate::profiler::Run, done: Option<&Done>) {
     run.script_timeouts = done.summary["script_timeouts"].as_u64().unwrap_or(0);
     run.host_backstop_timeouts = done.summary["host_backstop_timeouts"].as_u64().unwrap_or(0);
     if let Some(frames) = done.summary["frames"].as_u64().filter(|_| run.fps > 0.0) {
-        run.seconds = run.seconds.min(frames.saturating_sub(1) as f64 / run.fps).max(0.0);
+        let schedule = irregular_schedule(args);
+        let last = sample_time(frames.saturating_sub(1) as usize, run.fps, schedule.as_ref());
+        run.seconds = run.seconds.min(last).max(0.0);
     }
 }
 
@@ -62,13 +77,13 @@ pub fn profiled_job(profile: JobProfile, job: JobRun) -> Result<JobDone, String>
                     skipped = Some(CPU_PASS_SKIPPED);
                 }
             }
-            let mut ran = crate::profiler::Run { command: "run".into(), harness: Some(options.harness), seconds: options.seconds, fps: options.fps, ..Default::default() };
+            let mut ran = crate::profiler::Run { command: "run".into(), harness: Some(options.harness.clone()), seconds: options.seconds, fps: options.fps, ..Default::default() };
             let session = crate::profiler::Session::begin(config);
             if let Some(why) = skipped {
                 session.note_cpu_pass_skipped(why);
             }
             let result = run();
-            ended(&mut ran, result.as_ref().ok().map(|(done, _)| done));
+            ended(&mut ran, result.as_ref().ok().map(|(done, _)| (done, &options)));
             let finished = session.finish(ran);
             // (a job that failed keeps its own error)
             result.and_then(|done| finished.map(|_| done).map_err(|error| format!("--profile: {error}")))
@@ -177,7 +192,7 @@ fn run_cli(args: &[String], host: &Host, record: bool, options: CliOptions) -> i
     });
     drop(luau_profile);
     if let Some(session) = session {
-        ended(&mut profiled_run, result.as_ref().ok().map(|(done, _)| done));
+        ended(&mut profiled_run, result.as_ref().ok().map(|(done, args)| (done, args)));
         match session.finish(profiled_run) {
             Ok(summary) => {
                 if options.print {
@@ -428,6 +443,7 @@ fn check_timing(args: &RecordArgs, host: &Host, mut done: Done) -> Done {
     let Some(out) = args.out.clone() else { return done };
     // (the device of the run's client profile, as launch.rs resolves it: the run itself read it alike)
     let device = crate::launch::client_profile(&args.engine, &[]).map_or("desktop", |(profile, _)| profile.device.kind().name()).to_string();
+    let schedule = irregular_schedule(args);
     let mut probes = Vec::new();
     for (index, (factor, client)) in timing_probes().into_iter().enumerate() {
         let probe_out = out.join(format!("timing-check-{index}"));
@@ -441,7 +457,7 @@ fn check_timing(args: &RecordArgs, host: &Host, mut done: Done) -> Done {
             result
         });
         let mut verdict = match recorded {
-            Ok(_) => compare_recordings(&out, &probe_out),
+            Ok(_) => compare_recordings(&out, &probe_out, schedule.as_ref()),
             Err(error) => json!({ "error": error }),
         };
         verdict["factor"] = json!((factor * 1000.0).round() / 1000.0);
@@ -529,7 +545,7 @@ fn trim_factor(factor: f64) -> String {
 /// events.json's (output lines, sounds) compared entry by entry, and the work each frame did (summary.json's
 /// `frame_work_ms`, when both recorded it); the first difference by time (an entry's `at`, else its `start` or `time`), and
 /// how many entries differ.
-pub(crate) fn compare_recordings(a: &Path, b: &Path) -> Json {
+pub(crate) fn compare_recordings(a: &Path, b: &Path, schedule: Option<&FrameSchedule>) -> Json {
     let read = |dir: &Path, file: &str| -> Option<Json> { serde_json::from_str(&std::fs::read_to_string(dir.join(file)).ok()?).ok() };
     let (Some(first), Some(second)) = (read(a, "playback.json"), read(b, "playback.json")) else {
         return json!({ "error": "a recording has no playback.json" });
@@ -545,7 +561,10 @@ pub(crate) fn compare_recordings(a: &Path, b: &Path) -> Json {
     let frame_work = |dir: &Path| -> Json {
         let Some(summary) = read(dir, "summary.json") else { return Json::Null };
         let fps = summary["fps"].as_f64().filter(|fps| *fps > 0.0).unwrap_or(60.0);
-        Json::Array(summary["frame_work_ms"].as_array().cloned().unwrap_or_default().into_iter().enumerate().map(|(frame, ms)| json!({"at": frame as f64 / fps, "ms": ms})).collect())
+        let work = summary["frame_work_ms"].as_array().cloned().unwrap_or_default();
+        // A loopback server can hold the join until after frame zero. Work starts at the first sample.
+        let start = schedule.and_then(|_| summary["frames"].as_u64()).map_or(0, |frames| (frames as usize).saturating_sub(work.len()));
+        Json::Array(work.into_iter().enumerate().map(|(frame, ms)| json!({"at": sample_time(start + frame, fps, schedule), "ms": ms})).collect())
     };
     let (work_a, work_b) = (frame_work(a), frame_work(b));
     if work_a.as_array().is_some_and(|work| !work.is_empty()) && work_b.as_array().is_some_and(|work| !work.is_empty()) {

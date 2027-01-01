@@ -3408,6 +3408,66 @@ fn schedule_args(seconds: f64, fps: f64, frame_times: Option<Vec<f64>>) -> super
     }
 }
 
+// The work changes only after the first wait, with no visible change to take precedence in the timing check.
+fn recorder_schedule_profile(times: Option<&str>, before: &str, finish: &str) -> (Json, Json) {
+    let root = crate::test_temp::Temp::new("record-schedule");
+    let (harness, out, profile) = (root.join("Harness.luau"), root.join("out"), root.join("profile"));
+    std::fs::create_dir(root.join("none")).unwrap();
+    std::fs::write(&harness, format!(r#"return function()
+        {before}
+        local start = os.clock()
+        for _ = 1, 50000 do
+            local _ = workspace.Name
+            if os.clock() - start > 0.0005 then break end
+        end
+        {finish}
+    end"#)).unwrap();
+    let mut args: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.join("none").to_string_lossy(), "--out", &out.to_string_lossy(),
+        "--seconds", "1", "--fps", "60", "--timing-check", "--profile", "work", "--profile-out", &profile.to_string_lossy()].iter().map(|s| s.to_string()).collect();
+    if let Some(times) = times {
+        let path = root.join("times.json");
+        std::fs::write(&path, times).unwrap();
+        args.extend(["--frame-times".into(), path.to_string_lossy().into_owned()]);
+    }
+    assert_eq!(super::run::cli_in_process(&args, &crate::launch::Host::default(), true), 0);
+    let read = |path| serde_json::from_slice::<Json>(&std::fs::read(path).unwrap()).unwrap();
+    (read(profile.join("profile.json"))["run"].take(), read(out.join("timing.json"))["first"].take())
+}
+
+#[test]
+fn recorder_schedule_listed_duration_and_work() {
+    let (run, first) = recorder_schedule_profile(Some("[0.1, 1.0]"), "task.wait()", "task.wait(2)");
+    assert_eq!(run["status"], "yielded");
+    assert_eq!(run["frames"], 3);
+    assert_eq!(first["list"], "frame work");
+    assert_eq!((&run["seconds"], &first["at"]), (&json!(1.0), &json!(0.1)));
+}
+
+#[test]
+fn recorder_schedule_early_stop() {
+    let (run, _) = recorder_schedule_profile(Some("[0.1, 1.0]"), "task.wait()", "print('@done')");
+    assert_eq!(run["frames"], 2);
+    assert_eq!(run["seconds"], 0.1);
+}
+
+#[test]
+fn recorder_schedule_frame_zero() {
+    let (run, first) = recorder_schedule_profile(Some("[0.1, 1.0]"), "", "print('@done')");
+    assert_eq!(run["frames"], 1);
+    assert_eq!(run["seconds"], 0.0);
+    assert_eq!(first["at"], 0.0);
+}
+
+#[test]
+fn recorder_schedule_regular_work_and_duration_are_exact() {
+    let (run, first) = recorder_schedule_profile(None, "task.wait()", "print('@done')");
+    assert_eq!(run["frames"], 2);
+    assert_eq!(first["list"], "frame work");
+    for time in [&run["seconds"], &first["at"]] {
+        assert_eq!(time.as_f64().unwrap().to_bits(), (1.0_f64 / 60.0).to_bits());
+    }
+}
+
 /// `--frame-times`: the listed moments up to --seconds, then one every 1 / --fps.
 #[test]
 fn frame_times_replay_a_take_then_go_on_at_the_frame_rate() {
