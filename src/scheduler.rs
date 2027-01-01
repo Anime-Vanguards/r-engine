@@ -2259,16 +2259,20 @@ pub fn run_handler(lua: &Lua, engine: &Rc<Engine>, connection: ConnectionId, sig
     // (only a profile reads the work total and the kind bits, so an ordinary run skips both)
     let mut work_before = 0.0;
     let mut kinds = 0;
-    if profiling {
+    let site = if profiling {
         work_before = engine.state.borrow().sched.work_total();
         kinds = dispatch.kind.bits();
-    }
+        let state = engine.state.borrow();
+        let label = state.signals.get(signal).label.to_str_lossy();
+        crate::profiler::attribution::handler_site(connection.slot(), &label)
+    } else {
+        None
+    };
     charge_dispatch_to(lua, engine, thread, dispatch.seconds, kinds);
     resume(lua, engine, thread, args);
-    if profiling {
+    if let Some(site) = site {
         let work = engine.state.borrow().sched.work_total() - work_before;
-        let label = engine.state.borrow().signals.get(signal).label.to_str_lossy().into_owned();
-        crate::profiler::attribution::handler_ran(connection.slot(), &label, dispatch.seconds, work);
+        crate::profiler::attribution::record_handler(site, dispatch.seconds, work);
     }
 }
 

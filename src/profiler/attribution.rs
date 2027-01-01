@@ -12,7 +12,7 @@
 use std::cell::{Cell, RefCell};
 
 use crate::luau::ffi::lua_State;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 
 use super::vm::{self, Booking, Payer};
 use crate::cost::{ColdKey, MemberUse, Path};
@@ -148,7 +148,7 @@ pub struct Handlers {
     /// Seconds of the work clock the engine's delivery cost, and the runs' whole work (dispatch included)
     dispatch: f64,
     work: f64,
-    connections: FxHashSet<u32>,
+    connections: usize,
 }
 
 /// The resumptions of the threads that waited on one line
@@ -170,8 +170,8 @@ pub struct State {
     /// The engine's cold charges nothing else touched in their frame, by (function, pc, node)
     #[doc(hidden)]
     pub exclusive: FxHashMap<(i32, i32, i32), f64>,
-    /// The site that connected each connection
-    connections: FxHashMap<u32, Site>,
+    /// The site and whether this occupant of the slot has run. A new connection resets both.
+    connections: FxHashMap<u32, (Site, bool)>,
     #[doc(hidden)]
     pub handlers: FxHashMap<Site, Handlers>,
     /// Resumptions by (function, pc) of the line the thread waited on
@@ -304,22 +304,35 @@ pub fn connected(connection: u32, signal: &str) {
         None => (-1, -1),
     };
     with(|state| {
-        state.connections.insert(connection, Site { function, pc, signal: signal.to_string() });
+        state.connections.insert(connection, (Site { function, pc, signal: signal.to_string() }, false));
     });
 }
 
-/// A handler of `connection` ran: what its dispatch cost and what its run cost in all (seconds of the work clock)
-pub fn handler_ran(connection: u32, signal: &str, dispatch: f64, work: f64) {
+/// Take the site before running the callback. A Once has already freed its slot and the callback can reuse it.
+#[doc(hidden)]
+pub fn handler_site(connection: u32, signal: &str) -> Option<(Site, bool)> {
     with(|state| {
-        let site = match state.connections.get(&connection) {
-            Some(site) => site.clone(),
-            None => Site { function: -1, pc: -1, signal: signal.to_string() },
-        };
+        let (site, ran) = state.connections.entry(connection).or_insert_with(|| (Site { function: -1, pc: -1, signal: signal.to_string() }, false));
+        (site.clone(), !std::mem::replace(ran, true))
+    })
+}
+
+/// Record a handler run while the connection still owns its slot.
+pub fn handler_ran(connection: u32, signal: &str, dispatch: f64, work: f64) {
+    if let Some(site) = handler_site(connection, signal) {
+        record_handler(site, dispatch, work);
+    }
+}
+
+/// A handler ran with this dispatch cost and total work in seconds.
+#[doc(hidden)]
+pub fn record_handler((site, first): (Site, bool), dispatch: f64, work: f64) {
+    with(|state| {
         let handlers = state.handlers.entry(site).or_default();
         handlers.runs += 1;
         handlers.dispatch += dispatch;
         handlers.work += work;
-        handlers.connections.insert(connection);
+        handlers.connections += usize::from(first);
     });
 }
 
@@ -417,7 +430,7 @@ pub fn handler_sites(handlers: FxHashMap<Site, Handlers>) -> Vec<HandlerSite> {
             function: site.function,
             pc: site.pc,
             signal: site.signal,
-            connections: handlers.connections.len(),
+            connections: handlers.connections,
             runs: handlers.runs,
             dispatch: handlers.dispatch,
             work: handlers.work,

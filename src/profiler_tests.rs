@@ -2336,6 +2336,35 @@ fn handlers_are_booked_to_the_site_that_connected_them() {
     assert!(section(&summary, "handlers by the site that connected them").contains("(handlers:4)"), "{summary}");
 }
 
+#[test]
+fn handler_profile_keeps_the_site_when_once_reuses_its_slot() {
+    // Keep both registrations at one instruction: -O2 can inline a local function into each caller.
+    let source = luau(r#"
+        local parent = Instance.new("Folder")
+        local M = {}
+        function M.listen(n)
+            parent.ChildAdded:Once(function()
+                if n == 1 then
+                    M.listen(2)
+                    Instance.new("Folder", parent)
+                else
+                    parent.Destroying:Connect(function() end)
+                end
+            end)
+        end
+        M.listen(1)
+        Instance.new("Folder", parent)
+    "#);
+    let (summary, json) = stepped_profile("handler_reuse", source, 3, Options::default(), false);
+    let sites = json["handlers"].as_array().unwrap_or_else(|| panic!("{summary}"));
+    let added = sites.iter().find(|site| site["signal"] == "Instance.ChildAdded").unwrap_or_else(|| panic!("{sites:?}"));
+    assert_eq!(added["line"], 4, "{added}");
+    assert_eq!(added["connections"], 2, "{sites:?}");
+    assert_eq!(added["runs"], 2, "{added}");
+    assert!(added["dispatch_ms"].as_f64().unwrap() > 0.0, "{added}");
+    assert!(!sites.iter().any(|site| site["signal"] == "Instance.Destroying"), "{sites:?}");
+}
+
 /// A phone's profile names its device and reads in the desktop prices its clock ran on (Scheduler::price_scale)
 #[test]
 fn a_phone_profile_reads_in_its_clocks_units() {
