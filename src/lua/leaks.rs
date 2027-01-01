@@ -71,7 +71,14 @@ impl Walk<'_> {
                     index += 1;
                 }
             }
-            // A table: its values (keys that are instances count too)
+            // A weak entry can still be present because another owner holds the tree.
+            let (weak_keys, weak_values) = if ffi::lua_getmetatable(state, -1) != 0 {
+                let mode = r_engine_luacore::lua::holders::in_luacore::weak_mode(state);
+                ffi::lua_pop(state, 1);
+                mode
+            } else {
+                (false, false)
+            };
             ffi::lua_pushnil(state);
             while ffi::lua_next(state, -2) != 0 {
                 let key = match ffi::lua_type(state, -2) {
@@ -83,12 +90,12 @@ impl Walk<'_> {
                     ffi::LUA_TNUMBER => format!("[{}]", ffi::lua_tonumber(state, -2)),
                     _ => "[key]".into(),
                 };
-                let mut found = self.find(depth - 1);
+                let mut found = if weak_values { None } else { self.find(depth - 1) };
                 ffi::lua_pop(state, 1);
-                if found.is_none() {
-                    if let Some(id) = raw::stack_instance(state, -1).filter(|&id| (self.outside)(id)) {
-                        found = Some((id, String::new()));
-                    }
+                if !weak_keys && found.is_none()
+                    && let Some(id) = raw::stack_instance(state, -1).filter(|&id| (self.outside)(id))
+                {
+                    found = Some((id, String::new()));
                 }
                 if let Some((id, path)) = found {
                     ffi::lua_pop(state, 1);

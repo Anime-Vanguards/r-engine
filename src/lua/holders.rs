@@ -141,14 +141,7 @@ impl Walk<'_> {
                     let (mut weak_keys, mut weak_values) = (false, false);
                     if ffi::lua_getmetatable(state, top) != 0 {
                         let meta = ffi::lua_gettop(state);
-                        ffi::lua_pushstring(state, c"__mode".as_ptr());
-                        ffi::lua_rawget(state, meta);
-                        if ffi::lua_type(state, -1) == ffi::LUA_TSTRING {
-                            let mode = CStr::from_ptr(ffi::lua_tostring(state, -1)).to_bytes().to_vec();
-                            weak_keys = mode.contains(&b'k');
-                            weak_values = mode.contains(&b'v');
-                        }
-                        ffi::lua_pop(state, 1);
+                        (weak_keys, weak_values) = in_luacore::weak_mode(state);
                         self.reach(meta, id, || "metatable".into());
                         ffi::lua_pop(state, 1);
                     }

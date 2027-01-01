@@ -52,6 +52,27 @@ pub unsafe fn layout_holds(state: *mut ffi::lua_State) -> bool {
     }
 }
 
+/// The weak halves of a table, from its metatable. Leaves the stack unchanged.
+///
+/// # Safety
+/// The metatable is at the top of a live VM stack with a free slot.
+#[doc(hidden)]
+pub unsafe fn weak_mode(state: *mut ffi::lua_State) -> (bool, bool) {
+    unsafe {
+        let meta = ffi::lua_gettop(state);
+        ffi::lua_pushstring(state, c"__mode".as_ptr());
+        ffi::lua_rawget(state, meta);
+        let flags = if ffi::lua_type(state, -1) == ffi::LUA_TSTRING {
+            let mode = CStr::from_ptr(ffi::lua_tostring(state, -1)).to_bytes();
+            (mode.contains(&b'k'), mode.contains(&b'v'))
+        } else {
+            (false, false)
+        };
+        ffi::lua_pop(state, 1);
+        flags
+    }
+}
+
 /// Whether a value of this type can hold others or be a target
 #[doc(hidden)]
 pub fn collectable(kind: c_int) -> bool {

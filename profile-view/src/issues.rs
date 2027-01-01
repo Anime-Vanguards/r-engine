@@ -1495,7 +1495,12 @@ fn frame_allocation(p: &Profile, phase: u32) -> Option<(f64, f64, f64)> {
     let timeline = p.raw.timeline.as_ref()?;
     let phases = timeline.values("phase")?;
     let bytes = timeline.values("allocated_bytes")?;
-    let rows: Vec<f64> = (0..phases.len()).filter(|&i| phases[i] as u32 == phase).map(|i| bytes[i]).collect();
+    let mut by_frame = std::collections::BTreeMap::<u64, f64>::new();
+    for i in (0..phases.len()).filter(|&i| phases[i] as u32 == phase) {
+        let frame = timeline.value(i, "frame").unwrap_or(i as f64) as u64;
+        *by_frame.entry(frame).or_default() += bytes[i];
+    }
+    let rows: Vec<f64> = by_frame.into_values().collect();
     if rows.is_empty() {
         return None;
     }
@@ -1625,10 +1630,24 @@ fn gc_spikes(s: &Scoped, issues: &mut Vec<Issue>) {
     let later = phases.iter().any(|phase| *phase > 0.0);
     let kept = |i: usize| !later || phases.get(i).is_some_and(|phase| *phase > 0.0);
     // (by the collector's steps, which are the same every run of the same code: its milliseconds are host time)
-    if let (Some(gc), Some(freed), Some(steps)) = (timeline.values("gc_ms"), timeline.values("gc_freed"), timeline.values("gc_steps")) {
-        let typical = median(&(0..steps.len()).filter(|&i| kept(i)).map(|i| steps[i]).collect::<Vec<_>>());
+    if let (Some(mut gc), Some(mut freed), Some(mut steps)) = (timeline.values("gc_ms"), timeline.values("gc_freed"), timeline.values("gc_steps")) {
+        // Sum the included parts of a frame at its first included row, keeping the target row index.
+        let mut rows: Vec<usize> = Vec::new();
+        for i in (0..steps.len()).filter(|&i| kept(i)) {
+            if let Some(&first) = rows.last()
+                && frame(first) == frame(i)
+            {
+                let part = (steps[i], freed[i], gc[i]);
+                steps[first] += part.0;
+                freed[first] += part.1;
+                gc[first] += part.2;
+            } else {
+                rows.push(i);
+            }
+        }
+        let typical = median(&rows.iter().map(|&i| steps[i]).collect::<Vec<_>>());
         let floor = (typical * 5.0).max(50.0);
-        let spikes: Vec<usize> = (0..steps.len()).filter(|&i| kept(i) && steps[i] >= floor).collect();
+        let spikes: Vec<usize> = rows.into_iter().filter(|&i| steps[i] >= floor).collect();
         if let Some(&worst) = spikes.iter().max_by(|&&a, &&b| steps[a].total_cmp(&steps[b]).then(b.cmp(&a))) {
             issues.push(Issue {
                 severity: if steps[worst] >= 1000.0 { Severity::Serious } else { Severity::Warning },
@@ -1659,7 +1678,18 @@ fn growth(s: &Scoped, issues: &mut Vec<Issue>, unchecked: &mut Vec<String>) {
         return;
     }
     let phases = timeline.values("phase").unwrap_or_default();
-    let rows: Vec<usize> = (0..phases.len()).filter(|&i| phases[i] as u32 == phase).collect();
+    // A phase can resume in the same frame. Use its last census in each frame.
+    let mut rows: Vec<usize> = Vec::new();
+    for i in (0..phases.len()).filter(|&i| phases[i] as u32 == phase) {
+        if let Some(last) = rows.last_mut()
+            && let Some(frame) = timeline.value(i, "frame")
+            && timeline.value(*last, "frame") == Some(frame)
+        {
+            *last = i;
+        } else {
+            rows.push(i);
+        }
+    }
     let (Some(&first), Some(&last)) = (rows.first(), rows.last()) else { return };
     let instances = timeline.values("instances").or_else(|| {
         let (inside, outside) = (timeline.values("instances_in_datamodel")?, timeline.values("instances_outside")?);
@@ -1720,7 +1750,11 @@ fn thread_growth(s: &Scoped, from: f64, to: f64, steady_frames: &str, issues: &m
     let p = s.p;
     let threads = |snapshot: &crate::model::Snapshot| snapshot.reachable.map(|_| snapshot.by_type.iter().filter(|row| row.ty == "thread").map(|row| row.count).sum::<f64>());
     let snapshots: Vec<(usize, f64)> = p.raw.heap.as_ref().map_or(Vec::new(), |heap| heap.snapshots.iter().enumerate().filter(|(_, snapshot)| (snapshot.frame as f64) >= from - 1.0 && (snapshot.frame as f64) <= to + 1.0).filter_map(|(index, snapshot)| threads(snapshot).map(|count| (index, count))).collect());
-    let (Some(&(start, before)), Some(&(end, after))) = (snapshots.first(), snapshots.last()) else {
+    let bounds = snapshots.first().zip(snapshots.last()).filter(|(first, last)| {
+        let heap = &p.raw.heap.as_ref().expect("snapshots").snapshots;
+        heap[first.0].frame as f64 <= from + 1.0 && heap[last.0].frame as f64 >= to - 1.0
+    });
+    let Some((&(start, before), &(end, after))) = bounds else {
         unchecked.push("threads keep growing: needs heap snapshots at the steady phase's start and end (the timeline counts the threads made a frame, not those alive)".into());
         return;
     };

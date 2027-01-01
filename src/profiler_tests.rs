@@ -477,6 +477,41 @@ fn an_allocation_callback_is_told_its_own_threads_allocation() {
     assert_eq!((wrong_object, wrong_kind), (0, 0), "{checked} rounds, {beside} on the other thread at the same time: (callbacks told another object, told another kind)");
 }
 
+#[test]
+fn heap_snapshots_resolve_deferred_instance_classes_once() {
+    let (lua, engine) = start();
+    let state = main_state(&lua);
+    let resolve = memory::resolver(Rc::downgrade(&engine));
+    let ready = Rc::new(std::cell::Cell::new(false));
+    let available = ready.clone();
+    // Simulate a borrowed engine while booking wrappers and a still unknown generation for the Folder.
+    let lookup = move |index, generation| {
+        let class = resolve(index, generation)?;
+        (available.get() && class != "Folder").then_some(class)
+    };
+    let lookup = Rc::new(lookup);
+    let booking = lookup.clone();
+    unsafe { memory::start(state, 1, true, Some(Box::new(move |i, g| booking(i, g)))) };
+    run(&lua, &engine, "wrappers", "_G.Held = {Instance.new('Part'), Instance.new('Folder')}");
+    memory::with(|_| ()).unwrap(); // book even the last pending allocation while the class is unavailable
+    ready.set(true);
+    let take = |label| unsafe { memory::snapshot(state, label, 0, 0.0, Some(&*lookup), 5) };
+    let first = take("first");
+    let second = take("second");
+    let totals = unsafe { memory::stop(state) }.unwrap();
+    let part = "userdata: Instance Part";
+    for snapshot in [&first, &second] {
+        let (_, count, bytes) = snapshot.by_type.iter().find(|(ty, _, _)| ty == part).unwrap();
+        assert_eq!(*count, 1);
+        let stack: Vec<_> = snapshot.by_stack.iter().filter(|(_, ty, _, _)| ty == part).collect();
+        assert_eq!(stack.len(), 1);
+        assert_eq!((stack[0].2, stack[0].3), (*count as f64, *bytes as f64));
+        assert!(snapshot.by_stack.iter().any(|(_, ty, count, _)| ty == memory::UNRESOLVED_INSTANCE && *count >= 1.0));
+    }
+    let ty = totals.types.names.iter().position(|name| name == part).unwrap();
+    assert_eq!(totals.by_type[ty].count, 1.0);
+}
+
 /// A heap snapshot sees what a script holds: by type, the biggest by what they keep alive with the path that holds
 /// them, the run's own objects by the stack that made them (a freed object leaves), and garbage not collected yet.
 #[test]

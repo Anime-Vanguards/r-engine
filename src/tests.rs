@@ -870,6 +870,27 @@ fn destroy_and_clone() {
     );
 }
 
+#[test]
+fn leaks_only_blame_strong_edges_of_captured_tables() {
+    for (mode, entry, held) in [
+        ("nil", "frame", 1), ("42", "frame", 1), ("'k'", "[key] = frame", 1), ("'v'", "[frame] = true", 1),
+        ("'v'", "frame", 0), ("'k'", "[frame] = true", 0), ("'kv'", "[frame] = frame", 0),
+    ] {
+        let (lua, engine) = start();
+        let output = run(&lua, &engine, &format!(r#"
+            local frame, key = Instance.new("Frame"), {{}}
+            _G.Held = {{frame, key}}
+            local captured = setmetatable({{{entry}}}, {{__mode = {mode}}})
+            frame.Changed:Connect(function() return captured end)
+        "#));
+        assert!(output.is_empty(), "{output:?}");
+        let top = unsafe { crate::luau::ffi::lua_gettop(lua.state()) };
+        let report = engine_lua::leaks::report(&lua, &engine).unwrap();
+        assert_eq!(unsafe { crate::luau::ffi::lua_gettop(lua.state()) }, top);
+        assert_eq!(report["outsideDataModel"]["heldByConnectedHandlers"], held, "{mode} {entry}: {report:#}");
+    }
+}
+
 /// Destroy disconnects every connection to the events of the instances it destroys at once: `Connected` reads false when it returns
 /// and a later fire reaches none of them, nor a thread waiting on one, while the handlers Destroy itself queued still run (measured,
 /// Studio 0.750; Roblox's "Deferred engine events" page says a Destroy disconnects at once yet runs the handlers of pending

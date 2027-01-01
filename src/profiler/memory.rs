@@ -980,7 +980,11 @@ pub unsafe fn snapshot(state: *mut lua_State, label: &str, frame: u64, seconds: 
     // (the main thread's globals table keeps nearly everything too)
     let globals = main_index.and_then(|main| successors(main).find(|&at| edge_names.names.get(target_names[at] as usize).map(String::as_str) == Some("globals")).map(|at| targets[at]));
     let keep_out = |node: u32| -> bool { Some(node) == globals };
-    let live = with(|allocations| allocations.live.clone()).unwrap_or_default();
+    let live = with(|allocations| {
+        // A heap-only run can reach a snapshot without ever closing a timeline row.
+        allocations.resolve_deferred();
+        allocations.live.clone()
+    }).unwrap_or_default();
     let biggest: Vec<Held> = candidates
         .iter()
         .filter(|&&node| !keep_out(node))

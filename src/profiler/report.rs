@@ -1709,8 +1709,8 @@ pub struct TimelineRow {
     work_ms: f64,
     instructions: u64,
     heap_bytes: u64,
-    allocated_bytes: u64,
-    allocations: u64,
+    allocated_bytes: Option<u64>,
+    allocations: Option<u64>,
     gc_steps: u64,
     gc_ms: f64,
     gc_freed: u64,
@@ -2317,7 +2317,7 @@ pub const COMPACT_TIMELINE_COLUMNS: &[&str] = &["frame", "seconds", "phase", "wo
 
 /// A timeline row as profile.json stores it, its values in the order of the timeline's `columns`. `host`: the frame's host time
 /// (ms) and cycles
-fn timeline_row(row: &Row, host: Option<(f64, u64)>) -> TimelineRow {
+fn timeline_row(row: &Row, host: Option<(f64, u64)>, measured_allocations: bool) -> TimelineRow {
     let sides = row_sides_ms(row);
     TimelineRow {
         frame: row.frame,
@@ -2327,8 +2327,8 @@ fn timeline_row(row: &Row, host: Option<(f64, u64)>) -> TimelineRow {
         work_ms: round(row.work_ms * price_scale(), 5),
         instructions: row.instructions,
         heap_bytes: row.heap_bytes,
-        allocated_bytes: row.allocated_bytes,
-        allocations: row.allocations,
+        allocated_bytes: measured_allocations.then_some(row.allocated_bytes),
+        allocations: measured_allocations.then_some(row.allocations),
         gc_steps: row.gc_steps,
         gc_ms: round(row.gc_ms, 4),
         gc_freed: row.gc_freed,
@@ -3708,7 +3708,7 @@ fn write_timeline_section(input: &Input, scope: &[u32], cpu_by_frame: &FxHashMap
                 instances_in_datamodel: "live instances at the frame's end in the DataModel's tree; instances_outside: alive outside it; instances_destroyed: destroyed and kept until the VM collects the userdata that holds them",
                 threads_made: "threads the VM made in the frame (coroutines, task threads, handlers' threads); the reachable ones are the heap snapshots' (by_type thread)",
             },
-            TimelineRowsJson::Detailed(rows.iter().map(|row| timeline_row(row, host(row))).collect()),
+            TimelineRowsJson::Detailed(rows.iter().map(|row| timeline_row(row, host(row), input.allocations.is_some())).collect()),
         )
     } else {
         (

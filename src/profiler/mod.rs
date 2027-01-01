@@ -525,14 +525,17 @@ pub fn collect(_lua: &Lua) {
 
 /// A heap snapshot now (`label`: the phase mark or `start` / `end`)
 fn snapshot(label: &str) {
-    let Some((state, engine, frame, top)) = with_state(|s| {
+    let Some((state, engine, top)) = with_state(|s| {
         let installed = s.installed.as_ref()?;
-        Some((installed.state, installed.engine.clone(), s.rows.last().map_or(0, |row| row.frame), s.config.top))
+        Some((installed.state, installed.engine.clone(), s.config.top))
     })
     .flatten() else {
         return;
     };
-    let seconds = engine.upgrade().map_or(0.0, |engine| engine.state.borrow().sched.now);
+    let (frame, seconds) = engine.upgrade().map_or((0, 0.0), |engine| {
+        let state = engine.state.borrow();
+        (state.sched.frame, state.sched.now)
+    });
     let resolver = memory::resolver(engine);
     let snapshot = unsafe { memory::snapshot(state, label, frame, seconds, Some(&*resolver), top.max(25)) };
     with_state(|s| s.snapshots.push(snapshot));

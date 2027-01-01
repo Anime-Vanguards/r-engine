@@ -66,6 +66,29 @@ fn profile(name: &str, kinds: Kinds, frames: u32, source: &str) -> (String, Json
     finished(session, &config, played(frames))
 }
 
+#[test]
+fn heap_snapshots_have_frames_without_timeline_rows() {
+    let (lua, engine) = start();
+    let dir = crate::test_temp::Temp::new("heapframes");
+    let config = Config::new(Kinds::HEAP, dir.join("out"));
+    let session = profiler::Session::begin(config.clone());
+    crate::luau_profile::install(&lua);
+    for step in 1..=6 {
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        if step == 3 {
+            crate::luau_profile::set_phase("middle");
+        }
+    }
+    profiler::collect(&lua);
+    let (_, json) = finished(session, &config, played(6));
+    let snapshots = json["heap"]["snapshots"].as_array().unwrap();
+    for (label, frame) in [("end", 6), ("middle", 3)] {
+        let mark = snapshots.iter().find(|snapshot| snapshot["label"] == label).unwrap();
+        assert_eq!(mark["frame"], frame);
+        assert!((mark["seconds"].as_f64().unwrap() - frame as f64 / 60.0).abs() < 1e-8);
+    }
+}
+
 /// The function named `name` in `module` (a table's function by its last part)
 #[inline(never)]
 fn function<'a>(json: &'a Json, module: &str, name: &str) -> &'a Json {
@@ -1239,6 +1262,46 @@ fn host_time_after_a_c_function_that_calls_back_into_luau_is_its() {
     assert!(replace > 0.0, "gsub called the replacement back, whose own safepoints were sampled\n{summary}");
     assert_eq!(after_gsub, 0.0, "the samples after string.gsub hold its time, though a Luau function it called back returned into it\n{summary}");
     assert!(in_callback > 0.0, "a callback's own samples are split as any code's\n{summary}");
+}
+
+#[test]
+fn timeline_allocations_are_absent_without_an_allocation_profile() {
+    let source = "game:GetService('RunService').Heartbeat:Connect(function() _G.Held = {} end)";
+    for (name, kinds, measured) in [
+        ("noalloc", Kinds::TIMELINE, false),
+        ("withalloc", Kinds::TIMELINE.with(Kinds::ALLOC), true),
+        ("withheap", Kinds::TIMELINE.with(Kinds::HEAP), true),
+    ] {
+        let (_, json) = profile(name, kinds, 3, source);
+        let timeline = &json["timeline"];
+        for key in ["allocations", "allocated_bytes"] {
+            let at = timeline["columns"].as_array().unwrap().iter().position(|v| v == key).unwrap();
+            let rows = timeline["rows"].as_array().unwrap();
+            assert_eq!(rows.len(), 3);
+            for row in rows {
+                let value = &row[at];
+                assert!(if measured { value.as_u64().is_some_and(|n| n > 0) } else { value.is_null() }, "{name}: {key} = {value}");
+            }
+        }
+    }
+}
+
+#[test]
+fn measured_idle_frame_keeps_numeric_allocation_zeros() {
+    let (lua, engine) = start();
+    let dir = crate::test_temp::Temp::new("idlealloc");
+    let config = Config::new(Kinds::TIMELINE.with(Kinds::ALLOC), dir.join("out"));
+    let session = profiler::Session::begin(config.clone());
+    crate::luau_profile::install(&lua);
+    profiler::frame_begin(&engine);
+    profiler::frame_end(&engine);
+    profiler::collect(&lua);
+    let (_, json) = finished(session, &config, played(1));
+    let timeline = &json["timeline"];
+    for key in ["allocations", "allocated_bytes"] {
+        let at = timeline["columns"].as_array().unwrap().iter().position(|v| v == key).unwrap();
+        assert_eq!(timeline["rows"][0][at], 0);
+    }
 }
 
 /// The timeline's instance and thread columns follow the program, not the collector: 200 parts made in the Workspace and

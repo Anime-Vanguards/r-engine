@@ -1606,7 +1606,10 @@ impl Profile {
                 let f = row.get(frame).and_then(serde_json::Value::as_u64).unwrap_or(0);
                 let p = row.get(phase).and_then(serde_json::Value::as_u64).unwrap_or(0) as u32;
                 let entry = out.entry(p).or_insert((0, f, f));
-                entry.0 += 1;
+                // Timeline rows are chronological. A phase may resume in the same frame.
+                if entry.0 == 0 || f != entry.2 {
+                    entry.0 += 1;
+                }
                 entry.1 = entry.1.min(f);
                 entry.2 = entry.2.max(f);
             }

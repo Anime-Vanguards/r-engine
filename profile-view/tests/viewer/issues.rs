@@ -440,6 +440,78 @@ fn a_run_with_no_phase_after_startup_has_no_steady_state() {
 }
 
 #[test]
+fn thread_growth_needs_marks_at_both_ends_of_the_phase() {
+    use serde_json::json;
+    for (marks, covered) in [(vec![(50, 20), (51, 60)], false), (vec![(10, 20)], false),
+                             (vec![(10, 20), (110, 90)], true), (vec![(11, 20), (109, 90)], true)] {
+        let temp = Temp::new("threadmarks");
+        let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
+        edit_json(&dir.join("profile.json"), |profile| {
+            let rows: Vec<_> = (10..=110).map(|frame| json!([frame, 2, 1])).collect();
+            profile["timeline"] = json!({"columns": ["frame", "phase", "threads_made"], "rows": rows});
+            let sample = &profile["heap"]["snapshots"][0];
+            let snapshots: Vec<_> = marks.iter().map(|&(frame, count)| {
+                let mut snapshot = sample.clone();
+                snapshot["frame"] = json!(frame);
+                snapshot["by_type"] = json!([{"type": "thread", "count": count, "bytes": count * 6768}]);
+                snapshot
+            }).collect();
+            profile["heap"]["snapshots"] = json!(snapshots);
+        });
+        let (issues, unchecked, _) = issues_of(&dir);
+        assert_eq!(find(&issues, "growth").iter().any(|issue| issue.title.starts_with("Threads")), covered, "{marks:?}");
+        assert_eq!(unchecked.iter().any(|note| note.starts_with("threads keep growing")), !covered, "{marks:?}");
+    }
+}
+
+#[test]
+fn resumed_phase_counts_frames_and_uses_the_last_census_and_total_allocation() {
+    use serde_json::json;
+    let detect = |frames, split| {
+        let temp = Temp::new("resumed");
+        let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
+        edit_json(&dir.join("profile.json"), |profile| {
+            let mut rows = Vec::new();
+            for frame in 1..=frames {
+                if split {
+                    rows.push(json!([frame, 2, 30, 500]));
+                    rows.push(json!([frame, 1, 150, 500]));
+                }
+                rows.push(json!([frame, 2, if split { 70 } else { 100 }, frame * 10]));
+            }
+            profile["timeline"] = json!({"columns": ["frame", "phase", "allocated_bytes", "instances"], "rows": rows});
+        });
+        let (issues, _, app) = issues_of(&dir);
+        assert_eq!(app.profile().steady_phase(), Some((2, frames)));
+        let evidence = |kind| find(&issues, kind).iter().map(|issue| issue.evidence.clone()).collect::<Vec<_>>();
+        (evidence("growth"), evidence("allocation bursts"))
+    };
+    assert!(detect(5, true).0.is_empty());
+    let split = detect(12, true);
+    assert_eq!(split, detect(12, false));
+    assert!(split.0.iter().flatten().any(|line| line.contains("+10.0 a frame")));
+    assert!(split.1.iter().flatten().any(|line| line.contains("100 B in the median, 100 B at most")));
+}
+
+#[test]
+fn gc_spike_combines_segments_and_targets_the_first_included_row() {
+    use serde_json::json;
+    let temp = Temp::new("splitgc");
+    let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
+    edit_json(&dir.join("profile.json"), |profile| {
+        let mut rows = vec![json!([1, 0, 900, 900, 9]), json!([1, 1, 30, 200, 1]), json!([1, 2, 30, 300, 2])];
+        rows.extend((2..=11).map(|frame| json!([frame, 2, 1, 0, 0])));
+        profile["timeline"] = json!({"columns": ["frame", "phase", "gc_steps", "gc_freed", "gc_ms"], "rows": rows});
+    });
+    let (issues, _, _) = issues_of(&dir);
+    let spikes = find(&issues, "gc spike");
+    assert_eq!(spikes.len(), 1);
+    assert!(spikes[0].title.contains("1 frame, worst 60 steps (frame 1)"));
+    assert!(spikes[0].evidence.iter().any(|line| line.contains("60 collector steps, 500 B freed, 3.000 ms of host time")), "{:?}", spikes[0].evidence);
+    assert_eq!(spikes[0].target, Target::Frame(1));
+}
+
+#[test]
 fn growing_threads_the_collector_had_not_swept_are_not_a_leak() {
     // threads 10 at frame 21 to 109 at frame 120 (one more a frame), with the end snapshot's reachable threads at 5
     // (garbage, not swept yet) and then at 105 (held)
