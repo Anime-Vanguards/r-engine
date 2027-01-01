@@ -511,6 +511,84 @@ return {
 }
 
 #[test]
+fn server_authority_split_links_keep_step_history_and_inputs() {
+    for threaded in [false, true] {
+        let job = crate::env_track::Job::new([
+            ("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("20")),
+            ("R_ENGINE_LOOPBACK_THREADS", threaded.then_some("1")),
+        ]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        server_authority_delivers_scripted_inputs_before_the_same_fixed_callbacks();
+        server_authority_does_not_send_scripted_input_again_during_replay();
+        server_authority_replays_only_corrected_free_flight_with_pending_impulses();
+        server_authority_restores_pose_and_velocity_before_rollback();
+        server_authority_drops_stale_value_confirmations();
+        server_authority_rewinds_script_state_and_replays_each_deferred_post_at_240_fps();
+        server_authority_automatically_predicts_nearby_roots_and_models();
+        server_authority_tracks_welded_members_across_models();
+        server_authority_batches_simulation_events_only_on_the_server();
+    }
+}
+
+// A CLI pair can cross in Send form without running a separate server thread.
+// Exercise the host's actual threaded link too, including two samples per reply.
+#[test]
+fn server_authority_threaded_server_returns_every_fixed_step() {
+    use crate::{Options, RunContext, mount::ProjectSpec};
+    let dir = scratch("authority-thread");
+    let file = dir.join("Thread.luau");
+    std::fs::write(&file, r#"
+local Run = game:GetService("RunService")
+return {
+	Server = function(Context)
+		Context.HoldJoin()
+		local P = Context.Join()
+		local X = Instance.new("InputContext", P)
+		local A = Instance.new("InputAction", X)
+		local V = Instance.new("NumberValue", workspace)
+		X.Name, A.Name, V.Name = "Play", "Key", "Meter"
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 1 then V.Value = 5 end
+			if N == 2 then V.Value = 9 end
+			if N <= 2 then print("input", N, A:GetState(), Run:IsResimulating()) end
+		end)
+	end,
+	Client = function()
+		local V = workspace.Meter
+		local A = game.Players.LocalPlayer.Play.Key
+		Run:SetPredictionMode(V, Enum.PredictionMode.On)
+		A:Fire(true)
+		Run.Rollback:Connect(function(t)
+			print("correct", math.round(t*60) + 1, V.Value, Run:IsResimulating())
+		end)
+		Run:BindToSimulation(function()
+			if Run:IsResimulating() then print("repeat", V.Value, A:GetState()) end
+		end)
+	end,
+}
+"#).unwrap();
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    let spec = ProjectSpec { snapshots: vec![input_place(&dir).to_string_lossy().into_owned()], ..ProjectSpec::default() };
+    for studio in [false, true] {
+        let options = Options { mode: "play".into(), run_context: RunContext::Loopback, studio, ..Options::default() };
+        let client = linked(true, &options, &spec);
+        assert!(client.engine.server_threaded());
+        let calls = run::begin_session(&client.lua, &client.engine, Some(&file), 1.0 / 30.0, 60).unwrap();
+        for _ in 0..4 {
+            crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 30.0)).unwrap();
+        }
+        assert_eq!(calls.finish().unwrap(), None);
+        let output: Vec<_> = client.engine.state.borrow().output.entries.iter().map(|entry| entry.message.clone()).collect();
+        for line in ["input 1 true false", "input 2 true false", "correct 1 5 false", "repeat 5 true", "correct 2 9 false"] {
+            assert_eq!(output.iter().filter(|message| message.as_str() == line).count(), 1, "{studio}: {output:#?}");
+        }
+    }
+}
+
+#[test]
 fn server_authority_does_not_send_scripted_input_again_during_replay() {
     let dir = scratch("input-replay");
     let place = input_place(&dir);
@@ -801,6 +879,90 @@ return { Server = Check, Client = Check }
     assert!(has(&output, "server print: auto Authoritative,Authoritative,Authoritative,Authoritative,Authoritative,Authoritative,Authoritative"), "{output:#?}");
     assert!(has(&output, "client print: rollback 4 8 nil") && has(&output, "client print: rollback 9 8 17"), "{output:#?}");
     assert!(has(&output, "client print: steps 24 6") && has(&output, "server print: steps 24 0"), "{output:#?}");
+}
+
+#[test]
+fn server_authority_tracks_welded_members_across_models() {
+    let dir = scratch("authority-assembly");
+    let place = authority_place(&dir);
+    let harness = r#"
+local Run = game:GetService("RunService")
+return {
+	Server = function(Context)
+		Context.HoldJoin()
+		local Player = Context.Join()
+		workspace.Gravity = 0
+		local function Part(Model, Name, X)
+			local P = Instance.new("Part")
+			P.Name, P.CanCollide = Name, false
+			P.Position = Vector3.new(X, 40, 0)
+			P.Parent = Model
+			return P
+		end
+		local Rig = Instance.new("Model", workspace)
+		Rig.Name = "Pilot"
+		local Root = Part(Rig, "HumanoidRootPart", 0)
+		Root.RootPriority = 100
+		Rig.PrimaryPart = Root
+		Player.Character = Rig
+		local Gear = Instance.new("Model", workspace)
+		Gear.Name = "Gear"
+		local Handle = Part(Gear, "Handle", 3)
+		local Tip = Part(Gear, "Tip", 5)
+		Part(Gear, "Separate", 14)
+		local Weld = Instance.new("WeldConstraint", Handle)
+		Weld.Part0, Weld.Part1 = Root, Handle
+		local Joint = Instance.new("Weld", Tip)
+		Joint.C0 = CFrame.new(2, 0, 0)
+		Joint.Part0, Joint.Part1 = Handle, Tip
+		local N = 0
+		Run:BindToSimulation(function()
+			N += 1
+			if N == 4 or N == 12 then Handle:SetAttribute("Count", N) end
+		end)
+	end,
+	Client = function()
+		local Gear = workspace.Gear
+		local Handle, Tip = Gear.Handle, Gear.Tip
+		local function Status(Tag)
+			local Names = {}
+			for _, Item in {workspace.Pilot.HumanoidRootPart, Gear, Handle, Tip, Gear.Separate} do
+				table.insert(Names, Run:GetPredictionStatus(Item).Name)
+			end
+			print(Tag, table.concat(Names, ","))
+		end
+		Run.Rollback:Connect(function(t)
+			print("member", math.round(t*60) + 1, Handle:GetAttribute("Count"))
+		end)
+		for _ = 1, 10 do Run.Heartbeat:Wait() end
+		assert(Tip.AssemblyRootPart == workspace.Pilot.HumanoidRootPart)
+		Status("joined")
+		assert(Handle:GetAttribute("Count") == 4)
+		Run:SetPredictionMode(Handle, Enum.PredictionMode.On)
+		for _ = 1, 6 do Run.Heartbeat:Wait() end
+		Status("on")
+		Run:SetPredictionMode(Handle, Enum.PredictionMode.Automatic)
+		Run.Heartbeat:Wait()
+		Status("auto")
+		Handle.WeldConstraint:Destroy()
+		Tip.Weld:Destroy()
+		Run.Heartbeat:Wait()
+		Status("apart")
+		print("@done")
+	end,
+}
+"#;
+    let output = lines(&run_pair("assembly", harness, None, &[
+        "--snapshot", &place.to_string_lossy(), "--fps", "60", "--latency", "3", "--studio", "true",
+    ]));
+    assert!(!output.iter().any(|line| line.contains(" error: ")), "{output:#?}");
+    assert_eq!(output.iter().filter(|l| l.starts_with("client print: member ")).count(), 1, "{output:#?}");
+    assert!(has(&output, "client print: member 12 12"), "{output:#?}");
+    for tag in ["joined", "auto"] {
+        assert!(has(&output, &format!("client print: {tag} Predicted,None,None,None,None")), "{output:#?}");
+    }
+    assert!(has(&output, "client print: on Predicted,None,Predicted,None,None"), "{output:#?}");
+    assert!(has(&output, "client print: apart Predicted,Predicted,Predicted,Predicted,None"), "{output:#?}");
 }
 
 #[test]

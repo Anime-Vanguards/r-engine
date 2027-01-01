@@ -197,7 +197,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 if !prediction::enabled(engine) {
                     return Ok(none());
                 }
-                if engine.loopback().is_none_or(|end| end.bridge.split()) {
+                if engine.loopback().is_none() {
                     engine.missing(lua, "RunService", "SetPredictionMode")?;
                 } else if prediction::check(lua, engine)? && !server && let Some(id) = args.instance(1) {
                     let mode = enum_param(lua, engine, args.get(2), 2, "PredictionMode")?;

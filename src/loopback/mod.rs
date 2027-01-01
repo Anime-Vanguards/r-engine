@@ -80,6 +80,7 @@ pub use in_engine::{Endpoint, LateStart, Link, Server, release};
 pub use in_services::EngineInServices;
 use crate::session::emulator::in_motion::EmulatorInMotion as _;
 use crate::session::loopback::in_sync::LinkInSync as _;
+use crate::startup::services::prediction::split;
 
 unsafe extern "C" {
     /// The vendored Luau's (ltable.cpp, patches/luau/41-own-hash-ids.patch)
@@ -1045,11 +1046,13 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
 /// what the client's side sealed and set reaches the server's: each side's messages due at the other's next frame. The server's step
 /// comes first, so whatever the client reads of the server during its step (lazy.rs, bundles) is the server after its frame, as
 /// when the two step at once and the client waits for the server's frame to end.
+/// Studio Server Authority steps the client first on both split paths (see split::client_first).
 fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, here: &Emulator, server: Option<Option<f64>>, duration: Option<f64>) -> LuaResult<()> {
     let server_bridge = &link.server_bridge;
     // (what either side changed of the pairs between frames: a host's, a harness's; what the client sent between frames)
     boundary(link, &here.engine, client, true);
     let client_steps = stepping(&link.bridge);
+    let client_first = client_steps && server.is_some() && split::client_first(client);
     if let Some(server) = server {
         // (a frame of the pair lasts as long as the longer side's work)
         // (each side's share of it, the server's first: what share_frame makes, with the two sides apart)
@@ -1061,9 +1064,13 @@ fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, here: &Emulator, serv
             crate::session::scheduler::take_lead(&here.engine, server, lead);
             crate::session::scheduler::take_lead(client, duration, lead);
         }
+        if client_first {
+            crate::session::scheduler::step_one(lua, client, duration)?;
+        }
+        split::request(client, &link.bridge).deliver(&here.engine);
         link.step_here(here, server)?;
     }
-    if client_steps {
+    if client_steps && !client_first {
         crate::session::scheduler::step_one(lua, client, duration)?;
     }
     if server.is_some() {
@@ -1077,6 +1084,9 @@ fn step_ahead(lua: &Lua, client: &Rc<Engine>, link: &Link, here: &Emulator, serv
         }
     }
     boundary(link, &here.engine, client, client_steps);
+    if server.is_some() {
+        split::reply(&here.engine).deliver(client, &link.bridge);
+    }
     Ok(())
 }
 
@@ -1132,8 +1142,21 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
     // (the client's frame is profiled: the server's step is too, on its thread)
     let profiled = crate::session::profile::active();
     let phase = crate::session::luau_profile::phase_here();
+    if let Some(lead) = lead {
+        crate::session::scheduler::take_lead(client, duration, lead);
+    }
+    client.state.borrow_mut().output.hold();
+    let step_client = || {
+        link.in_frame.set(true);
+        let stepped = if client_steps { crate::session::scheduler::step_one(lua, client, duration) } else { Ok(()) };
+        link.in_frame.set(false);
+        stepped
+    };
+    let early = split::client_first(client).then(step_client);
     let pending = server.map(|server_duration| {
-        thread.post(move |lua, engine| -> Result<(FromServer, f64, Option<crate::session::profile::Report>), String> {
+        let request = split::request(client, bridge);
+        thread.post(move |lua, engine| -> Result<(FromServer, split::Reply, f64, Option<crate::session::profile::Report>), String> {
+            request.deliver(engine);
             if let Some(lead) = lead {
                 crate::session::scheduler::take_lead(engine, server_duration, lead);
             }
@@ -1158,22 +1181,17 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
             if client_steps && !server_bridge.let_go.get() && player_gone(engine, server_bridge) {
                 cut(lua, engine, server_bridge).map_err(|error| error.to_string())?;
             }
-            Ok((server_gives(engine), took, detail))
+            Ok((server_gives(engine), split::reply(engine), took, detail))
         })
     });
-    if let Some(lead) = lead {
-        crate::session::scheduler::take_lead(client, duration, lead);
-    }
-    client.state.borrow_mut().output.hold();
-    link.in_frame.set(true);
-    let stepped = if client_steps { crate::session::scheduler::step_one(lua, client, duration) } else { Ok(()) };
-    link.in_frame.set(false);
+    let stepped = early.unwrap_or_else(step_client);
     let served = pending.map(|pending| link.waiting(|| pending.wait())).transpose();
     lines.append(&mut link.frame_lines.borrow_mut());
     let served = match served {
-        Ok(Some((back, took, detail))) => {
+        Ok(Some((back, reply, took, detail))) => {
             link.times.borrow_mut().stepped(took, detail);
             lines.extend(link.take_from_server(client, back));
+            reply.deliver(client, bridge);
             Ok(())
         }
         Ok(None) => Ok(()),

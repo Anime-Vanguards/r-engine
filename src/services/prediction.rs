@@ -20,7 +20,7 @@ pub(super) fn check(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
     if !enabled(engine) {
         return Ok(false);
     }
-    let limit = if engine.loopback().is_some_and(|end| !end.bridge.split()) {
+    let limit = if engine.loopback().is_some() {
         "AuthorityMode (Server adaptive prediction range, replay of other properties, coupled bodies, collisions, physics mode and animations, and device input delivery to the server)"
     } else {
         "AuthorityMode (Server prediction and rollback replay)"
@@ -32,11 +32,13 @@ pub(super) fn check(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
 // Only a paired client has a Rollback producer here. A connection still needs the same
 // partial-support diagnostic as the other prediction calls.
 pub(crate) fn rollback_producer(lua: &Lua, engine: &Engine) -> crate::ScriptResult<bool> {
-    if engine.options.server() || engine.loopback().is_none_or(|end| end.bridge.split()) {
+    if engine.options.server() || engine.loopback().is_none() {
         return Ok(false);
     }
     check(lua, engine)
 }
+
+pub(crate) mod split;
 
 type Attributes = Vec<(Str, Value)>;
 type Snapshot = Vec<(InstanceId, Sample)>;
@@ -47,17 +49,17 @@ struct Sample {
 }
 
 #[derive(Clone)]
-struct Property {
+struct Property<T = Value> {
     name: NameId,
-    value: Value,
+    value: T,
     changed: bool,
 }
 
-struct Tracked {
+struct Tracked<T = Value> {
     id: InstanceId,
     // Only a changed server property can trigger rollback. All tracked properties
     // participate in restoration if another predicted field differs.
-    properties: Vec<Property>,
+    properties: Vec<Property<T>>,
 }
 
 // The simulation access list alone does not determine rollback. In particular,
@@ -117,6 +119,7 @@ struct Frame {
 #[derive(Default)]
 struct Prediction {
     copies: RefCell<Vec<Tracked>>,
+    membership_changed: Cell<bool>,
     automatic: RefCell<FxHashSet<InstanceId>>,
     disabled: RefCell<FxHashSet<InstanceId>>,
     // A client-only instance can report Predicted but has no server step to confirm.
@@ -139,7 +142,7 @@ pub(super) fn replaying(engine: &Engine) -> bool {
 pub(super) fn set_mode(engine: &Engine, id: InstanceId, mode: EnumItemId) -> Result<(), super::Flow> {
     let Some(end) = engine.loopback() else { return Ok(()) };
     let bridge = &end.bridge;
-    if bridge.split() || bridge.cut.get() {
+    if bridge.cut.get() {
         return Ok(());
     }
     let on = engine.reflection.enum_item_info(mode).name.as_ref() == "On";
@@ -186,11 +189,13 @@ fn track(engine: &Engine, prediction: &Prediction, id: InstanceId) {
         Some(Property { name, value, changed: false })
     }).collect();
     prediction.copies.borrow_mut().push(Tracked { id, properties });
+    prediction.membership_changed.set(true);
 }
 
 fn untrack(prediction: &Prediction, id: InstanceId) {
     prediction.local.borrow_mut().retain(|&copy| copy != id);
     prediction.copies.borrow_mut().retain(|copy| copy.id != id);
+    prediction.membership_changed.set(true);
     for confirmation in prediction.incoming.borrow_mut().iter_mut() {
         confirmation.values.retain(|(copy, _)| *copy != id);
     }
@@ -200,7 +205,8 @@ fn untrack(prediction: &Prediction, id: InstanceId) {
 }
 
 // The automatic range grows with device performance. Use only the inner region present
-// from the first update in both recordings (docs/engine.md). Explicit modes take priority.
+// from the first update in both recordings (docs/engine.md). Studio 0.751 reports None
+// on welded non-roots even inside that region. Explicit modes take priority.
 fn automatic_copies(engine: &Engine) -> Vec<InstanceId> {
     use r_engine_engine::world::frame::in_kinds::affine_of;
     const INNER_RADIUS: f32 = 7.0;
@@ -241,7 +247,7 @@ fn automatic_copies(engine: &Engine) -> Vec<InstanceId> {
 
 fn refresh_automatic(engine: &Engine) {
     let Some(end) = engine.loopback() else { return };
-    if end.bridge.split() || end.bridge.cut.get() { return; }
+    if end.bridge.cut.get() { return; }
     let candidates = automatic_copies(engine);
     if candidates.is_empty() && engine.extension::<Prediction>().is_none() { return; }
     let prediction = engine.extension_or_insert_with(Prediction::default);
@@ -297,11 +303,16 @@ fn confirm(server: &Engine, step: u64) {
     let Some(filter) = filter.as_deref() else { return };
     let live = links.iter().filter(|link| link.joined.get() && !link.left.get() && !link.cut.get()).fold(0, |mask, link| mask | link.bit.get());
     for bridge in links.iter() {
-        if !bridge.joined.get() || bridge.split() || bridge.cut.get() || bridge.left.get() {
+        if !bridge.joined.get() || bridge.cut.get() || bridge.left.get() {
             continue;
         }
-        let Some(client) = bridge.client.borrow().upgrade() else { continue };
-        let Some(prediction) = client.extension::<Prediction>() else { continue };
+        let client = bridge.client.borrow().upgrade();
+        let prediction = if bridge.split() {
+            server.extension::<split::Server>().map(|server| &server.0)
+        } else {
+            client.as_ref().and_then(|client| client.extension::<Prediction>())
+        };
+        let Some(prediction) = prediction else { continue };
         let mut copies = prediction.copies.borrow_mut();
         if copies.is_empty() {
             continue;
@@ -414,7 +425,12 @@ pub(super) fn reconcile(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<St
         prediction.disabled.borrow_mut().retain(|&id| state.dom.get(id).is_some());
         prediction.automatic.borrow_mut().retain(|&id| live(id) && ids.to_server.get(id).is_some());
         prediction.local.borrow_mut().retain(|&id| live(id));
-        prediction.copies.borrow_mut().retain(|copy| live(copy.id) && ids.to_server.get(copy.id).is_some());
+        let mut copies = prediction.copies.borrow_mut();
+        let count = copies.len();
+        copies.retain(|copy| live(copy.id) && ids.to_server.get(copy.id).is_some());
+        if copies.len() != count {
+            prediction.membership_changed.set(true);
+        }
     }
     if prediction.copies.borrow().is_empty() {
         prediction.history.borrow_mut().clear();

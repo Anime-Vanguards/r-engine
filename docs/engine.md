@@ -492,9 +492,12 @@ Fixed bindings and prediction calls report the remaining gaps under `Workspace.A
 An explicit prediction survives a move into `ReplicatedStorage`. Detaching the instance from the game ends
 prediction at the next simulation update. `Off` excludes the instance. `Automatic` returns it to proximity checks.
 
-In a same-process pair using simple motion, the client checks unanchored assembly roots within seven studs
-of the local character's primary part or `HumanoidRootPart` before each fixed step. It predicts the replicated
-root, its direct parent model and that model's Humanoid. This covers the inner range observed from the first
+With simple motion, the client checks unanchored assembly roots within seven studs of the local character's
+primary part or `HumanoidRootPart` before each fixed step. It predicts the replicated root, its direct parent
+model and that model's Humanoid. The [guide describes whole assemblies](https://create.roblox.com/docs/projects/server-authority#network-ownership-and-prediction).
+In Studio 0.751 through our automation tool, welded non-roots and a part connected by a Motor6D reported
+`None` even within five studs. Server attribute changes on a welded part triggered rollback only after explicit
+`On`. The engine follows those readings. The seven studs cover the inner range observed from the first
 update. Roblox's [simulation radius](https://create.roblox.com/docs/projects/server-authority/techniques#simulation-radius)
 can grow beyond that range. Use `On` to include a particular copy explicitly.
 
@@ -556,9 +559,13 @@ simulation binding and the end of the step. It must be an unanchored, noncollidi
 without a mover or a Humanoid holding it. Replay uses that step's gravity and pending impulses.
 A correction leaves unrelated parts and impulses for the live frame alone.
 
-Adaptive range, automatic prediction of every assembly member, replay with `--physics`, collision,
-joint and animation track replay, host device input delivery to the server, other predicted properties
-and prediction on split links or without a paired server remain unsupported.
+Split loopback links also carry fixed-step inputs and corrections, including when a host runs the server
+on a separate thread. In Studio mode the client steps first so inputs fired in one step can reach a second
+step in the same frame. As with other split traffic, confirmations start their delay at the frame boundary.
+A `run --service` request sends the job over TCP. Both sides of the pair run inside the worker.
+
+Adaptive range, replay with `--physics`, collision, joint and animation track replay, host device input
+delivery to the server, other predicted properties and prediction without a paired server remain unsupported.
 
 **Immediate signals in play (rendered clients, Studio 0.751).** The client runs the bindings, `RenderStepped` and `PreRender` before stepping `TweenService`. A tween played in any of the three can move in that render. A change handler sees the value just written before the next tween writes. On a final write it can see `Playing` before `Completed` fires. The bindings' deferred work follows the render handlers and tween updates, even on a frame without a tween. The order of separate properties of one tween can differ from Studio. Elapsed time across a render boundary also depends on how the client overlaps simulation and rendering.
 

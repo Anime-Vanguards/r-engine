@@ -58,7 +58,7 @@ pub mod services {
 }
 pub(crate) use r_engine_engine::sort;
 #[doc(hidden)]
-pub use services::input_actions::history::InputSnapshot;
+pub use services::input_actions::history::{FixedPacket, InputSnapshot};
 pub(crate) use r_engine_engine::testing;
 pub(crate) use r_engine_engine::value;
 pub mod world {
