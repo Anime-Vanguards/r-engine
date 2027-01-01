@@ -354,8 +354,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 if step.live.get() {
                     // (a binding's call, booked to it: cost.rs RENDER_STEP_DISPATCH)
                     let thread = binding_thread(lua, &idle, &step.callback, step.binder.as_ref())?;
-                    super::super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::startup::cost::RENDER_STEP_DISPATCH, 0);
-                    super::super::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Number(delta)]));
+                    resume_serial_binding(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Number(delta)]));
                     binding_ran(&idle, thread);
                 }
             }

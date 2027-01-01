@@ -671,6 +671,16 @@ pub fn binding_thread(lua: &Lua, idle: &RefCell<Option<LuaThread>>, callback: &L
     Ok(thread)
 }
 
+/// A live binding can still get a thread belonging to a stopped script. Book only actual dispatches,
+/// checking the chosen thread (serial bindings share their idle thread), as we do for timers.
+#[doc(hidden)]
+pub fn resume_serial_binding(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) {
+    if super::scheduler::can_resume(engine, thread) {
+        super::scheduler::charge_dispatch_to(lua, engine, thread, crate::dispatch::cost::RENDER_STEP_DISPATCH, 0);
+        super::scheduler::resume_ready(lua, engine, thread, args);
+    }
+}
+
 /// After a binding's call on `thread`: one that returned is the idle thread now ([`binding_thread`])
 #[doc(hidden)]
 pub fn binding_ran(idle: &RefCell<Option<LuaThread>>, thread: LuaThread) {
@@ -762,7 +772,6 @@ pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
     let prepare = |binding: &StepBinding, idle: &RefCell<Option<LuaThread>>| -> LuaResult<_> {
         let delta = f64::from(binding.every) / 60.0;
         let thread = binding_thread(lua, idle, &binding.callback, binding.binder.as_ref())?;
-        super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::dispatch::cost::RENDER_STEP_DISPATCH, 0);
         Ok((thread, LuaMultiValue::from_iter([LuaValue::Number(delta)])))
     };
     let mut ran_any = false;
@@ -774,7 +783,7 @@ pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
         let (thread, args) = prepare(binding, &idle)?;
         {
             let _scope = crate::runtime::lua::simulation::enter(engine);
-            super::scheduler::resume(lua, engine, &thread, args);
+            resume_serial_binding(lua, engine, &thread, args);
         }
         binding_ran(&idle, thread);
     }
@@ -792,7 +801,9 @@ pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
                 continue;
             }
         }
-        threads.push(prepare(binding, &RefCell::default())?);
+        let (thread, args) = prepare(binding, &RefCell::default())?;
+        super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::dispatch::cost::RENDER_STEP_DISPATCH, 0);
+        threads.push((thread, args));
     }
     if !threads.is_empty() {
         let _scope = crate::runtime::lua::simulation::enter(engine);

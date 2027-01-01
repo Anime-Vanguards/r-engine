@@ -672,6 +672,30 @@ fn a_playing_clients_style_pass_follows_the_bindings_and_its_signals_the_prerend
 }
 
 #[test]
+fn a_render_binding_refused_by_the_scheduler_pays_no_dispatch() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        _G.Binder = coroutine.running()
+        game:GetService("RunService"):BindToRenderStep("test", 0, function() _G.Ran = true end)
+    "#);
+    let LuaValue::Thread(binder) = global(&engine, "Binder") else { panic!("missing binder") };
+    let owner = engine.state.borrow_mut().scripts.tag();
+    crate::scripts::set_thread(&lua, &binder, None, owner);
+    engine.state.borrow_mut().scripts.retired.insert(owner);
+    let before = engine.state.borrow().sched.work_total();
+    let render = || scheduler::run_phase(&lua, &engine, scheduler::Phase::RenderStep, "renderBindings", 1.0 / 60.0).unwrap();
+    render();
+    render();
+    assert!(global(&engine, "Ran").is_nil());
+    assert_eq!(engine.state.borrow().sched.work_total(), before);
+
+    engine.state.borrow_mut().scripts.retired.remove(&owner);
+    render();
+    assert!(matches!(global(&engine, "Ran"), LuaValue::Boolean(true)));
+    assert!(engine.state.borrow().sched.work_total() >= before + crate::cost::RENDER_STEP_DISPATCH);
+}
+
+#[test]
 fn structural_cost_cancelled_signal_waiter_pays_no_resume() {
     let (lua, engine) = start();
     run(&lua, &engine, "_G.Waiter = coroutine.create(function() _G.Ran = true end)");
