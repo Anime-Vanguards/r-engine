@@ -610,7 +610,7 @@ The render step: `BindToRenderStep` callbacks → `TweenService` step → single
 
 ## Work clock (`src/cost.rs` and `src/cost/`)
 
-A saved `GetAttribute`, `GetChildren`, `FindFirstChild`, `FindFirstChildOfClass` or `FindFirstChildWhichIsA` pays the same first read of the receiver's attributes or children as a colon call. Returning a nonprimitive attribute through the general handler pays that lookup once.
+A saved `GetAttribute`, `GetChildren`, `GetDescendants`, `FindFirstChild`, `FindFirstChildOfClass` or `FindFirstChildWhichIsA` pays the same first read of the receiver's attributes or children as a colon call. Returning a nonprimitive attribute through the general handler pays that lookup once.
 
 A deferred signal waiter cancelled before its turn keeps the cost of queueing the event. The clock charges dispatch to the waiter only if it resumes.
 

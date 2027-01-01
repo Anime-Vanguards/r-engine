@@ -1144,6 +1144,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     behaviors.add_method(base, K::getChildren as NameId, get_children);
     behaviors.add_method(base, K::GetDescendants as NameId, method(|lua, engine, id, _| {
         project::materialize_deep(engine, id);
+        charge_child_lookup(engine, id, crate::cost::LIST_ALONE, crate::cost::LISTED_ALONE);
         let descendants = descendant_list(engine, id, crate::services::studio_view::hidden_for(lua, engine));
         // (the frame's first GetDescendants runs its code cold: cost.rs Path::Descendants)
         {

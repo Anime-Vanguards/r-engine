@@ -13239,7 +13239,7 @@ fn a_lone_instances_first_touch_costs_more_than_one_made_with_the_last() {
 /// made with the last: its attribute, its children, its pivot. An attribute or a child it does not have, and its class, cost none.
 #[test]
 fn a_lone_instances_attributes_and_children_are_misses_of_their_own() {
-    let lookup = lone_lookup_cost();
+    let lookup = lone_lookup_cost(true);
     let pass = |list: &str, call: &str| lookup(list, "", call);
     let uses = [
         ("One:GetAttribute('Held')", 0.41, true),
@@ -13267,11 +13267,12 @@ fn a_lone_instances_attributes_and_children_are_misses_of_their_own() {
 
 #[test]
 fn structural_cost_saved_methods_read_the_same_cold_data() {
-    let pass = lone_lookup_cost();
+    let pass = lone_lookup_cost(true);
     for (name, args) in [
         ("GetAttribute", "'Held'"),
         ("GetAttribute", "'Point'"),
         ("GetChildren", ""),
+        ("GetDescendants", ""),
         ("FindFirstChild", "'Child3'"),
         ("FindFirstChildOfClass", "'Folder'"),
         ("FindFirstChildWhichIsA", "'Folder'"),
@@ -13285,8 +13286,38 @@ fn structural_cost_saved_methods_read_the_same_cold_data() {
     }
 }
 
-fn lone_lookup_cost() -> impl Fn(&str, &str, &str) -> f64 {
+#[test]
+fn structural_cost_saved_get_descendants_interpreted() {
+    check_saved_get_descendants(false);
+}
+
+#[cfg(all(feature = "jit", not(target_arch = "wasm32")))]
+#[test]
+fn structural_cost_saved_get_descendants_jit() {
+    check_saved_get_descendants(true);
+}
+
+fn check_saved_get_descendants(jit: bool) {
+    let pass = lone_lookup_cost(jit);
+    let touch = (crate::cost::COLD_TOUCH_ALONE - crate::cost::COLD_TOUCH) * 1e6;
+    let lookup = (crate::cost::LIST_ALONE + 3.0 * crate::cost::LISTED_ALONE) * 1e6;
+    for (lone, near, expected) in [("Bare", "NearBare", 0.0), ("Lone", "Near", lookup)] {
+        for call in ["One:GetDescendants()", "Saved(One)"] {
+            // A second list in the same frame must not pay the lookup again.
+            for calls in [call.to_owned(), format!("{call}, {call}")] {
+                let measure = |list| pass(list, "GetDescendants", &calls);
+                let extra = measure(lone) - measure(near) - touch;
+                assert!((extra - expected).abs() < 0.01, "{lone} {calls}: lookup {extra:.3} us, expected {expected:.3}");
+            }
+        }
+    }
+}
+
+fn lone_lookup_cost(jit: bool) -> impl Fn(&str, &str, &str) -> f64 {
     let (lua, engine) = start();
+    if !jit {
+        engine_lua::modules::interpret_all(&lua, &engine);
+    }
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
         &lua,
@@ -13307,7 +13338,13 @@ fn lone_lookup_cost() -> impl Fn(&str, &str, &str) -> f64 {
             end
             return List
         end
-        _G.Near, _G.Lone, _G.Bare = Made(4, 3), Made(9, 3), Made(9, 0)
+        _G.Near, _G.Lone, _G.Bare, _G.NearBare = Made(4, 3), Made(9, 3), Made(9, 0), Made(4, 0)
+        local Saved = _G.Lone[1].GetDescendants
+        for _, One in {_G.Lone[2], _G.Bare[2]} do
+            local Direct, List = One:GetDescendants(), Saved(One)
+            assert(#List == #Direct)
+            for I, Child in Direct do assert(List[I] == Child) end
+        end
         "#,
     );
     move |list: &str, method: &str, call: &str| -> f64 {
