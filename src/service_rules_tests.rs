@@ -633,6 +633,117 @@ fn a_config_snapshots_update_signal_lives_while_something_can_hear_it() {
     assert_eq!(signals(), before + 2, "the two connected handlers are left");
 }
 
+/// A key's GetValueChangedSignal lives as long as its snapshot, whose Refresh alone fires it. Then it goes at the next write, whatever
+/// held it: a connected handler, a held connection, which reads disconnected from then on, a waiting thread and the signal's value,
+/// whose later connections are disconnected ones.
+#[test]
+fn a_config_keys_signal_goes_with_its_snapshot() {
+    let (lua, engine) = start(configured());
+    let run = |source: &str| {
+        let from = engine.state.borrow().output.entries.len();
+        let lines = run_script(&lua, &engine, &format!("{HEARING}\n{source}"), 5.0);
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        lines[from..].to_vec()
+    };
+    let counts = || engine.state.borrow().signals.counts();
+    run("Service:GetConfigAsync() Write()");
+    run("Write()");
+    let (signals, connections) = counts();
+    run(r#"
+        local function Signal() return Service:GetConfigAsync():GetValueChangedSignal("Coins") end
+        Signal():Connect(Hear("connected"))
+        _G.Connection = Signal():Connect(Hear("held connection"))
+        _G.Signal = Signal()
+        _G.Signal:Connect(Hear("held signal"))
+        task.spawn(function(Waited)
+            Waited:Wait()
+            Hear("waited")()
+        end, Signal())
+        _G.Snapshot = Service:GetConfigAsync()
+        _G.Snapshot:GetValueChangedSignal("Coins"):Connect(Hear("held snapshot"))
+    "#);
+    // (each snapshot's UpdateAvailable too)
+    assert_eq!(counts(), (signals + 10, connections + 4));
+    assert_eq!(run("print(_G.Connection.Connected) Write() print(_G.Connection.Connected) _G.Snapshot:Refresh() task.wait() Write()"), [
+        "print: true",
+        "print: ",
+        "print: false",
+        "print: held snapshot 1",
+    ]);
+    assert_eq!(counts(), (signals + 2, connections + 1), "the held snapshot's two and its handler");
+    // (the slots are other signals' now: the value a script held is none of theirs)
+    let lines = run(r#"
+        local Snapshot = Service:GetConfigAsync()
+        for Index = 1, 8 do
+            assert(Snapshot:GetValueChangedSignal("Key" .. Index) ~= _G.Signal)
+        end
+        print(_G.Signal:Connect(Hear("gone")).Connected)
+        _G.Snapshot = nil
+    "#);
+    assert_eq!(lines, ["print: false"]);
+    run("Write()");
+    assert_eq!(counts(), (signals, connections));
+}
+
+/// What a snapshot's last Refresh fired still runs when the snapshot is collected and a value is set before it does
+#[test]
+fn what_a_collected_snapshot_fired_is_still_heard() {
+    let (lua, engine) = start(configured());
+    let lines = run_script(
+        &lua,
+        &engine,
+        r#"
+            local Service = game:GetService("ConfigService")
+            local Left = setmetatable({}, { __mode = "v" })
+            local function Refreshed()
+                local Snapshot = Service:GetConfigAsync()
+                Left[1] = Snapshot
+                Snapshot:GetValueChangedSignal("Coins"):Connect(function(Value) print("heard", Value) end)
+                Service:SetTestingValue("Coins", 1)
+                Snapshot:Refresh()
+            end
+            Refreshed()
+            for _ = 1, 20000 do
+                if not Left[1] then break end
+                table.create(2000, 0)[1] = {}
+            end
+            print("collected", Left[1] == nil)
+            Service:SetTestingValue("Coins", 2)
+        "#,
+        1.0,
+    );
+    assert_eq!(lines, ["print: collected true", "print: heard 1"]);
+}
+
+/// A snapshot's methods cast a key that is a table at the height of their call, as any method: above self and the key, and above what
+/// is passed after it. One slot deeper than the stack has is refused.
+#[test]
+fn a_config_key_is_cast_at_its_calls_height() {
+    let (lua, engine) = start(configured());
+    let lines = run_script(
+        &lua,
+        &engine,
+        r#"
+            local Snapshot = game:GetService("ConfigService"):GetConfigAsync()
+            local function Nested(Depth)
+                local Value = {}
+                for _ = 2, Depth do Value = { Value } end
+                return Value
+            end
+            for _, Name in { "GetValue", "GetValueChangedSignal" } do
+                local Method = Snapshot[Name]
+                print(Name, (pcall(Method, Snapshot, Nested(299))), pcall(Method, Snapshot, Nested(300)))
+                print(Name, (pcall(Method, Snapshot, Nested(298), 1)), pcall(Method, Snapshot, Nested(299), 1))
+            end
+        "#,
+        1.0,
+    );
+    let printed: Vec<&String> = lines.iter().filter(|line| line.starts_with("print")).collect();
+    let refused = |name: &str| format!("print: {name} true false Max lua stack size reached");
+    assert_eq!(printed, [&refused("GetValue"), &refused("GetValue"), &refused("GetValueChangedSignal"), &refused("GetValueChangedSignal")]);
+}
+
 /// A server that asks for its config again and again and sets no testing value keeps no signal for each, neither UpdateAvailable nor a
 /// key's GetValueChangedSignal: the next snapshots let go of those of the last. A slot let go of is another signal's from then on, whose
 /// value no later collection forgets.
@@ -648,7 +759,8 @@ fn config_snapshots_nothing_holds_leave_no_signals() {
             &engine,
             "for _ = 1, 20 do
                 local Snapshot = game:GetService('ConfigService'):GetConfigAsync()
-                local _ = Snapshot.UpdateAvailable, Snapshot:GetValueChangedSignal('Coins'), Snapshot:GetValueChangedSignal('Gems')
+                local _ = Snapshot.UpdateAvailable, Snapshot:GetValueChangedSignal('Coins')
+                Snapshot:GetValueChangedSignal('Gems'):Connect(print)
             end",
             10.0,
         );

@@ -1880,7 +1880,8 @@ end)
 --   boolean, a number, a string or a table is a testing value: another type changes nothing and logs an error, and what is null to
 --   the engine (a thread, a newproxy, an Enum) is set as nothing.
 -- - A key is any string parameter (string_param): an EnumItem is its name, a table "{}".
--- - The signals live as long as something can hear them, UpdateAvailable's and a key's (lua/stubs.rs SnapshotSignals).
+-- - The signals live as long as something can hear them: a key's no longer than its snapshot, whose Refresh alone fires it
+--   (lua/stubs.rs SnapshotSignals).
 do
 	local HOLDS = { boolean = true, number = true, string = true, table = true }
 	local Testing, Writes = {}, 0 -- (Testing: key -> { Value }, a new table for each set)
@@ -1923,13 +1924,13 @@ do
 		end
 	end)
 
-	-- (a snapshot's own parameter, which nothing checked; a table is copied as any method's is, so a cyclic one raises)
-	local function KeyText(Key)
-		local Text = R.StringArgument(Key, 1)
-		if type(Key) == "table" then
-			R.Copied(Key)
+	-- (the one parameter of a snapshot's method, whose whole call is cast when it is no string: a table sits above all its values)
+	local function KeyText(Name, ...)
+		local _, Key = ...
+		if type(Key) ~= "string" then
+			_, Key = R.CastArguments("ConfigSnapshot", Name, ...)
 		end
-		return Text
+		return Key
 	end
 	R.ConfigSnapshot = function(Values)
 		local Snapshot = newproxy(true)
@@ -1943,12 +1944,12 @@ do
 		local Members = {
 			Error = Enum.ConfigSnapshotErrorState.None,
 			UpdateAvailable = R.NewUpdateSignal(),
-			GetValue = function(_, Key)
-				return Read(KeyText(Key))
+			GetValue = function(...)
+				return Read(KeyText("GetValue", ...))
 			end,
-			GetValueChangedSignal = function(_, Key)
-				Key = KeyText(Key)
-				Changed[Key] = Changed[Key] or R.NewChangedSignal(Key)
+			GetValueChangedSignal = function(...)
+				local Key = KeyText("GetValueChangedSignal", ...)
+				Changed[Key] = Changed[Key] or R.NewChangedSignal(Key, Changed)
 				return Changed[Key]
 			end,
 		}

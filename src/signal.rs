@@ -207,8 +207,8 @@ impl Signals {
         self.freed.push(id);
     }
 
-    /// [`Self::free`] of a signal whose value was collected: there is none left to forget, so [`Self::take_freed`] does not name it
-    /// (its slot may be another signal's by then, whose value that would forget)
+    /// [`Self::free`] of a signal whose value was collected or is forgotten already: there is none left to forget, so
+    /// [`Self::take_freed`] does not name it (its slot may be another signal's by then, whose value that would forget)
     #[doc(hidden)]
     pub fn free_collected(&mut self, id: SignalId) {
         self.free(id);

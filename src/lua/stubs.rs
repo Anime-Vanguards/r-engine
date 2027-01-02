@@ -47,48 +47,70 @@ fn cached_clip(lua: &Lua, engine: &Engine, uri: &str, sequences: bool) -> LuaRes
     }
 }
 
-/// Signals of the ConfigSnapshots scripts were given (server.luau), oldest first: in one list their UpdateAvailables, which one write
-/// fires all, in another the keys' GetValueChangedSignals, each fired by its snapshot's Refresh. A signal is kept as long as something
-/// can hear it: a connected handler or a waiting thread, which the signal's store holds by itself, or a script that could still
-/// connect, since it holds the signal's value or the snapshot, which holds that value. Nothing here holds a value, so the collector
-/// takes those no script has ([`super::raw::signal_userdata`] is a weak cache), and the signal goes at the next
-/// [`SnapshotSignals::sweep`].
+/// Signals of the ConfigSnapshots scripts were given (server.luau), oldest first, each let go of at the first
+/// [`SnapshotSignals::sweep`] after nothing can hear it fire any more. Nothing here holds a value of one or a snapshot.
+///
+/// - Their UpdateAvailables, which one write fires all: kept for a connected handler or a waiting thread, which the signal's store
+///   holds by itself, and for a script that could still connect, since it holds the signal's value or the snapshot, which holds that
+///   value. The collector takes the values no script has ([`super::raw::signal_userdata`] is a weak cache).
+/// - In a list of their own, the keys' GetValueChangedSignals, which only their snapshot's Refresh fires: kept for as long as a script
+///   can call it, then gone with their connections and waits (as in Studio) and with the value a script may still hold.
 #[derive(Default)]
 struct SnapshotSignals {
     signals: Vec<SignalId>,
+    /// A key's signal: by its number, what Refresh fires it through, held weakly
+    owners: Option<LuaTable>,
     /// How many there are when the next one sweeps first: twice those the last sweep left, so a server that asks for a config again
     /// and again and sets nothing holds no more than that
     due: usize,
 }
 
 impl SnapshotSignals {
-    /// Another signal, `name` to scripts and `label` to diagnostics
-    fn add(&mut self, lua: &Lua, engine: &Rc<Engine>, name: &[u8], label: &str) -> LuaResult<LuaValue> {
+    /// Another signal, `name` to scripts and `label` to diagnostics, of `owner`
+    fn add(&mut self, lua: &Lua, engine: &Rc<Engine>, name: &[u8], label: &str, owner: Option<&LuaValue>) -> LuaResult<LuaValue> {
         if self.signals.len() >= self.due {
             self.sweep(engine)?;
         }
         let signal = engine.state.borrow_mut().signals.create_labelled(Str::new(name), label.into());
         self.signals.push(signal);
+        if let (Some(owners), Some(owner)) = (&self.owners, owner) {
+            owners.raw_put(signal as i64 + 1, owner.clone())?;
+        }
         signal_value(lua, engine, signal)
     }
 
     /// Lets go of the signals nothing can hear any more
     fn sweep(&mut self, engine: &Engine) -> LuaResult<()> {
-        let collected = |signal| Ok(super::raw::signal_userdata(engine, signal)?.is_some_and(|value| value.is_nil()));
-        sweep_signals(engine, &mut self.signals, collected)?;
+        let handlers = |signal| engine.state.borrow().signals.has_handlers(signal);
+        match &self.owners {
+            None => sweep_signals(engine, &mut self.signals, |signal| {
+                Ok(super::raw::signal_userdata(engine, signal)?.is_some_and(|value| value.is_nil()) && !handlers(signal))
+            })?,
+            Some(owners) => {
+                // (what its last Refresh fired may still be to run, which the signal's end would disconnect)
+                let queued = engine.state.borrow().sched.has_deferred();
+                sweep_signals(engine, &mut self.signals, |signal| {
+                    let gone = owners.raw_lookup(signal as i64 + 1)?.is_nil() && !(queued && handlers(signal));
+                    if gone {
+                        super::raw::forget_signal(engine, signal)?;
+                    }
+                    Ok(gone)
+                })?;
+            }
+        }
         self.due = (self.signals.len() * 2).max(16);
         Ok(())
     }
 }
 
-/// Frees those of `signals` whose value is `collected` and that have no handler. Each is looked up before the first is freed, so an
-/// error (no room for the value on the stack) leaves them all as they were, to be fired and swept again.
+/// Frees those of `signals` that are `gone`, their connections and waits with them. Each is looked up before the first is freed, so an
+/// error (no room for a value on the stack) leaves them all, to be fired and swept again.
 #[doc(hidden)]
-pub fn sweep_signals(engine: &Engine, signals: &mut Vec<SignalId>, collected: impl FnMut(SignalId) -> LuaResult<bool>) -> LuaResult<()> {
-    let mut collected = signals.iter().copied().map(collected).collect::<LuaResult<Vec<bool>>>()?.into_iter();
+pub fn sweep_signals(engine: &Engine, signals: &mut Vec<SignalId>, gone: impl FnMut(SignalId) -> LuaResult<bool>) -> LuaResult<()> {
+    let mut gone = signals.iter().copied().map(gone).collect::<LuaResult<Vec<bool>>>()?.into_iter();
     let store = &mut engine.state.borrow_mut().signals;
     signals.retain(|&signal| {
-        let gone = collected.next() == Some(true) && !store.has_handlers(signal);
+        let gone = gone.next() == Some(true);
         if gone {
             store.free_collected(signal);
         }
@@ -97,19 +119,22 @@ pub fn sweep_signals(engine: &Engine, signals: &mut Vec<SignalId>, collected: im
     Ok(())
 }
 
-/// `R.NewUpdateSignal()`, another snapshot's UpdateAvailable, `R.NewChangedSignal(Key)`, its signal of a key, and
-/// `R.FireUpdateSignals()`, which fires each UpdateAvailable, the newest snapshot's first (measured:
-/// tools/parity/probes/loopback/config_testing_values.luau)
+/// `R.NewUpdateSignal()`, another snapshot's UpdateAvailable, `R.NewChangedSignal(Key, Owner)`, its signal of a key, which goes once
+/// nothing holds the table Owner, and `R.FireUpdateSignals()`, which fires each UpdateAvailable, the newest snapshot's first
+/// (measured: tools/parity/probes/loopback/config_testing_values.luau)
 fn snapshot_signals(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
-    let [updates, changes] = [(); 2].map(|_| Rc::new(std::cell::RefCell::new(SnapshotSignals::default())));
+    let (owners, weak) = (lua.create_table()?, lua.create_table()?);
+    weak.raw_put("__mode", "v")?;
+    owners.set_metatable(Some(&weak))?;
+    let [updates, changes] = [None, Some(owners)].map(|owners| Rc::new(std::cell::RefCell::new(SnapshotSignals { owners, ..Default::default() })));
     let (e, all) = (engine.clone(), updates.clone());
-    r.put("NewUpdateSignal", lua.create_scalar(c"", move |lua, _| all.borrow_mut().add(lua, &e, b"UpdateAvailable", "UpdateAvailable"))?)?;
+    r.put("NewUpdateSignal", lua.create_scalar(c"", move |lua, _| all.borrow_mut().add(lua, &e, b"UpdateAvailable", "UpdateAvailable", None))?)?;
     // (named by the key, measured, and labelled without it: a label "Studio.ThemeChanged" is an event a game script may not connect to)
     let (e, all) = (engine.clone(), changes.clone());
     r.put("NewChangedSignal", lua.create_scalar(c"", move |lua, input| {
         let key = LuaValue::argument::<LuaString>(input, 0)?;
         let name = [&*key.bytes()?, b"Changed"].concat();
-        all.borrow_mut().add(lua, &e, &name, "ConfigSnapshot.GetValueChangedSignal")
+        all.borrow_mut().add(lua, &e, &name, "ConfigSnapshot.GetValueChangedSignal", input.get(1))
     })?)?;
     let e = engine.clone();
     r.put("FireUpdateSignals", lua.create_action(c"", move |_, _| {
