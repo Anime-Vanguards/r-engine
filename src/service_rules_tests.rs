@@ -716,6 +716,56 @@ fn what_a_collected_snapshot_fired_is_still_heard() {
     assert_eq!(lines, ["print: collected true", "print: heard 1"]);
 }
 
+/// A Once that has fired is still its signal's until it runs, though the signal has no handler any more: with its snapshot collected and
+/// swept and other events made before its turn, what is said of it (here that it is one too deep) names its own event
+#[test]
+fn a_fired_once_keeps_its_signal_until_it_runs() {
+    let (lua, engine) = start(configured());
+    let lines = run_script(
+        &lua,
+        &engine,
+        r#"
+            local Service = game:GetService("ConfigService")
+            local Left, Events = setmetatable({}, { __mode = "v" }), {}
+            local Snapshots = { Key = Service:GetConfigAsync(), Update = Service:GetConfigAsync() }
+            local function Fire(Name)
+                local Snapshot = Snapshots[Name]
+                Snapshots[Name], Left[1] = nil, Snapshot
+                local Signal = if Name == "Key" then Snapshot:GetValueChangedSignal("Coins") else Snapshot.UpdateAvailable
+                Signal:Once(function() end)
+                Service:SetTestingValue("Coins", Name)
+                if Name == "Key" then Snapshot:Refresh() end
+            end
+            local function Deep(Levels, Name)
+                if Levels > 0 then
+                    task.defer(Deep, Levels - 1, Name)
+                    return
+                end
+                Fire(Name)
+                for _ = 1, 20000 do
+                    if not Left[1] then break end
+                    table.create(2000, 0)[1] = {}
+                end
+                print(Name, "collected", Left[1] == nil)
+                Service:SetTestingValue("Coins", "again")
+                for Index = 1, 8 do
+                    Events[Index] = Instance.new("BindableEvent")
+                    Events[Index].Event:Connect(print)
+                end
+            end
+            for _, Name in { "Key", "Update" } do
+                Deep(80, Name)
+                task.wait(0.1)
+            end
+        "#,
+        2.0,
+    );
+    let refused = |event: &str| format!("error: Maximum event re-entrancy depth exceeded for {event} when calling");
+    let errors: Vec<&String> = lines.iter().filter(|line| line.starts_with("error")).collect();
+    assert_eq!(lines.iter().filter(|line| line.ends_with("collected true")).count(), 2, "{lines:?}");
+    assert!(errors.len() == 2 && errors[0].starts_with(&refused("ConfigSnapshot.GetValueChangedSignal")) && errors[1].starts_with(&refused("UpdateAvailable")), "{lines:?}");
+}
+
 /// What else is queued keeps no signal of a collected snapshot: a script that defers something before each write, and has a handler and a
 /// waiting thread on a key of each new snapshot, goes on with those of the last one alone
 #[test]

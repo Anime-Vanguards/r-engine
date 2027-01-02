@@ -81,23 +81,22 @@ impl SnapshotSignals {
 
     /// Lets go of the signals nothing can hear any more
     fn sweep(&mut self, engine: &Engine) -> LuaResult<()> {
-        let handlers = |signal| engine.state.borrow().signals.has_handlers(signal);
-        match &self.owners {
-            None => sweep_signals(engine, &mut self.signals, |signal| {
-                Ok(super::raw::signal_userdata(engine, signal)?.is_some_and(|value| value.is_nil()) && !handlers(signal))
-            })?,
-            Some(owners) => {
-                // (what its last Refresh fired may still be to run, which the signal's end would disconnect: it goes at a later sweep)
-                let queued: rustc_hash::FxHashSet<SignalId> = engine.state.borrow().sched.queued_signals().collect();
-                sweep_signals(engine, &mut self.signals, |signal| {
-                    let gone = owners.raw_lookup(signal as i64 + 1)?.is_nil() && !(queued.contains(&signal) && handlers(signal));
-                    if gone {
-                        super::raw::forget_signal(engine, signal)?;
-                    }
-                    Ok(gone)
-                })?;
+        // (what it fired may still be to run, which its end would disconnect, and a fired Once has left its handlers but is still run as
+        // this signal's: it goes at a later sweep)
+        let queued: rustc_hash::FxHashSet<SignalId> = engine.state.borrow().sched.queued_signals().collect();
+        sweep_signals(engine, &mut self.signals, |signal| {
+            if queued.contains(&signal) {
+                return Ok(false);
             }
-        }
+            let Some(owners) = &self.owners else {
+                return Ok(super::raw::signal_userdata(engine, signal)?.is_some_and(|value| value.is_nil()) && !engine.state.borrow().signals.has_handlers(signal));
+            };
+            let gone = owners.raw_lookup(signal as i64 + 1)?.is_nil();
+            if gone {
+                super::raw::forget_signal(engine, signal)?;
+            }
+            Ok(gone)
+        })?;
         self.due = (self.signals.len() * 2).max(16);
         Ok(())
     }
