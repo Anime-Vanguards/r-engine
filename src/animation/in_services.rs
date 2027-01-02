@@ -817,12 +817,22 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     let (s, n) = (shared.clone(), names.clone());
     add(behaviors, "AnimationTrack", "AdjustWeight", method(move |_, engine, _, args| {
-        adjust_weight(engine, &s, &n, track_of(args)?, number_arg(args, 1, 1.0), number_arg(args, 2, DEFAULT_FADE));
+        use crate::behaviors::cost::{TRACK_WEIGHT_CHANGED, TRACK_WEIGHT_QUIET};
+        let id = track_of(args)?;
+        let weight = number_arg(args, 1, 1.0);
+        charge_track_call(engine, &s, id, |track| {
+            // Compare the target fade_to stores, even before a step has moved the current weight.
+            let same = track.weight_target.to_bits() == (weight as f32).to_bits();
+            [TRACK_WEIGHT_QUIET, if same { TRACK_WEIGHT_QUIET } else { TRACK_WEIGHT_CHANGED }]
+        });
+        adjust_weight(engine, &s, &n, id, weight, number_arg(args, 2, DEFAULT_FADE));
         Ok(none())
     }));
     // (a marker's and a keyframe's name read as a client reads a string parameter: services::strings)
+    let s = shared.clone();
     add(behaviors, "AnimationTrack", "GetMarkerReachedSignal", strings(FIRST, method(move |lua, engine, _, args| {
         let id = track_of(args)?;
+        charge_track_call(engine, &s, id, |_| [crate::behaviors::cost::TRACK_MARKER_SIGNAL; 2]);
         let name = args.string(1).map(|s| s.to_string_lossy()).unwrap_or_default();
         let signal = {
             let state = &mut *engine.state.borrow_mut();

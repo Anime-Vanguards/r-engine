@@ -126,6 +126,13 @@ pub const TRACK_STOP: [f64; 2] = [-9.033e-9, 687.338e-9];
 pub const TRACK_SPEED_CHANGED: [f64; 2] = [533.562e-9, 556.576e-9];
 pub const TRACK_SPEED_SAME: [f64; 2] = [-9.667e-9, -10.839e-9];
 
+/// Studio 0.751 playing client, three sessions of 32 tracks, 16 to 64 passes. Median within
+/// each session then across sessions, less dispatch (69.62 ns for weight, 69.14 for a signal).
+/// Stopped calls and repeated targets cost alike. Signal names were warm, with and without markers.
+pub const TRACK_WEIGHT_QUIET: f64 = -8.162e-9;
+pub const TRACK_WEIGHT_CHANGED: f64 = 558.310e-9;
+pub const TRACK_MARKER_SIGNAL: f64 = 170.215e-9;
+
 /// Studio 0.751 client, a prepared sequence took 44 us once per frame, then 8 us.
 /// Joining an outstanding load instead took 21 us. Path::SequenceTrack covers the difference
 /// between a frame's first and subsequent uses of the ready path.

@@ -2961,16 +2961,22 @@ fn studio_client_track_calls_charge_the_state_before_the_call() {
         local function Play(T, V) T:Play(V) end
         local function Stop(T, V) T:Stop(V) end
         local function Speed(T, V) T:AdjustSpeed(V) end
+        local function Weight(T, V) T:AdjustWeight(V, 0.2) end
+        local function Marker(T, V) T:GetMarkerReachedSignal(V) end
         local P, S, A = Track.Play, Track.Stop, Track.AdjustSpeed
+        local W, M = Track.AdjustWeight, Track.GetMarkerReachedSignal
         local function SavedPlay(T, V) P(T, V) end
         local function SavedStop(T, V) S(T, V) end
         local function SavedSpeed(T, V) A(T, V) end
+        local function SavedWeight(T, V) W(T, V, 0.2) end
+        local function SavedMarker(T, V) M(T, V) end
         for _, Playing in {true, false} do
             local Ref = Sample(Empty, Playing, 0)
-            for Path, Calls in {{Play, Stop, Speed}, {SavedPlay, SavedStop, SavedSpeed}} do
+            for Path, Calls in {{Play, Stop, Speed, Weight, Marker}, {SavedPlay, SavedStop, SavedSpeed, SavedWeight, SavedMarker}} do
                 local function Check(Call, Value, Extra)
                     local Net = Sample(Call, Playing, Value) - Ref
                     local Base = if Path == 1 then 69.14 else 76.33
+                    if Call == Calls[4] then Base += 0.48 end
                     local Want = Base + (if @CLIENT@ then Extra else 0)
                     assert(math.abs(Net - Want) < 0.1, string.format("path %d, playing %s, got %.3f ns, want %.3f", Path, tostring(Playing), Net, Want))
                 end
@@ -2978,6 +2984,10 @@ fn studio_client_track_calls_charge_the_state_before_the_call() {
                 Check(Calls[2], 0, if Playing then 687.338 else -9.033)
                 Check(Calls[3], 0, if Playing then 556.576 else 533.562)
                 Check(Calls[3], 1, if Playing then -10.839 else -9.667)
+                Check(Calls[4], 0.25, if Playing then 558.310 else -8.162)
+                Check(Calls[4], 1, -8.162)
+                Check(Calls[4], 1 + 1e-8, -8.162) -- still 1 in float32
+                Check(Calls[5], "Hit", 170.215)
             end
         end
     "#;
