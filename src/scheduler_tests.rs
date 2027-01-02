@@ -1716,3 +1716,206 @@ fn a_bindings_priority_is_rounded_to_an_int() {
         assert_eq!(order, "inf nan 2147483648 -2147483647 -2 -1.9 -1 -0.5 0 1 1.4 0.5 true 2 1.9 1.9 2147483647", "binding {kind}");
     }
 }
+
+/// A playing engine whose _G.Work(ms) is that much work on its frame clock
+#[inline(never)]
+fn working(run_context: super::RunContext) -> (Lua, Rc<Engine>) {
+    let local_player = run_context == super::RunContext::Client;
+    let engine = Engine::new(Options { mode: "play".into(), run_context, local_player, ..Options::default() }).expect("engine");
+    let lua = Lua::new().expect("VM");
+    engine_lua::start(&lua, &engine).expect("start");
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread().unwrap());
+    let charged = engine.clone();
+    let work = lua
+        .create_action(c"", move |_, input| {
+            let milliseconds = LuaValue::argument::<f64>(input, 0)?;
+            charged.state.borrow().sched.charge(milliseconds / 1000.0);
+            Ok(())
+        })
+        .unwrap();
+    let shared = engine.lua.borrow().shared.clone().unwrap();
+    shared.read::<LuaTable>("_G").unwrap().put("Work", work).unwrap();
+    (lua, engine)
+}
+
+/// How long a 60 Hz frame is, and how long after its Heartbeat a client's render step begins, in milliseconds
+const FRAME: f64 = 1000.0 / 60.0;
+const RENDER_AT: f64 = 10.204;
+
+/// The steps of a 60 Hz client from its third frame's Heartbeat on, six frames long: each one's name, the milliseconds since that
+/// Heartbeat and its dt in milliseconds. That frame does `long` ms of work in `place`.
+#[inline(never)]
+fn client_steps(place: &str, long: f64) -> (Lua, Rc<Engine>, Vec<(String, f64, f64)>) {
+    let (lua, engine) = working(super::RunContext::Client);
+    run(&lua, &engine, &format!("_G.Where, _G.Long = '{place}', {long}"));
+    run(
+        &lua,
+        &engine,
+        r#"
+        local RunService = game:GetService("RunService")
+        _G.Log = {}
+        local Frame, From = 0, nil
+        RunService.PreAnimation:Connect(function() Frame += 1 end)
+        for _, Name in { "Heartbeat", "PreRender" } do
+            RunService[Name]:Connect(function(Delta)
+                if Frame < 3 then return end
+                From = From or os.clock()
+                table.insert(_G.Log, string.format("%s %.6f %.6f", Name, (os.clock() - From) * 1000, Delta * 1000))
+                if Frame == 3 and _G.Where == Name then _G.Work(_G.Long) end
+            end)
+        end
+        "#,
+    );
+    for _ in 0..8 {
+        scheduler::step(&lua, &engine, None).unwrap();
+    }
+    let LuaValue::Table(log) = global(&engine, "Log") else { panic!("no log") };
+    let steps = log.sequence::<String>().map(|line| {
+        let line = line.unwrap();
+        let parts: Vec<&str> = line.split(' ').collect();
+        (parts[0].to_string(), parts[1].parse().unwrap(), parts[2].parse().unwrap())
+    });
+    let steps = steps.collect();
+    (lua, engine, steps)
+}
+
+/// The steps of [`client_steps`], in turn a Heartbeat and a PreRender, begin at the `expected` milliseconds
+#[track_caller]
+fn assert_step_times(steps: &[(String, f64, f64)], expected: &[f64]) {
+    assert!(steps.len() >= expected.len(), "{steps:?}");
+    for (index, ((name, at, _), expected)) in steps.iter().zip(expected).enumerate() {
+        assert_eq!(name, if index % 2 == 0 { "Heartbeat" } else { "PreRender" }, "{steps:?}");
+        // (what the steps themselves cost is on the clock too)
+        assert!((at - expected).abs() < 0.15, "{name} at {at} ms, not {expected}: {steps:?}");
+    }
+}
+
+/// A playing client's render step begins 10.2 ms behind its Heartbeat at 60 Hz (the usual place in Studio 0.751), frame after frame, and
+/// no dt holds the wait
+#[test]
+fn a_clients_render_step_keeps_its_place_behind_the_heartbeat() {
+    let (_lua, engine, steps) = client_steps("Heartbeat", 0.0);
+    let expected: Vec<f64> = (0..6).flat_map(|frame| [f64::from(frame) * FRAME, f64::from(frame) * FRAME + RENDER_AT]).collect();
+    assert_step_times(&steps, &expected);
+    assert!(steps.iter().all(|(_, _, delta)| (delta - FRAME).abs() < 1e-5), "{steps:?}");
+    assert_eq!(engine.state.borrow().sched.stretch, 0.0);
+}
+
+/// 8 ms of work in a render step end past the frame's end only for the wait before them: the next Heartbeat begins behind them, and every
+/// other step at its own time. No frame ran over, so each dt is a frame's.
+#[test]
+fn a_render_step_that_fits_its_frame_makes_one_heartbeat_late() {
+    let (_lua, engine, steps) = client_steps("PreRender", 8.0);
+    assert_step_times(&steps, &[0.0, RENDER_AT, RENDER_AT + 8.0, FRAME + RENDER_AT, 2.0 * FRAME, 2.0 * FRAME + RENDER_AT, 3.0 * FRAME]);
+    assert!(steps.iter().all(|(_, _, delta)| (delta - FRAME).abs() < 1e-5), "{steps:?}");
+    assert_eq!(engine.state.borrow().sched.stretch, 0.0);
+}
+
+/// A render step with more work than its frame lasts loses its place: the later render steps follow their Heartbeats at once. The dts
+/// count the work alone.
+#[test]
+fn a_render_step_longer_than_its_frame_ends_the_wait() {
+    let (_lua, _engine, steps) = client_steps("PreRender", 20.0);
+    let next = RENDER_AT + 20.0;
+    assert_step_times(&steps, &[0.0, RENDER_AT, next, next, next + FRAME, next + FRAME, next + 2.0 * FRAME, next + 2.0 * FRAME]);
+    for ((_, _, delta), wanted) in steps.iter().zip([FRAME, FRAME, 20.0, 20.0, FRAME, FRAME, FRAME, FRAME]) {
+        assert!((delta - wanted).abs() < 0.15, "a dt of {delta} ms, not {wanted}: {steps:?}");
+    }
+}
+
+/// The same work in a Heartbeat step: the render step behind it begins at once, and the later ones keep their place in frames that start
+/// where that work ended
+#[test]
+fn a_long_heartbeat_keeps_the_later_render_steps_in_place() {
+    let (_lua, _engine, steps) = client_steps("Heartbeat", 20.0);
+    assert_step_times(&steps, &[0.0, 20.0, 20.0, 20.0 + RENDER_AT, 20.0 + FRAME, 20.0 + FRAME + RENDER_AT]);
+}
+
+/// Work that fits the frames changes no dt and puts no clock ahead, whatever the frames' lengths and when they change. The render step
+/// waits for the same part of each.
+#[test]
+fn the_render_steps_wait_lengthens_no_frame_at_any_rate() {
+    let (lua, engine) = working(super::RunContext::Client);
+    run(
+        &lua,
+        &engine,
+        r#"
+        local RunService = game:GetService("RunService")
+        _G.Rate, _G.Part, _G.Wrong = 30, 0, 0
+        local Beat, Last = 0, 0
+        local function Check(Delta)
+            if math.abs(Delta - 1 / _G.Rate) > 1e-6 or os.clock() < Last then _G.Wrong += 1 end
+            Last = os.clock()
+            _G.Work(200 / _G.Rate)
+        end
+        RunService.Heartbeat:Connect(function(Delta)
+            Beat = os.clock()
+            Check(Delta)
+        end)
+        RunService.PreRender:Connect(function(Delta)
+            _G.Part = (os.clock() - Beat) * _G.Rate
+            Check(Delta)
+        end)
+        "#,
+    );
+    for rate in [30.0, 60.0, 144.0, 240.0, 480.0, 60.0] {
+        run(&lua, &engine, &format!("_G.Rate = {rate}"));
+        for _ in 0..20 {
+            scheduler::step(&lua, &engine, Some(1.0 / rate)).unwrap();
+            assert_eq!(engine.state.borrow().sched.stretch, 0.0, "at {rate}");
+        }
+        let part = number(&engine, "Part");
+        assert!((part - 0.6122).abs() < 0.03, "the render step is at {part} of a frame at {rate}");
+    }
+    assert_eq!(number(&engine, "Wrong"), 0.0);
+}
+
+/// Only a playing client's clock waits: a server's and an edit session's stands at its frame's start once a frame with no work is over
+#[test]
+fn a_server_and_an_edit_session_do_not_wait() {
+    let ahead = |(lua, engine): (Lua, Rc<Engine>)| {
+        for _ in 0..3 {
+            scheduler::step(&lua, &engine, None).unwrap();
+        }
+        let mut state = engine.state.borrow_mut();
+        let now = state.sched.now;
+        (state.sched.elapsed() - now) * 1000.0
+    };
+    let client = ahead(working(super::RunContext::Client));
+    assert!((client - RENDER_AT).abs() < 0.15, "a client's is {client} ms ahead");
+    for (name, engine) in [("server", working(super::RunContext::Server)), ("edit session", start())] {
+        let ahead = ahead(engine);
+        assert!(ahead.abs() < 0.15, "the {name}'s is {ahead} ms ahead");
+    }
+}
+
+/// A loopback client's wait holds its server up in no frame, and both sides' clocks are as far ahead after a render step that ran long
+#[test]
+fn a_loopback_pair_shares_the_work_and_not_the_wait() {
+    for (long, wanted) in [(8.0, 0.0), (20.0, RENDER_AT + 20.0 - FRAME)] {
+        let (server_lua, server) = working(super::RunContext::Server);
+        let (client_lua, client) = working(super::RunContext::Client);
+        run(
+            &client_lua,
+            &client,
+            &format!(
+                r#"
+                local Frame = 0
+                game:GetService("RunService").PreRender:Connect(function()
+                    Frame += 1
+                    if Frame == 4 then _G.Work({long}) end
+                end)
+                "#
+            ),
+        );
+        for _ in 0..8 {
+            scheduler::share_frame(&server, &client, [None, None]);
+            scheduler::step(&server_lua, &server, None).unwrap();
+            scheduler::step(&client_lua, &client, None).unwrap();
+            let (server, client) = (server.state.borrow().sched.stretch, client.state.borrow().sched.stretch);
+            assert!((server - client).abs() < 1e-9, "the server is {server} s ahead, its client {client}");
+        }
+        let ahead = client.state.borrow().sched.stretch * 1000.0;
+        assert!((ahead - wanted).abs() < 0.15, "{long} ms of work put the pair {ahead} ms ahead, not {wanted}");
+    }
+}

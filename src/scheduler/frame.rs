@@ -366,6 +366,7 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         // (the real time since the last render step where a frame ran over: RenderStepped's, PreRender's and the bindings' dt and the
         // client's tween step, measured in a Studio 0.748 playtest's client: playing clients render with a fixed 1/60 s)
         let delta = state.sched.step_delta(2, delta).map_or(delta, f32r);
+        state.sched.await_render();
         (delta, state.sched.cold_tracking, state.sched.edit_mode, place)
     };
     if let Some((weight, moved)) = place {
@@ -530,12 +531,16 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
         let tops = [sched.timers.peek().map(|timer| timer.due), sched.legacy_timers.peek().map(|timer| timer.due), sched.engine_timers.peek().map(|timer| timer.due)];
         let due = tops.into_iter().flatten().fold(ends, f64::min);
         let (mut now, mut began, mut skipped) = (sched.now, sched.now, 0u32);
+        let mut clock = sched.cpu;
         for delta in deltas.into_iter().take(most as usize) {
             // (as step_frame and heartbeat_timers move `now`, and a timer runs where it is due by the phase's time: run_timers_in)
             let at = now + delta;
-            if due <= at + sched.stretch + 1e-9 {
+            // (the render step's wait can end past the start of a much shorter frame: its phase runs then)
+            let phase = clock.max(at + sched.stretch);
+            if due <= phase + 1e-9 {
                 break;
             }
+            clock = phase.max(at + sched.stretch + sched.render_wait(at - now));
             (began, now) = (now, at);
             skipped += 1;
         }
@@ -546,10 +551,12 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
             SKIPPED.with(|total| total.set(total.get() + u64::from(skipped)));
         }
         // The work clock over frames with no work in them (frame_idle: none waits), in closed form: each frame's start takes in what
-        // the last one left (begin_frame_work), a running game's opens on its own time (open_frame) and its readings find it there
+        // the last one left (begin_frame_work), a running game's opens on its own time (open_frame) and its readings find it there, or where
+        // a playing client's render step waited to (await_render)
         if sched.runs_on_work() {
             sched.carry = f64::NEG_INFINITY;
-            sched.cpu = now + sched.stretch;
+            sched.cpu = clock;
+            sched.rest = clock - (now + sched.stretch);
         } else {
             sched.carry = sched.carry.max(sched.cpu).max(began + sched.stretch);
             sched.cpu = f64::NEG_INFINITY;

@@ -42,8 +42,8 @@ pub(crate) use in_base::{
     DispatchPrice, Ran, Report, SignalMode, pack_outcome_for,
 };
 use in_base::{
-    BeatClock, Beside, ChildWaiters, DEBRIS_LIMIT, EngineJob, EngineTimer, FROZEN_EPOCH_MILLIS,
-    InvokeAnswer, LONGEST_GAME_STEP, ResumeError, RunClock, SHORTEST_STEP, current_hour_millis, default_random_seed,
+    BeatClock, Beside, ChildWaiters, DEBRIS_LIMIT, EngineJob, EngineTimer, FROZEN_EPOCH_MILLIS, FrameLead,
+    InvokeAnswer, LONGEST_GAME_STEP, RENDER_PHASE, ResumeError, RunClock, SHORTEST_STEP, current_hour_millis, default_random_seed,
     json_number, lua_hasfinalizers, lua_pushfinalizerfunction, next_f32, thread_values,
 };
 pub use in_base::{ClockStart, ClockTape, DispatchKind, GROWTH_CUT_FLOOR, Job, JobTarget, MAX_REENTRANCY, Muted, NOT_SUSPENDED, NOT_SUSPENDED_ARGUMENTS, NO_OUTPUT, NO_SIGNAL, Phase, RecordedEvent, Timer, TimerKind, f32r, standard_offset_of, standard_offset_seconds};
@@ -179,6 +179,13 @@ pub struct Scheduler {
     /// How long after their frame's start the last simulation step, Heartbeat step and render step began, where the work before them
     /// had run past the frame's length (0 elsewhere): [`Scheduler::step_delta`]
     late: [f64; 3],
+    /// Whether the render step waits for its place in the frame ([`Scheduler::await_render`]): a playing client's, until work runs a
+    /// frame whose render step waited past its end
+    render_waits: bool,
+    /// How much of the clock's time since the frame's start was no work of the frame's: its render step's wait, and the lateness the
+    /// wait before left it to begin with. No dt counts it.
+    #[doc(hidden)]
+    pub rest: f64,
     /// What the Heartbeat handlers get for their dt where it is not the frame's length (run_timers to heartbeat_handlers)
     #[doc(hidden)]
     pub beat: Option<f64>,
@@ -396,6 +403,8 @@ impl Scheduler {
             frame_length: 0.0,
             over: 0.0,
             late: [0.0; 3],
+            render_waits: false,
+            rest: 0.0,
             beat: None,
             client_setup: None,
             charging: false,
@@ -465,6 +474,7 @@ impl Scheduler {
             price_scale: options.clock_probe.unwrap_or(1.0),
         };
         scheduler.edit_mode = options.edit_mode();
+        scheduler.render_waits = !options.edit_mode() && !options.server();
         scheduler.clock_tape = match &options.clock_tape {
             crate::ClockTapeStart::Off => ClockTape::Off,
             crate::ClockTapeStart::Record => ClockTape::Record(Vec::new()),
@@ -590,20 +600,47 @@ impl Scheduler {
     /// over its length this one starts that much later ([`Scheduler::over`]) and the clock is ahead of the virtual time by it from here
     /// on. A playing client, a server and Studio's edit mode alike start the next frame as soon as the long one's work ends (Studio
     /// 0.747 and 0.748: tools/parity/probes/long_frame.luau). The frames themselves stay where the host steps them.
+    ///
+    /// A client's render step that waited for its place ([`Self::await_render`]) can end past the frame's end with less work than the
+    /// frame lasts: then only this frame's Heartbeat is late, and the frames keep their times. With more work than that the render step
+    /// loses its place: this frame begins where it ended, and no later render step waits.
     #[doc(hidden)]
     pub fn open_frame(&mut self, length: f64) {
         self.frame_length = length;
         self.over = 0.0;
+        let waited = std::mem::take(&mut self.rest);
         if !self.runs_on_work() {
             return;
         }
         let base = self.now + self.stretch;
-        let reached = std::mem::replace(&mut self.carry, f64::NEG_INFINITY);
-        if reached > base + 1e-9 {
-            self.over = reached - base;
-            self.stretch += self.over;
+        let past = std::mem::replace(&mut self.carry, f64::NEG_INFINITY) - base;
+        if past > waited + 1e-9 {
+            self.over = past - waited;
+            self.stretch += past;
+            self.render_waits &= waited <= 1e-9;
+        } else if past > 1e-9 {
+            self.rest = past;
         }
-        self.cpu = self.now + self.stretch;
+        self.cpu = self.now + self.stretch + self.rest;
+    }
+
+    /// How long after the start of a frame of `length` its render step begins at the earliest
+    #[doc(hidden)]
+    pub fn render_wait(&self, length: f64) -> f64 {
+        if self.render_waits && self.runs_on_work() { RENDER_PHASE * length } else { 0.0 }
+    }
+
+    /// A playing client's render step begins, not before its place in the frame ([`RENDER_PHASE`]) however little work came before it.
+    /// The wait is on the clock alone: it lengthens no step's dt and no frame. (The step's [`Self::step_delta`] took in the work so far;
+    /// this takes no reading of its own.)
+    #[doc(hidden)]
+    pub fn await_render(&mut self) {
+        let wait = self.render_wait(self.frame_length);
+        let due = self.now + self.stretch + wait;
+        if wait > 0.0 && due > self.cpu {
+            self.rest += due - self.cpu;
+            self.cpu = due;
+        }
     }
 
     /// The dt a step of the frame gets (`step`: the place of its last start in `late`), where it is not `delta`, the frame's length:
@@ -617,7 +654,7 @@ impl Scheduler {
         if !self.runs_on_work() {
             return None;
         }
-        let late = self.work_clock() + self.clock_drift - (self.now + self.stretch);
+        let late = self.work_clock() + self.clock_drift - (self.now + self.stretch) - self.rest;
         let late = if late > self.frame_length { late } else { 0.0 };
         let before = std::mem::replace(&mut self.late[step], late);
         if self.over == 0.0 && late == 0.0 && before == 0.0 {
@@ -806,6 +843,23 @@ impl Scheduler {
         self.cpu = f64::NEG_INFINITY;
     }
 
+    /// Where this side's clock puts the start of its next frame, `duration` long ([`frame_lead`]; its frame work has begun:
+    /// [`Self::begin_frame_work`])
+    fn lead(&self, duration: Option<f64>) -> FrameLead {
+        let reached = self.carry - (self.now + duration.unwrap_or(self.frame_duration));
+        FrameLead { clock: self.stretch.max(reached), work: self.stretch.max(reached - self.rest) }
+    }
+
+    /// The next frame begins no earlier than the pair's `lead` ([`take_lead`]), where work on either side put it past this side's
+    /// clock: a render step's wait alone holds up no frame
+    fn follow(&mut self, duration: Option<f64>, lead: FrameLead) {
+        if lead.work > self.stretch + 1e-9 {
+            let target = self.now + duration.unwrap_or(self.frame_duration);
+            self.carry = self.carry.max(target + lead.clock);
+            self.rest = (self.carry - target - lead.work).max(0.0);
+        }
+    }
+
     /// Virtual seconds since the engine started plus the script work charged (and the busy-loop
     /// drift of the current phase); during a recorded clock's build placement, the build's progress.
     pub fn elapsed(&mut self) -> f64 {
@@ -827,12 +881,13 @@ impl Scheduler {
     }
 
     /// Whether the work clock stands where a frame with no work leaves it ([`skip_idle`]): every charge taken in, no busy-loop drift,
-    /// no step that started late or Heartbeat dt left for the next frame, and nothing read past the frame's time
+    /// no step that started late or Heartbeat dt left for the next frame, and nothing read past the frame's time and its render step's
+    /// wait
     #[doc(hidden)]
     pub fn steady(&self) -> bool {
         let vm = self.vm_counters.is_none_or(|counters| crate::cost::luau(unsafe { &*counters }) == self.vm_charged);
         let base = self.now + self.stretch;
-        self.charging && self.work.get() == 0.0 && vm && self.clock_drift == 0.0 && self.late == [0.0; 3] && self.beat.is_none() && self.cpu <= base && self.carry <= base
+        self.charging && self.work.get() == 0.0 && vm && self.clock_drift == 0.0 && self.late == [0.0; 3] && self.beat.is_none() && self.cpu - base <= self.rest && self.carry <= base
     }
 
     /// [`Self::elapsed`] without the drift of a clock read: the virtual time plus the script work charged.
@@ -847,11 +902,11 @@ impl Scheduler {
             self.now + self.stretch
         } else {
             let base = self.now + self.stretch;
-            if self.carry > base {
-                self.stretch += self.carry - base;
+            if self.carry > base + self.rest {
+                self.stretch += self.carry - base - self.rest;
             }
             self.carry = f64::NEG_INFINITY;
-            self.cpu = (self.cpu + work).max(self.now + self.stretch);
+            self.cpu = (self.cpu + work).max(self.now + self.stretch + self.rest);
             self.cpu
         }
     }
@@ -2463,20 +2518,16 @@ pub fn start_cold_tracking(lua: &Lua, engine: &Engine) {
 pub fn share_frame(a: &Rc<Engine>, b: &Rc<Engine>, durations: [Option<f64>; 2]) {
     let (mut a, mut b) = (a.state.borrow_mut(), b.state.borrow_mut());
     let (a, b) = (&mut a.sched, &mut b.sched);
-    let mut lead = f64::NEG_INFINITY;
+    let mut lead = FrameLead::NONE;
     for (sched, duration) in [(&mut *a, durations[0]), (&mut *b, durations[1])] {
         sched.begin_frame_work();
         if !sched.runs_on_work() {
             return;
         }
-        let target = sched.now + duration.unwrap_or(sched.frame_duration);
-        lead = lead.max(sched.stretch).max(sched.carry - target);
+        lead = lead.max(sched.lead(duration));
     }
     for (sched, duration) in [(a, durations[0]), (b, durations[1])] {
-        if lead > sched.stretch + 1e-9 {
-            let target = sched.now + duration.unwrap_or(sched.frame_duration);
-            sched.carry = sched.carry.max(target + lead);
-        }
+        sched.follow(duration, lead);
     }
 }
 
@@ -2485,26 +2536,20 @@ pub fn share_frame(a: &Rc<Engine>, b: &Rc<Engine>, durations: [Option<f64>; 2]) 
 /// its work: then the frame is not shared, and the other side's work does not begin either. Both sides' shares, in the order
 /// [`share_frame`] takes them, then [`take_lead`] on each, make what [`share_frame`] makes.
 #[doc(hidden)]
-pub fn frame_lead(engine: &Engine, duration: Option<f64>) -> Option<f64> {
+pub fn frame_lead(engine: &Engine, duration: Option<f64>) -> Option<FrameLead> {
     let mut state = engine.state.borrow_mut();
     let sched = &mut state.sched;
     sched.begin_frame_work();
     if !sched.runs_on_work() {
         return None;
     }
-    let target = sched.now + duration.unwrap_or(sched.frame_duration);
-    Some(sched.stretch.max(sched.carry - target))
+    Some(sched.lead(duration))
 }
 
 /// The frame's `lead` (the larger of the two sides' [`frame_lead`]) taken by one side, as [`share_frame`] gives it
 #[doc(hidden)]
-pub fn take_lead(engine: &Engine, duration: Option<f64>, lead: f64) {
-    let mut state = engine.state.borrow_mut();
-    let sched = &mut state.sched;
-    if lead > sched.stretch + 1e-9 {
-        let target = sched.now + duration.unwrap_or(sched.frame_duration);
-        sched.carry = sched.carry.max(target + lead);
-    }
+pub fn take_lead(engine: &Engine, duration: Option<f64>, lead: FrameLead) {
+    engine.state.borrow_mut().sched.follow(duration, lead);
 }
 
 /// What [`share_frames`] gives each engine it visits
@@ -2515,7 +2560,7 @@ pub type EngineVisit<'a> = dyn FnMut(&Rc<Engine>) + 'a;
 /// steps this frame), a frame lasting as long as the longest one's work. Nothing is collected: `each` is walked twice.
 #[doc(hidden)]
 pub fn share_frames(each: &dyn Fn(&mut EngineVisit<'_>), duration: Option<f64>) {
-    let mut lead = f64::NEG_INFINITY;
+    let mut lead = FrameLead::NONE;
     let mut min_stretch = f64::INFINITY;
     let mut on_work = true;
     each(&mut |engine| {
@@ -2529,21 +2574,13 @@ pub fn share_frames(each: &dyn Fn(&mut EngineVisit<'_>), duration: Option<f64>) 
             on_work = false;
             return;
         }
-        let target = sched.now + duration.unwrap_or(sched.frame_duration);
         min_stretch = min_stretch.min(sched.stretch);
-        lead = lead.max(sched.stretch).max(sched.carry - target);
+        lead = lead.max(sched.lead(duration));
     });
-    if !on_work || !matches!(lead.partial_cmp(&(min_stretch + 1e-9)), Some(std::cmp::Ordering::Greater)) {
+    if !on_work || !matches!(lead.work.partial_cmp(&(min_stretch + 1e-9)), Some(std::cmp::Ordering::Greater)) {
         return;
     }
-    each(&mut |engine| {
-        let mut state = engine.state.borrow_mut();
-        let sched = &mut state.sched;
-        if lead > sched.stretch + 1e-9 {
-            let target = sched.now + duration.unwrap_or(sched.frame_duration);
-            sched.carry = sched.carry.max(target + lead);
-        }
-    });
+    each(&mut |engine| engine.state.borrow_mut().sched.follow(duration, lead));
 }
 
 thread_local! {

@@ -75,6 +75,33 @@ pub const LONGEST_GAME_STEP: f64 = 1.0 / 15.0;
 #[doc(hidden)]
 pub const SHORTEST_STEP: f64 = 0.001;
 
+/// How far into a playing client's frame its render step begins while the client keeps up, as a part of the frame's length: 10.2 ms of
+/// a 60 Hz frame (Studio 0.751, the time from PostSimulation to the next PreRender, the middle of three quiet takes). It is the usual
+/// place, not a fixed one: sessions start anywhere from 6 to 13.7 ms and keep that until a long frame moves it. Every take ran at
+/// 60 Hz: the same part of a frame of another length is an assumption.
+#[doc(hidden)]
+pub const RENDER_PHASE: f64 = 0.612228;
+
+/// What a side of a loopback pair asks the pair's next frame to start behind (scheduler.rs frame_lead), counted from the frame's
+/// virtual time: where its clock is, and where its work alone puts it (its render step's wait left out)
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct FrameLead {
+    pub clock: f64,
+    pub work: f64,
+}
+
+impl FrameLead {
+    /// The lead of no side
+    pub const NONE: Self = Self { clock: f64::NEG_INFINITY, work: f64::NEG_INFINITY };
+
+    /// The later of two sides' leads
+    #[must_use]
+    pub fn max(self, other: Self) -> Self {
+        Self { clock: self.clock.max(other.clock), work: self.work.max(other.work) }
+    }
+}
+
 /// A job that belongs to no signal.
 pub const NO_SIGNAL: SignalId = SignalId::MAX;
 
