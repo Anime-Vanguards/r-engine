@@ -79,6 +79,11 @@ pub const PARENT_LOOSE_GUI_SIBLING: f64 = 1.25e-9;
 /// 0.751 client runs gave 250 and 278 ns, against 158 and 186 with the chain walk included.
 pub const PARENT_LOOSE_RELINK: f64 = 92e-9;
 
+/// A playing client's Parent write from nil for a childless UICorner, UIStroke or UIPadding onto a GuiObject outside the
+/// DataModel, beyond what any loose instance pays. Studio 0.751, rows of 200 and 400 Frames with the three less the same
+/// rows without them. Creating them is not short (0.68 to 0.72 us in Studio against 0.76).
+pub const PARENT_LOOSE_COMPONENT: f64 = 548.67e-9;
+
 /// Extra work when a server script parents an unparented Model or Folder into Workspace.
 /// The crossing and first-entry charges already cover its root.
 pub const SERVER_TREE_DESCENDANT: f64 = 0.60e-6;

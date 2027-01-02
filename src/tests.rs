@@ -13059,6 +13059,45 @@ fn loose_gui_leaf_counts_the_destinations_children_only_from_nil_on_a_playing_cl
 }
 
 #[test]
+fn a_loose_component_mount_onto_a_gui_object_has_its_own_price_on_a_playing_client() {
+    use super::RunContext;
+    for (mode, run_context) in [("play", RunContext::Client), ("play", RunContext::Server), ("edit", RunContext::Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local function Mount(Holder, Class, Mode)
+                local From, Targets, Items = Instance.new("Folder"), {}, {}
+                for i = 1, 16 do
+                    local Target, Item = Instance.new(Holder), Instance.new(Class)
+                    if Mode == "attached" then Target.Parent = game:GetService("ReplicatedStorage") end
+                    if Mode == "move" then Item.Parent = From end
+                    if Mode == "branch" then Instance.new("Folder", Item) end
+                    Targets[i], Items[i] = Target, Item
+                end
+                local Start = os.clock()
+                for i = 1, 16 do Items[i].Parent = Targets[i] end
+                return (os.clock() - Start) * 1e6
+            end
+            local function Check(Holder, Class, Mode, Expected)
+                Mount(Holder, Class, Mode)
+                Mount("Folder", Class, Mode)
+                local Extra = Mount(Holder, Class, Mode) - Mount("Folder", Class, Mode)
+                assert(math.abs(Extra - Expected) < 0.5, Holder .. Class .. Mode .. Extra)
+            end
+            local Priced = if @CLIENT@ then 8.78 else 0
+            for _, Class in { "UICorner", "UIStroke", "UIPadding" } do Check("Frame", Class, "new", Priced) end
+            Check("TextLabel", "UICorner", "new", Priced)
+            Check("Model", "UICorner", "new", 0)
+            Check("Frame", "UIGradient", "new", 0)
+            Check("Frame", "Folder", "new", 0)
+            Check("Frame", "UICorner", "move", 0)
+            Check("Frame", "UICorner", "branch", 0)
+            Check("Frame", "UICorner", "attached", 0)
+        "#.replace("@CLIENT@", if run_context == RunContext::Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
 fn loose_emitter_prices_apply_to_direct_client_clones_and_mounts_from_nil() {
     use super::RunContext;
     for (mode, run_context) in [("play", RunContext::Client), ("play", RunContext::Server), ("edit", RunContext::Edit)] {

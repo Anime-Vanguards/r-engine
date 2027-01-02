@@ -768,7 +768,7 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
     let (part_move, mount, write) = state.dom.get(id).map_or((false, 0.0, None), |instance| {
         use crate::dispatch::in_base::RunContext;
         use crate::dispatch::instance::in_services::ParentWrite;
-        use crate::dispatch::reflection::class_flags::{BASE_PART, GUI_OBJECT, LAYER_COLLECTOR};
+        use crate::dispatch::reflection::class_flags::{BASE_PART, GUI_OBJECT, LAYER_COLLECTOR, UI_COMPONENT};
         let class = engine.reflection.class(instance.class);
         let flags = class.flags;
         let write = if script && parent.is_some() && !instance.children.is_empty() && !engine.options.edit_mode() {
@@ -788,6 +788,12 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
             && (common == new || state.dom.get(new).is_some_and(|target| target.parent == Some(common)))
         {
             crate::dispatch::cost::PARENT_LOOSE_RELINK
+        } else if leaves && script && engine.options.studio && !engine.options.edit_mode() && engine.options.run_context == RunContext::Client
+            && flags & UI_COMPONENT != 0 && matches!(&*class.name, "UICorner" | "UIStroke" | "UIPadding")
+            && instance.parent.is_none() && instance.children.is_empty()
+            && parent.and_then(|p| state.dom.get(p)).is_some_and(|target| engine.reflection.class(target.class).flags & GUI_OBJECT != 0)
+        {
+            crate::dispatch::cost::PARENT_LOOSE_COMPONENT
         } else if leaves && script && engine.options.studio && !engine.options.edit_mode() && engine.options.run_context == RunContext::Client
             && &*class.name == "Part" && instance.children.is_empty()
             && let (Some(old), Some(new)) = (instance.parent, parent)
