@@ -1136,7 +1136,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "r-engine"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "base64",
  "cc",
@@ -1193,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-anim"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "glam",
  "lune-roblox",
@@ -1208,7 +1208,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-assets"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "png",
  "r-engine-engine",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-base"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "glam",
  "num-traits",
@@ -1232,7 +1232,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-deps"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "base64",
  "chrono",
@@ -1265,7 +1265,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-engine"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "chrono",
  "glam",
@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-gui"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "glam",
  "lune-roblox",
@@ -1302,7 +1302,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-guiserv"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "chrono",
  "glam",
@@ -1315,7 +1315,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-io"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "r-engine-support",
  "rayon",
@@ -1326,7 +1326,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-kinds"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "base64",
  "bytemuck",
@@ -1349,7 +1349,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-luacore"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "lune-roblox",
  "r-engine-luau",
@@ -1360,7 +1360,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-lualib"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "glam",
  "lune-roblox",
@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-luau"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "cc",
  "luau0-src",
@@ -1384,7 +1384,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-motion"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "glam",
  "r-engine-engine",
@@ -1397,7 +1397,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-physics"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "r-engine-engine",
  "r-engine-kinds",
@@ -1407,7 +1407,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-profile-view"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "fontdue",
  "png",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-profiler"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "r-engine-support",
  "serde_json",
@@ -1427,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-project"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "jsonc-parser",
  "r-engine-base",
@@ -1449,7 +1449,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-record"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "base64",
  "glam",
@@ -1468,7 +1468,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-run-api"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "r-engine-project",
  "serde_json",
@@ -1476,7 +1476,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-script"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "glam",
  "lune-roblox",
@@ -1487,7 +1487,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-services"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "base64",
  "glam",
@@ -1505,7 +1505,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-solver"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "glam",
  "r-engine-support",
@@ -1515,7 +1515,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-sound"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "r-engine-engine",
  "r-engine-luau",
@@ -1523,11 +1523,11 @@ dependencies = [
 
 [[package]]
 name = "r-engine-support"
-version = "0.42.0"
+version = "0.43.0"
 
 [[package]]
 name = "r-engine-sync"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "r-engine-engine",
  "r-engine-kinds",
@@ -1720,7 +1720,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-top"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "lune-roblox",
  "r-engine-engine",
@@ -1744,7 +1744,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-vm"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "cc",
  "chrono",
@@ -1760,7 +1760,7 @@ dependencies = [
 
 [[package]]
 name = "r-engine-world"
-version = "0.42.0"
+version = "0.43.0"
 dependencies = [
  "glam",
  "lune-roblox",
