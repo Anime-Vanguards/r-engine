@@ -1880,6 +1880,7 @@ end)
 --   boolean, a number, a string or a table is a testing value: another type changes nothing and logs an error, and what is null to
 --   the engine (a thread, a newproxy, an Enum) is set as nothing.
 -- - A key is any string parameter (string_param): an EnumItem is its name, a table "{}".
+-- - The signals live as long as something can hear them, UpdateAvailable's and a key's (lua/stubs.rs SnapshotSignals).
 do
 	local HOLDS = { boolean = true, number = true, string = true, table = true }
 	local Testing, Writes = {}, 0 -- (Testing: key -> { Value }, a new table for each set)
@@ -1901,9 +1902,9 @@ do
 		Writes += 1
 		R.FireUpdateSignals()
 	end
-	-- (the arguments of both were checked, and warned about, before they run: lua/arguments.rs CHECKED_EMULATED)
-	Method("ConfigService", "SetTestingValue", function(_, Key, Value)
-		Key = R.StringParam(Key, 1, true)
+	-- (both cast their own arguments, for the table as it was copied then: another copy would run its keys' __tostring again)
+	Method("ConfigService", "SetTestingValue", function(...)
+		local _, Key, Value = R.CastArguments("ConfigService", "SetTestingValue", ...)
 		local Type = R.CastName(Value)
 		if Type == "null" then
 			Value = nil
@@ -1911,10 +1912,10 @@ do
 			R.LogLine("error", `ConfigService: Testing value type {Type} for key {Key} is unsupported.`)
 			return
 		end
-		Written(Key, { Value = R.Copied(Value) })
+		Written(Key, { Value = Value })
 	end)
-	Method("ConfigService", "ClearTestingValue", function(_, Key)
-		Key = R.StringParam(Key, 1, true)
+	Method("ConfigService", "ClearTestingValue", function(...)
+		local _, Key = R.CastArguments("ConfigService", "ClearTestingValue", ...)
 		if Testing[Key] then
 			Written(Key, nil)
 		else
@@ -1947,7 +1948,7 @@ do
 			end,
 			GetValueChangedSignal = function(_, Key)
 				Key = KeyText(Key)
-				Changed[Key] = Changed[Key] or R.NewSignal(Key .. "Changed")
+				Changed[Key] = Changed[Key] or R.NewChangedSignal(Key)
 				return Changed[Key]
 			end,
 		}

@@ -223,13 +223,13 @@ end
 
 -- snapshots nothing holds: one with a connection, one whose connection is held, one waited on, one whose signal is held, one with nothing
 local Left, Heard = setmetatable({}, { __mode = "v" }), { connected = 0, held = 0, waited = 0, signal = 0 }
-local HeldConnection, HeldSignal, Ready
+local HeldConnection, HeldSignal, Ready, Raised
 local function Hear(Name)
 	return function()
 		Heard[Name] += 1
 	end
 end
-task.spawn(function()
+local function Make()
 	local function New(Name)
 		local Made = Service:GetConfigAsync()
 		Left[Name] = Made
@@ -244,10 +244,19 @@ task.spawn(function()
 	HeldSignal = New("signal").UpdateAvailable
 	HeldSignal:Connect(Hear("signal"))
 	New("nothing")
-	Ready = true
+end
+task.spawn(function()
+	local Ok, Problem = pcall(Make)
+	Ready, Raised = Ok, if Ok then nil else Problem
 end)
-while not Ready do
+for _ = 1, 600 do
+	if Ready ~= nil then
+		break
+	end
 	task.wait()
+end
+if not Ready then
+	error(if Ready == nil then "the snapshots were not made in 600 frames" else Raised, 0)
 end
 for _ = 1, 600 do
 	if next(Left) == nil then

@@ -117,7 +117,6 @@ pub const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("BasePlayerGui", "GetGuiObjectsAtPosition"),
     ("Chat", "InvokeChatCallback"),
     ("CollectionService", "GetCollections"),
-    ("ConfigService", "ClearTestingValue"), ("ConfigService", "SetTestingValue"),
     ("ContentProvider", "PreloadAsync"),
     ("DataModel", "BindToClose"),
     ("Debris", "AddItem"), ("Debris", "addItem"),

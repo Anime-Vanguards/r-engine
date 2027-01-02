@@ -8,7 +8,8 @@ use super::{
     Flow, convert, enum_item_value, instance::{set_parent, set_property}, instance_value, modules, signal_value,
     types,
 };
-use crate::startup::{Engine, instance as core};
+use crate::startup::{Engine, instance as core, signal::SignalId, value::Str};
+use super::arguments::in_anim::SignatureInAnim as _;
 
 #[doc(hidden)]
 pub use r_engine_kinds::lua::stubs::in_kinds;
@@ -46,56 +47,76 @@ fn cached_clip(lua: &Lua, engine: &Engine, uri: &str, sequences: bool) -> LuaRes
     }
 }
 
-/// The UpdateAvailable signals of the ConfigSnapshots scripts were given (server.luau), oldest first. One write fires them all, and
-/// each is kept as long as something can hear it: a connected handler or a waiting thread, which the signal's store holds by itself,
-/// or a script that could still connect, since it holds the signal's value or the snapshot, which holds that value. Nothing here
-/// holds a value, so the collector takes those no script has ([`super::raw::signal_userdata`] is a weak cache), and the signal goes
-/// at the next [`Updates::sweep`].
+/// Signals of the ConfigSnapshots scripts were given (server.luau), oldest first: in one list their UpdateAvailables, which one write
+/// fires all, in another the keys' GetValueChangedSignals, each fired by its snapshot's Refresh. A signal is kept as long as something
+/// can hear it: a connected handler or a waiting thread, which the signal's store holds by itself, or a script that could still
+/// connect, since it holds the signal's value or the snapshot, which holds that value. Nothing here holds a value, so the collector
+/// takes those no script has ([`super::raw::signal_userdata`] is a weak cache), and the signal goes at the next
+/// [`SnapshotSignals::sweep`].
 #[derive(Default)]
-struct Updates {
-    signals: Vec<crate::startup::signal::SignalId>,
+struct SnapshotSignals {
+    signals: Vec<SignalId>,
     /// How many there are when the next one sweeps first: twice those the last sweep left, so a server that asks for a config again
     /// and again and sets nothing holds no more than that
     due: usize,
 }
 
-impl Updates {
+impl SnapshotSignals {
+    /// Another signal, `name` to scripts and `label` to diagnostics
+    fn add(&mut self, lua: &Lua, engine: &Rc<Engine>, name: &[u8], label: &str) -> LuaResult<LuaValue> {
+        if self.signals.len() >= self.due {
+            self.sweep(engine)?;
+        }
+        let signal = engine.state.borrow_mut().signals.create_labelled(Str::new(name), label.into());
+        self.signals.push(signal);
+        signal_value(lua, engine, signal)
+    }
+
     /// Lets go of the signals nothing can hear any more
     fn sweep(&mut self, engine: &Engine) -> LuaResult<()> {
-        let mut heard = Vec::with_capacity(self.signals.len());
-        for signal in std::mem::take(&mut self.signals) {
-            let collected = super::raw::signal_userdata(engine, signal)?.is_some_and(|value| value.is_nil());
-            let signals = &mut engine.state.borrow_mut().signals;
-            if collected && !signals.has_handlers(signal) {
-                signals.free_collected(signal);
-            } else {
-                heard.push(signal);
-            }
-        }
-        self.due = (heard.len() * 2).max(16);
-        self.signals = heard;
+        let collected = |signal| Ok(super::raw::signal_userdata(engine, signal)?.is_some_and(|value| value.is_nil()));
+        sweep_signals(engine, &mut self.signals, collected)?;
+        self.due = (self.signals.len() * 2).max(16);
         Ok(())
     }
 }
 
-/// `R.NewUpdateSignal()`, another snapshot's UpdateAvailable, and `R.FireUpdateSignals()`, which fires each of them, the newest
-/// snapshot's first (measured: tools/parity/probes/loopback/config_testing_values.luau)
-fn update_signals(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
-    let updates = Rc::new(std::cell::RefCell::new(Updates::default()));
-    let (e, all) = (engine.clone(), updates.clone());
-    r.put("NewUpdateSignal", lua.create_scalar(c"", move |lua, _| {
-        let mut updates = all.borrow_mut();
-        if updates.signals.len() >= updates.due {
-            updates.sweep(&e)?;
+/// Frees those of `signals` whose value is `collected` and that have no handler. Each is looked up before the first is freed, so an
+/// error (no room for the value on the stack) leaves them all as they were, to be fired and swept again.
+#[doc(hidden)]
+pub fn sweep_signals(engine: &Engine, signals: &mut Vec<SignalId>, collected: impl FnMut(SignalId) -> LuaResult<bool>) -> LuaResult<()> {
+    let mut collected = signals.iter().copied().map(collected).collect::<LuaResult<Vec<bool>>>()?.into_iter();
+    let store = &mut engine.state.borrow_mut().signals;
+    signals.retain(|&signal| {
+        let gone = collected.next() == Some(true) && !store.has_handlers(signal);
+        if gone {
+            store.free_collected(signal);
         }
-        let signal = types::new_signal(&e, "UpdateAvailable");
-        updates.signals.push(signal);
-        signal_value(lua, &e, signal)
+        !gone
+    });
+    Ok(())
+}
+
+/// `R.NewUpdateSignal()`, another snapshot's UpdateAvailable, `R.NewChangedSignal(Key)`, its signal of a key, and
+/// `R.FireUpdateSignals()`, which fires each UpdateAvailable, the newest snapshot's first (measured:
+/// tools/parity/probes/loopback/config_testing_values.luau)
+fn snapshot_signals(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
+    let [updates, changes] = [(); 2].map(|_| Rc::new(std::cell::RefCell::new(SnapshotSignals::default())));
+    let (e, all) = (engine.clone(), updates.clone());
+    r.put("NewUpdateSignal", lua.create_scalar(c"", move |lua, _| all.borrow_mut().add(lua, &e, b"UpdateAvailable", "UpdateAvailable"))?)?;
+    // (named by the key, measured, and labelled without it: a label "Studio.ThemeChanged" is an event a game script may not connect to)
+    let (e, all) = (engine.clone(), changes.clone());
+    r.put("NewChangedSignal", lua.create_scalar(c"", move |lua, input| {
+        let key = LuaValue::argument::<LuaString>(input, 0)?;
+        let name = [&*key.bytes()?, b"Changed"].concat();
+        all.borrow_mut().add(lua, &e, &name, "ConfigSnapshot.GetValueChangedSignal")
     })?)?;
     let e = engine.clone();
     r.put("FireUpdateSignals", lua.create_action(c"", move |_, _| {
+        // (the value is written by now, so every snapshot hears of it, swept or not: the next write sweeps again)
+        let _ = changes.borrow_mut().sweep(&e);
         let mut updates = updates.borrow_mut();
-        updates.sweep(&e)?;
+        let _ = updates.sweep(&e);
         let mut state = e.state.borrow_mut();
         for &signal in updates.signals.iter().rev() {
             core::fire(&mut state, signal, Vec::new());
@@ -786,16 +807,14 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::shared_table::buffer_name(lua, &e, &held)
     })?)?;
     // A value given to a method's string parameter as a client reads it (convert.rs `string_param`: warned about with the script's
-    // stack and cast to text; `quiet`: cast alone, for a method whose arguments were checked and warned about before it runs,
-    // arguments.rs CHECKED_EMULATED), and the warning alone (`warn_string_param`): the string parameters of the service stubs
+    // stack and cast to text), and the warning alone (`warn_string_param`): the string parameters of the service stubs
     let e = engine.clone();
     r.put(
         "StringParam",
         lua.create_scalar(c"", move |lua, input| {
             let value = input.first().cloned().unwrap_or_default();
             let argument = LuaValue::argument::<usize>(input, 1)?;
-            let quiet = LuaValue::argument::<Option<bool>>(input, 2)?;
-            lua.create_string(super::convert::string_param(lua, &e, &value, argument, quiet != Some(true))?)
+            lua.create_string(super::convert::string_param(lua, &e, &value, argument, true)?)
         })?,
     )?;
     let e = engine.clone();
@@ -1355,6 +1374,17 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.put("Copied", super::wrapped(lua, "Copied", move |lua, values| {
         let height = values.len();
         super::bindable::copied(lua, &e, values, height, false)
+    })?)?;
+    // `R.CastArguments(Class, Method, ...)`: a call's values, self first, cast as a client casts them (lua/arguments.rs), for a
+    // behaviour that keeps a table it is given: each table is the copy the cast made
+    let e = engine.clone();
+    r.put("CastArguments", super::wrapped(lua, "CastArguments", move |lua, values| {
+        let mut args: Vec<LuaValue> = values.into_iter().collect();
+        let (class, method) = (LuaValue::argument::<String>(&args, 0)?, LuaValue::argument::<String>(&args, 1)?);
+        let signature = e.class_id(&class).zip(e.reflection.name_id(&method)).and_then(|(class, name)| super::arguments::signature(&e, class, name));
+        let Some(signature) = signature else { return super::raise(format!("{class}.{method} has no listed parameters")) };
+        args.drain(..2);
+        Ok(signature.check_copied(lua, &e, &super::Args::new(args.into_iter().collect()))?.0)
     })?)?;
     // (Invoke's copy of its callback's results, charged as a client's: lua/bindable.rs copy_price; named as R.Copied is; crossed
     // when they come from a callback of another VM: lua/vms.rs)
@@ -2065,7 +2095,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     crate::startup::world::lift::install(lua, engine, &r)?;
     // A server's own services (DataStores, MemoryStores, MessagingService, the server side of remotes)
     if engine.options.server() {
-        update_signals(lua, engine, &r)?;
+        snapshot_signals(lua, engine, &r)?;
         let server = modules::load_engine_luau_in(lua, engine, SERVER, "=r-interface.server", Some(shared))?;
         crate::startup::cost::engine_luau(lua, server)?.call_void(&[(&r).into()])?;
         if let LuaValue::Function(set_join_data) = r.lookup("SetJoinData")? {

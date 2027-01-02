@@ -5,7 +5,7 @@ use crate::members::in_engine::Engine;
 use crate::luau::prelude::*;
 use super::super::Args;
 use super::super::Flow;
-use super::super::bindable::Tally;
+use super::super::bindable::{Sent, Tally};
 use super::super::convert;
 use super::super::raise;
 
@@ -15,18 +15,24 @@ pub struct Copy {
     /// The call's frame: self and the arguments
     height: usize,
     tally: Tally,
+    /// The copies made of whole arguments and their indices, for a method that goes on with them ([`SignatureInAnim::check_copied`])
+    kept: Option<Vec<(usize, Sent)>>,
 }
 
 impl Copy {
-    /// Raises what the copy of `value` raises, if it is a table, or charges what it costs (cost.rs ARGUMENT_TABLE)
-    fn table(&mut self, lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<(), Flow> {
+    fn of(args: &Args) -> Copy {
+        Copy { height: args.len(), tally: Tally::default(), kept: None }
+    }
+
+    /// Raises what the copy of `value` raises, if it is a table, or charges what it costs (cost.rs ARGUMENT_TABLE) and answers it
+    fn table(&mut self, lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Option<Sent>, Flow> {
         if !matches!(value, LuaValue::Table(_)) {
-            return Ok(());
+            return Ok(None);
         }
         match super::super::bindable::capture(lua, engine, value, self.height, &mut self.tally) {
             Ok(sent) => {
                 super::super::cfunction::charge_error_work(engine, copy_price(&sent));
-                Ok(())
+                Ok(Some(sent))
             }
             Err(refused) => refused.raise(),
         }
@@ -51,6 +57,12 @@ pub trait SignatureInAnim: ::core::marker::Sized {
     /// Raises what a client raises for `args` (self first), the side's refusal last (lua/sides.rs), or answers when it runs the method
     /// with them: the arguments with each string parameter's other value replaced by its text (None when there is none).
     fn check(&self, lua: &Lua, engine: &Engine, args: &Args) -> Result<Option<Args>, Flow>;
+    /// [`Self::check`] for a behaviour that keeps a table it is given: the arguments with each table, its copy made here, as well as
+    /// each text. A second copy of the table as it was passed would run its keys' `__tostring` again. (A Tuple's tables stay as passed.)
+    fn check_copied(&self, lua: &Lua, engine: &Engine, args: &Args) -> Result<Args, Flow>;
+    /// Both, over the call's `copy`
+    #[doc(hidden)]
+    fn check_over(&self, lua: &Lua, engine: &Engine, args: &Args, copy: &mut Copy) -> Result<Option<Args>, Flow>;
     /// Argument `index`'s value, which is not nil, cast to `kind`, which is no string
     fn cast(
         &self,
@@ -65,8 +77,22 @@ pub trait SignatureInAnim: ::core::marker::Sized {
 
 impl SignatureInAnim for Signature {
     fn check(&self, lua: &Lua, engine: &Engine, args: &Args) -> Result<Option<Args>, Flow> {
+        self.check_over(lua, engine, args, &mut Copy::of(args))
+    }
+
+    fn check_copied(&self, lua: &Lua, engine: &Engine, args: &Args) -> Result<Args, Flow> {
+        let mut copy = Copy { kept: Some(Vec::new()), ..Copy::of(args) };
+        let mut checked = self.check_over(lua, engine, args, &mut copy)?.unwrap_or_else(|| Args(args.0.clone()));
+        for (index, sent) in copy.kept.into_iter().flatten() {
+            if let Some(slot) = checked.0.get_mut(index) {
+                *slot = super::super::bindable::rebuild(lua, &sent)?;
+            }
+        }
+        Ok(checked)
+    }
+
+    fn check_over(&self, lua: &Lua, engine: &Engine, args: &Args, copy: &mut Copy) -> Result<Option<Args>, Flow> {
         let last = self.parameters.len();
-        let mut copy = Copy { height: args.len(), tally: Tally::default() };
         let mut texts: Option<Args> = None;
         // (a Tuple's values are copied in their order)
         if self.tuple {
@@ -100,7 +126,7 @@ impl SignatureInAnim for Signature {
                 }
                 continue;
             }
-            if let Err(refused) = self.cast(lua, engine, parameter.kind, value, index, &mut copy) {
+            if let Err(refused) = self.cast(lua, engine, parameter.kind, value, index, copy) {
                 let price = if self.yields { crate::members::cost::ARGUMENT_REFUSED_YIELDING } else { crate::members::cost::ARGUMENT_REFUSED };
                 super::super::cfunction::charge_error_work(engine, price);
                 return Err(refused);
@@ -123,7 +149,10 @@ impl SignatureInAnim for Signature {
             copy.height -= 1;
             return found;
         }
-        copy.table(lua, engine, value)?;
+        let sent = copy.table(lua, engine, value)?;
+        if let (Some(kept), Some(sent)) = (&mut copy.kept, sent) {
+            kept.push((index, sent));
+        }
         let (taken, name) = match kind {
             Kind::Text | Kind::Any => (true, ""),
             Kind::Object { class, object } => return self.object(engine, class, object, value, index),

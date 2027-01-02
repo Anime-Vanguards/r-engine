@@ -98,6 +98,8 @@ pub mod lua {
         pub use r_engine_engine::runtime::lua::arguments::in_script;
         pub(crate) use r_engine_engine::runtime::lua::arguments::in_script::check_stand_ins;
         pub(crate) use r_engine_engine::runtime::lua::arguments::in_script::is_checked_stand_in;
+        pub(crate) use r_engine_engine::runtime::lua::arguments::in_script::signature;
+        pub(crate) use r_engine_engine::members::lua::arguments::in_anim;
     }
     pub mod bindable {
         pub use r_engine_engine::runtime::lua::bindable::*;
