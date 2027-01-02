@@ -1122,6 +1122,17 @@ impl Touched {
         self.first_path_at(path, PATH_FIRST[path as usize])
     }
 
+    /// Studio 0.751 playing client. The first ready load at Heartbeat minus its immediate
+    /// repeat, less the caller difference in the same probes. Keep one stamp for all loads.
+    #[inline]
+    pub fn first_sequence_track_path(&mut self, ready_at_heartbeat: bool) -> f64 {
+        if ready_at_heartbeat {
+            self.first_path_at(Path::SequenceTrack, 5.5565e-6)
+        } else {
+            self.first_path(Path::SequenceTrack)
+        }
+    }
+
     #[doc(hidden)]
     pub fn first_destroy_path(&mut self, scope: DestroyScope<'_>) -> f64 {
         if matches!(scope, DestroyScope::Fresh(_) | DestroyScope::Clear(_)) {

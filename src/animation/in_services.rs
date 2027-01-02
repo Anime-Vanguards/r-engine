@@ -465,8 +465,13 @@ fn load_track(
     if registered && !unplaced && !source::is_active(&uri) && clip.as_ref().is_some_and(|clip| !clip.curve) {
         let prepare = live.is_none() && source::loaded_as_registered(engine, &uri);
         if script && engine.options.studio && !engine.options.server() && !engine.options.edit_mode() {
-            let first = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::behaviors::cost::Path::SequenceTrack);
             let join = !prepare && !source::track_ready(engine, &uri);
+            let first = {
+                let state = engine.state.borrow();
+                let ready_at_heartbeat = !prepare && !join && live.is_none() && state.sched.heartbeat_point.is_some();
+                let mut touched = state.sched.touched.borrow_mut();
+                touched.first_sequence_track_path(ready_at_heartbeat)
+            };
             charge_caller(engine, first + crate::behaviors::cost::SEQUENCE_TRACK + if join { crate::behaviors::cost::JOIN_SEQUENCE } else { 0.0 });
             if prepare {
                 charge_sequence(engine, &uri, crate::behaviors::cost::first_sequence_track);

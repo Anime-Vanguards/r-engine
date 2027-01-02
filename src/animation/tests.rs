@@ -2264,6 +2264,43 @@ fn automatic_playback_and_fades_share_pre_animation_ticks() {
 }
 
 #[test]
+fn first_ready_registered_track_at_heartbeat_shares_the_sequence_stamp() {
+    check(
+        r#"
+        local Run = game:GetService("RunService")
+        local _, Animator = Rig()
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 0}, {2, 1} })
+        local function Load(Clip)
+            local Start = os.clock()
+            local Track = Animator:LoadAnimation(Clip)
+            return (os.clock() - Start) * 1e6, Track
+        end
+        local _, Seed = Load(A)
+        repeat Run.Heartbeat:Wait() until Seed.Length > 0
+        Run.PreRender:Wait()
+        local Render = Load(A)
+        Run.Heartbeat:Wait()
+        local First, Ready = Load(A)
+        local Again = Load(A)
+        task.wait()
+        local Timer = Load(A)
+        Run.PreRender:Wait()
+        Run.Heartbeat:Wait()
+        local Cold, Fresh = Load(B)
+        local Join = Load(B)
+        local After = Load(A)
+        assert(Ready.Length == 1 and Fresh.Length == 0)
+        assert(Render >= 43 and Timer >= 43, Render .. " " .. Timer)
+        assert(Cold > 450 and Join >= 20 and Join < 30, Cold .. " " .. Join)
+        assert(Again >= 7 and Again < 12 and After >= 7 and After < 12)
+        assert(First >= 13 and First < 19, First)
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn only_the_first_script_track_pays_to_prepare_a_registered_sequence() {
     check(
         r#"
