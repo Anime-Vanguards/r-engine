@@ -101,6 +101,12 @@ pub const ATTRIBUTE_LISTED: f64 = 0.032e-6;
 /// Listing children on first use and the cost per child (see the measurements at [`ATTRIBUTE_ALONE`]).
 pub const LIST_ALONE: f64 = 0.28e-6;
 pub const LISTED_ALONE: f64 = 0.06e-6;
+/// Studio 0.751 play client, 16 to 64 retained children. The median of three slopes was 8.789 ns per result.
+pub const CHILD_LIST_ITEM: f64 = 8.79e-9;
+/// Direct FindFirstChild misses on the same trees. Dispatch already charged the first comparison.
+/// The measured intercept was 8.795 ns below that charge, then 0.594 ns per additional comparison.
+pub const FIND_MISS_SAVING: f64 = 8.795e-9;
+pub const FIND_MISS_CHILD: f64 = 0.594e-9;
 /// GetDescendants pays more for results below the immediate children in a Studio play client (Studio 0.751,
 /// lists856 and lists860, flat and nested trees with the same result counts).
 pub const INDIRECT_DESCENDANT: f64 = 4.54e-9;

@@ -64,6 +64,10 @@ pub fn descendant_of(engine: &Engine, id: InstanceId, ancestor: InstanceId) -> b
     result
 }
 
+pub(super) fn child_list_price(engine: &Engine) -> f64 {
+    if engine.options.studio && !engine.options.edit_mode() && !engine.options.server() { crate::cost::CHILD_LIST_ITEM } else { crate::cost::LISTED }
+}
+
 pub(super) fn descendant_wrapper_price(engine: &Engine) -> f64 {
     if engine.options.studio && !engine.options.edit_mode() && !engine.options.server() { crate::cost::DESCENDANT_WRAPPER } else { 0.0 }
 }
@@ -718,6 +722,17 @@ fn name_equals(state: &State, id: InstanceId, name: Option<&[u8]>) -> bool {
     name == Some(state.dom.at(id).name.as_bytes())
 }
 
+/// Only a nonrecursive name miss has the cheaper dispatch. Book the signed adjustment to the same crossing.
+pub(super) fn charge_name_find(engine: &Engine, looked: usize, recursive: bool, found: bool) {
+    if !found && !recursive && engine.options.studio && !engine.options.edit_mode() && !engine.options.server()
+        && let Some(api) = raw::api(engine)
+    {
+        api.charge_extra(looked.saturating_sub(1) as f64 * crate::cost::FIND_MISS_CHILD - crate::cost::FIND_MISS_SAVING);
+    } else {
+        charge_find(engine, looked, recursive);
+    }
+}
+
 /// What a script's FindFirstChild pays for the instances it looked at beyond the call's price (cost.rs FIND_CHILD past the first
 /// child, FIND_NODE for each node of a recursive find)
 pub fn charge_find(engine: &Engine, looked: usize, recursive: bool) {
@@ -1153,7 +1168,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         if let Some(hidden) = crate::services::studio_view::hidden_for(lua, engine) {
             children.retain(|child| !hidden.contains(child));
         }
-        charge_work(engine, children.len() as f64 * crate::cost::LISTED);
+        charge_work(engine, children.len() as f64 * child_list_price(engine));
         instance_list(lua, engine, &children, 0.0)
     });
     behaviors.add_method(base, K::GetChildren as NameId, get_children.clone());
@@ -1183,7 +1198,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let mut looked = 0;
         let hidden = crate::services::studio_view::hidden_for(lua, engine);
         let found = find_first_child_counting(engine, id, name.as_ref().map(|s| s.bytes().expect("live string")).as_deref(), recursive, &mut looked, hidden.as_deref());
-        charge_find(engine, looked, recursive);
+        charge_name_find(engine, looked, recursive, found.is_some());
         charge_child_lookup(engine, id, crate::cost::FIND_ALONE, 0.0);
         optional_instance(lua, engine, found)
     });

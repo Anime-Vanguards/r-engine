@@ -16905,7 +16905,7 @@ fn a_list_without_studios_services_is_priced_once() {
         local More = Each(function() local _ = game:GetChildren() end) - Each(function() local _ = GetChildren(game) end)
         assert(math.abs(More) < 0.5 * Count * {listed:e}, `{{More}} s more for a list of {{Count}}`)
         "##,
-            listed = crate::cost::LISTED,
+            listed = crate::cost::CHILD_LIST_ITEM,
         ),
     );
 }
@@ -17003,7 +17003,7 @@ fn method_charges_list_each_visible_child_once() {
         // The first rooted list fills the cache and the second can reuse it. Filtered lists bypass it.
         let visible = engine.state.borrow().dom.at(engine.world().game).children.len() - services.len();
         let empty = crate::cost::method("GetChildren");
-        let listed = empty + visible as f64 * crate::cost::LISTED;
+        let listed = empty + visible as f64 * crate::cost::CHILD_LIST_ITEM;
         let member = "Instance.GetChildren";
         method_charges(&lua, &engine,
             &format!("assert(#game:GetChildren() == {visible})\nassert(#game:GetChildren() == {visible})\nassert(#shared.Empty:GetChildren() == 0)"),

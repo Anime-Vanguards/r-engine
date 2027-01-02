@@ -139,7 +139,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 let mut looked = 0;
                 let hidden = crate::services::studio_view::hidden_from(engine, state);
                 let found = linstance::find_first_child_counting(engine, id, Some(&name), recursive, &mut looked, hidden.as_deref());
-                linstance::charge_find(engine, looked, recursive);
+                linstance::charge_name_find(engine, looked, recursive, found.is_some());
                 charge_children_alone(api, engine, id, class, crate::cost::FIND_ALONE, 0.0);
                 push_optional_instance(state, api, engine, found)
             }
@@ -153,12 +153,13 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
             }
             Base::GetChildren => {
                 materialize(engine, id);
+                let item_price = linstance::child_list_price(engine);
                 charge_children_alone(api, engine, id, class, crate::cost::LIST_ALONE, crate::cost::LISTED_ALONE);
                 // (the services Studio's own code made, which game code does not list: services/studio_view.rs; not kept)
                 if let Some(hidden) = crate::services::studio_view::hidden_from(engine, state) {
                     let dom_state = engine.state.borrow();
                     let children: Vec<InstanceId> = dom_state.dom.at(id).children.iter().copied().filter(|child| !hidden.contains(child)).collect();
-                    push_instance_list(state, api, &dom_state, &children);
+                    push_instance_list(state, api, &dom_state, &children, item_price);
                     return Out::Ret(1);
                 }
                 let dom_state = engine.state.borrow();
@@ -170,13 +171,13 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 if let Some(slot) = cached {
                     ffi::lua_rawgeti(state, REGISTRY, api.refs.values);
                     if ffi::lua_rawgeti(state, -1, slot) == ffi::LUA_TTABLE {
-                        api.charge_extra(instance.children.len() as f64 * crate::cost::LISTED);
+                        api.charge_extra(instance.children.len() as f64 * item_price);
                         lua_clonetable(state, -1);
                         return Out::Ret(1);
                     }
                     ffi::lua_pop(state, 2);
                 }
-                push_instance_list(state, api, &dom_state, instance.children.slice());
+                push_instance_list(state, api, &dom_state, instance.children.slice(), item_price);
                 // Clone the private template while it is live and the list is unchanged.
                 if !instance.children.is_empty() && rooted(&dom_state, id, dom_state.collection.game) {
                     let slot = api.value_slot(id, instance.child_version);
@@ -202,7 +203,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 if first > 0.0 {
                     api.charge_extra(first);
                 }
-                let misses = push_instance_list(state, api, &dom_state, &descendants);
+                let misses = push_instance_list(state, api, &dom_state, &descendants, crate::cost::LISTED);
                 read_extra(api, misses as f64 * linstance::descendant_wrapper_price(engine));
                 Out::Ret(1)
             }

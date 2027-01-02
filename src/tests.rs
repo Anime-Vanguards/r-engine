@@ -13390,6 +13390,61 @@ fn clone_prices_stored_members_and_tags_on_surviving_client_copies() {
 }
 
 #[test]
+fn studio_client_prices_child_lists_and_missed_names() {
+    use super::RunContext::{Client, Edit, Server};
+    for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, studio: true, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local function root(n, parent)
+                local f = Instance.new("Folder", parent)
+                for i = 1, n do
+                    local c = Instance.new("Folder", f)
+                    c.Name = if i == n then "target" else "other"
+                end
+                return f
+            end
+            local small, large = root(16), root(64)
+            local get, find = small.GetChildren, small.FindFirstChild
+            local function list(f, direct)
+                local a = os.clock()
+                for _ = 1, 128 do
+                    local _ = if direct then f:GetChildren() else get(f)
+                end
+                return (os.clock() - a) * 1e9 / 128
+            end
+            local function search(f, direct, name)
+                local a = os.clock()
+                for _ = 1, 128 do
+                    local _ = if direct then f:FindFirstChild(name) else find(f, name)
+                end
+                return (os.clock() - a) * 1e9 / 128
+            end
+            for _, direct in {true, false} do
+                for _, f in {small, large} do
+                    list(f, direct)
+                    search(f, direct, "absent")
+                    search(f, direct, "target")
+                end
+                local items = (list(large, direct) - list(small, direct)) / 48
+                local miss = search(small, direct, "absent")
+                local scan = (search(large, direct, "absent") - miss) / 48
+                local hit = search(small, direct, "target")
+                assert(math.abs(items - (if @CLIENT@ then 8.79 else 13.5)) < 0.02, items)
+                assert(math.abs(scan - (if @CLIENT@ then 0.594 else 1.55)) < 0.02, scan)
+                assert(math.abs(hit - miss - (if @CLIENT@ then 23.135 else 0)) < 0.1, hit - miss)
+            end
+            local a, b = root(16, workspace), root(64, workspace)
+            list(a, true)
+            list(b, true)
+            local cached = (list(b, true) - list(a, true)) / 48
+            assert(math.abs(cached - (if @CLIENT@ then 8.79 else 13.5)) < 0.02, cached)
+        "#.replace("@CLIENT@", if run_context == Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
 fn descendant_wrapper_price_counts_only_new_userdata_in_client_play() {
     use super::RunContext::{Client, Edit, Server};
     for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {

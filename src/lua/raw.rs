@@ -842,9 +842,9 @@ pub unsafe fn push_optional_instance(state: *mut ffi::lua_State, api: &Api, engi
 
 /// Pushes one table and returns the number of new instance wrappers in it.
 #[doc(hidden)]
-pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &State, ids: &[InstanceId]) -> usize {
+pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &State, ids: &[InstanceId], item_price: f64) -> usize {
     unsafe {
-        api.charge_extra(ids.len() as f64 * crate::cost::LISTED);
+        api.charge_extra(ids.len() as f64 * item_price);
         ffi::lua_createtable(state, ids.len() as c_int, 0);
         let Some(&first) = ids.first() else { return 0 };
         let mut misses = 0;
