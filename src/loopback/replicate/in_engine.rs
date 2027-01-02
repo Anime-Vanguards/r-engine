@@ -545,9 +545,12 @@ pub struct Filter {
     /// Humanoid.SeatPart and Seat.Occupant ([`Filter::kept_seat`])
     #[doc(hidden)]
     pub seat: [Option<NameId>; 2],
-    /// PartOperation, whose copies take their mesh ([`solid_values`])
+    /// PartOperation, whose copies take their mesh ([`unmodeled_values`])
     #[doc(hidden)]
     pub solid: Option<ClassId>,
+    /// MaterialVariant, whose copies take their maps ([`unmodeled_values`])
+    #[doc(hidden)]
+    pub variant: Option<ClassId>,
     /// The server's Players, set at the join: a lone client's frame is routed by view while it holds another player ([`flush`])
     #[doc(hidden)]
     pub players: Option<InstanceId>,
@@ -585,6 +588,7 @@ impl Filter {
             seat: ["SeatPart", "Occupant"].map(|name| reflection.name_id(name)),
             gui: reflection.class_id("PlayerGui"),
             solid: reflection.class_id("PartOperation"),
+            variant: reflection.class_id("MaterialVariant"),
             velocities: ["AssemblyLinearVelocity", "AssemblyAngularVelocity"].map(|name| reflection.name_id(name)),
             world: reflection.class_id("WorldRoot"),
             ..Filter::default()
