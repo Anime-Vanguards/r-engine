@@ -224,6 +224,11 @@ impl ModelPlan {
             // string asset ids read from their Content sibling (Reflection::content_sibling) when the
             // file stores none or an empty one: newer files keep only AnimationContent, MeshContent, ...
             for sibling in memo.content(reflection, class).iter() {
+                // (the Content is a view of the string, which alone is stored: a copy of the file's kept beside it stayed as it was
+                // when a script wrote either, and what draws from the stored Content showed a label's first image for good)
+                if let Some(view) = sibling.view {
+                    own.retain(|(name, _)| *name != view);
+                }
                 let stored = match source.properties.get(&sibling.name) {
                     Some(Variant::ContentId(id)) => !id.as_str().is_empty(),
                     Some(Variant::String(id)) => !id.is_empty(),
@@ -235,7 +240,8 @@ impl ModelPlan {
                     continue;
                 }
                 if let Some(Variant::Content(content)) = source.properties.get(&sibling.content)
-                    && let Some(uri) = content.as_uri()
+                    // (an empty URI is no picture, as none is: the other Content of a Decal's one string may hold one)
+                    && let Some(uri) = content.as_uri().filter(|uri| !uri.is_empty())
                 {
                     let value = if sibling.number {
                         // (Int64ToContent's `rbxassetid://<id>`; a uri of any other form is no asset number)
@@ -250,6 +256,13 @@ impl ModelPlan {
                         Some(entry) => entry.1 = value,
                         None => own.push((sibling.id, value)),
                     }
+                } else if sibling.view.is_some()
+                    && matches!(source.properties.get(&sibling.content), Some(Variant::Content(_)))
+                    && !own.iter().any(|(name, _)| *name == sibling.id)
+                {
+                    // (a Content saved with no URI, none, an empty one or an object's, reads "" as its string, as when a script writes
+                    // it. With nothing stored the string would be its class's default: a ParticleEmitter's sparkles)
+                    own.push((sibling.id, Converted::Value(PlanVal::Text(text.add(b"")))));
                 }
             }
             // (a SpecialMesh's TextureId comes after its MeshType in a file: derived::copied_file_mesh)

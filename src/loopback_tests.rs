@@ -6572,6 +6572,44 @@ impl DrawnMaterials {
     }
 }
 
+/// A label a place saves is loaded by the image it has now, as one a script makes: cleared, neither is (Studio 0.751, a play test's
+/// client: false half a second on). The saved one kept the file's ImageContent beside its Image, where no later write reached it,
+/// and answered true. A write of ImageContent is a write of Image on both.
+#[test]
+fn a_saved_label_is_loaded_by_the_image_it_has_now() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Content};
+    let label = InstanceBuilder::new("ImageLabel").with_name("Saved").with_property("ImageContent", Content::from_uri("rbxassetid://1"));
+    let wall = InstanceBuilder::new("Part").with_name("Wall").with_property("Anchored", true).with_child(InstanceBuilder::new("SurfaceGui").with_name("Sign").with_child(label));
+    let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Workspace").with_child(wall)));
+    let dir = scratch("saved-label");
+    let place = dir.join("place.rbxl");
+    rbx_binary::to_writer(std::fs::File::create(&place).unwrap(), &dom, dom.root().children()).unwrap();
+    let harness = r#"
+return {
+	Client = function()
+		local Saved = workspace:WaitForChild("Wall").Sign.Saved
+		local Made = Instance.new("ImageLabel")
+		Made.Image = "rbxassetid://1"
+		Made.Parent = Saved.Parent
+		for _, Label in { Saved, Made } do
+			print("shown", Label.IsLoaded)
+			Label.Image = ""
+			print("cleared", Label.IsLoaded, Label.ImageContent == Content.none)
+			Label.ImageContent = Content.fromUri("rbxassetid://2")
+			print("another", Label.IsLoaded, Label.Image)
+			Label.ImageContent = Content.none
+			print("none", Label.IsLoaded, Label.Image == "")
+		end
+	end,
+}
+"#;
+    let summary = run_pair("saved-label-loaded", harness, None, &["--snapshot", &place.to_string_lossy()]);
+    assert_eq!(summary["status"], "ok", "{summary}");
+    let lines: Vec<&str> = summary["output"].as_array().unwrap().iter().filter(|line| line["kind"] == "print").map(|line| line["message"].as_str().unwrap()).collect();
+    let each = ["shown true", "cleared false true", "another true rbxassetid://2", "none false true"];
+    assert_eq!(lines, [each, each].concat(), "{summary}");
+}
+
 /// A loopback client's recording draws its place's materials as scripts leave them: an override set and cleared
 /// (MaterialService:SetBaseMaterialOverride; the reference page: a name that no matching variant has draws the built-in material), a
 /// MaterialVariant renamed, taken out, put back and added, of two with one name and material the one

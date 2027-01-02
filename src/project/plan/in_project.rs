@@ -525,14 +525,15 @@ impl ConvertMemo {
         self.content
             .entry(class)
             .or_insert_with(|| {
-                let sibling = |id: NameId, content: &str, number: bool| ContentSibling {
+                let sibling = |id: NameId, content: &str, view: Option<NameId>, number: bool| ContentSibling {
                     id,
+                    view,
                     name: rbx_dom_weak::ustr(reflection.name(id)),
                     content: rbx_dom_weak::ustr(content),
                     number,
                 };
                 let mut siblings: Vec<ContentSibling> =
-                    reflection.content_siblings(class).into_iter().map(|(string, content)| sibling(string, reflection.name(content), false)).collect();
+                    reflection.content_siblings(class).into_iter().map(|(string, content)| sibling(string, reflection.name(content), Some(content), false)).collect();
                 // (an asset id rbx-dom's database migrates to a Content property on read that the name rule above does not pair:
                 // CharacterMesh's numeric MeshId, BaseTextureId and OverlayTextureId, which a 0.747 engine reads from MeshContent,
                 // BaseTextureContent and OverlayTextureContent, so a file's value reaches them)
@@ -544,7 +545,7 @@ impl ConvertMemo {
                         _ => continue,
                     };
                     if !siblings.iter().any(|known| known.id == id) {
-                        siblings.push(sibling(id, new, number));
+                        siblings.push(sibling(id, new, None, number));
                     }
                 }
                 siblings.into()
@@ -568,6 +569,9 @@ pub struct ContentSibling {
     pub name: rbx_dom_weak::Ustr,
     #[doc(hidden)]
     pub content: rbx_dom_weak::Ustr,
+    /// The Content property, where it is a view of the string and holds no value of its own (Reflection::content_sibling)
+    #[doc(hidden)]
+    pub view: Option<NameId>,
     /// An asset number (CharacterMesh.MeshId), read from an `rbxassetid://` uri
     #[doc(hidden)]
     pub number: bool,
