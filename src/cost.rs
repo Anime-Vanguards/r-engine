@@ -931,6 +931,8 @@ pub struct Touched {
     labels_frame: u32,
     /// The last render or simulation step in which a client script connected to a signal.
     connected: u32,
+    /// The last step in which a PreloadAsync prepared fresh registered sequences.
+    sequence_batch: u32,
     /// Whether the most recent [`Touched::touch`] found its instance cold, and not made together with the one before ([`MADE_TOGETHER`])
     last_cold: bool,
     last_alone: bool,
@@ -984,6 +986,7 @@ impl Touched {
             labels: Default::default(),
             labels_frame: 0,
             connected: 0,
+            sequence_batch: 0,
             last_cold: false,
             last_alone: false,
             table: ClassPrices::empty(),
@@ -1168,6 +1171,12 @@ impl Touched {
         } else {
             self.first_path(Path::SequenceTrack)
         }
+    }
+
+    /// Whether an earlier PreloadAsync of this step prepared fresh registered sequences. Stamps the step.
+    #[doc(hidden)]
+    pub fn later_sequence_batch(&mut self) -> bool {
+        std::mem::replace(&mut self.sequence_batch, self.frame) == self.frame
     }
 
     #[doc(hidden)]

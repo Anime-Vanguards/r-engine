@@ -166,6 +166,7 @@ pub fn poll_preload(
     let mut has_ready = false;
     let mut dispatch = crate::behaviors::cost::SEQUENCE_DISPATCH;
     let mut setup = crate::behaviors::cost::PREPARE_SEQUENCE_BATCH;
+    let mut saved = None;
     let mut reports = Vec::with_capacity(uris.len());
     let mut files = rustc_hash::FxHashMap::default();
     for held in uris {
@@ -320,7 +321,15 @@ pub fn poll_preload(
                 }
                 if first_clip {
                     charge_sequence(engine, uri, |keys, poses| {
-                        std::mem::take(&mut setup) + crate::behaviors::cost::prepare_sequence(keys, poses)
+                        // An earlier call of this step that prepared nothing fresh leaves the full price.
+                        let saved = *saved.get_or_insert_with(|| {
+                            if !engine.state.borrow().sched.touched.borrow_mut().later_sequence_batch() {
+                                return 0.0;
+                            }
+                            setup -= crate::behaviors::cost::LATER_SEQUENCE_BATCH;
+                            crate::behaviors::cost::LATER_SEQUENCE
+                        });
+                        std::mem::take(&mut setup) + crate::behaviors::cost::prepare_sequence(keys, poses) - saved
                     });
                     if source::pending_preload(engine, uri) {
                         if let Some(later) = after_ready.as_deref_mut().filter(|_| has_ready && registered) {

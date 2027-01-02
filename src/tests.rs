@@ -12717,6 +12717,59 @@ fn preload_prepares_the_registered_sequence_once_per_id() {
 }
 
 #[test]
+fn a_later_fresh_sequence_preload_in_a_step_pays_less_setup() {
+    use super::RunContext::{Client, Server};
+    use crate::animation::{PreloadItem, in_services::preload_items};
+    for context in [Client, Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context: context, local_player: context == Client, studio: true, ..Options::default() });
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(
+            &lua,
+            &engine,
+            r#"
+            for Index, Name in { "A", "B", "C", "D", "E" } do
+                local Sequence = Instance.new("KeyframeSequence")
+                for Time = 1, 2 do
+                    local Key = Instance.new("Keyframe", Sequence)
+                    Key.Time = Time * Index
+                    Instance.new("Pose", Instance.new("Pose", Key))
+                end
+                local Animation = Instance.new("Animation", workspace)
+                Animation.Name = Name
+                Animation.AnimationId = game:GetService("KeyframeSequenceProvider"):RegisterKeyframeSequence(Sequence)
+            end
+            "#,
+        );
+        // What the call costs beyond its walk, in microseconds
+        let ask = |names: &[&[u8]]| {
+            let ids: Vec<_> = names.iter()
+                .map(|name| PreloadItem::Instance(engine.state.borrow().dom.find_child(engine.world().workspace, name).unwrap()))
+                .collect();
+            let before = engine.state.borrow().sched.work_total();
+            let (_, reports, _, _) = preload_items(&engine, &ids, true, None);
+            assert_eq!(reports.into_iter().flatten().flatten().filter(|(_, ok)| *ok).count(), ids.len());
+            let walk = crate::cost::PRELOAD_CALL + ids.len() as f64 * crate::cost::PRELOAD_LOOKED;
+            (engine.state.borrow().sched.work_total() - before - walk) * 1e6
+        };
+        let check = |name: &str, actual: f64, client: f64| {
+            let expected = if context == Client { client } else { 0.0 };
+            assert!((actual - expected).abs() < 1e-4, "{context:?} {name}: {actual} {expected}");
+        };
+        // Each sequence has two Keyframes and four Poses.
+        let payload = 2.0 * 2.664583 + 4.0 * 1.282677;
+        ask(&[]);
+        check("first", ask(&[b"A"]), 26.0 + 9.0 + 223.681 + 113.8 + payload);
+        check("ready", ask(&[b"A"]), 26.0 + 9.0);
+        check("later", ask(&[b"B"]), 26.0 + 9.0 + 22.0794 + 98.58 + payload);
+        check("later two", ask(&[b"A", b"C", b"D", b"C"]), 26.0 + 4.0 * 9.0 + 22.0794 + 2.0 * (98.58 + payload));
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        ask(&[]);
+        check("ready next step", ask(&[b"A"]), 26.0 + 9.0);
+        check("first after ready", ask(&[b"E"]), 26.0 + 9.0 + 223.681 + 113.8 + payload);
+    }
+}
+
+#[test]
 fn preload_of_a_mesh_part_counts_the_mesh_and_texture_once_each() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{Content, Variant}};
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));

@@ -118,6 +118,12 @@ pub fn prepare_sequence(keys: usize, poses: usize) -> f64 {
     (113.8 + 2.664583 * keys as f64 + 1.282677 * poses as f64) * 1e-6
 }
 
+/// What a later batch of fresh sequences in the same step saves, for the batch and for each new
+/// sequence. Studio 0.751.0.7511587, three playing client sessions, one to six sequences a call.
+/// Fitted on calls of one grid and checked on 46 calls of another.
+pub const LATER_SEQUENCE_BATCH: f64 = 201.6016e-6;
+pub const LATER_SEQUENCE: f64 = 15.22e-6;
+
 /// Studio 0.751 playing client, ordered by stopped then playing. Three sessions, 32 ready tracks,
 /// 16 to 64 passes against a reference call. Pool both fades per session, then take
 /// the median. Extras exclude the 69.14 ns interpreted one-argument dispatch.
