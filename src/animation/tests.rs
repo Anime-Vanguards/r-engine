@@ -2938,6 +2938,58 @@ fn time_position_writes_read_as_taken_and_transform_writes_are_silent() {
     );
 }
 
+#[test]
+fn studio_client_track_calls_charge_the_state_before_the_call() {
+    use crate::RunContext::{Client, Edit, Server};
+    let source = r#"
+        local _, Animator = Rig()
+        local Track = Animator:LoadAnimation(Sequence({ {0, 0}, {4, 1} }, true))
+        task.wait()
+        local function Sample(Call, Playing, Value)
+            local Total = 0
+            for Pass = 1, 66 do
+                Track:Play(0, 1, 1)
+                if not Playing then Track:Stop(0) end
+                local Start = os.clock()
+                Call(Track, Value)
+                local Cost = os.clock() - Start
+                if Pass > 2 then Total += Cost end
+            end
+            return Total * 1e9 / 64
+        end
+        local function Empty(T, V) end
+        local function Play(T, V) T:Play(V) end
+        local function Stop(T, V) T:Stop(V) end
+        local function Speed(T, V) T:AdjustSpeed(V) end
+        local P, S, A = Track.Play, Track.Stop, Track.AdjustSpeed
+        local function SavedPlay(T, V) P(T, V) end
+        local function SavedStop(T, V) S(T, V) end
+        local function SavedSpeed(T, V) A(T, V) end
+        for _, Playing in {true, false} do
+            local Ref = Sample(Empty, Playing, 0)
+            for Path, Calls in {{Play, Stop, Speed}, {SavedPlay, SavedStop, SavedSpeed}} do
+                local function Check(Call, Value, Extra)
+                    local Net = Sample(Call, Playing, Value) - Ref
+                    local Base = if Path == 1 then 69.14 else 76.33
+                    local Want = Base + (if @CLIENT@ then Extra else 0)
+                    assert(math.abs(Net - Want) < 0.1, string.format("path %d, playing %s, got %.3f ns, want %.3f", Path, tostring(Playing), Net, Want))
+                end
+                Check(Calls[1], 0, if Playing then 764.079 else 786.703)
+                Check(Calls[2], 0, if Playing then 687.338 else -9.033)
+                Check(Calls[3], 0, if Playing then 556.576 else 533.562)
+                Check(Calls[3], 1, if Playing then -10.839 else -9.667)
+            end
+        end
+    "#;
+    for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {
+        let engine = Engine::new(Options { mode: mode.into(), run_context, studio: true, ..Options::default() }).expect("engine");
+        let lua = Lua::new().expect("VM");
+        engine_lua::start(&lua, &engine).expect("start");
+        engine_lua::modules::interpret_all(&lua, &engine);
+        run(&lua, &engine, &source.replace("@CLIENT@", if run_context == Client { "true" } else { "false" }), 1.0);
+    }
+}
+
 /// An AnimationTrack's TimePosition, Priority and Looped writes and a FloatCurve's Name cost what a 0.747 client and server spend,
 /// each charged once (cost.rs measured_write, ANIMATION_TRACK_WRITE; a numeric TimePosition string cost.rs numeric_string).
 #[test]

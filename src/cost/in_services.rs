@@ -118,6 +118,14 @@ pub fn prepare_sequence(keys: usize, poses: usize) -> f64 {
     (113.8 + 2.664583 * keys as f64 + 1.282677 * poses as f64) * 1e-6
 }
 
+/// Studio 0.751 playing client, ordered by stopped then playing. Three sessions, 32 ready tracks,
+/// 16 to 64 passes against a reference call. Pool both fades per session, then take
+/// the median. Extras exclude the 69.14 ns interpreted one-argument dispatch.
+pub const TRACK_PLAY: [f64; 2] = [786.703e-9, 764.079e-9];
+pub const TRACK_STOP: [f64; 2] = [-9.033e-9, 687.338e-9];
+pub const TRACK_SPEED_CHANGED: [f64; 2] = [533.562e-9, 556.576e-9];
+pub const TRACK_SPEED_SAME: [f64; 2] = [-9.667e-9, -10.839e-9];
+
 /// Studio 0.751 client, a prepared sequence took 44 us once per frame, then 8 us.
 /// Joining an outstanding load instead took 21 us. Path::SequenceTrack covers the difference
 /// between a frame's first and subsequent uses of the ready path.

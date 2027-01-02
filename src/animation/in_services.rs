@@ -389,6 +389,15 @@ fn charge_caller(engine: &Engine, seconds: f64) {
     crate::behaviors::boundary::add_cost(seconds);
 }
 
+// Both script call forms run these methods. Replication applies the operations directly.
+fn charge_track_call(engine: &Engine, shared: &Shared, id: InstanceId, price: impl FnOnce(&Track) -> [f64; 2]) {
+    if engine.options.studio && !engine.options.server() && !engine.options.edit_mode()
+        && let Some(track) = shared.borrow().tracks.get(&id)
+    {
+        charge_caller(engine, price(track)[usize::from(track.playing)]);
+    }
+}
+
 fn load(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
     let animation = args.instance(1).filter(|&id| engine.state.borrow().dom.at(id).class == names.animation_class);
     let Some(animation) = animation else {
@@ -784,17 +793,26 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 
     let (s, n) = (shared.clone(), names.clone());
     add(behaviors, "AnimationTrack", "Play", method(move |_, engine, _, args| {
-        play(engine, &s, &n, track_of(args)?, number_arg(args, 1, DEFAULT_FADE), number_arg(args, 2, 1.0), number_arg(args, 3, 1.0));
+        let id = track_of(args)?;
+        charge_track_call(engine, &s, id, |_| crate::behaviors::cost::TRACK_PLAY);
+        play(engine, &s, &n, id, number_arg(args, 1, DEFAULT_FADE), number_arg(args, 2, 1.0), number_arg(args, 3, 1.0));
         Ok(none())
     }));
     let (s, n) = (shared.clone(), names.clone());
     add(behaviors, "AnimationTrack", "Stop", method(move |_, engine, _, args| {
-        stop(engine, &s, &n, track_of(args)?, number_arg(args, 1, DEFAULT_FADE));
+        let id = track_of(args)?;
+        charge_track_call(engine, &s, id, |_| crate::behaviors::cost::TRACK_STOP);
+        stop(engine, &s, &n, id, number_arg(args, 1, DEFAULT_FADE));
         Ok(none())
     }));
     let (s, n) = (shared.clone(), names.clone());
     add(behaviors, "AnimationTrack", "AdjustSpeed", method(move |_, engine, _, args| {
-        adjust_speed(engine, &s, &n, track_of(args)?, number_arg(args, 1, 1.0));
+        let id = track_of(args)?;
+        let speed = number_arg(args, 1, 1.0);
+        charge_track_call(engine, &s, id, |track| {
+            if track.speed.to_bits() == speed.to_bits() { crate::behaviors::cost::TRACK_SPEED_SAME } else { crate::behaviors::cost::TRACK_SPEED_CHANGED }
+        });
+        adjust_speed(engine, &s, &n, id, speed);
         Ok(none())
     }));
     let (s, n) = (shared.clone(), names.clone());
