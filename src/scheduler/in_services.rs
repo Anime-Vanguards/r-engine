@@ -181,7 +181,12 @@ pub fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let Some(first) = ancestry else {
         return run_handlers(lua, engine, jobs);
     };
-    run_handlers(lua, engine, jobs.drain(..first))?;
+    let rest = jobs.split_off(first);
+    engine.state.borrow_mut().sched.dispatching.push(rest.into_iter());
+    let result = run_handlers(lua, engine, jobs);
+    let rest = engine.state.borrow_mut().sched.dispatching.pop();
+    result?;
+    let mut jobs: Vec<QueuedJob> = rest.into_iter().flatten().collect();
     // On a move the waiting threads wake in event order before the connections. What the connections fire
     // waits for the others, including a BindableEvent that would ordinarily run inside Fire.
     jobs.sort_by_key(|q| !matches!(q.job.target, JobTarget::Thread(_)));
@@ -198,8 +203,24 @@ pub fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }
 }
 
-fn run_handlers(lua: &Lua, engine: &Rc<Engine>, jobs: impl IntoIterator<Item = QueuedJob>) -> LuaResult<()> {
-    for queued in jobs {
+fn run_handlers(lua: &Lua, engine: &Rc<Engine>, jobs: Vec<QueuedJob>) -> LuaResult<()> {
+    // (kept where a handler that runs inside another finds what is left: Scheduler::queued_signals)
+    let at = {
+        let batches = &mut engine.state.borrow_mut().sched.dispatching;
+        batches.push(jobs.into_iter());
+        batches.len() - 1
+    };
+    let result = run_batch(lua, engine, at);
+    // (what an error left is let go of once the state is free)
+    let left = engine.state.borrow_mut().sched.dispatching.pop();
+    drop(left);
+    result
+}
+
+/// [`run_handlers`]' loop over the batch at `at` in [`super::Scheduler::dispatching`]
+fn run_batch(lua: &Lua, engine: &Rc<Engine>, at: usize) -> LuaResult<()> {
+    loop {
+        let Some(queued) = engine.state.borrow_mut().sched.dispatching[at].next() else { return Ok(()) };
         let previous = {
             let sched = &mut engine.state.borrow_mut().sched;
             if matches!(queued.job.target, JobTarget::Handler { .. } | JobTarget::TweenHandler { .. })
@@ -213,7 +234,6 @@ fn run_handlers(lua: &Lua, engine: &Rc<Engine>, jobs: impl IntoIterator<Item = Q
         engine.state.borrow_mut().sched.event_depth = previous;
         result?;
     }
-    Ok(())
 }
 
 /// Scheduler.FlushDeferred: runs queued jobs (including ones queued meanwhile) in order, each

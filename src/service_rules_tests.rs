@@ -766,6 +766,60 @@ fn a_fired_once_keeps_its_signal_until_it_runs() {
     assert!(errors.len() == 2 && errors[0].starts_with(&refused("ConfigSnapshot.GetValueChangedSignal")) && errors[1].starts_with(&refused("UpdateAvailable")), "{lines:?}");
 }
 
+/// The same where handlers run at once (SignalBehavior Immediate): a write runs the newest snapshot's handler first, and in it another
+/// write sweeps while the older snapshot's fired Once, whose snapshot is collected, has yet to run
+#[test]
+fn a_fired_once_keeps_its_signal_while_another_handler_of_its_event_runs() {
+    let (lua, engine) = start(configured());
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    let (at, seen) = (engine.clone(), std::rc::Rc::new(std::cell::RefCell::new(Vec::new())));
+    let noted = seen.clone();
+    let look = lua
+        .create_action(c"", move |_, _| {
+            let state = at.state.borrow();
+            noted.borrow_mut().push(state.sched.queued_signals().map(|signal| state.signals.get(signal).label.to_str_lossy().into_owned()).collect::<Vec<_>>());
+            Ok(())
+        })
+        .unwrap();
+    let env = crate::test_script::environment(&lua, &engine);
+    env.put("Look", look).unwrap();
+    let lines = crate::test_script::run_script_in(
+        &lua,
+        &engine,
+        r#"
+            local Service, Events = game:GetService("ConfigService"), {}
+            local Left = setmetatable({}, { __mode = "v" })
+            task.spawn(function()
+                local Older = Service:GetConfigAsync()
+                Left[1] = Older
+                Older.UpdateAvailable:Once(function() print("the older one") end)
+            end)
+            task.wait(1)
+            local Newer, Writes = Service:GetConfigAsync(), 0
+            Newer.UpdateAvailable:Connect(function()
+                Writes += 1
+                if Writes > 1 then return end
+                for _ = 1, 20000 do
+                    if not Left[1] then break end
+                    table.create(2000, 0)[1] = {}
+                end
+                Service:SetTestingValue("Coins", 2)
+                for Index = 1, 8 do
+                    Events[Index] = Instance.new("BindableEvent")
+                    Events[Index].Event:Connect(print)
+                end
+                Look()
+                print("the newer one", Left[1] == nil)
+            end)
+            Service:SetTestingValue("Coins", 1)
+        "#,
+        env,
+        3.0,
+    );
+    assert_eq!(lines, ["print: the newer one true", "print: the older one"]);
+    assert_eq!(*seen.borrow(), [["UpdateAvailable"]], "what is still to run, by its event");
+}
+
 /// What else is queued keeps no signal of a collected snapshot: a script that defers something before each write, and has a handler and a
 /// waiting thread on a key of each new snapshot, goes on with those of the last one alone
 #[test]

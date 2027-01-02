@@ -215,6 +215,9 @@ pub struct Scheduler {
     /// Handlers to run before the call that fired them returns to its script ([`run_at_once`])
     #[doc(hidden)]
     pub at_once: Vec<QueuedJob>,
+    /// What is still to run of each batch taken from there, the innermost last: one's handler can fire an event whose own run inside it
+    #[doc(hidden)]
+    pub dispatching: Vec<std::vec::IntoIter<QueuedJob>>,
     /// With AncestryDeferred a move's handlers start here, after any that run immediately (such as Destroying).
     #[doc(hidden)]
     pub ancestry_from: Option<usize>,
@@ -407,6 +410,7 @@ impl Scheduler {
             signal_mode: SignalMode::default(),
             firing_at_once: false,
             at_once: Vec::new(),
+            dispatching: Vec::new(),
             ancestry_from: None,
             running_ancestry: false,
             holding: false,
@@ -1242,10 +1246,11 @@ impl Scheduler {
         !self.deferred.is_empty() || self.has_at_once()
     }
 
-    /// The signals whose handlers or waiting threads are queued, each as often as it has one there
+    /// The signals whose handlers or waiting threads are queued, or left in a batch that is being run, each as often as it has one there
     #[doc(hidden)]
     pub fn queued_signals(&self) -> impl Iterator<Item = SignalId> + '_ {
-        self.at_once.iter().chain(&self.held).chain(&self.deferred).map(|queued| queued.job.signal).filter(|&signal| signal != NO_SIGNAL)
+        let batches = self.dispatching.iter().flat_map(std::vec::IntoIter::as_slice);
+        batches.chain(&self.at_once).chain(&self.held).chain(&self.deferred).map(|queued| queued.job.signal).filter(|&signal| signal != NO_SIGNAL)
     }
 
     /// In play a tween publishes each property as it advances. A server also does so in
