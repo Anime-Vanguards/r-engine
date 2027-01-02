@@ -39,6 +39,8 @@ impl JointsInPhysics for Joints {
         if !keeping() {
             return None;
         }
+        // (a walk while it waited would have it already: [`Joints::unmade`])
+        debug_assert!(!kept.iter().flatten().any(|found| parts.iter().any(|part| found.links.borrow().get(part).is_some_and(|links| links.iter().any(|&(link, _)| link == joint)))));
         self.unsettled = None;
         let mut joined = None;
         let found = match kept {
@@ -53,15 +55,18 @@ impl JointsInPhysics for Joints {
                 let size = |kept: &Option<Rc<Component>>| kept.as_ref().map_or(1, |found| found.size());
                 let (into, from, from_part) = if size(&first) >= size(&second) { (first, second, parts[1]) } else { (second, first, parts[0]) };
                 let into_part = if from_part == parts[0] { parts[1] } else { parts[0] };
-                let alone = |part: InstanceId| {
+                let mut alone = |part: InstanceId| {
                     let mut links = FxHashMap::default();
                     links.insert(part, Vec::new());
                     let mut set = FxHashSet::default();
                     if anchored[usize::from(part == parts[1])] {
                         set.insert(part);
                     }
+                    self.lone.remove(&part);
                     let alone = Rc::new(Component::new(links, set));
                     alone.derived.set(true);
+                    alone.way_mark.set(self.way_marks.get(&part).copied().unwrap_or(0));
+                    *alone.ways.borrow_mut() = Some(self.holding.contains_key(&part).then_some(part).into_iter().collect());
                     alone
                 };
                 // (the mass reads' walks of both sides, each with its side's end of the joint and the other's)
@@ -75,6 +80,7 @@ impl JointsInPhysics for Joints {
                 let fresh = into.is_none();
                 let into = into.unwrap_or_else(|| alone(into_part));
                 let from = from.unwrap_or_else(|| alone(from_part));
+                drop((self.held_parts(&into), self.held_parts(&from)));
                 let taken = from.parts();
                 if fresh { *into.beyond.borrow_mut() = self.beyond_of([into_part].iter()); }
                 if let Some(both) = into.beyond.borrow_mut().as_mut()
@@ -90,6 +96,19 @@ impl JointsInPhysics for Joints {
                     }
                     anchored.extend(from.anchored.borrow().iter().copied());
                 }
+                // (the fewer go to the more)
+                let ways = match (into.ways.take(), from.ways.take()) {
+                    (Some(first), Some(second)) => {
+                        let (mut more, fewer) = if first.len() >= second.len() { (first, second) } else { (second, first) };
+                        more.extend(fewer);
+                        Some(more)
+                    }
+                    _ => None,
+                };
+                *into.ways.borrow_mut() = ways;
+                into.way_mark.set(into.way_mark.get() ^ from.way_mark.get());
+                into.about.set(None);
+                into.held.set(None);
                 for part in taken.into_iter().chain(fresh.then_some(into_part)) {
                     self.components.insert(part, into.clone());
                 }

@@ -73,6 +73,7 @@ pub fn property_changed(state: &mut State, reflection: &Reflection, hooks: &Hook
     }
     // (what only moves parts regroups none)
     let regroups = state.joints.setup.as_ref().is_some_and(|setup| ![setup.cframe, setup.c0, setup.c1, setup.transform].contains(&name));
+    if regroups && state.joints.setup.as_ref().is_some_and(|setup| name == setup.anchored) { stands(state, id); }
     let was = state.joints.before_rank;
     changed(state, reflection, hooks, id, name, old);
     if regroups && state.ownership.has_bodies() && !state.joints.root_stays(id, name, was) {
@@ -596,6 +597,7 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) -> u
             continue;
         };
         let tree = assemblies_of(state, reflection, &setup, &found, seed, None, true);
+        let (mut about, mut carried_by) = (None, None);
         for (index, assembly) in tree.list.iter().enumerate() {
             visited.extend(assembly.nodes.iter().map(|node| node.part));
             let root = ours.contains(&assembly.nodes[0].part);
@@ -605,11 +607,23 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) -> u
             }
             if assembly.nodes.len() > 1 {
                 joined += (usize::from(root) + below).saturating_sub(1);
-                let place = if moved.contains(&assembly.nodes[0].part) { carry } else { settle };
-                carried += place(state, reflection, hooks, &setup, assembly, true).saturating_sub(below);
+                let placed = if moved.contains(&assembly.nodes[0].part) {
+                    let (placed, held) = carry(state, reflection, hooks, &setup, &tree, assembly, true);
+                    carried_by = held;
+                    placed
+                } else {
+                    let (placed, held) = settle_held(state, reflection, hooks, &setup, &tree, assembly);
+                    about = held;
+                    placed
+                };
+                carried += placed.saturating_sub(below);
             }
         }
-        found.settled.set(true);
+        if carried_by.is_some() {
+            found.carried(carried_by);
+        } else {
+            found.settle(about);
+        }
         refresh_centres(state, &setup, &found);
     }
     let work = crate::scene::cost::assembly_moved(carried, between);

@@ -65,6 +65,11 @@ pub struct Ownership {
     // stay in here until they are let go of ([`Ownership::look`]).
     #[doc(hidden)]
     pub corrections: FxHashMap<InstanceId, Moved>,
+    /// Server: the bodies that joints alone moved, each `Loose` in `corrections`, a player's or not: where it stood before, and what was noted of
+    /// it then. In here until it is back there, its place is read and a player has it with that, or the frame that read it is over. One that its
+    /// player was told an unread place of is in here with that one, without the `Loose`, until something has read it.
+    #[doc(hidden)]
+    pub stood: FxHashMap<InstanceId, (glam::Affine3A, Option<Moved>)>,
     // Server: the parts a script had set an owner of that have their assembly's since they were linked, and its root.
     #[doc(hidden)]
     pub linked: FxHashMap<InstanceId, InstanceId>,
@@ -304,7 +309,7 @@ impl Ownership {
         if self.returning.remove(&root) {
             // Giving the assembly straight back to the same player also needs a fresh grant.
             self.manual.insert(root, None);
-            self.corrections.insert(root, Moved::Loose);
+            self.loosened(root);
             self.deferred = true;
         }
         if let Some(owner) = mode {
@@ -315,7 +320,9 @@ impl Ownership {
             // SetNetworkOwnershipAuto; kept by the server, it is held for the write's three seconds all the same: Studio 0.751,
             // tools/parity/probes/loopback/given_after_write.luau)
             // (a grant it still has from before the write is no longer good: a pose sent under it would undo the write)
-            if owner.is_some() && self.taken.remove(&root).is_some() && self.grants.contains_key(&root) { self.corrections.insert(root, Moved::Loose); }
+            if owner.is_some() && self.taken.remove(&root).is_some() && self.grants.contains_key(&root) {
+                self.loosened(root);
+            }
             self.manual.insert(root, owner);
         } else if let Some(owner) = self.manual.remove(&root)
             && simulated {
@@ -399,7 +406,7 @@ impl Ownership {
     pub fn moved_held(&mut self, part: InstanceId) {
         if !self.grants.contains_key(&part) {
             // (it can be a player's from this frame's end on: from there, whoever's it was)
-            self.corrections.insert(part, Moved::Placed);
+            if !self.joints_moved(part) { self.corrections.insert(part, Moved::Placed); }
             return;
         }
         // (one that has no entry and was held as the last frame ended is one its client sees held)
@@ -415,6 +422,49 @@ impl Ownership {
     #[doc(hidden)]
     pub fn carried(&mut self, part: InstanceId, before: &glam::Affine3A, now: &glam::Affine3A) {
         if self.may_go() && !before.abs_diff_eq(*now, 0.01) { self.moved_held(part); }
+    }
+
+    /// Server: a write at another part of its assembly moved `held`: poses its player sent before count no more if it is a body of its own again.
+    #[doc(hidden)]
+    pub fn went_along(&mut self, held: InstanceId) {
+        if self.grants.contains_key(&held) { self.loosened(held); }
+    }
+
+    /// Server: the grant `root` has is no longer good, whatever joints do.
+    fn loosened(&mut self, root: InstanceId) {
+        if let Some((_, noted)) = self.stood.get_mut(&root) { *noted = Some(Moved::Loose); }
+        self.corrections.insert(root, Moved::Loose);
+    }
+
+    /// Server: joints took the loose body `root` from `before` to `after`. The player that has it gets a fresh grant with its place, as for a
+    /// `CFrame` the server writes, and so does the next one it goes to, once something has read that; none gets one if it is back by then where
+    /// the first of these moves found it, which leaves what was noted of it before.
+    #[doc(hidden)]
+    pub fn root_placed(&mut self, root: InstanceId, before: &glam::Affine3A, after: &glam::Affine3A) {
+        /// How far off a pose may be and be taken all the same, in studs and in a rotation's entries
+        const NEAR: f32 = 0.01;
+        let (first, noted) = self.stood.get(&root).copied().unwrap_or_else(|| (*before, self.corrections.get(&root).copied()));
+        if !first.abs_diff_eq(*after, NEAR) {
+            self.stood.insert(root, (first, noted));
+            self.corrections.insert(root, Moved::Loose);
+        } else if self.stood.remove(&root).is_some() {
+            match noted {
+                Some(noted) => self.corrections.insert(root, noted),
+                None => self.corrections.remove(&root),
+            };
+        }
+    }
+
+    /// Server, as it sends a frame: its clients hear of each move that joints made in it, so one that they undo later is another.
+    #[doc(hidden)]
+    pub fn moves_sent(&mut self) {
+        for (_, noted) in self.stood.values_mut() { *noted = Some(Moved::Loose); }
+    }
+
+    /// Server: whether joints alone moved `root`, and no player has it from there yet
+    #[doc(hidden)]
+    pub fn joints_moved(&self, root: InstanceId) -> bool {
+        !self.stood.is_empty() && self.stood.contains_key(&root) && self.corrections.get(&root) == Some(&Moved::Loose)
     }
 
     /// Server: whether the grant `root` has is no longer good for where it is: its player gets a fresh one
@@ -487,6 +537,7 @@ impl Ownership {
         self.taken.clear();
         self.seen.clear();
         self.corrections.clear();
+        self.stood.clear();
         self.deferred = false;
     }
 
@@ -501,6 +552,7 @@ impl Ownership {
         self.falling.remove(&id);
         self.local.remove(&id);
         self.corrections.remove(&id);
+        self.stood.remove(&id);
         self.buffered.remove(&id);
         self.joined.remove(&id);
         self.seen.remove(&id);
@@ -581,7 +633,11 @@ impl Ownership {
         }
         // (a velocity the server writes never reaches the owner: only a teleport is corrected)
         if property != "CFrame" { return; }
-        if joints::is_anchored(state, root) || !state.ownership.grants.contains_key(&root) { state.ownership.moved_held(root); } else { state.ownership.corrections.insert(root, Moved::Loose); }
+        if joints::is_anchored(state, root) || !state.ownership.grants.contains_key(&root) {
+            state.ownership.stood.remove(&root);
+            return state.ownership.moved_held(root);
+        }
+        state.ownership.loosened(root);
     }
 }
 

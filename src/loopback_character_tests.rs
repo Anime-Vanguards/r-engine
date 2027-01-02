@@ -229,6 +229,7 @@ return {
             { "Folder", "let go, CFrame, anchored" },
             { "Folder", "let go, anchored, CFrame" },
             { "Folder", "anchored, CFrame, let go" },
+            { "Folder", "anchored, CFrame" },
             { "Camera", "let go, anchored, CFrame" },
             { "Npc", "let go, anchored, CFrame" },
         } do
@@ -249,6 +250,8 @@ return {
             task.wait(.15)
             local Later = Moved()
             Root.Anchored = false
+            -- (its weld takes it back to the other part for the moment)
+            if Weld.Parent then Weld:Destroy() end
             task.wait(.25)
             print(`{Case[1]}, {Case[2]}: {After}, later {Later}, loose {Moved()}`)
             Box:Destroy()
@@ -265,6 +268,7 @@ return {
             "server print: Folder, let go, CFrame, anchored: 10 10, later 10 10, loose 10 10",
             "server print: Folder, let go, anchored, CFrame: 10 0, later 10 0, loose 0 0",
             "server print: Folder, anchored, CFrame, let go: 10 0, later 10 0, loose 0 0",
+            "server print: Folder, anchored, CFrame: 10 0, later 10 0, loose 0 0",
             "server print: Camera, let go, anchored, CFrame: 10 10, later 10 10, loose 10 10",
             "server print: Npc, let go, anchored, CFrame: 10 10, later 10 10, loose 10 10",
         ],

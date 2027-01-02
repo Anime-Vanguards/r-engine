@@ -800,6 +800,8 @@ fn fly(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup,
     let (motion, _, _) = free_flight(input, body, g, dt);
     if component.len() > 1 && motion.turn == Quat::IDENTITY
         && let Some(root) = joints::root_part(state, reflection, part)
+        // (one that a constraint holds isn't free: its joints place it from the part that is held, which stays as it is)
+        && joints::mechanism::placing_root(state, reflection, root) == root
     {
         joints::in_world::settle_rotation(state, reflection, hooks, root, (dt * 240.0).round().max(1.0) as usize);
     }

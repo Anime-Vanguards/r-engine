@@ -671,6 +671,103 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
         }
     }
 
+    /// A rig that a hinge holds to an anchored part, posed every frame, allocates no more than the same rig with the hinge off, of 60 parts
+    /// or of 1,200: its joints place it from the part that is held, which they keep from frame to frame.
+    #[test]
+    fn posing_a_held_rig_allocates_no_more_than_a_loose_one() {
+        let posed = |held: bool, parts: usize| {
+            let emulator = Emulator::start(Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap(), &ProjectSpec::default()).unwrap();
+            run(
+                &emulator,
+                "Rig",
+                &format!(
+                    r#"
+                    workspace.Gravity = 0
+                    local function Part(Size, Anchored)
+                        local Made = Instance.new("Part")
+                        Made.Size, Made.Position, Made.Anchored, Made.CanCollide, Made.Parent = Vector3.one * Size, Vector3.new(0, 50, 0), Anchored, false, workspace
+                        return Made
+                    end
+                    local Pin, Held = Part(1, true), Part(1, false)
+                    local Hinge = Instance.new("HingeConstraint")
+                    Hinge.Attachment0, Hinge.Attachment1 = Instance.new("Attachment", Pin), Instance.new("Attachment", Held)
+                    Hinge.Enabled, Hinge.Parent = {held}, Pin
+                    local Last, First = Held, nil
+                    for Index = 2, {parts} do
+                        local Next, Motor = Part(2, false), Instance.new("Motor6D")
+                        Motor.C0, Motor.Part0, Motor.Part1, Motor.Parent = CFrame.new(0, 0.1, 0), Last, Next, Last
+                        Last, First = Next, First or Motor
+                    end
+                    assert((Held.AssemblyRootPart == Held) == {held})
+                    local Turn = 0
+                    game:GetService("RunService").PreSimulation:Connect(function()
+                        Turn += 0.01
+                        First.Transform = CFrame.Angles(0, Turn, 0)
+                    end)
+                    shared.Held, shared.Last = Held, Last
+                    "#
+                ),
+            );
+            for _ in 0..30 {
+                emulator.step(1.0 / 60.0).unwrap();
+            }
+            let before = super::allocations();
+            for _ in 0..60 {
+                emulator.step(1.0 / 60.0).unwrap();
+            }
+            let allocated = super::allocations() - before;
+            // (the other end turns with the joint)
+            let (still, turned) = if held { ("Held", "Last") } else { ("Last", "Held") };
+            run(&emulator, "Turned", &format!("assert(shared.{still}.CFrame.Rotation == CFrame.identity and shared.{turned}.CFrame.Rotation ~= CFrame.identity)"));
+            allocated
+        };
+        for parts in [60, 1200] {
+            let (loose, held) = (posed(false, parts), posed(true, parts));
+            eprintln!("allocations over 60 frames of a posed rig of {parts}: {loose} loose, {held} held");
+            assert!(held <= loose, "{held} allocations over 60 frames held, {loose} loose, with {parts} parts");
+        }
+    }
+
+    /// Reading the AssemblyRootPart of a held part over and over allocates no more than that of a loose one.
+    #[test]
+    fn reading_the_root_of_a_held_part_allocates_no_more_than_of_a_loose_one() {
+        let read = |held: bool| {
+            let emulator = Emulator::start(Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap(), &ProjectSpec::default()).unwrap();
+            run(
+                &emulator,
+                "Held",
+                &format!(
+                    r#"
+                    workspace.Gravity = 0
+                    local function Part(Size, Anchored)
+                        local Made = Instance.new("Part")
+                        Made.Size, Made.Anchored, Made.Parent = Vector3.one * Size, Anchored, workspace
+                        return Made
+                    end
+                    local Pin, Held, Large = Part(1, true), Part(1, false), Part(2, false)
+                    local Hinge, Weld = Instance.new("HingeConstraint"), Instance.new("Weld")
+                    Hinge.Attachment0, Hinge.Attachment1 = Instance.new("Attachment", Pin), Instance.new("Attachment", Held)
+                    Hinge.Enabled, Hinge.Parent = {held}, Pin
+                    Weld.Part0, Weld.Part1, Weld.Parent = Held, Large, Held
+                    assert((Large.AssemblyRootPart == Held) == {held})
+                    function shared.Read()
+                        for _ = 1, 1000 do
+                            local _ = Large.AssemblyRootPart
+                        end
+                    end
+                    shared.Read()
+                    "#
+                ),
+            );
+            let before = super::allocations();
+            run(&emulator, "Read", "shared.Read()");
+            super::allocations() - before
+        };
+        let (loose, held) = (read(false), read(true));
+        eprintln!("allocations of 1,000 reads of AssemblyRootPart: {loose} of a loose part, {held} of a held one");
+        assert!(held <= loose + 10, "{held} allocations held, {loose} loose");
+    }
+
     /// Plain steady-state reparents inside the Workspace avoid eager ChildRemoved signal argument allocations and reuse
     /// thread-local walk buffers, so reparent loops do zero Rust heap allocations per reparent.
     #[test]

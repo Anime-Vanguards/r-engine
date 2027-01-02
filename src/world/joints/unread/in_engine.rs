@@ -61,6 +61,9 @@ pub struct Unread {
 pub struct Loose {
     pub(crate) placed: Vec<InstanceId>,
     pub(crate) ended: Vec<[InstanceId; 2]>,
+    /// The parts that the server says the place of with its next frame, with all of their assemblies: who gets one before that has it elsewhere
+    #[doc(hidden)]
+    pub said: rustc_hash::FxHashSet<InstanceId>,
 }
 
 impl Loose {
@@ -83,6 +86,17 @@ impl Unread {
     #[doc(hidden)]
     pub fn is_empty(&self) -> bool {
         self.places.is_empty()
+    }
+
+    /// How many parts are unread
+    #[doc(hidden)]
+    pub fn len(&self) -> usize {
+        self.places.len()
+    }
+
+    #[doc(hidden)]
+    pub fn parts(&self) -> impl Iterator<Item = InstanceId> + '_ {
+        self.places.iter().map(|moved| moved.part)
     }
 
     fn entry(&self, part: InstanceId) -> Option<usize> {
@@ -112,6 +126,18 @@ impl Unread {
     #[doc(hidden)]
     pub fn late_parts(&self) -> impl Iterator<Item = InstanceId> + '_ {
         self.places.iter().filter(|moved| moved.late).map(|moved| moved.part)
+    }
+
+    /// Where `part` stood before the joints' moves of it that nothing has read, if there are any
+    #[doc(hidden)]
+    pub fn before(&self, part: InstanceId) -> Option<Affine3A> {
+        self.entry(part).map(|at| self.places[at].before)
+    }
+
+    /// Whether what placed `part` may still be taken back: nothing has read it, and it isn't late, which only what reads the part itself ends
+    #[doc(hidden)]
+    pub fn may_return(&self, part: InstanceId) -> bool {
+        self.entry(part).is_some_and(|at| !self.places[at].late)
     }
 
     /// Where the spatial index has `part`, if it is late: where it stood before
@@ -263,8 +289,8 @@ pub fn file_read(state: &mut State, reflection: &Reflection) {
     state.joints.unread.filed_late = read;
 }
 
-/// `part`'s place is read, and with it that of each part its joints hang it from, up to its assembly's root, and of no other
-/// (weld_places_chain.luau). The walk ends at one that is not unread: what it hangs from was read with it. Whether `part` was unread.
+/// `part`'s place is read, and with it that of each part its joints hang it from, up to its assembly's root (or the part a constraint
+/// held, which they placed the others from: [`Component::about`]), and of no other (weld_places_chain.luau). The walk ends at one that is not unread: what it hangs from was read with it. Whether `part` was unread.
 #[doc(hidden)]
 pub fn read_up(state: &mut State, reflection: &Reflection, part: InstanceId) -> bool {
     if state.joints.unread.take(part).is_none() {
@@ -277,13 +303,34 @@ pub fn read_up(state: &mut State, reflection: &Reflection, part: InstanceId) -> 
     let Some(found) = component(state, reflection, &setup, part) else { return true };
     let tree = assemblies_of(state, reflection, &setup, &found, part, None, false);
     let Some((assembly, _, node)) = tree.of(part) else { return true };
-    let mut above = assembly.nodes[node].parent.as_ref().map(|edge| edge.parent);
-    while let Some(index) = above {
-        let node = &assembly.nodes[index];
-        if state.joints.unread.take(node.part).is_none() {
+    let above = |node: usize| assembly.nodes[node].parent.as_ref().map(|edge| edge.parent);
+    // (the nodes below the root down to the one that was held, each after the one it hangs from: none when that is the root)
+    let about = found.about.get();
+    if tree.down.borrow().0 != about {
+        let (from, down) = &mut *tree.down.borrow_mut();
+        *from = about;
+        down.clear();
+        let mut held = about.and_then(|about| tree.of(about)).map_or(0, |(.., node)| node);
+        while let Some(parent) = above(held) {
+            super::super::step();
+            down.push(held);
+            held = parent;
+        }
+        down.reverse();
+    }
+    let (_, down) = &*tree.down.borrow();
+    let mut at = node;
+    loop {
+        super::super::step();
+        let next = match down.binary_search(&at) {
+            Ok(place) => down.get(place + 1).copied(),
+            Err(_) => above(at).or_else(|| down.first().copied()),
+        };
+        let Some(next) = next else { break };
+        if state.joints.unread.take(assembly.nodes[next].part).is_none() {
             break;
         }
-        above = node.parent.as_ref().map(|edge| edge.parent);
+        at = next;
     }
     true
 }

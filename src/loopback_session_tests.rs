@@ -5249,3 +5249,613 @@ return {
         }
     }
 }
+
+/// A player simulates and moves a part. In one callback the server joins it to another part, or changes a joint or a constraint it has, and
+/// takes that back, there or in a later callback before the frame's simulation, with the frame's update of who has which part in between: where the part ends as it began, none of its motion is lost, whatever it was joined to, by which joint and how, with a
+/// read in between, an owner set for it or for another part, or nothing. Those that a read left elsewhere aren't looked at.
+#[test]
+fn what_a_server_does_to_a_joint_and_takes_back_costs_its_player_no_frame() {
+    for (latency, from, to) in ["1", "6"].into_iter().flat_map(|latency| [(latency, "Heartbeat", "Heartbeat"), (latency, "PreAnimation", "PreSimulation"), (latency, "Heartbeat", "PreSimulation")]) {
+        let summary = run_pair(
+            "joint-taken-back",
+            &r##"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+local From, To = "FROM", "TO"
+return {
+    Server = function()
+        Players.CharacterAutoLoads = false
+        workspace.Gravity = 0
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local All, Count = {}, 0
+        local function Part(Name, Size, At, Anchored)
+            local Made = Instance.new("Part")
+            Made.Name, Made.Size, Made.Position, Made.Anchored, Made.CanCollide, Made.CanTouch, Made.Parent = Name, Size, At, Anchored == true, false, false, workspace
+            return Made
+        end
+        local function Rope(From, To)
+            local Made = Instance.new("RopeConstraint")
+            Made.Attachment0, Made.Attachment1, Made.Length = Instance.new("Attachment", From), Instance.new("Attachment", To), 1000
+            return Made
+        end
+        for _, Other in { "anchored", "larger", "smaller", "held", "own" } do
+            for _, Kind in { "Weld", "Motor6D", "WeldConstraint", "Motor" } do
+                for _, Act in { "made, destroyed", "made, disabled", "set, set back", "made, written, destroyed", "written, written back", "written, destroyed", "turned, written, destroyed", "rope" } do
+                    local Turned = Act:find("^turned")
+                    local Stands = Turned or Act:find("^written") or Act == "rope"
+                    if Stands and Other == "anchored" or Act:find("written") and Kind == "WeldConstraint" then continue end
+                    if Turned and Kind == "Weld" or not Turned and Kind == "Motor" then continue end
+                    for _, Between in { "nothing", "a read", "another's owner", "another's owner left to itself", "its owner" } do
+                        Count += 1
+                        local At = Vector3.new(Count * 30, 100, 0)
+                        local Mover, Pin = Part("Mover", Vector3.new(4, 5, 2), At), Part("Pin", Vector3.one, At + Vector3.new(0, 40, 0), true)
+                        local Size = if Other == "larger" then Vector3.new(9, 9, 9) else Vector3.new(3, 1, 3)
+                        local To = if Other == "anchored" then Pin else Part("To", Size, At + Vector3.new(0, 20, 0))
+                        if Other == "own" then
+                            local Own = Instance.new("WeldConstraint")
+                            Own.Part0, Own.Part1, Own.Parent = Mover, To, Mover
+                        end
+                        local Held = Rope(Pin, To)
+                        if Other == "held" then Held.Parent = Pin end
+                        local Joint = Instance.new(Kind)
+                        if Kind ~= "WeldConstraint" then Joint.C0 = CFrame.new(0, 7, 0) end
+                        Joint.Part0 = To
+                        if Act ~= "set, set back" then Joint.Part1 = Mover else Joint.Parent = To end
+                        if Stands then Joint.Parent = To end
+                        table.insert(All, { Name = `{Other}, {Kind}, {Act}, {Between}`, Other = Other, Act = Act, Between = Between, Mover = Mover, To = To, Pin = Pin, Joint = Joint, Rope = if Other == "held" then Rope(Pin, Mover) else Held, Still = 0 })
+                    end
+                end
+            end
+        end
+        local Another = Part("Another", Vector3.one, Vector3.new(0, 200, 0))
+        for _ = 1, 10 do RunService.Heartbeat:Wait() end
+        for _, Case in All do
+            Case.Mover:SetNetworkOwner(Player)
+            if Case.Other ~= "anchored" then Case.To:SetNetworkOwner(Player) end
+        end
+        for _ = 1, 50 do RunService.Heartbeat:Wait() end
+        -- (the simulation step turns these before the callback)
+        RunService.PreSimulation:Wait()
+        for _, Case in All do
+            if Case.Joint:IsA("Motor") and Case.Act:find("^turned") then
+                if Case.Joint:IsA("Motor6D") then Case.Joint.Transform = CFrame.new(0, 0.05, 0) else Case.Joint.MaxVelocity, Case.Joint.DesiredAngle = 0.03, 3 end
+            end
+        end
+        RunService.Heartbeat:Wait()
+        if From ~= "Heartbeat" then RunService[From]:Wait() end
+        local function Change(Case)
+            local Mover, Joint, Act = Case.Mover, Case.Joint, Case.Act
+            local function Between()
+                if From ~= To then coroutine.yield() end
+                if Case.Between == "a read" then
+                    local _ = Mover.Position
+                elseif Case.Between == "another's owner" then
+                    Another:SetNetworkOwner(Player)
+                elseif Case.Between == "another's owner left to itself" then
+                    Another:SetNetworkOwnershipAuto()
+                elseif Case.Between == "its owner" and Mover:CanSetNetworkOwnership() then
+                    Mover:SetNetworkOwner(Player)
+                end
+            end
+            if Act:find("^made") then
+                Joint.Parent = Case.To
+                Between()
+                if Act == "made, disabled" then Joint.Enabled = false end
+                if Act == "made, written, destroyed" then Joint.C0 = CFrame.new(0, 9, 0) Between() end
+                if Act:find("destroyed") then Joint:Destroy() end
+            elseif Act == "set, set back" then
+                Joint.Part1 = Mover
+                Between()
+                Joint.Part1 = nil
+            elseif Act == "rope" then
+                Case.Rope.Parent = Case.Pin
+                Between()
+                Case.Rope:Destroy()
+            else
+                Joint.C0 = CFrame.new(0, 9, 0)
+                Between()
+                if Act:find("destroyed") then Joint:Destroy() else Joint.C0 = CFrame.new(0, 7, 0) end
+            end
+        end
+        for _, Case in All do
+            Case.Up, Case.Thread = Case.Mover.Position.Y, coroutine.create(Change)
+            assert(coroutine.resume(Case.Thread, Case))
+        end
+        if From ~= To then RunService[To]:Wait() end
+        for _, Case in All do
+            while coroutine.status(Case.Thread) ~= "dead" do assert(coroutine.resume(Case.Thread)) end
+            local At = Case.Mover.Position
+            Case.Moved, Case.Last, Case.Up = math.abs(At.Y - Case.Up) > 0.01, At.Z, At.Y
+        end
+        -- (the frame in which a later callback took it back has moved it by then)
+        if To ~= "Heartbeat" then RunService.Heartbeat:Wait() end
+        for _ = 1, 40 do
+            RunService.Heartbeat:Wait()
+            for _, Case in All do
+                local Z = Case.Mover.Position.Z
+                if Z < Case.Last + 0.01 then Case.Still += 1 end
+                Case.Last = Z
+            end
+        end
+        local Stay = 0
+        for _, Case in All do
+            if Case.Moved then continue end
+            Stay += 1
+            local Up = Case.Mover.Position.Y - Case.Up
+            if Case.Still > 0 or math.abs(Up) > 0.1 then print(Case.Name, "lost", if math.abs(Up) > 0.1 then `{Case.Still} and up {math.round(Up)}` else Case.Still) end
+        end
+        print(Count, "cases,", Stay, "end where they began")
+    end,
+    Client = function()
+        while true do
+            for _, Made in workspace:GetChildren() do
+                if Made.Name == "Mover" and Made.AssemblyLinearVelocity.Z < 5 then Made.AssemblyLinearVelocity = Vector3.new(0, 0, 10) end
+            end
+            RunService.Heartbeat:Wait()
+        end
+    end,
+}
+"##.replace("FROM", from).replace("TO", to),
+            None, &["--physics", "on", "--seconds", "5", "--latency", latency],
+        );
+        let lines = lines(&summary);
+        // (an anchored part takes the owner a script set, however short it holds the other, and that one's player has it anew, which can take a
+        // frame: held_briefly_owner.luau has who has it then, and main loses the same frame in the same cases. Read before a later callback lets
+        // go, the other has stopped. And a joint that is there as a frame's first messages come holds up the pose in them, as on main where
+        // the other hangs from a larger part)
+        let lasts = |line: &str| {
+            let (name, lost) = line.strip_prefix("server print: ").and_then(|line| line.rsplit_once(" lost ")).expect("a case and its frames");
+            match (from, name.split(',').next()) {
+                ("Heartbeat", Some("anchored")) if to == "Heartbeat" => latency == "6" && lost == "1",
+                (_, Some("anchored")) => from != to && name.contains(", WeldConstraint, ") && name.ends_with(", a read") && lost == "40",
+                // (up 27: the client had the joint for a frame, and the part is where that put it)
+                ("Heartbeat", Some("larger")) if from != to => ["1", "2", "2 and up 27"].contains(&lost),
+                // (the server takes the client's poses from before a `C0` it writes, so until the client has that `C0` the part is where it was: it
+                // goes up after the joint is gone)
+                // (the client had the joint for a frame, so the place from before it goes out with another grant, a round trip)
+                ("Heartbeat", Some("held")) if from != to => lost == "1" || latency == "6" && lost == "11" && (name.contains(", made, ") || name.contains(", set, ")) || latency == "6" && lost == "0 and up 2" && name.contains(" written, destroyed"),
+                _ => false,
+            }
+        };
+        let lost: Vec<_> = lines.iter().filter(|line| line.contains(" lost ") && !lasts(line)).collect();
+        assert!(lost.is_empty(), "latency {latency}, {from} to {to}: {lost:#?}");
+        let stay = lines.iter().find(|line| line.starts_with("server print: 455 cases, ")).unwrap_or_else(|| panic!("latency {latency}, {from} to {to}: {lines:#?}"));
+        let began = match (from, to, latency) {
+            ("Heartbeat", "PreSimulation", "1") => 391,
+            ("Heartbeat", "PreSimulation", _) => 396,
+            _ => 423,
+        };
+        assert!(stay.ends_with(&format!(" {began} end where they began")), "latency {latency}, {from} to {to}: {stay}");
+    }
+}
+
+/// A server's script joins a part that a rope holds to a larger one that a player simulates and that moves: the rope's part stays and the
+/// other goes to it, and the poses the player sent before it heard of the joint don't take them back, nor those of a player who gets the
+/// larger part with the joint ("given"). One that is made and destroyed at once ("gone"), also with an owner set for another part in
+/// between ("asked"), or written and destroyed ("written"), takes nothing back, and nothing more is sent of a part that its player loses and
+/// gets again in between ("taken"), or that leaves the Workspace and comes back ("out") as it does without a joint ("bare"). (Studio 0.751, a play test's server and its client: loopback/studio_weld_to_held.luau "the client's R, which moves".) The
+/// player keeps the assembly.
+#[test]
+fn a_joint_to_a_held_part_is_not_undone_by_poses_from_before_it() {
+    for latency in ["1", "6"] {
+        let summary = run_pair(
+            "weld-to-held-owned",
+            r##"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+return {
+    Server = function()
+        Players.CharacterAutoLoads = false
+        workspace.Gravity = 0
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        for _, Case in { "weld", "rope", "motor", "given", "gone", "written", "asked", "taken", "out", "bare" } do
+            local function Part(Name, Size, X, Anchored)
+                local Made = Instance.new("Part")
+                Made.Name, Made.Size, Made.Position, Made.Anchored, Made.CanCollide, Made.Parent = Name, Size, Vector3.new(X, 100, 0), Anchored == true, false, workspace
+                return Made
+            end
+            local Pin, Held, Large = Part("Pin", Vector3.one, 0, true), Part("Held", Vector3.new(3, 1, 3), 0), Part("Large", Vector3.new(4, 5, 2), 10)
+            local Other = Part("Other", Vector3.one, 30)
+            local Rope, Joint = Instance.new("RopeConstraint"), Instance.new(if Case == "motor" then "Motor6D" else "Weld")
+            Rope.Attachment0, Rope.Attachment1, Rope.Length = Instance.new("Attachment", Pin), Instance.new("Attachment", Held), 1000
+            Joint.C0, Joint.Part0, Joint.Part1 = CFrame.new(0, 7, 0), Held, Large
+            if Case ~= "rope" and Case ~= "given" then Rope.Parent = Pin end
+            if Case == "written" then Joint.Parent = Held end
+            for _ = 1, 10 do RunService.Heartbeat:Wait() end
+            -- (one owner for two that stay joined: different ones would leave them to automatic ownership)
+            Held:SetNetworkOwner(if Case == "weld" or Case == "rope" or Case == "motor" or Case == "given" then Player else nil)
+            Large:SetAttribute("Case", Case)
+            Large:SetNetworkOwner(if Case == "given" then nil else Player)
+            for _ = 1, 40 do RunService.Heartbeat:Wait() end
+            local Moving, Last, Still = Large.Position.Z > 0.5, Large.Position.Z, 0
+            if Case == "given" then Large:SetNetworkOwner(Player) end
+            if Case ~= "bare" then Joint.Parent = Held end
+            if Case == "rope" or Case == "given" then Rope.Parent = Pin end
+            if Case == "written" then Joint.C0 = CFrame.new(0, 9, 0) end
+            if Case == "asked" then Other:SetNetworkOwner(Player) end
+            if Case == "taken" then Large:SetNetworkOwner(nil) end
+            if Case == "out" or Case == "bare" then
+                Large.Parent = nil
+                Other:SetNetworkOwner(Player)
+                Large.Parent = workspace
+                Other:SetNetworkOwner(nil)
+            end
+            if Case == "gone" or Case == "written" or Case == "asked" or Case == "taken" or Case == "out" then Joint:Destroy() end
+            if Case == "taken" or Case == "out" or Case == "bare" then Large:SetNetworkOwner(Player) end
+            local Off, Apart = 0, 0
+            for _ = 1, 40 do
+                RunService.Heartbeat:Wait()
+                Off = math.max(Off, math.abs(Held.Position.X))
+                Apart = math.max(Apart, (Large.Position - Held.Position - Vector3.new(0, 7, 0)).Magnitude)
+                if Large.Position.Z < Last + 0.01 then Still += 1 end
+                Last = Large.Position.Z
+            end
+            if Case == "gone" or Case == "written" or Case == "asked" or Case == "out" or Case == "bare" then print(Case, Still, "frames without a move") end
+            if Case == "given" then Moving = not Moving and Large.Position.Z > 0.5 end
+            print(Case, "moving", Moving, "held", Off < 0.1, "joined", Apart < 0.1, "owner", Large:GetNetworkOwner() == Player, `({Off}, {Apart})`)
+            for _, Made in { Pin, Held, Large, Other } do Made:Destroy() end
+            for _ = 1, 10 do RunService.Heartbeat:Wait() end
+        end
+    end,
+    Client = function()
+        workspace.ChildAdded:Connect(function(Made)
+            if Made.Name == "Large" then
+                for _ = 1, 30 do RunService.Heartbeat:Wait() end
+                local Last = Made.Position
+                while Made.Parent do
+                    if Made.Position.Z < Last.Z - 0.05 or math.abs(Made.Position.Y - Last.Y) > 1 then print(Made:GetAttribute("Case"), "went from", Last, "to", Made.Position) end
+                    Last = Made.Position
+                    if Made.AssemblyLinearVelocity.Z < 5 then Made.AssemblyLinearVelocity = Vector3.new(0, 0, 10) end
+                    RunService.Heartbeat:Wait()
+                end
+            end
+        end)
+    end,
+}
+"##,
+            None, &["--physics", "on", "--seconds", "23", "--latency", latency],
+        );
+        let lines = lines(&summary);
+        for case in ["weld", "rope", "motor", "given"] {
+            let wanted = format!("server print: {case} moving true held true joined true owner true");
+            assert!(lines.iter().any(|line| line.starts_with(&wanted)), "latency {latency}, {case}: {lines:#?}");
+        }
+        for case in ["gone", "written", "asked"] {
+            assert!(has(&lines, &format!("server print: {case} 0 frames without a move")), "latency {latency}: {lines:#?}");
+        }
+        assert!(lines.iter().any(|line| line.starts_with("server print: taken ")), "latency {latency}: {lines:#?}");
+        assert!(!lines.iter().any(|line| line.contains("taken went from")), "latency {latency}: {lines:#?}");
+        let still = ["out", "bare"].map(|case| lines.iter().find_map(|line| line.strip_prefix(&format!("server print: {case} "))?.strip_suffix(" frames without a move")));
+        assert!(still[0].is_some() && still[0] == still[1], "latency {latency}: {still:?} {lines:#?}");
+    }
+}
+
+/// A server builds a model of parts that welds place and anchors them in the same frame: the client gets it as it stands, and nothing is said of the
+/// places of its parts a frame later.
+#[test]
+fn a_model_that_is_anchored_as_it_is_built_comes_in_one_message() {
+    let summary = run_pair(
+        "anchored-as-built",
+        r##"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+return {
+    Server = function()
+        Players.CharacterAutoLoads = false
+        local _ = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        for _ = 1, 20 do RunService.Heartbeat:Wait() end
+        local Model, Last = Instance.new("Model"), nil
+        for Index = 1, 100 do
+            local Made = Instance.new("Part")
+            Made.Name, Made.Position, Made.Parent = tostring(Index), Vector3.new(Index * 5, 50, 0), Model
+            if Last then
+                local Weld = Instance.new("Weld")
+                Weld.C0, Weld.Part0, Weld.Part1, Weld.Parent = CFrame.new(3, 0, 0), Last, Made, Made
+            end
+            Last = Made
+        end
+        Model.Name, Model.Parent = "Built", workspace
+        -- (unread, they would stand where they were made)
+        for _, Made in Model:GetChildren() do local _ = Made.Position end
+        for _, Made in Model:GetChildren() do Made.Anchored = true end
+        print("server at", Model["2"].Position.X - Model["1"].Position.X)
+    end,
+    Client = function()
+        local Model = workspace:WaitForChild("Built")
+        for _ = 1, 5 do RunService.Heartbeat:Wait() end
+        print("client at", Model["2"].Position.X - Model["1"].Position.X)
+    end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "1"],
+    );
+    let lines = lines(&summary);
+    assert!(has(&lines, "server print: server at 3") && has(&lines, "client print: client at 3"), "{lines:#?}");
+    assert_eq!(summary["loopback"]["toClient"]["messages"], 1, "{}", summary["loopback"]);
+}
+
+/// A player's moving part is joined to one that a rope holds, and the joint's `C0` is written in every Heartbeat after, which nothing reads: the
+/// player has it from there as soon as from a joint that stays as it is. One that is made anew with another `C0` each time takes the part back to
+/// where the server has it every second frame.
+#[test]
+fn a_part_whose_joint_is_written_in_every_frame_goes_on() {
+    for (latency, seen) in [("1", false), ("1", true), ("6", false)] {
+        let summary = run_pair(
+            "weld-to-held-every-frame",
+            &r##"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+return {
+    Server = function()
+        Players.CharacterAutoLoads, workspace.Gravity = false, 0
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local function Part(Size, At, Anchored)
+            local Made = Instance.new("Part")
+            Made.Size, Made.Position, Made.Anchored, Made.CanCollide, Made.Parent = Size, At, Anchored, false, workspace
+            return Made
+        end
+        local All = {}
+        for Index, Way in { "stays", "written", "remade" } do
+            local Pin, Held = Part(Vector3.one, Vector3.new(Index * 40, 140, 0), true), Part(Vector3.new(3, 1, 3), Vector3.new(Index * 40, 100, 0), false)
+            local Large, Rope = Part(Vector3.new(4, 5, 2), Vector3.new(Index * 40 + 10, 100, 0), false), Instance.new("RopeConstraint")
+            Rope.Attachment0, Rope.Attachment1, Rope.Length, Rope.Parent = Instance.new("Attachment", Pin), Instance.new("Attachment", Held), 1000, Pin
+            Large.Name = "Large"
+            All[Index] = { Way = Way, Held = Held, Large = Large }
+        end
+        for _ = 1, 10 do RunService.Heartbeat:Wait() end
+        for _, Lane in All do
+            Lane.Held:SetNetworkOwner(Player)
+            Lane.Large:SetNetworkOwner(Player)
+        end
+        for _ = 1, 30 do RunService.Heartbeat:Wait() end
+        local function Weld(Lane, Up)
+            Lane.Weld = Instance.new("Weld")
+            Lane.Weld.C0, Lane.Weld.Part0, Lane.Weld.Part1, Lane.Weld.Parent = CFrame.new(0, 7 + Up, 0), Lane.Held, Lane.Large, Lane.Held
+        end
+        for _, Lane in All do Weld(Lane, 0) end
+        if SEEN then
+            RunService.PreAnimation:Connect(function() end)
+            RunService.PostSimulation:Connect(function() for _, Lane in All do local _ = Lane.Large.Position end end)
+        end
+        for Frame = 1, 60 do
+            RunService.Heartbeat:Wait()
+            for _, Lane in All do
+                if Lane.Way == "written" then Lane.Weld.C0 = CFrame.new(0, 7 + Frame / 20, 0) end
+                if Lane.Way == "remade" then
+                    Lane.Weld:Destroy()
+                    Weld(Lane, Frame / 20)
+                end
+            end
+        end
+        -- (frames' worth of its 10 studs a second)
+        for _, Lane in All do print(Lane.Way, math.round(Lane.Large.Position.Z * 6)) end
+    end,
+    Client = function()
+        while true do
+            for _, Made in workspace:GetChildren() do
+                if Made.Name == "Large" and Made.AssemblyLinearVelocity.Z < 5 then Made.AssemblyLinearVelocity = Vector3.new(0, 0, 10) end
+            end
+            RunService.Heartbeat:Wait()
+        end
+    end,
+}
+"##.replace("SEEN", &seen.to_string()),
+            None, &["--physics", "on", "--seconds", "3", "--latency", latency],
+        );
+        let lines = lines(&summary);
+        let went = |way: &str| -> i32 { lines.iter().find_map(|line| line.strip_prefix(&format!("server print: {way} "))).unwrap_or_else(|| panic!("{way}: {lines:#?}")).parse().expect("frames") };
+        assert!(went("stays") >= if latency == "1" { 57 } else { 47 } && went("written") >= went("stays") - 1, "latency {latency}, seen {seen}: {lines:#?}");
+        // (each weld is another grant: at 6 none is heard before the next one)
+        assert!(if latency == "1" { went("remade") >= 28 } else { went("remade") == 0 }, "latency {latency}, seen {seen}: {lines:#?}");
+    }
+}
+
+/// A player's moving part that a joint takes to a held one before the frame's update of who has which part goes on as soon on the server where only
+/// the simulation reads where it is as where a script does.
+#[test]
+fn a_part_that_a_joint_moves_goes_on_as_soon_whether_a_script_reads_it_or_not() {
+    for latency in ["1", "6"] {
+        let summary = run_pair(
+            "weld-to-held-read-late",
+            r##"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+return {
+    Server = function()
+        Players.CharacterAutoLoads, workspace.Gravity = false, 0
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local function Part(Size, At, Anchored)
+            local Made = Instance.new("Part")
+            Made.Size, Made.Position, Made.Anchored, Made.CanCollide, Made.Parent = Size, At, Anchored, false, workspace
+            return Made
+        end
+        local All = {}
+        for Index = 1, 2 do
+            local Pin, Held = Part(Vector3.one, Vector3.new(Index * 40, 140, 0), true), Part(Vector3.new(3, 1, 3), Vector3.new(Index * 40, 100, 0), false)
+            local Large, Rope, Weld = Part(Vector3.new(4, 5, 2), Vector3.new(Index * 40 + 10, 100, 0), false), Instance.new("RopeConstraint"), Instance.new("Weld")
+            Rope.Attachment0, Rope.Attachment1, Rope.Length, Rope.Parent = Instance.new("Attachment", Pin), Instance.new("Attachment", Held), 1000, Pin
+            Weld.C0, Weld.Part0, Weld.Part1 = CFrame.new(0, 7, 0), Held, Large
+            Large.Name = "Large"
+            All[Index] = { Held = Held, Large = Large, Weld = Weld, Still = 0 }
+        end
+        for _ = 1, 10 do RunService.Heartbeat:Wait() end
+        for _, Lane in All do
+            Lane.Held:SetNetworkOwner(Player)
+            Lane.Large:SetNetworkOwner(Player)
+        end
+        for _ = 1, 30 do RunService.Heartbeat:Wait() end
+        RunService.PreAnimation:Wait()
+        for _, Lane in All do Lane.Weld.Parent = Lane.Held end
+        local _ = All[1].Large.Position
+        RunService.Heartbeat:Wait()
+        for _ = 1, 40 do
+            for _, Lane in All do Lane.Last = Lane.Large.Position.Z end
+            RunService.Heartbeat:Wait()
+            for _, Lane in All do if Lane.Large.Position.Z < Lane.Last + 0.01 then Lane.Still += 1 end end
+        end
+        print("read", All[1].Still, "not read", All[2].Still, "at", math.round(All[1].Large.Position.Y), math.round(All[2].Large.Position.Y))
+    end,
+    Client = function()
+        while true do
+            for _, Made in workspace:GetChildren() do
+                if Made.Name == "Large" and Made.AssemblyLinearVelocity.Z < 5 then Made.AssemblyLinearVelocity = Vector3.new(0, 0, 10) end
+            end
+            RunService.Heartbeat:Wait()
+        end
+    end,
+}
+"##,
+            None, &["--physics", "on", "--seconds", "3", "--latency", latency],
+        );
+        let lines = lines(&summary);
+        let still = lines.iter().find_map(|line| line.strip_prefix("server print: read ")?.strip_suffix(" at 107 107")?.split_once(" not read ")).unwrap_or_else(|| panic!("latency {latency}: {lines:#?}"));
+        assert_eq!(still.0, still.1, "latency {latency}");
+    }
+}
+
+/// A player's moving part is joined to one that a rope holds, which stays, so that the part goes there, and in the same callback it is taken from its
+/// player, given to another or back, held elsewhere meanwhile and let go, and the joint destroyed again: it ends where the joints put it, on every
+/// side, once a script's read came while they did, and else where it was. So does one that the server has until then, or that goes to a player in a
+/// later callback ("later"). No pose from before puts it elsewhere on the way.
+#[test]
+fn a_part_that_another_player_gets_while_a_joint_moves_it_ends_where_the_joint_leaves_it() {
+    let (was, joined, held, on_larger) = ("10 100", "0 107", "0 47", "0 77");
+    let cases = [
+        ("joined, given", joined), ("given, joined", joined), ("joined, given, destroyed", was), ("given, joined, destroyed", was),
+        ("joined, given, read, destroyed", joined), ("given, joined, read, destroyed", joined), ("joined, read, given, destroyed", joined),
+        ("joined, taken, given, read, destroyed", joined), ("joined, read, taken, given, destroyed", joined), ("joined, taken, given, destroyed", was),
+        ("joined, taken, returned, read, destroyed", joined), ("joined, read, taken, returned, destroyed", joined), ("joined, taken, returned, destroyed", was),
+        ("taken, joined, read, destroyed, given", joined), ("taken, joined, read, destroyed, returned", joined), ("taken, joined, destroyed, given", was),
+        ("joined, held, read, let go, destroyed, taken, given", held), ("joined, held, read, destroyed, let go, taken, returned", held),
+        ("joined, held, let go, destroyed, taken, given", was), ("held, joined, read, let go, destroyed, taken, given", held),
+        ("the server's, joined, read, destroyed, given", joined), ("the server's, joined, destroyed, given", was),
+        ("held, read, let go, joined, given, destroyed", held), ("taken, joined, read, destroyed, later, given", joined), ("the server's, joined, read, destroyed, later, given", joined),
+        ("the server's, to PreAnimation, joined, read, destroyed, later, given", joined),
+        ("joined, moved up, given, read, joined to a larger, destroyed, read, given", on_larger),
+        ("automatic, moved up, joined, returned, destroyed", "10 101"),
+        ("joined, read, given, anchored", joined), ("the server's, joined, read, anchored", joined), ("joined, anchored", "10 100"),
+        ("joined, moved up, given", "0 108"), ("joined, moved up, joined to a larger, given", "0 108"), ("joined, moved up, given, turned up", "0 110"),
+        ("joined, read, given, turned up, read", "0 109"), ("joined to a larger, joined, parted from the larger, read, destroyed", joined),
+        // (a client hears where a part stands that joints moved and a script then put elsewhere a frame after that)
+        ("to PreAnimation, joined, moved up, to PreAnimation, given", "0 108"), ("beside the server's, to PreAnimation, joined, moved up, to PreAnimation, given", "0 108"),
+        ("beside the server's, to PreAnimation, joined to a larger, moved up, joined, moved up, to PreAnimation, parted from the larger, destroyed", "0 108"),
+        ("the server's, to PreAnimation, moved up, joined, to PostSimulation, moved up", "0 108"),
+        // (what the rope holds went along with the part, so its player's poses from before don't take it back)
+        ("to PreAnimation, joined, moved up, destroyed, to PreAnimation, joined again", "0 108"),
+        // (no place goes out in the callback that takes it from both and gives it away)
+        ("beside the server's, to PostSimulation, joined, held, to Heartbeat, destroyed, let go, given, to PreAnimation, joined again", held),
+    ];
+    // (here nothing waits for PreAnimation, which would read where the parts are: the clients hear of the joint and then that it is gone)
+    let undone = [
+        ("joined, later, destroyed", was), ("joined, later, destroyed, read", was), ("joined, given, later, destroyed", was), ("joined, later, destroyed, given", was),
+        ("joined, later, given, destroyed", was), ("the server's, joined, later, destroyed, given", was), ("joined, later, destroyed, taken, returned", was),
+        ("joined, turned up, later, destroyed", was), ("joined, later, turned up, destroyed", was), ("joined, later, destroyed, joined again, destroyed", was),
+        ("joined, later, destroyed, joined to a larger", on_larger),
+        // (a `C0` written in the frame whose grant told the place from before it)
+        ("joined, read, to Heartbeat, turned up", "0 109"), ("joined, given, to Heartbeat, turned up, read", "0 109"),
+    ];
+    for (latency, cases) in [("1", &cases[..]), ("6", &cases[..]), ("1", &undone[..]), ("6", &undone[..])] {
+        let summary = run_pair(
+            "weld-to-held-passed-on",
+            &r##"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+local function At(Part) return `{math.round((Part.Position.X - Part:GetAttribute("X")) * 10) / 10} {math.round(Part.Position.Y * 10) / 10}` end
+return {
+    Server = function()
+        Players.CharacterAutoLoads = false
+        workspace.Gravity = 0
+        while #Players:GetPlayers() < 2 do Players.PlayerAdded:Wait() end
+        local One, Two, All = Players:GetPlayerByUserId(41), Players:GetPlayerByUserId(93), {}
+        for Index, Case in { CASES } do
+            local X = Index * 30
+            local function Part(Name, Size, At, Anchored)
+                local Made = Instance.new("Part")
+                Made.Name, Made.Size, Made.Position, Made.Anchored, Made.CanCollide = Name, Size, Vector3.new(X, 0, 0) + At, Anchored == true, false
+                Made:SetAttribute("X", X)
+                Made:SetAttribute("Case", Case)
+                Made.Parent = workspace
+                return Made
+            end
+            local Pin, Post = Part("Pin", Vector3.one, Vector3.new(0, 140, 0), true), Part("Post", Vector3.one, Vector3.new(0, 40, 0), true)
+            local Held, Large = Part("Held", Vector3.new(3, 1, 3), Vector3.new(0, 100, 0)), Part("Large", Vector3.new(4, 5, 2), Vector3.new(10, 100, 0))
+            local Larger = Part("Larger", Vector3.new(9, 9, 9), Vector3.new(0, 70, 0))
+            local Rope = Instance.new("RopeConstraint")
+            Rope.Attachment0, Rope.Attachment1, Rope.Length, Rope.Parent = Instance.new("Attachment", Pin), Instance.new("Attachment", Held), 1000, Pin
+            local function Weld(To)
+                local Made = Instance.new("Weld")
+                Made.C0, Made.Part0, Made.Part1 = CFrame.new(0, 7, 0), To, Large
+                return Made
+            end
+            All[Index] = { Case = Case, Held = Held, Large = Large, Post = Post, Larger = Larger, Joint = Weld(Held), Hold = Weld(Post), Other = Weld(Larger) }
+        end
+        for _ = 1, 10 do RunService.Heartbeat:Wait() end
+        for _, Lane in All do
+            Lane.Held:SetNetworkOwner(if Lane.Case:find("^beside the server's") then nil else One)
+            Lane.Larger:SetNetworkOwner(One)
+            Lane.Large:SetNetworkOwner(if Lane.Case:find("^the server's") then nil else One)
+        end
+        for _ = 1, 30 do RunService.Heartbeat:Wait() end
+        for _, Lane in All do task.spawn(function()
+            Lane.Moving = Lane.Large.Position.Z > 0.5
+            for _, Word in string.split(Lane.Case, ", ") do
+                if Word == "later" then RunService.PreSimulation:Wait() end
+                local Callback = Word:match("^to (%u%a+)$")
+                if Callback then RunService[Callback]:Wait() end
+                if Word == "joined" then Lane.Joint.Parent = Lane.Held end
+                if Word == "anchored" then Lane.Large.Anchored = true end
+                if Word == "turned up" then Lane.Joint.C0 *= CFrame.new(0, 2, 0) end
+                if Word == "parted from the larger" then Lane.Other:Destroy() end
+                if Word == "moved up" then Lane.Large.CFrame += Vector3.yAxis end
+                if Word == "joined to a larger" then Lane.Other.Parent = Lane.Larger end
+                if Word == "destroyed" then Lane.Joint:Destroy() end
+                if Word == "joined again" then
+                    Lane.Joint = Lane.Joint:Clone()
+                    Lane.Joint.Parent = Lane.Held
+                end
+                if Word == "held" then Lane.Hold.Parent = Lane.Post end
+                if Word == "let go" then Lane.Hold:Destroy() end
+                if Word == "taken" then Lane.Large:SetNetworkOwner(nil) end
+                if Word == "automatic" then Lane.Large:SetNetworkOwnershipAuto() end
+                if Word == "given" then Lane.Large:SetNetworkOwner(Two) end
+                if Word == "returned" then Lane.Large:SetNetworkOwner(One) end
+                if Word == "read" then local _ = Lane.Large.Position end
+            end
+            Lane.Seen = {}
+        end) end
+        for _ = 1, 40 do
+            RunService.Heartbeat:Wait()
+            for _, Lane in All do if Lane.Seen then Lane.Seen[At(Lane.Large)] = true end end
+        end
+        for _, Lane in All do
+            local Owner = if Lane.Large.Anchored then nil else Lane.Large:GetNetworkOwner()
+            Lane.Seen[At(Lane.Large)] = nil
+            print(Lane.Case, "moved", Lane.Moving, "at", At(Lane.Large), "owner", if Owner == One then "one" elseif Owner == Two then "two" else "none", "before", next(Lane.Seen))
+        end
+        workspace:SetAttribute("Done", true)
+        for _ = 1, 10 do RunService.Heartbeat:Wait() end
+    end,
+    Client = function()
+        local Mine, All = Players.LocalPlayer.UserId == 41, {}
+        workspace.ChildAdded:Connect(function(Made) if Made.Name == "Large" then table.insert(All, Made) end end)
+        workspace:GetAttributeChangedSignal("Done"):Connect(function()
+            for _, Made in All do print(Made:GetAttribute("Case"), "at", At(Made)) end
+        end)
+        while true do
+            for _, Made in All do
+                if Mine and Made.AssemblyLinearVelocity.Z < 5 then Made.AssemblyLinearVelocity = Vector3.new(0, 0, 10) end
+            end
+            RunService.Heartbeat:Wait()
+        end
+    end,
+}
+"##.replace("CASES", &cases.iter().map(|(case, _)| format!("{case:?}")).collect::<Vec<_>>().join(", ")),
+            None, &["--physics", "on", "--seconds", "4", "--latency", latency, "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#],
+        );
+        let lines = lines(&summary);
+        for &(case, at) in cases {
+            // (one owner for two that are joined: different ones leave them to automatic ownership)
+            let servers = case.contains("the server's") && !case.contains("given");
+            let owner = if case.starts_with("given, joined") || case.ends_with("anchored") || servers { "none" } else if case.contains("given") { "two" } else { "one" };
+            let moved = !case.starts_with("the server's");
+            assert!(has(&lines, &format!("server print: {case} moved {moved} at {at} owner {owner} before nil")), "latency {latency}, {case}: {lines:#?}");
+            for client in [41, 93] {
+                assert!(has(&lines, &format!("client[{client}] print: {case} at {at}")), "latency {latency}, {case}, client {client}: {lines:#?}");
+            }
+        }
+    }
+}

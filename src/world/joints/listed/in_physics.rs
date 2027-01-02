@@ -12,6 +12,7 @@ pub fn kind(reflection: &Reflection, class: ClassId) -> Kind {
         else if reflection.is_a(class, "LinearVelocity") { Ends::Velocity }
         else if reflection.is_a(class, "AngularVelocity") { Ends::Spin }
         else if ["AlignPosition", "AlignOrientation"].iter().any(|name| reflection.is_a(class, name)) { Ends::Alignment }
+        else if reflection.is_a(class, "LineForce") { Ends::Line }
         else { Ends::Pair };
     Kind::Solver(ends)
 }

@@ -31,7 +31,7 @@ impl Modes {
         // Studio 0.751 studio_joint_membership: a world-relative velocity names only A0,
         // whereas force and torque with both attachments occur at both parts.
         match ends {
-            Ends::Pair => false,
+            Ends::Pair | Ends::Line => false,
             Ends::Force => setup.attachment1.and_then(|name| reference(state, joint, name)).is_none(),
             Ends::Velocity => item(self.relative_to) != self.other,
             // (relative to an Attachment1 it has not got, an AngularVelocity is at Attachment0's part and a LinearVelocity nowhere:
@@ -92,6 +92,18 @@ pub struct Link {
     pub listed: u64,
     #[doc(hidden)]
     pub left: Option<u64>,
+}
+
+/// How far from a part a change can leave assemblies held at another part than before (mechanism.rs)
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[doc(hidden)]
+pub enum Reach {
+    /// The part's own assembly
+    Assembly,
+    /// Every one of its mechanism, unless the part's is anchored
+    Mechanism,
+    /// Every one of the mechanisms that the constraints at the parts linked to it lead to, anchored ones among those parts or not
+    Component,
 }
 
 /// How many of the joints that left a part's list it remembers: the latest.
@@ -218,6 +230,34 @@ impl Joints {
         self.mark(parts, self.list_changes);
     }
 
+    /// Whether `parts` are in one kept component
+    #[doc(hidden)]
+    pub fn kept_together(&self, [a, b]: [InstanceId; 2]) -> bool {
+        self.components.get(&a).is_some_and(|found| self.components.get(&b).is_some_and(|other| std::rc::Rc::ptr_eq(found, other)))
+    }
+
+    /// `joint` no longer holds the assemblies of `parts` together.
+    fn release(&mut self, joint: InstanceId, parts: [InstanceId; 2]) {
+        for part in parts {
+            let Some(held) = self.holding.get_mut(&part) else { continue };
+            held.remove(&joint);
+            if !held.is_empty() {
+                continue;
+            }
+            self.holding.remove(&part);
+            self.lone.remove(&part);
+            if let Some(found) = self.components.get(&part)
+                && let Some(ways) = found.ways.borrow_mut().as_mut()
+            {
+                ways.remove(&part);
+            }
+        }
+        self.mark_way(joint, parts);
+        if !self.kept_together(parts) && !self.let_go(parts) {
+            parts.into_iter().for_each(|part| self.mechanism_changed(part, Reach::Mechanism));
+        }
+    }
+
     #[doc(hidden)]
     pub fn detach_listed(&mut self, joint: InstanceId) {
         let gone = self.link(joint).map(|link| Link { left: Some(self.list_changes + 1), ..link });
@@ -225,10 +265,13 @@ impl Joints {
         self.list_changes += 1;
         if let Some(listing) = self.listed_stamps.remove(&joint) { self.mark(places.map(|(part, _)| part), listing.stamp); }
         if !self.keepers.is_empty() { self.parted.extend(places.map(|(part, _)| part)); }
-        if self.pair_constraints.remove(&joint) {
+        if gone.is_some_and(|gone| gone.order == CONSTRAINT) {
             for (part, _) in places {
                 self.unread.assembly_changed(part);
             }
+        }
+        if self.pair_constraints.remove(&joint) {
+            self.release(joint, places.map(|(part, _)| part));
         }
         let single = places[0].0 == places[1].0;
         for &(part, slot) in &places[..if single { 1 } else { 2 }] {

@@ -1386,7 +1386,7 @@ pub(super) fn flush_and_seal(server: &Engine, bridge: &Bridge) -> bool {
             log.push(Change::Focus);
         }
     }
-    let loose = state.joints.loose.as_mut().map(crate::session::world::joints::unread::Loose::take).unwrap_or_default();
+    let loose = crate::session::world::joints::unread::to_say(&mut state, &server.reflection);
     let Some(mut log) = state.loopback_log.as_mut().filter(|log| !log.is_empty()).map(std::mem::take) else {
         if let Some(log) = state.loopback_log.as_mut() {
             log.extend(loose.into_iter().map(Change::Stands));
