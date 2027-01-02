@@ -601,12 +601,14 @@ impl Physics {
         self.bodies.find(root).is_some_and(|id| self.bodies.inv_mass[id] > 0.0 && !self.bodies.meta[id].first)
     }
 
-    /// The assemblies in `world`: each root and its centre of mass, anchored ones and the ones another side steps (installed
-    /// fixed) included (automatic ownership by distance, world/ownership.rs).
+    /// The assemblies in `world` whose root isn't known to be Anchored: each root and its centre of mass, the ones another side steps
+    /// (installed fixed) included (automatic ownership by distance, world/ownership.rs). A map's anchored parts are left out without a
+    /// look at each one's properties, which took most of the pass; one written since its body was made is there, to be looked at.
     #[doc(hidden)]
-    pub fn assembly_roots(&self, world: InstanceId) -> impl Iterator<Item = (InstanceId, Vec3)> + '_ {
+    pub fn loose_roots(&self, world: InstanceId) -> impl Iterator<Item = (InstanceId, Vec3)> + '_ {
         let bodies = &self.bodies;
-        bodies.meta.iter().enumerate().filter(move |&(_, m)| m.valid && m.world == world && bodies.find(m.root).is_some()).map(|(id, m)| (m.root, bodies.pos[id]))
+        let anchored = |m: &body::Assembly| m.root_anchored && !self.pending.contains(m.root);
+        bodies.meta.iter().enumerate().filter(move |&(_, m)| m.valid && m.world == world && !anchored(m) && bodies.find(m.root).is_some()).map(|(id, m)| (m.root, bodies.pos[id]))
     }
 
     #[doc(hidden)]

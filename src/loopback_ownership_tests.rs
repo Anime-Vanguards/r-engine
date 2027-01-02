@@ -314,6 +314,58 @@ return {
     assert_eq!(lines, expected);
 }
 
+/// A part let go of waits for its near player from that frame on, in whatever callback it is let go of, and so does one held still again in
+/// between: the pass over the scene's bodies leaves the anchored ones out as they are now, not as they were when the scene took them in.
+/// (One made after the simulation is first in the scene a frame later)
+#[test]
+fn a_part_let_go_waits_for_its_player_from_that_frame_on() {
+    let harness = r#"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+return {
+    Server = function()
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local Root = (Player.Character or Player.CharacterAdded:Wait()):WaitForChild("HumanoidRootPart")
+        workspace.Gravity = 0
+        Root.Anchored = true
+        task.wait(1)
+        local function Make(Side, Anchored)
+            local Part = Instance.new("Part")
+            Part.Size, Part.Anchored, Part.Position, Part.Parent = Vector3.one, Anchored, Root.Position + Vector3.new(Side, 6, 0), workspace
+            return Part
+        end
+        local function Theirs(Part) return Part:GetNetworkOwner() == Player end
+        for _, At in {"PreSimulation", "PostSimulation", "Heartbeat"} do
+            -- (let go of for good, and for two frames first)
+            local Held, Again = Make(-6, true), Make(6, true)
+            task.wait(0.5)
+            RunService[At]:Wait()
+            Held.Anchored, Again.Anchored = false, false
+            local Made = Make(0, false)
+            local Frames = {}
+            for Frame = 1, 30 do
+                RunService[At]:Wait()
+                if Frame == 2 then Again.Anchored = true end
+                for Name, Part in {Held = Held, Made = Made} do
+                    if Theirs(Part) then Frames[Name] = Frames[Name] or Frame end
+                end
+            end
+            Again.Anchored = false
+            local Back
+            for Frame = 1, 30 do
+                RunService[At]:Wait()
+                if Theirs(Again) then Back = Back or Frame end
+            end
+            print(At, Frames.Held, Frames.Made, Back)
+            Held:Destroy() Again:Destroy() Made:Destroy()
+        end
+    end,
+    Client = function() end,
+}
+"#;
+    let lines = lines(&run_pair("let-go-beside-made", harness, None, &["--physics", "on", "--seconds", "8"]));
+    assert_eq!(lines, ["server print: PreSimulation 8 8 8", "server print: PostSimulation 8 9 8", "server print: Heartbeat 8 9 8"]);
+}
+
 /// A thousand parts are given owners one by one in one frame with ten times the work of a hundred, not a hundred times, and so are those that
 /// hang on one platform anchored and loosened one by one, let go of one by one, or a rope of theirs cut: a call goes through the assembly of its own part and the
 /// grants of the bodies it names, a write to a part that hangs through what it can hold or let go of, and a rope through the mechanism it
