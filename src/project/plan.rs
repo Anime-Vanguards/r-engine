@@ -240,7 +240,8 @@ impl ModelPlan {
                     continue;
                 }
                 if let Some(Variant::Content(content)) = source.properties.get(&sibling.content)
-                    && let Some(uri) = content.as_uri()
+                    // (an empty URI is no picture, as none is: the other Content of a Decal's one string may hold one)
+                    && let Some(uri) = content.as_uri().filter(|uri| !uri.is_empty())
                 {
                     let value = if sibling.number {
                         // (Int64ToContent's `rbxassetid://<id>`; a uri of any other form is no asset number)
@@ -259,8 +260,8 @@ impl ModelPlan {
                     && matches!(source.properties.get(&sibling.content), Some(Variant::Content(_)))
                     && !own.iter().any(|(name, _)| *name == sibling.id)
                 {
-                    // (a Content saved with no URI, none or an object's, reads "" as its string, as when a script writes it. With nothing
-                    // stored the string would be its class's default: a ParticleEmitter's sparkles)
+                    // (a Content saved with no URI, none, an empty one or an object's, reads "" as its string, as when a script writes
+                    // it. With nothing stored the string would be its class's default: a ParticleEmitter's sparkles)
                     own.push((sibling.id, Converted::Value(PlanVal::Text(text.add(b"")))));
                 }
             }
