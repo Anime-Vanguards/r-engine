@@ -678,6 +678,7 @@ impl PhysicsInMotion for Physics {
             b.deferred_count += 1;
         }
         b.meta[id].board = board;
+        b.meta[id].root_anchored = anchored;
         b.visual_count(id, assembly.len() - parts.len());
         if !anchored && mass.mass.is_nan() { self.fallen.invalid_mass.add(root); }
         // A body that changes hands was in the world all along: the side that takes it over steps it on the ordinary

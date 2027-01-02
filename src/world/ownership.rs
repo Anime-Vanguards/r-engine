@@ -688,7 +688,7 @@ fn by_distance(engine: &Engine, state: &mut State, work: &mut Work, wanted: &mut
     fresh.clear();
     if let Some(scene) = state.physics.as_ref() {
         // (a body a player has stays in the list: the server installs it fixed, but it is no anchored one)
-        for (root, at) in scene.assembly_roots(engine.world().workspace) {
+        for (root, at) in scene.loose_roots(engine.world().workspace) {
             if joints::is_anchored(state, root) {
                 continue;
             }
