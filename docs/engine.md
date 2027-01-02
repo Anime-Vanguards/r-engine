@@ -617,6 +617,8 @@ The render step: `BindToRenderStep` callbacks → `TweenService` step → single
 
 ## Work clock (`src/cost.rs` and `src/cost/`)
 
+Changing a joint's `C0` or `C1` keeps the 0.14 µs base price. If parts move, a `Motor` or `Motor6D` adds 0.08 µs once because it defers placement. A `Weld`, `Snap`, `ManualWeld`, `Glue` or `ManualGlue` adds 0.42 µs plus 0.14 µs per part moved and another 0.14 µs per part the client places immediately after having drawn it. Only the moving branch counts. Repeated writes of the same value keep the ordinary unchanged price. Studio 0.751 measurements covered 1 to 64 moving parts and up to 1,000 joints sharing a hub. The fit describes repeated writes to one joint. It excludes the variable extra time seen when cycling through 1,000 distinct joints.
+
 A saved `GetAttribute`, `GetChildren`, `GetDescendants`, `FindFirstChild`, `FindFirstChildOfClass` or `FindFirstChildWhichIsA` pays the same first read of the receiver's attributes or children as a colon call. Returning a nonprimitive attribute through the general handler pays that lookup once.
 
 A reliable remote event waiting for its first listener pays the queue cost when that listener connects. Only handlers that run pay the resume cost.

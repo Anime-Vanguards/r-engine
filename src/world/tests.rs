@@ -5517,6 +5517,68 @@ fn assembly_writes_pay_for_the_parts_and_joints_they_change() {
     }
 }
 
+/// Compare warmed writes to the same property on a joint between two anchored parts. The hub's
+/// other branches do not move. A motor defers placement even after the client has drawn its parts.
+#[test]
+fn joint_offset_writes_pay_for_the_moved_branch() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local function Part(anchored)
+            local p = Instance.new("Part")
+            p.Anchored, p.CanCollide, p.Parent = anchored, false, workspace
+            return p
+        end
+        local hub = Part(true)
+        local function Link(kind, a, b)
+            local j = Instance.new(kind)
+            j.Part0, j.Part1, j.Parent = a, b, hub
+            return j
+        end
+        local function Branch(kind, n, reverse)
+            local p = Part(n == 0)
+            for _ = 2, n do Link("Weld", p, Part(false)) end
+            return if reverse then Link(kind, p, hub) else Link(kind, hub, p)
+        end
+        local a, b = CFrame.new(0, 1, 0), CFrame.new(0, 2, 0)
+        local function Time(j, key, value)
+            j[key] = b
+            j[key] = a
+            local start = os.clock()
+            j[key] = value
+            return os.clock() - start
+        end
+        local rigs = {}
+        for _, kind in {"Weld", "Snap", "ManualWeld", "Glue", "ManualGlue", "Motor", "Motor6D"} do
+            local disabled = Branch(kind, 1)
+            disabled.Enabled = false
+            local spare = Branch(kind, 1)
+            Link("Weld", hub, spare.Part1)
+            rigs[kind] = {Branch(kind, 0), Branch(kind, 1), Branch(kind, 8, true), disabled, spare}
+        end
+        function shared.CheckOffsets(drawn)
+            for kind, rig in rigs do
+                local motor = rig[1]:IsA("Motor")
+                for _, key in {"C0", "C1"} do
+                    local base = Time(rig[1], key, b)
+                    local quiet = Time(rig[1], key, a)
+                    for i, j in rig do
+                        local n = if i == 2 then 1 elseif i == 3 then 8 else 0
+                        local extra = (Time(j, key, b) - base) * 1e9
+                        local want = if n == 0 then 0 elseif motor then 80
+                            elseif drawn then 700 + 280 * (n - 1) else 560 + 140 * (n - 1)
+                        assert(math.abs(extra - want) < 1, `{kind}.{key} branch {i}: {extra} ns, wanted {want}`)
+                        assert(math.abs(Time(j, key, a) - quiet) < 1e-9)
+                    end
+                end
+            end
+        end
+        shared.CheckOffsets(false)
+    "#);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("draw");
+    run(&lua, &engine, "shared.CheckOffsets(true)");
+}
+
 /// A link change pays for its assembly once a frame, as a playing client's does (cost.rs LINK_*, BODY_REBUILT_PART): an anchored
 /// hub welded to 1,000 parts against one welded to 10, a leaf's weld disabled at a frame's start, enabled again, the hub's
 /// AssemblyCenterOfMass read twice, and in the next frame the leaf anchored and unanchored. The first change of each frame costs

@@ -1886,6 +1886,20 @@ pub fn assembly_moved(carried: usize, across: usize) -> f64 {
     carried as f64 * JOINT_CARRIED + across as f64 * JOINT_ACROSS
 }
 
+/// Beyond a C0 or C1 write between anchors. Studio 0.751, repeated writes on a playing client and server:
+/// a motor defers placement (about 80 ns extra at 1 to 64 parts). A weld moving one part adds 560 ns,
+/// then about 140 ns per further part, roughly twice that slope for parts the client has drawn.
+/// A thousand other joints at the same hub add nothing to a repeated write to one joint.
+pub fn joint_offset(motor: bool, moved: usize, drawn: usize) -> f64 {
+    if moved == 0 {
+        0.0
+    } else if motor {
+        80e-9
+    } else {
+        420e-9 + 140e-9 * (moved + drawn) as f64
+    }
+}
+
 /// An ancestor IsDescendantOf, IsAncestorOf and the FindFirstAncestor finds look at, beyond [`method`]'s price for the call: the same
 /// client called them on a Part at the bottom of a chain of D Folders in the Workspace (os.clock around 5 to 20,000 calls, the median of
 /// 15, less an empty loop): 0.046 to 0.075 us a call at D = 1 and 10, 0.12 to 0.16 at 100, 1.13 to 1.34 at 1,000, 5.1 to 6.4 at 4,000,
@@ -2075,6 +2089,7 @@ pub fn write(reflection: &Reflection, class: ClassId, property: &str, changed: b
         return 0.06e-6;
     }
     if flags & cf::JOINT != 0 && (property == "C0" || property == "C1") {
+        // Moving parts through the joint adds joint_offset when they settle.
         return 0.14e-6;
     }
     if flags & cf::TEXT_OBJECT != 0 && property == "Text" {

@@ -49,21 +49,22 @@ pub use crate::world::joints::unread::in_engine;
 use in_engine::read_up;
 
 /// A joint moves `part` from `before` ([`in_engine::Unread::keep`]). A built assembly's root takes it along for good ([`super::carry`]). A client
-/// that has drawn the part places it at once, or by the end of what its server sent.
-pub(super) fn note(state: &mut State, part: InstanceId, before: Affine3A) {
+/// that has drawn the part places it at once, or by the end of what its server sent. Returns whether it placed it at once.
+pub(super) fn note(state: &mut State, part: InstanceId, before: Affine3A) -> bool {
     let unread = &state.joints.unread;
     if unread.carrying > 0 {
-        return;
+        return false;
     }
     if unread.by_motor == 0 && unread.drawing && marked(state, part).unwrap_or(unread.frame > 0) {
         let Some(arriving) = &mut state.joints.unread.arriving else {
             // (placed, with what a motor's C0 or C1 moved it by before)
             state.joints.unread.take(part);
-            return;
+            return true;
         };
         arriving.push(part);
     }
     state.joints.unread.keep(part, before);
+    false
 }
 
 /// A client begins (`on`) or ends taking what its server sent.

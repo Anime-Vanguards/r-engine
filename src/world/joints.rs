@@ -1036,7 +1036,7 @@ fn place(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setu
 /// How many parts it placed.
 #[doc(hidden)]
 pub fn settle(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, tolerant: bool) -> usize {
-    settle_with_skip(state, reflection, hooks, setup, assembly, Settling { tolerant, skip_place_memo: false, stepped: false }).0
+    settle_with_skip(state, reflection, hooks, setup, assembly, Settling { tolerant, skip_place_memo: false, stepped: false }).placed
 }
 
 /// [`settle`] for an assembly whose root was moved. One that is as it was built takes its parts along for good; in one that changed
@@ -1129,6 +1129,13 @@ struct Settling {
     stepped: bool,
 }
 
+#[derive(Default)]
+struct Placements {
+    placed: usize,
+    changed: usize,
+    drawn: usize,
+}
+
 fn settle_with_skip(
     state: &mut State,
     reflection: &Reflection,
@@ -1136,10 +1143,9 @@ fn settle_with_skip(
     setup: &Setup,
     assembly: &Assembly,
     Settling { tolerant, skip_place_memo, stepped }: Settling,
-) -> (usize, usize) {
+) -> Placements {
     let places = placed_from(state, setup, assembly, cframe_of(state, setup, assembly.nodes[0].part));
-    let mut placed = 0;
-    let mut changed = 0;
+    let mut counts = Placements::default();
     let held = state.ownership.may_go() && anchored(state, setup, assembly.nodes[0].part);
     let mut placing = PlacingGuard::new(state);
     for (index, node) in assembly.nodes.iter().enumerate() {
@@ -1157,13 +1163,13 @@ fn settle_with_skip(
             placing.joints.placing_skip_part = Some(node.part);
         }
         if core::raw_set_unsignalled(&mut placing, reflection, hooks, node.part, setup.cframe, frame::cframe_value(&target)) {
-            changed += 1;
+            counts.changed += 1;
             // (each side has its own simulation step, which poses the parts itself)
             if !stepped {
                 placing.joints.joint_placed(node.part);
                 if held { placing.ownership.carried(node.part, &current, &target); }
             }
-            unread::note(&mut placing, node.part, current);
+            counts.drawn += usize::from(unread::note(&mut placing, node.part, current));
         }
         if stepped {
             placing.joints.unread.take(node.part);
@@ -1171,9 +1177,9 @@ fn settle_with_skip(
         if skip_place_memo {
             placing.joints.placing_skip_part = None;
         }
-        placed += 1;
+        counts.placed += 1;
     }
-    (placed, changed)
+    counts
 }
 
 /// Keep the first 32 transforms inline so typical rigs settle without allocating.
@@ -1225,6 +1231,12 @@ pub fn settle_from_roots(state: &mut State, reflection: &Reflection, hooks: &Hoo
 /// the assemblies whose joints it turned ([`step_transforms`], [`step_motors`]).
 #[doc(hidden)]
 pub fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, seeds: &[InstanceId], tolerant: bool) {
+    settle_counted(state, reflection, hooks, setup, seeds, tolerant);
+}
+
+// Count changes in the existing placement pass. A joint moves only its own branch of the cached tree.
+fn settle_counted(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, seeds: &[InstanceId], tolerant: bool) -> (usize, usize) {
+    let (mut moved, mut drawn) = (0, 0);
     state.joints.visited_epoch = state.joints.visited_epoch.wrapping_add(1);
     if state.joints.visited_epoch == 0 {
         state.joints.visited_epoch = 1;
@@ -1258,9 +1270,12 @@ pub fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, s
             }
             if assembly.nodes.len() > 1 {
                 let settling = Settling { tolerant, skip_place_memo: skip_memo, stepped: !tolerant };
-                total_changed += settle_with_skip(state, reflection, hooks, setup, assembly, settling).1;
+                let counts = settle_with_skip(state, reflection, hooks, setup, assembly, settling);
+                total_changed += counts.changed;
+                drawn += counts.drawn;
             }
         }
+        moved += total_changed;
         if skip_memo && total_changed > 0 {
             let mut memo = found.memo.borrow_mut();
             memo.placed = memo.placed.wrapping_add(total_changed as u64);
@@ -1272,6 +1287,7 @@ pub fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, s
     if !tolerant {
         unread::in_engine::place_all(state, reflection);
     }
+    (moved, drawn)
 }
 
 /// Whether the assembly of the first of `parts` is as it was built (unread.rs)
@@ -1403,10 +1419,19 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
             return;
         }
         let seeds: Vec<InstanceId> = parts_of(state, &setup, id).into_iter().flatten().collect();
-        // (a Motor's or Motor6D's places no part itself: unread.rs)
-        if (name == setup.c0 || name == setup.c1) && setup.motor.is_some_and(|motor| reflection.class(state.dom.at(id).class).is_a(motor)) {
-            state.joints.unread.motor_built = as_built(state, reflection, &seeds);
-            settle_from_roots(&mut Raised::new(state, |joints| &mut joints.unread.by_motor), reflection, hooks, &setup, &seeds);
+        if name == setup.c0 || name == setup.c1 {
+            let motor = setup.motor.is_some_and(|motor| reflection.class(state.dom.at(id).class).is_a(motor));
+            let (moved, drawn) = if motor {
+                // A Motor or Motor6D defers placement (unread.rs).
+                state.joints.unread.motor_built = as_built(state, reflection, &seeds);
+                settle_counted(&mut Raised::new(state, |joints| &mut joints.unread.by_motor), reflection, hooks, &setup, &seeds, true)
+            } else {
+                settle_counted(state, reflection, hooks, &setup, &seeds, true)
+            };
+            // A Position or Orientation write already paid for the joints it rewrites.
+            if moved > 0 && !state.joints.placing() && !state.sched.is_muted() {
+                state.sched.charge_change(crate::spatial::cost::joint_offset(motor, moved, drawn));
+            }
             return;
         }
         // (an Enabled write that links nothing new places nothing in settled components, whose parts are where their joints put them)

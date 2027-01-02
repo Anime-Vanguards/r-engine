@@ -358,6 +358,42 @@ for _, Row in Writes do
 		end
 	end)
 end
+-- Keep Motor.C0 and Weld.C0 as the anchored controls. Build each moving branch once
+-- before warmup so it has been drawn by the first timed round.
+for _, Kind in { "Motor6D", "Weld" } do
+	for _, Property in { "C0", "C1" } do
+		for _, Count in { 1, 8, 64 } do
+			local Hub, Joint
+			local A, B = CFrame.new(0, 1, 0), CFrame.new(0, 2, 0)
+			W("write", Kind .. "." .. Property .. ".carried" .. Count, 1000, function(N, _, J)
+				for _ = 1, N // 2 do
+					J[Property] = A
+					J[Property] = B
+				end
+			end, {
+				Prepare = function(_, S)
+					if not Hub then
+						Hub = part(nil)
+						for I = 1, Count do
+							local P = part(Hub)
+							P.Anchored, P.CanCollide = false, false
+							local J = Instance.new(if I == 1 then Kind else "Weld")
+							J.Part0 = if I == 1 then Hub else Joint.Part1
+							J.Part1, J.Parent = P, Hub
+							if I == 1 then Joint = J end
+						end
+						Hub.Parent = S.Root
+					end
+					return Joint
+				end,
+				Finish = function()
+					Hub:Destroy()
+					Hub, Joint = nil, nil
+				end,
+			})
+		end
+	end
+end
 W("write", "Label.Text.letters", 4000, function(N, S)
 	local I = S.Label
 	for _ = 1, N // 2 do
