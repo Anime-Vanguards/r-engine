@@ -27400,7 +27400,7 @@ fn warmed_absolute_gui_reads_pay_for_the_layout_check_and_vector_once() {
 }
 
 #[test]
-fn relationship_walks_share_the_short_client_price_through_either_dispatch() {
+fn relationship_walks_discount_only_direct_client_descendant_checks() {
     for run_context in [super::RunContext::Client, super::RunContext::Server] {
         let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
@@ -27417,21 +27417,23 @@ fn relationship_walks_share_the_short_client_price_through_either_dispatch() {
                 for I = 1, 200 do F(A, B) end
                 return (os.clock() - T) * 1e9 / 200
             end
-            local function Check(Depth, Value)
-                local Expected = if Client then 26 + math.max(0, math.min(Depth, 128) - 10) * 0.8
+            local function Check(Depth, Value, Saving)
+                local Expected = if Client then 26 - (Saving or 0) + math.max(0, math.min(Depth, 128) - 10) * 0.8
                     + math.max(0, Depth - 128) * 1.2 else Depth * 1.2
                 assert(math.abs(Value - Expected) < 0.10, `{Depth}: {Value} vs {Expected} ns`)
             end
-            for _, Depth in {0, 1, 10, 11, 128, 129, 160} do
+            Cost(Root.IsAncestorOf, Root, Root) -- Warm the timing loop before the first difference.
+            for _, Depth in {0, 1, 10, 11, 64, 128, 129, 160} do
                 local Leaf = Nodes[Depth]
                 local Other = Instance.new("Folder")
                 for _, F in {Root.IsAncestorOf, function(A, B) return A:IsAncestorOf(B) end} do
                     Check(Depth, Cost(F, Root, Leaf) - Cost(F, Root, nil))
                     Check(Depth, Cost(F, Other, Leaf) - Cost(F, Other, nil))
                 end
-                for _, F in {Root.IsDescendantOf, function(A, B) return A:IsDescendantOf(B) end} do
-                    Check(Depth, Cost(F, Leaf, Root) - Cost(F, Leaf, nil))
-                    Check(Depth, Cost(F, Leaf, Other) - Cost(F, Leaf, nil))
+                for Index, F in {Root.IsDescendantOf, function(A, B) return A:IsDescendantOf(B) end} do
+                    local Saving = if Index == 2 then 5.398 else 0
+                    Check(Depth, Cost(F, Leaf, Root) - Cost(F, Leaf, nil), Saving)
+                    Check(Depth, Cost(F, Leaf, Other) - Cost(F, Leaf, nil), Saving)
                 end
             end
         "#);

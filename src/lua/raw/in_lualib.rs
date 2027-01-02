@@ -104,6 +104,10 @@ unsafe fn namecall_fast(state: *mut ffi::lua_State, replaced: bool) -> Out {
             && ffi::lua_type(state, 2) == ffi::LUA_TSTRING && !engine.options.server() && !engine.options.edit_mode()
         {
             crate::cost::ISA_NAMECALL
+        } else if exact == Some(K::IsDescendantOf as NameId) && matches!(member.call, Call::Base(Base::IsDescendantOf))
+            && stack_instance(state, 2).is_some() && !engine.options.server() && !engine.options.edit_mode()
+        {
+            -crate::cost::IS_DESCENDANT_OF_NAMECALL_SAVING
         } else {
             lower_first
         };

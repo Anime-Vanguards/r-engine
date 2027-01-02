@@ -6,6 +6,11 @@ use super::{ANCESTOR_STEP, CALL, ColdKind};
 /// client saved about 5 ns less than the clock predicted. A captured IsA already paid the host call.
 pub const ISA_NAMECALL: f64 = 5.0e-9;
 
+/// Studio 0.751.0.7511587, three playing clients. A direct IsDescendantOf with an Instance
+/// argument was cheaper by 4.18 and 2.98 ns at depth 1, 7.15 and 7.28 at depth 64 (hit, miss).
+/// Use the mean of the four median differences and keep the walk's measured slope.
+pub const IS_DESCENDANT_OF_NAMECALL_SAVING: f64 = 5.397786458333333e-9;
+
 /// Recursive FindFirstChildWhichIsA (Studio 0.751, repeated searches on a playing client). A hit ends
 /// the walk without descending. A miss scans the siblings and schedules their subtrees. Beyond the
 /// receiver, each nonempty list exhausted also costs a setup, even for the same total number of nodes.
