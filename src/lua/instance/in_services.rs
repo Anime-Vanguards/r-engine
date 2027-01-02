@@ -921,13 +921,22 @@ pub fn destroy(lua: &Lua, engine: &Rc<Engine>, id: InstanceId) -> Result<(), Flo
 /// [`destroy`] of `id`, leaving out the subtrees of the descendants in `later` (each destroyed on its own afterwards, in the
 /// caller's order: a loopback client's copies of a tree its server destroyed, loopback/replicate.rs destroy_run)
 pub fn destroy_leaving(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_hash::FxHashSet<InstanceId>>) -> Result<(), Flow> {
+    destroy_branch(engine, id, later, false)
+}
+
+#[doc(hidden)]
+pub fn clear_child(engine: &Rc<Engine>, id: InstanceId) -> Result<(), Flow> {
+    destroy_branch(engine, id, None, true)
+}
+
+fn destroy_branch(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_hash::FxHashSet<InstanceId>>, clear: bool) -> Result<(), Flow> {
     if engine.state.borrow().dom.at(id).has(flags::DESTROYED) {
         return Ok(());
     }
     // (before the destroy cuts the connections: a destroyed receiver's handler hears that it lost its event)
     super::super::stubs::events_leave(engine, super::super::stubs::leaving_events(engine, id));
     let outer = engine.state.borrow_mut().dom.begin_destroy_call();
-    let destroyed = destroy_subtree(engine, id, later);
+    let destroyed = destroy_subtree(engine, id, later, clear);
     engine.state.borrow_mut().dom.end_destroy_call(outer);
     crate::dispatch::world::physics::humanoid::scale::in_services::resize_asked(engine);
     destroyed
@@ -936,7 +945,8 @@ pub fn destroy_leaving(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId, later: O
 /// Destroys `id`, then each of its children's subtrees in turn, then finishes `id`: a stack of steps in place of recursion, since a
 /// script can build a chain deeper than any thread's stack holds frames for. An error ends the whole destroy where it stands, the
 /// instances above it unfinished.
-fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_hash::FxHashSet<InstanceId>>) -> Result<(), Flow> {
+fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_hash::FxHashSet<InstanceId>>, clear: bool) -> Result<(), Flow> {
+    use crate::dispatch::cost::DestroyScope;
     enum Step {
         Destroy(InstanceId, bool),
         /// Its subtree destroyed: the instance's own price (with its extra) and its deferred cleanup
@@ -947,13 +957,20 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
     #[cfg(feature = "bundles")]
     project::model_assets::before_leaving(engine, id);
     // Capture DataModel placement before begin_destroy detaches the root so descendants keep their placed status.
-    let (root_placed, loose_leaf) = {
+    let (root_placed, scope) = {
         let state = engine.state.borrow();
         let root = state.dom.at(id);
         let placed = root.parent.is_some_and(|parent| crate::dispatch::services::in_data_model(&state, parent));
-        let leaf = root.parent.is_none() && root.children.is_empty() && engine.options.studio
-            && !engine.options.edit_mode() && !engine.options.server();
-        (placed, leaf)
+        let scope = if !engine.options.studio || engine.options.edit_mode() || engine.options.server() {
+            DestroyScope::Ordinary
+        } else if root.parent.is_none() && root.children.is_empty() {
+            DestroyScope::Loose(&engine.reflection)
+        } else if placed && later.is_none() {
+            state.sched.touched.borrow().destroy_scope(id.index, &engine.reflection, clear)
+        } else {
+            DestroyScope::Ordinary
+        };
+        (placed, scope)
     };
     let mut steps = vec![Step::Destroy(id, root_placed)];
     while let Some(step) = steps.pop() {
@@ -1011,10 +1028,9 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
             let state = engine.state.borrow();
             let item = state.dom.at(id);
             let mut touched = state.sched.touched.borrow_mut();
-            let leaf = (loose_leaf && steps.is_empty()).then_some(&*engine.reflection);
-            let mut cold = touched.destroyed_with_leaf(id.index, item.class, leaf);
+            let mut cold = touched.destroyed_in(id.index, item.class, scope);
             if steps.is_empty() {
-                cold += touched.first_path(crate::dispatch::cost::Path::Destroy);
+                cold += touched.first_destroy_path(scope);
             }
             touched.count(|ops| ops.destroyed += 1);
             if children.len() > 1 && touched.kind(item.class) == crate::dispatch::cost::ColdKind::Part {
@@ -1169,7 +1185,9 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             }
             // Studio 0.751: the detached 1- and 4-Part effects templates added 1.073 and
             // 1.012 us per Part. Prorate sparse copies and cap at the measured three effects per Part.
-            if effects_tree && effects > 0 && parts > 0 && !crate::dispatch::services::in_data_model(&state, id) {
+            let detached_tree = effects_tree && parts > 0 && !crate::dispatch::services::in_data_model(&state, id);
+            let tree = detached_tree.then_some(&*engine.reflection);
+            if detached_tree && effects > 0 {
                 work += (effects as f64 / 3.0).min(parts as f64) * 1042.672e-9;
             }
             work += keys as f64 * crate::dispatch::cost::CLONE_ATTRIBUTE;
@@ -1180,7 +1198,7 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             let mut warm_emitters = 0;
             // Folder reads are included above. Still mark the source and pay for first use of the class.
             let cold = root_cold.map(|cold| cold && Some(root.class) != folder);
-            work += touched.cloned_source(id.index, root.class, cold, &mut warm_emitters);
+            work += touched.cloned_in_tree(id.index, root.class, cold, &mut warm_emitters, tree);
             if matches!(mode, CopyMode::ScriptClone) && client_leaf_emitter(engine, root) {
                 work += crate::dispatch::cost::CLONE_LEAF_EMITTER;
             }
@@ -1189,7 +1207,7 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             for &(source, _) in pairs.iter().skip(1) {
                 let class = state.dom.at(source).class;
                 let cold = (Some(class) == folder).then_some(false);
-                work += touched.cloned_source(source.index, class, cold, &mut warm_emitters);
+                work += touched.cloned_in_tree(source.index, class, cold, &mut warm_emitters, tree);
             }
             for &(_, node) in pairs {
                 touched.mark(node.index);

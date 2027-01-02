@@ -221,6 +221,53 @@ pub fn first_cloned(reflection: &Reflection, class: ClassId) -> f64 {
     }
 }
 
+/// Scope of a playing Studio client's destroy, captured before the root leaves Workspace.
+#[derive(Clone, Copy)]
+#[doc(hidden)]
+pub enum DestroyScope<'a> {
+    Ordinary,
+    Loose(&'a Reflection),
+    Fresh(&'a Reflection),
+    Clear(&'a Reflection),
+    Mature(&'a Reflection),
+}
+
+impl DestroyScope<'_> {
+    // Studio 0.751. First minus second with the path already warm. Each operation still
+    // consumes the same class stamp, including a free Beam on a loose leaf.
+    fn first(self, class: ClassId, fallback: f64) -> f64 {
+        let reflection = match self {
+            Self::Ordinary => return fallback,
+            Self::Loose(r) => return match &*r.class(class).name {
+                "Part" => 1100e-9,
+                "Model" => 100e-9,
+                "Tween" => 650e-9,
+                "Attachment" | "PointLight" => 150e-9,
+                "ParticleEmitter" => 300e-9,
+                "Beam" => 0.0,
+                _ => fallback,
+            },
+            Self::Fresh(r) | Self::Clear(r) | Self::Mature(r) => r,
+        };
+        let (direct, clear, mature) = match &*reflection.class(class).name {
+            "Part" => (5650e-9, 5050e-9, 16300e-9),
+            "Model" => (1200e-9, 900e-9, 1300e-9),
+            "Attachment" => (1150e-9, 550e-9, 2700e-9),
+            "ParticleEmitter" => (550e-9, 550e-9, 2350e-9),
+            "Beam" => (250e-9, 250e-9, 850e-9),
+            "PointLight" => (400e-9, 300e-9, 1150e-9),
+            "Folder" => (250e-9, 250e-9, fallback),
+            "IntValue" => (550e-9, 550e-9, fallback),
+            _ => return fallback,
+        };
+        match self {
+            Self::Clear(_) => clear,
+            Self::Mature(_) => mature,
+            _ => direct,
+        }
+    }
+}
+
 /// What the frame's first destroy of an instance of `class` adds beyond [`Path::Destroy`] (castprobe, the frame's first destroy of each
 /// template's copy less the second: a part 36 us, a MeshPart 40, a model 15, an attachment 11, a particle emitter 11, a beam 1, a trail
 /// 4, a light 14, a decal 6.5, a mesh 6.5, a folder or a value 5.5; another class 6).
@@ -1072,13 +1119,27 @@ impl Touched {
     /// What the frame's first use of `path` adds ([`PATH_FIRST`]); later uses in the frame nothing.
     #[inline]
     pub fn first_path(&mut self, path: Path) -> f64 {
+        self.first_path_at(path, PATH_FIRST[path as usize])
+    }
+
+    #[doc(hidden)]
+    pub fn first_destroy_path(&mut self, scope: DestroyScope<'_>) -> f64 {
+        if matches!(scope, DestroyScope::Fresh(_) | DestroyScope::Clear(_)) {
+            self.first_path_at(Path::Destroy, 1950e-9)
+        } else {
+            self.first_path(Path::Destroy)
+        }
+    }
+
+    #[inline]
+    fn first_path_at(&mut self, path: Path, price: f64) -> f64 {
         let stamp = &mut self.paths[path as usize];
         if *stamp == self.frame {
             self.seen(ColdKey::Path(path));
             0.0
         } else {
             *stamp = self.frame;
-            self.cold(PATH_FIRST[path as usize], ColdKey::Path(path))
+            self.cold(price, ColdKey::Path(path))
         }
     }
 
@@ -1134,6 +1195,12 @@ impl Touched {
     /// touched it in this frame, a cold template's read ([`clone_cold`]); marks it touched. `cold` says it for the root, which the
     /// call itself touched. `warm_emitters` counts only already touched emitters copied by this call.
     pub fn cloned_source(&mut self, index: u32, class: ClassId, cold: Option<bool>, warm_emitters: &mut usize) -> f64 {
+        self.cloned_in_tree(index, class, cold, warm_emitters, None)
+    }
+
+    /// Pass the reflection for a detached effects tree. Source reads and class stamps stay shared.
+    #[doc(hidden)]
+    pub fn cloned_in_tree(&mut self, index: u32, class: ClassId, cold: Option<bool>, warm_emitters: &mut usize, effects: Option<&Reflection>) -> f64 {
         let mut price = 0.0;
         let slot = class as usize;
         if self.cloned.len() <= slot {
@@ -1141,7 +1208,14 @@ impl Touched {
         }
         if self.cloned[slot] != self.frame {
             self.cloned[slot] = self.frame;
-            price += self.cold(self.class_price(class, 0), ColdKey::Cloned(class));
+            let first = match effects.map(|r| &*r.class(class).name) {
+                Some("Model") => 5600e-9,
+                Some("Attachment") => 5150e-9,
+                Some("ParticleEmitter") => 8700e-9,
+                Some("Beam") => 7100e-9,
+                _ => self.class_price(class, 0),
+            };
+            price += self.cold(first, ColdKey::Cloned(class));
         } else {
             self.seen(ColdKey::Cloned(class));
         }
@@ -1170,6 +1244,23 @@ impl Touched {
     /// Both placements share one stamp. Look up the measured class only on its first destroy.
     #[doc(hidden)]
     pub fn destroyed_with_leaf(&mut self, index: u32, class: ClassId, leaf: Option<&Reflection>) -> f64 {
+        self.destroyed_in(index, class, leaf.map_or(DestroyScope::Ordinary, DestroyScope::Loose))
+    }
+
+    /// The root's detach takes all live stamps. Read its age first, without spending a stamp
+    /// until begin_destroy has succeeded. ClearAllChildren starts one branch per direct child.
+    #[doc(hidden)]
+    pub fn destroy_scope<'a>(&self, index: u32, reflection: &'a Reflection, clear: bool) -> DestroyScope<'a> {
+        match self.entered.get(index as usize).copied().unwrap_or(0) {
+            0 => DestroyScope::Ordinary,
+            stamp if self.mature(stamp) => DestroyScope::Mature(reflection),
+            _ if clear => DestroyScope::Clear(reflection),
+            _ => DestroyScope::Fresh(reflection),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn destroyed_in(&mut self, index: u32, class: ClassId, scope: DestroyScope<'_>) -> f64 {
         let mut price = 0.0;
         let slot = class as usize;
         if self.destroyed.len() <= slot {
@@ -1177,16 +1268,7 @@ impl Touched {
         }
         if self.destroyed[slot] != self.frame {
             self.destroyed[slot] = self.frame;
-            // Studio 0.751, three clients. Median first minus second after a Folder led the path.
-            let first = match leaf.map(|reflection| &*reflection.class(class).name) {
-                Some("Part") => 1100e-9,
-                Some("Model") => 100e-9,
-                Some("Tween") => 650e-9,
-                Some("Attachment" | "PointLight") => 150e-9,
-                Some("ParticleEmitter") => 300e-9,
-                Some("Beam") => 0.0,
-                _ => self.class_price(class, 1),
-            };
+            let first = scope.first(class, self.class_price(class, 1));
             price += self.cold(first, ColdKey::Destroyed(class));
         } else {
             self.seen(ColdKey::Destroyed(class));

@@ -49,6 +49,29 @@ fn loose_and_placed_destroys_share_the_class_stamp_even_at_zero_price() {
 }
 
 #[test]
+fn workspace_cold_prices_share_stamps_and_age_only_at_the_frame_boundary() {
+    let reflection = Reflection::shared().unwrap();
+    let part = reflection.class_id("Part").unwrap();
+    let mut touched = Touched::new(Default::default());
+    touched.set_prices(&reflection);
+    touched.begin_frame(1);
+    touched.set_entered(1, true);
+    touched.set_entered(2, true);
+    touched.begin_step();
+    let fresh = touched.destroy_scope(1, &reflection, true);
+    assert_eq!(touched.first_destroy_path(fresh), 1950e-9);
+    assert_eq!(touched.first_path(Path::Destroy), 0.0);
+    assert_eq!(touched.destroyed_in(1, part, fresh), 5050e-9);
+    assert_eq!(touched.destroyed(3, part), 0.0);
+    touched.begin_frame(2);
+    let aged = touched.destroy_scope(2, &reflection, false);
+    assert_eq!(touched.first_destroy_path(aged), PATH_FIRST[Path::Destroy as usize]);
+    assert_eq!(touched.destroyed_in(2, part, aged), 16300e-9 + destroy_live(&reflection, part));
+    assert_eq!(touched.destroyed(2, part), 0.0);
+    assert!(matches!(touched.destroy_scope(2, &reflection, false), DestroyScope::Ordinary));
+}
+
+#[test]
 fn workspace_lifetime_is_paid_once_at_the_first_exit() {
     let reflection = Reflection::shared().unwrap();
     let part = reflection.class_id("Part").unwrap();

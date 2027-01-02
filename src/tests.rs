@@ -14994,6 +14994,75 @@ fn client_prices_tag_results_and_local_moves_in_detached_trees() {
 }
 
 #[test]
+fn studio_client_prices_workspace_removals_and_detached_effects_copies() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        shared.dead = Instance.new("Folder")
+        shared.dead:Destroy()
+        local p = Instance.new("Part", workspace)
+        shared.a = Instance.new("Attachment", p)
+        shared.b = Instance.new("Attachment", p)
+    "#);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local function check(label, actual, expected)
+            assert(math.abs(actual - expected) < 80, label .. " " .. tostring(actual))
+        end
+        local function pair(f, a, b)
+            local function measure(x)
+                local t = os.clock()
+                f(x)
+                return (os.clock() - t) * 1e9
+            end
+            return measure(a) - measure(b)
+        end
+        local function destroy(x) x:Destroy() end
+        local function clear(x) x:ClearAllChildren() end
+        local function clone(x) return x:Clone() end
+        local dead = Instance.new("Folder")
+        local empty = Instance.new("Folder")
+        -- The caller supplies a destroyed receiver from the preceding frame.
+        for _ = 1, 2 do destroy(shared.dead) clear(empty) end
+        local function child(class, parent)
+            local x = Instance.new(class)
+            x.Parent = parent
+            return x
+        end
+        local function bin(class)
+            local x = child("Folder", workspace)
+            child(class, x)
+            return x
+        end
+        check("path and Folder", pair(destroy, bin("BoolValue"), bin("BoolValue")), 1950 + 250 + 5500)
+        check("fresh Part", pair(destroy, child("Part", workspace), child("Part", workspace)), 5650)
+        check("clear Model", pair(clear, bin("Model"), bin("Model")), 900)
+        check("warm Part", pair(clear, bin("Part"), bin("Part")), 0)
+        check("mature Attachment", pair(destroy, shared.a, shared.b), 2700)
+        check("detached PointLight", pair(destroy, child("PointLight", dead), child("PointLight", dead)), 14000)
+        local part = Instance.new("Part")
+        clone(part)
+        clone(part)
+        local function tree(class)
+            local x = Instance.new("Part")
+            child(class, x)
+            return x
+        end
+        local emitter = tree("ParticleEmitter")
+        check("tree ParticleEmitter", pair(clone, emitter, emitter), 8700)
+        local beam = tree("Beam")
+        check("tree Beam", pair(clone, beam, beam), 7100)
+        local model = Instance.new("Model")
+        child("Part", model)
+        check("tree Model", pair(clone, model, model), 5600)
+        local mixed = Instance.new("Folder")
+        child("Attachment", mixed)
+        check("ordinary tree", pair(clone, mixed, mixed), 7000 + 12000)
+    "#);
+}
+
+#[test]
 fn studio_destroy_class_fees_distinguish_parentless_leaves_from_parented_instances() {
     let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, ..Options::default() });
     engine_lua::modules::interpret_all(&lua, &engine);
@@ -15020,7 +15089,7 @@ fn studio_destroy_class_fees_distinguish_parentless_leaves_from_parented_instanc
         if placed then
             local folder = make("Folder")
             check("Part", 36000, folder)
-            check("Model", 15000, workspace)
+            check("Model", 1200, workspace)
             check("Beam", 1000, folder)
             return
         end
