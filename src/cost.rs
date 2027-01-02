@@ -3170,9 +3170,16 @@ pub const EARLY_BEATS_SLOT: usize = 125;
 pub const EARLY_ERRORS_SLOT: usize = 126;
 pub const ERROR_GATE_SLOT: usize = 127;
 
+/// Unpriced calibration data in spare hostops (patches/luau/76 through 78). No profiler dirty bits.
+pub const SHAPES_SLOT: usize = 134;
+pub const SHAPES_BANK: usize = 42;
+pub const CHILD_WRAPPERS_SLOT: usize = SHAPES_SLOT + 2 * SHAPES_BANK;
+pub const SHAPES_COUNT: usize = CHILD_WRAPPERS_SLOT + 1 - SHAPES_SLOT;
+const _: () = assert!(CHILD_WRAPPERS_SLOT + 1 == FIRST_SPECIAL_SLOT);
+
 /// The engine instructions hostops counted: its opcodes' slots, without the slots that count other work
 pub fn host_instructions(c: &VmCounters) -> u64 {
-    c.hostops[..FORMAT_OTHER_SLOT].iter().chain(&c.hostops[HASH_REHASHED_OTHER_SLOT + 1..INTEGER_EMPTY_SLOT]).chain(&c.hostops[ERROR_GATE_SLOT + 1..FIRST_SPECIAL_SLOT]).sum::<u64>()
+    c.hostops[..FORMAT_OTHER_SLOT].iter().chain(&c.hostops[HASH_REHASHED_OTHER_SLOT + 1..INTEGER_EMPTY_SLOT]).chain(&c.hostops[ERROR_GATE_SLOT + 1..SHAPES_SLOT]).sum::<u64>()
 }
 
 /// Cold per-frame Luau, in nanoseconds: what a client pays the first time in a frame a script touches a table, calls a Luau closure or

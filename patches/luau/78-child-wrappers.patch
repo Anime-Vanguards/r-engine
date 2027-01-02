@@ -1,0 +1,31 @@
+# Topic: Record wrappers made while the host lists children, respecting the work counter switch
+#
+# Why upstream lacks it: the host samples these unpriced work counters for calibration.
+
+diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
+--- a/luau/VM/include/lua.h
++++ b/luau/VM/include/lua.h
+@@ -398,6 +398,7 @@
+ } lua_WorkCounters;
+ 
+ LUA_API const lua_WorkCounters* lua_workcounters(lua_State* L);
++LUA_API void lua_workchildwrappers(lua_State* L, size_t count); // new userdata made by GetChildren
+ // marks the Luau function at idx and every function defined in it as the host's own (not counted as script work)
+ LUA_API void lua_setworkexempt(lua_State* L, int idx);
+ // whether the value at idx is a Luau function a host marked as its own (lua_setworkexempt)
+diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
+--- a/luau/VM/src/lapi.cpp
++++ b/luau/VM/src/lapi.cpp
+@@ -1607,6 +1607,12 @@
+     return &L->global->work;
+ }
+ 
++void lua_workchildwrappers(lua_State* L, size_t count)
++{
++    if (!L->global->workoff)
++        L->global->work.hostops[LUA_SHAPE_FIRST + 2 * LUA_SHAPE_BANK] += count;
++}
++
+ static void setworkexempt(lua_State* L, Proto* p)
+ {
+     p->flags |= LUAU_PROTO_WORK_EXEMPT;

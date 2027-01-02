@@ -861,7 +861,7 @@ reentry:
                     if (LUAU_LIKELY(ttisstring(gkey(n)) && tsvalue(gkey(n)) == tsvalue(kv) && !ttisnil(gval(n))))
                     {
                         if (CountWork && !h->metatable)
-                            luaE_fieldhit(L);
+                            luaE_fieldread(L, LUA_SHAPE_SAME);
                         setobj2s(L, ra, gval(n));
                         VM_NEXT();
                     }
@@ -870,10 +870,10 @@ reentry:
                         // fast-path: value is not in expected slot, but the table lookup doesn't involve metatable
                         const TValue* res = luaH_getstr(h, tsvalue(kv));
 
+                        if (CountWork)
+                            luaE_fieldread(L, ttisnil(res) ? LUA_SHAPE_NIL : LUA_SHAPE_RETRY);
                         if (res != luaO_nilobject)
                         {
-                            if (CountWork && !ttisnil(res))
-                                luaE_fieldhit(L);
                             int cachedslot = gval2slot(h, res);
                             // save cachedslot to accelerate future lookups; patches currently executing instruction since pc-2 rolls back two pc++
                             VM_PATCH_C(pc - 2, cachedslot);
@@ -1556,6 +1556,13 @@ reentry:
                 Instruction feedback_slot = *pc++;
                 VM_CASE_STKID ra = VM_REG(LUAU_INSN_A(insn));
 
+                if (CountWork && luaE_scriptinsn(L))
+                {
+                    uint64_t* shapes = L->global->work.hostops + luaE_shapeBase(workops == L->global->work.nativeops);
+                    shapes[LUA_SHAPE_ARGS + luaE_shapeArgs(LUAU_INSN_B(insn))]++;
+                    shapes[LUA_SHAPE_WANT + luaE_shapeWant(LUAU_INSN_C(insn))]++;
+                }
+
                 int nparams = LUAU_INSN_B(insn) - 1;
                 int nresults = LUAU_INSN_C(insn) - 1;
 
@@ -1715,6 +1722,14 @@ reentry:
                     (b == LUA_MULTRET) ? L->top : ra + b; // copy as much as possible for MULTRET calls, and only as much as needed otherwise
 
                 int nresults = ci->nresults;
+
+                if (CountWork && luaE_scriptinsn(L))
+                {
+                    uint64_t* shapes = L->global->work.hostops + luaE_shapeBase(workops == L->global->work.nativeops);
+                    int produced = int(valend - vali);
+                    shapes[LUA_SHAPE_RETURN + 5 * luaE_shapeWant(nresults + 1) + (produced < 4 ? produced : 4)]++;
+                    shapes[LUA_SHAPE_OPEN] += b == LUA_MULTRET;
+                }
 
                 // copy return values into parent stack (but only up to nresults!), fill the rest with nil
                 // note: in MULTRET context nresults starts as -1 so i != 0 condition never activates intentionally

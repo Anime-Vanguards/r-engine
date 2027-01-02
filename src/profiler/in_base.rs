@@ -273,6 +273,8 @@ pub struct Mark {
     /// What the VM and the profilers had counted so far, once the VM is installed: a phase's figures are the difference
     /// between its mark's and the next one's (the last phase's: the profile's end, [`State::end`])
     pub totals: Option<Totals>,
+    /// Optional cumulative, unpriced VM shapes at this mark, kept off the Luau heap.
+    pub shapes: Option<Box<[u64; crate::cost::SHAPES_COUNT]>>,
     /// What the run's scripts had asked the engine to do so far (cost::EngineOps), once the engine is installed
     pub engine: Option<crate::cost::EngineOps>,
 }

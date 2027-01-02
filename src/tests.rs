@@ -13445,6 +13445,48 @@ fn studio_client_prices_child_lists_and_missed_names() {
 }
 
 #[test]
+fn child_wrappers_count_only_fresh_results() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let count = || vm_counts(&engine).hostops[crate::cost::CHILD_WRAPPERS_SLOT];
+    for expression in ["_G.copy:GetChildren()", "_G.get(_G.copy)"] {
+        run(&lua, &engine, r#"
+            local root = Instance.new("Folder")
+            for _ = 1, 4 do Instance.new("Folder", root) end
+            _G.copy = root:Clone()
+            _G.copy.Parent = game:GetService("ReplicatedStorage")
+            _G.get = root.GetChildren
+        "#);
+        let before = count();
+        run(&lua, &engine, &format!("_G.held = {expression} assert(#_G.held == 4)"));
+        assert_eq!(count() - before, 4, "{expression}");
+        run(&lua, &engine, &format!("local t = {expression} assert(t ~= _G.held and t[1] == _G.held[1])"));
+        assert_eq!(count() - before, 4, "template clone or retained wrappers");
+        run(&lua, &engine, r#"
+            local other = _G.copy:Clone()
+            assert(#other:GetDescendants() == 4)
+            other:Destroy()
+            _G.copy:Destroy()
+        "#);
+        assert_eq!(count() - before, 4, "descendants are separate");
+    }
+}
+
+#[test]
+fn shapes_do_not_change_instruction_totals_or_prices() {
+    use crate::cost::{self, CHILD_WRAPPERS_SLOT, SHAPES_SLOT};
+    let (_lua, engine) = start();
+    let mut c = vm_counts(&engine);
+    let price = |v: &cost::VmCounters| (cost::counted(v).to_bits(), cost::luau(v).to_bits(), cost::host_instructions(v));
+    let before = price(&c);
+    for slot in SHAPES_SLOT..=CHILD_WRAPPERS_SLOT {
+        c.hostops[slot] = 1_000_000;
+        assert_eq!(price(&c), before, "slot {slot}");
+    }
+}
+
+#[test]
 fn descendant_wrapper_price_counts_only_new_userdata_in_client_play() {
     use super::RunContext::{Client, Edit, Server};
     for (mode, run_context) in [("play", Client), ("play", Server), ("edit", Edit)] {

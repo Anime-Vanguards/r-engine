@@ -843,7 +843,7 @@ fn optional_instance(lua: &Lua, engine: &Engine, id: Option<InstanceId>) -> Ret 
     }]))
 }
 
-fn instance_list(lua: &Lua, engine: &Engine, ids: &[InstanceId], wrapper_price: f64) -> Ret {
+fn instance_list(lua: &Lua, engine: &Engine, ids: &[InstanceId], descendant_price: Option<f64>) -> Ret {
     let table = lua.create_table_with_capacity(ids.len(), 0)?;
     let mut misses = 0;
     for &id in ids {
@@ -851,8 +851,15 @@ fn instance_list(lua: &Lua, engine: &Engine, ids: &[InstanceId], wrapper_price: 
         misses += miss as usize;
         table.raw_push(&value)?;
     }
-    if misses > 0 && wrapper_price > 0.0 {
-        charge_work(engine, misses as f64 * wrapper_price);
+    if misses > 0 {
+        if let Some(price) = descendant_price {
+            if price > 0.0 {
+                charge_work(engine, misses as f64 * price);
+            }
+        } else {
+            // SAFETY: this method is running in the live VM whose wrappers we just pushed.
+            unsafe { crate::luau::ffi::lua_workchildwrappers(lua.state(), misses) }
+        }
     }
     Ok(values([LuaValue::Table(table)]))
 }
@@ -1169,7 +1176,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             children.retain(|child| !hidden.contains(child));
         }
         charge_work(engine, children.len() as f64 * child_list_price(engine));
-        instance_list(lua, engine, &children, 0.0)
+        instance_list(lua, engine, &children, None)
     });
     behaviors.add_method(base, K::GetChildren as NameId, get_children.clone());
     behaviors.add_method(base, K::children as NameId, get_children.clone());
@@ -1189,7 +1196,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             charge_work(engine, first);
         }
         charge_work(engine, descendants.len() as f64 * crate::cost::LISTED);
-        instance_list(lua, engine, &descendants, descendant_wrapper_price(engine))
+        instance_list(lua, engine, &descendants, Some(descendant_wrapper_price(engine)))
     }));
     // A missing name raises (measured in a playing client, Studio 0.744, tools/parity/probes/instances.luau; no position):
     // FindFirstChild(nil) is a script's bug in Roblox, not a miss

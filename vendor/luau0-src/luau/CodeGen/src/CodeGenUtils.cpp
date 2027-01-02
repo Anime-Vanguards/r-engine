@@ -1076,10 +1076,15 @@ const Instruction* executeGETTABLEKS(lua_State* L, const Instruction* pc, StkId 
             // fast-path: value is not in expected slot, but the table lookup doesn't involve metatable
             const TValue* res = luaH_getstr(h, tsvalue(kv));
 
+            if ((cl->l.p->execflags & PEF_WORK_CLOCKED) != 0)
+            {
+                // A type-specialized fallback can bypass CHECK_SLOT_MATCH. Compare before patching C.
+                int predicted = LUAU_INSN_C(insn) & h->nodemask8;
+                bool same = res == gval(&h->node[predicted]);
+                luaE_fieldread(L, ttisnil(res) ? LUA_SHAPE_NIL : same ? LUA_SHAPE_SAME : LUA_SHAPE_RETRY);
+            }
             if (res != luaO_nilobject)
             {
-                if ((cl->l.p->execflags & PEF_WORK_CLOCKED) != 0 && !ttisnil(res))
-                    luaE_fieldhit(L);
                 int cachedslot = gval2slot(h, res);
                 // save cachedslot to accelerate future lookups; patches currently executing instruction since pc-2 rolls back two pc++
                 VM_PATCH_C(pc - 2, cachedslot);

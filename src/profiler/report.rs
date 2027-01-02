@@ -873,6 +873,8 @@ json_struct! {
         script_rehashes: Option<u64>,
         seconds: f64,
         #[skip_none]
+        shapes: Option<&'a [u64]>,
+        #[skip_none]
         vm: Option<MarkVmJson>,
         work_ms: f64,
     }
@@ -4486,6 +4488,7 @@ fn mark_json(mark: &Mark) -> MarkJson<'_> {
         script_rehash_keys: None,
         script_rehashes: None,
         seconds: mark.seconds,
+        shapes: mark.shapes.as_ref().map(|counts| counts.as_slice()),
         vm: None,
         work_ms: ms(mark.work),
     };

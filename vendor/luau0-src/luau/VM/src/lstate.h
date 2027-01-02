@@ -581,9 +581,44 @@ inline void luaE_errorbeat(global_State* g)
     }
 }
 
-inline void luaE_fieldhit(lua_State* L)
+// Unpriced diagnostics in unused hostops, outside the profiler dirty mask. One bank per opcode stream.
+// CALLFB: encoded B (open, 0..5, 6+) and C (open, 0..2, 3+). RETURN: requested x actual, plus open B.
+enum
 {
-    if (luaE_interpretedinsn(L))
+    LUA_SHAPE_ARGS = 0,
+    LUA_SHAPE_WANT = 8,
+    LUA_SHAPE_RETURN = 13,
+    LUA_SHAPE_OPEN = 38,
+    LUA_SHAPE_SAME = 39,
+    LUA_SHAPE_RETRY = 40,
+    LUA_SHAPE_NIL = 41,
+    LUA_SHAPE_BANK = 42,
+    LUA_SHAPE_FIRST = 134,
+};
+static_assert(LUA_SHAPE_FIRST + 2 * LUA_SHAPE_BANK + 1 == LUA_WORK_DATA, "shape banks and child wrappers must precede the host marks");
+
+inline int luaE_shapeBase(bool native)
+{
+    return LUA_SHAPE_FIRST + (native ? LUA_SHAPE_BANK : 0);
+}
+
+inline int luaE_shapeWant(int encoded)
+{
+    return encoded < 4 ? encoded : 4;
+}
+
+inline int luaE_shapeArgs(int encoded)
+{
+    return encoded < 7 ? encoded : 7;
+}
+
+inline void luaE_fieldread(lua_State* L, int outcome)
+{
+    if (!luaE_scriptinsn(L))
+        return;
+    bool native = (ci_func(L->ci)->l.p->flags & LUAU_PROTO_WORK_NATIVE) != 0;
+    L->global->work.hostops[luaE_shapeBase(native) + outcome]++;
+    if (!native && outcome != LUA_SHAPE_NIL)
     {
         L->global->work.hostops[LUA_WORK_FIELDHITS]++;
         luaE_workmarkhostop(L->global, LUA_WORK_FIELDHITS);

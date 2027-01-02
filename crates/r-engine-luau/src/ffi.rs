@@ -496,6 +496,7 @@ unsafe extern "C-unwind" {
     pub fn lua_gc(L: *mut lua_State, what: c_int, data: c_int) -> c_int;
     pub fn lua_memorydump(L: *mut lua_State, file: *mut c_void, categoryName: Option<lua_CategoryName>);
     pub fn lua_workcounters(L: *mut lua_State) -> *const lua_WorkCounters;
+    pub fn lua_workchildwrappers(L: *mut lua_State, count: usize);
     pub fn lua_setworkexempt(L: *mut lua_State, idx: c_int);
     pub fn lua_isworkexempt(L: *mut lua_State, idx: c_int) -> c_int;
     pub fn lua_setfenvguard(guard: Option<lua_FenvGuard>);

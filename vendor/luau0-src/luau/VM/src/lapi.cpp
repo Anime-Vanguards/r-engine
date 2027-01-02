@@ -1607,6 +1607,12 @@ const lua_WorkCounters* lua_workcounters(lua_State* L)
     return &L->global->work;
 }
 
+void lua_workchildwrappers(lua_State* L, size_t count)
+{
+    if (!L->global->workoff)
+        L->global->work.hostops[LUA_SHAPE_FIRST + 2 * LUA_SHAPE_BANK] += count;
+}
+
 static void setworkexempt(lua_State* L, Proto* p)
 {
     p->flags |= LUAU_PROTO_WORK_EXEMPT;

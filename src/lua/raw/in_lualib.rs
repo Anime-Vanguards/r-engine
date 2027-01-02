@@ -159,7 +159,10 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 if let Some(hidden) = crate::services::studio_view::hidden_from(engine, state) {
                     let dom_state = engine.state.borrow();
                     let children: Vec<InstanceId> = dom_state.dom.at(id).children.iter().copied().filter(|child| !hidden.contains(child)).collect();
-                    push_instance_list(state, api, &dom_state, &children, item_price);
+                    let misses = push_instance_list(state, api, &dom_state, &children, item_price);
+                    if misses != 0 {
+                        ffi::lua_workchildwrappers(state, misses);
+                    }
                     return Out::Ret(1);
                 }
                 let dom_state = engine.state.borrow();
@@ -177,7 +180,10 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     }
                     ffi::lua_pop(state, 2);
                 }
-                push_instance_list(state, api, &dom_state, instance.children.slice(), item_price);
+                let misses = push_instance_list(state, api, &dom_state, instance.children.slice(), item_price);
+                if misses != 0 {
+                    ffi::lua_workchildwrappers(state, misses);
+                }
                 // Clone the private template while it is live and the list is unchanged.
                 if !instance.children.is_empty() && rooted(&dom_state, id, dom_state.collection.game) {
                     let slot = api.value_slot(id, instance.child_version);

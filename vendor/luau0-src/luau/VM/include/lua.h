@@ -398,6 +398,7 @@ typedef struct lua_WorkCounters
 } lua_WorkCounters;
 
 LUA_API const lua_WorkCounters* lua_workcounters(lua_State* L);
+LUA_API void lua_workchildwrappers(lua_State* L, size_t count); // new userdata made by GetChildren
 // marks the Luau function at idx and every function defined in it as the host's own (not counted as script work)
 LUA_API void lua_setworkexempt(lua_State* L, int idx);
 // whether the value at idx is a Luau function a host marked as its own (lua_setworkexempt)

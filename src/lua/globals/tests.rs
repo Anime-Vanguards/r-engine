@@ -304,6 +304,11 @@ fn work_clocked_arithmetic_counts_a_mistyped_local_once() {
 
 #[cfg(all(feature = "jit", target_arch = "x86_64"))]
 fn check_clocked_library(source: &str, expected: i32, check: impl Fn(&crate::cost::VmCounters, &crate::cost::VmCounters)) {
+    check_clocked_chunk(source, expected, false, check)
+}
+
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+fn check_clocked_chunk(source: &str, expected: i32, enable_native: bool, check: impl Fn(&crate::cost::VmCounters, &crate::cost::VmCounters)) {
     use crate::{cost, lua::modules, luau::{Function, Value}};
     if unsafe { crate::luau::ffi::luau_codegen_supported() } == 0 {
         return;
@@ -322,6 +327,9 @@ fn check_clocked_library(source: &str, expected: i32, check: impl Fn(&crate::cos
         unsafe { crate::luau::ffi::lua_setsafeenv(lua.state(), crate::luau::ffi::LUA_GLOBALSINDEX, 1) };
         let outer = lua.load("=Outer", "local less = ... table.sort({2, 1}, less)").unwrap();
         let outer = cost::engine_luau(lua, outer).unwrap();
+        if enable_native {
+            cost::set_work_native(lua, true);
+        }
         let chunk = modules::load(lua, &emulator.engine, || lua.load("=Library", source)).unwrap();
         let f = chunk.call_one(&[]).unwrap().read::<Function>().unwrap();
         cost::set_work_counting(lua, true);
@@ -345,6 +353,54 @@ fn check_clocked_library(source: &str, expected: i32, check: impl Fn(&crate::cos
     check(&before, &after);
     check(&compiled_before, &compiled_after);
     assert_eq!(interpreted, compiled);
+}
+
+#[cfg(all(feature = "jit", target_arch = "x86_64"))]
+#[test]
+fn work_clocked_call_and_field_shapes() {
+    use crate::cost::{FIELD_HITS_SLOT, SHAPES_BANK, SHAPES_SLOT};
+    for directive in ["", "--!native"] {
+        let source = r#"
+            local keys = {"k","s","c","K","S","C","[","{"}
+            local a, b = {}, {}
+            for i = 1, 8 do a[keys[i]] = 1 b[keys[9-i]] = 1 end
+            local list = {a, a, b, b, {}}
+            local meta = setmetatable({k=1}, {})
+            local functions = {
+                function() end,
+                function(x) return x, 2, 3 end,
+                function(...) return ... end,
+            }
+            return function(n)
+                local sum = meta.k
+                for i = 1, #list do sum += list[i].k or 0 end -- keep one read site under loop unrolling
+                functions[1]()
+                functions[2](n)
+                local x = functions[2](n)
+                local y, z = functions[3](n, 2)
+                return sum + x + y + z
+            end
+        "#;
+        check_clocked_chunk(&format!("{directive}{source}"), 21, true, |before, after| {
+            let native = after.nativeops[87] != before.nativeops[87];
+            assert_eq!(native, !directive.is_empty());
+            let (base, other) = if native { (SHAPES_SLOT + SHAPES_BANK, SHAPES_SLOT) } else { (SHAPES_SLOT, SHAPES_SLOT + SHAPES_BANK) };
+            let delta = |i: usize| after.hostops[i] - before.hostops[i];
+            let mut expected = [0u64; SHAPES_BANK];
+            expected[1..4].copy_from_slice(&[1, 2, 1]); // 0, 1, 2 arguments
+            expected[9..12].copy_from_slice(&[2, 1, 1]); // 0, 1, 2 requested
+            for (row, produced) in [(0, 1), (1, 0), (1, 3), (2, 3), (3, 2)] {
+                expected[13 + 5 * row + produced] += 1;
+            }
+            expected[38] = 1; // return ...
+            expected[39..].copy_from_slice(&[2, 2, 1]); // warm site ends on b, metatable excluded
+            for (i, count) in expected.into_iter().enumerate() {
+                assert_eq!(delta(base + i), count, "{directive} slot {i}");
+                assert_eq!(delta(other + i), 0);
+            }
+            assert_eq!(delta(FIELD_HITS_SLOT), if native { 0 } else { 4 });
+        });
+    }
 }
 
 #[cfg(all(feature = "jit", target_arch = "x86_64"))]

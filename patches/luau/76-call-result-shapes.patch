@@ -1,0 +1,152 @@
+# Topic: Count CALLFB arities and requested versus produced RETURN values in both work streams
+#
+# Why upstream lacks it: the host samples these unpriced work counters for calibration.
+
+diff --git a/luau/CodeGen/src/IrLoweringX64.cpp b/luau/CodeGen/src/IrLoweringX64.cpp
+--- a/luau/CodeGen/src/IrLoweringX64.cpp
++++ b/luau/CodeGen/src/IrLoweringX64.cpp
+@@ -1,6 +1,7 @@
+ // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
+ #include "IrLoweringX64.h"
+ 
++#include "Luau/Bytecode.h"
+ #include "Luau/CodeGenOptions.h"
+ #include "Luau/DenseHash.h"
+ #include "Luau/IrCallWrapperX64.h"
+@@ -48,6 +49,41 @@
+     );
+ 
+     build.align(kFunctionAlignment, X64::AlignmentDataX64::Ud2);
++}
++
++static int32_t shapeOffset(bool native, int slot)
++{
++    return int32_t(offsetof(global_State, work) + offsetof(lua_WorkCounters, hostops) + (luaE_shapeBase(native) + slot) * sizeof(uint64_t));
++}
++
++// RETURN runs with all registers free. Read the actual range before emitInstReturn moves any results.
++static void countReturn(AssemblyBuilderX64& build, bool native, int ra, int actual)
++{
++    Label skip;
++    build.mov(rax, qword[rState + offsetof(lua_State, global)]);
++    build.cmp(byte[rax + offsetof(global_State, workoff)], 0);
++    build.jcc(ConditionX64::NotZero, skip);
++    build.mov(rcx, qword[rState + offsetof(lua_State, ci)]);
++    build.mov(ecx, dword[rcx + offsetof(CallInfo, nresults)]);
++    build.add(ecx, 1);
++    build.mov(edx, 4);
++    build.cmp(ecx, edx);
++    build.cmov(ConditionX64::Above, ecx, edx);
++    build.lea(rcx, addr[rcx + rcx * 4]);
++    if (actual == LUA_MULTRET)
++    {
++        build.inc(qword[rax + shapeOffset(native, LUA_SHAPE_OPEN)]);
++        build.mov(rdi, qword[rState + offsetof(lua_State, top)]);
++        build.sub(rdi, rBase);
++        build.sub(rdi, int32_t(ra * sizeof(TValue)));
++        build.shr(rdi, kTValueSizeLog2);
++        build.cmp(edi, edx);
++        build.cmov(ConditionX64::Above, edi, edx);
++        build.add(ecx, edi);
++        actual = 0;
++    }
++    build.inc(qword[rax + rcx * 8 + shapeOffset(native, LUA_SHAPE_RETURN + (actual < 4 ? actual : 4))]);
++    build.setLabel(skip);
+ }
+ 
+ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
+@@ -2694,6 +2730,15 @@
+                     build.inc(qword[globalReg.reg + disp]);
+                 else
+                     build.add(qword[globalReg.reg + disp], int32_t(p.count));
++
++                if (p.op == LOP_CALLFB)
++                {
++                    // Calls terminate the work block (INTERRUPT). The second word is the feedback slot.
++                    Instruction call = function.proto->code[wb.endPc - 2];
++                    CODEGEN_ASSERT(p.count == 1 && LUAU_INSN_OP(call) == LOP_CALLFB);
++                    build.inc(qword[globalReg.reg + shapeOffset(function.workNative, LUA_SHAPE_ARGS + luaE_shapeArgs(LUAU_INSN_B(call)))]);
++                    build.inc(qword[globalReg.reg + shapeOffset(function.workNative, LUA_SHAPE_WANT + luaE_shapeWant(LUAU_INSN_C(call)))]);
++                }
+             }
+         }
+ 
+@@ -2957,6 +3002,8 @@
+     case IrCmd::RETURN:
+         regs.assertAllFree();
+         regs.assertNoSpills();
++        if (function.workClocked)
++            countReturn(build, function.workNative, vmRegOp(OP_A(inst)), intOp(OP_B(inst)));
+         emitInstReturn(build, helpers, vmRegOp(OP_A(inst)), intOp(OP_B(inst)), function.variadic);
+         break;
+     case IrCmd::FORGLOOP:
+diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
+--- a/luau/VM/src/lstate.h
++++ b/luau/VM/src/lstate.h
+@@ -579,6 +579,34 @@
+         slots[LUA_WORK_EARLYERRORS]++;
+         luaE_workmarkbit(g, LUA_WBIT_EARLYERRORS);
+     }
++}
++
++// Unpriced diagnostics in unused hostops, outside the profiler dirty mask. One bank per opcode stream.
++// CALLFB: encoded B (open, 0..5, 6+) and C (open, 0..2, 3+). RETURN: requested x actual, plus open B.
++enum
++{
++    LUA_SHAPE_ARGS = 0,
++    LUA_SHAPE_WANT = 8,
++    LUA_SHAPE_RETURN = 13,
++    LUA_SHAPE_OPEN = 38,
++    LUA_SHAPE_BANK = 42,
++    LUA_SHAPE_FIRST = 134,
++};
++static_assert(LUA_SHAPE_FIRST + 2 * LUA_SHAPE_BANK + 1 == LUA_WORK_DATA, "shape banks and child wrappers must precede the host marks");
++
++inline int luaE_shapeBase(bool native)
++{
++    return LUA_SHAPE_FIRST + (native ? LUA_SHAPE_BANK : 0);
++}
++
++inline int luaE_shapeWant(int encoded)
++{
++    return encoded < 4 ? encoded : 4;
++}
++
++inline int luaE_shapeArgs(int encoded)
++{
++    return encoded < 7 ? encoded : 7;
+ }
+ 
+ inline void luaE_fieldhit(lua_State* L)
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -1556,6 +1556,13 @@
+                 Instruction feedback_slot = *pc++;
+                 VM_CASE_STKID ra = VM_REG(LUAU_INSN_A(insn));
+ 
++                if (CountWork && luaE_scriptinsn(L))
++                {
++                    uint64_t* shapes = L->global->work.hostops + luaE_shapeBase(workops == L->global->work.nativeops);
++                    shapes[LUA_SHAPE_ARGS + luaE_shapeArgs(LUAU_INSN_B(insn))]++;
++                    shapes[LUA_SHAPE_WANT + luaE_shapeWant(LUAU_INSN_C(insn))]++;
++                }
++
+                 int nparams = LUAU_INSN_B(insn) - 1;
+                 int nresults = LUAU_INSN_C(insn) - 1;
+ 
+@@ -1715,6 +1722,14 @@
+                     (b == LUA_MULTRET) ? L->top : ra + b; // copy as much as possible for MULTRET calls, and only as much as needed otherwise
+ 
+                 int nresults = ci->nresults;
++
++                if (CountWork && luaE_scriptinsn(L))
++                {
++                    uint64_t* shapes = L->global->work.hostops + luaE_shapeBase(workops == L->global->work.nativeops);
++                    int produced = int(valend - vali);
++                    shapes[LUA_SHAPE_RETURN + 5 * luaE_shapeWant(nresults + 1) + (produced < 4 ? produced : 4)]++;
++                    shapes[LUA_SHAPE_OPEN] += b == LUA_MULTRET;
++                }
+ 
+                 // copy return values into parent stack (but only up to nresults!), fill the rest with nil
+                 // note: in MULTRET context nresults starts as -1 so i != 0 condition never activates intentionally

@@ -1,0 +1,110 @@
+# Topic: Split plain named reads into slot hits, successful retries and nil, retaining the existing hit total
+#
+# Why upstream lacks it: the host samples these unpriced work counters for calibration.
+
+diff --git a/luau/CodeGen/src/CodeGenUtils.cpp b/luau/CodeGen/src/CodeGenUtils.cpp
+--- a/luau/CodeGen/src/CodeGenUtils.cpp
++++ b/luau/CodeGen/src/CodeGenUtils.cpp
+@@ -1076,10 +1076,15 @@
+             // fast-path: value is not in expected slot, but the table lookup doesn't involve metatable
+             const TValue* res = luaH_getstr(h, tsvalue(kv));
+ 
++            if ((cl->l.p->execflags & PEF_WORK_CLOCKED) != 0)
++            {
++                // A type-specialized fallback can bypass CHECK_SLOT_MATCH. Compare before patching C.
++                int predicted = LUAU_INSN_C(insn) & h->nodemask8;
++                bool same = res == gval(&h->node[predicted]);
++                luaE_fieldread(L, ttisnil(res) ? LUA_SHAPE_NIL : same ? LUA_SHAPE_SAME : LUA_SHAPE_RETRY);
++            }
+             if (res != luaO_nilobject)
+             {
+-                if ((cl->l.p->execflags & PEF_WORK_CLOCKED) != 0 && !ttisnil(res))
+-                    luaE_fieldhit(L);
+                 int cachedslot = gval2slot(h, res);
+                 // save cachedslot to accelerate future lookups; patches currently executing instruction since pc-2 rolls back two pc++
+                 VM_PATCH_C(pc - 2, cachedslot);
+diff --git a/luau/CodeGen/src/IrLoweringX64.cpp b/luau/CodeGen/src/IrLoweringX64.cpp
+--- a/luau/CodeGen/src/IrLoweringX64.cpp
++++ b/luau/CodeGen/src/IrLoweringX64.cpp
+@@ -2777,8 +2777,12 @@
+         build.mov(globalReg.reg, qword[rState + offsetof(lua_State, global)]);
+         build.cmp(byte[globalReg.reg + offsetof(global_State, workoff)], 0);
+         build.jcc(ConditionX64::NotZero, skip);
+-        int32_t offset = int32_t(offsetof(global_State, work) + offsetof(lua_WorkCounters, hostops) + LUA_WORK_FIELDHITS * sizeof(uint64_t));
+-        build.inc(qword[globalReg.reg + offset]);
++        build.inc(qword[globalReg.reg + shapeOffset(function.workNative, LUA_SHAPE_SAME)]);
++        if (!function.workNative)
++        {
++            int32_t offset = int32_t(offsetof(global_State, work) + offsetof(lua_WorkCounters, hostops) + LUA_WORK_FIELDHITS * sizeof(uint64_t));
++            build.inc(qword[globalReg.reg + offset]);
++        }
+         build.setLabel(skip);
+         break;
+     }
+diff --git a/luau/CodeGen/src/IrTranslation.cpp b/luau/CodeGen/src/IrTranslation.cpp
+--- a/luau/CodeGen/src/IrTranslation.cpp
++++ b/luau/CodeGen/src/IrTranslation.cpp
+@@ -2193,7 +2193,7 @@
+     IrOp addrSlotEl = build.inst(IrCmd::GET_SLOT_NODE_ADDR, vb, build.constUint(pcpos), build.vmConst(aux));
+ 
+     build.inst(IrCmd::CHECK_SLOT_MATCH, addrSlotEl, build.vmConst(aux), fallback);
+-    if (build.function.workClocked && !build.function.workNative)
++    if (build.function.workClocked)
+         build.inst(IrCmd::COUNT_FIELD_HIT, vb);
+ 
+     IrOp tvn = build.inst(IrCmd::LOAD_TVALUE, addrSlotEl, build.constInt(offsetof(LuaNode, val)));
+diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
+--- a/luau/VM/src/lstate.h
++++ b/luau/VM/src/lstate.h
+@@ -589,6 +589,9 @@
+     LUA_SHAPE_WANT = 8,
+     LUA_SHAPE_RETURN = 13,
+     LUA_SHAPE_OPEN = 38,
++    LUA_SHAPE_SAME = 39,
++    LUA_SHAPE_RETRY = 40,
++    LUA_SHAPE_NIL = 41,
+     LUA_SHAPE_BANK = 42,
+     LUA_SHAPE_FIRST = 134,
+ };
+@@ -609,9 +612,13 @@
+     return encoded < 7 ? encoded : 7;
+ }
+ 
+-inline void luaE_fieldhit(lua_State* L)
+-{
+-    if (luaE_interpretedinsn(L))
++inline void luaE_fieldread(lua_State* L, int outcome)
++{
++    if (!luaE_scriptinsn(L))
++        return;
++    bool native = (ci_func(L->ci)->l.p->flags & LUAU_PROTO_WORK_NATIVE) != 0;
++    L->global->work.hostops[luaE_shapeBase(native) + outcome]++;
++    if (!native && outcome != LUA_SHAPE_NIL)
+     {
+         L->global->work.hostops[LUA_WORK_FIELDHITS]++;
+         luaE_workmarkhostop(L->global, LUA_WORK_FIELDHITS);
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -861,7 +861,7 @@
+                     if (LUAU_LIKELY(ttisstring(gkey(n)) && tsvalue(gkey(n)) == tsvalue(kv) && !ttisnil(gval(n))))
+                     {
+                         if (CountWork && !h->metatable)
+-                            luaE_fieldhit(L);
++                            luaE_fieldread(L, LUA_SHAPE_SAME);
+                         setobj2s(L, ra, gval(n));
+                         VM_NEXT();
+                     }
+@@ -870,10 +870,10 @@
+                         // fast-path: value is not in expected slot, but the table lookup doesn't involve metatable
+                         const TValue* res = luaH_getstr(h, tsvalue(kv));
+ 
++                        if (CountWork)
++                            luaE_fieldread(L, ttisnil(res) ? LUA_SHAPE_NIL : LUA_SHAPE_RETRY);
+                         if (res != luaO_nilobject)
+                         {
+-                            if (CountWork && !ttisnil(res))
+-                                luaE_fieldhit(L);
+                             int cachedslot = gval2slot(h, res);
+                             // save cachedslot to accelerate future lookups; patches currently executing instruction since pc-2 rolls back two pc++
+                             VM_PATCH_C(pc - 2, cachedslot);

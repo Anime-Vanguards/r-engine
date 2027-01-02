@@ -194,6 +194,17 @@ impl State {
         (engine_state.sched.frame, engine_state.sched.now, engine_state.sched.work_total(), Some(ops))
     }
 
+    fn shapes(&self) -> Option<Box<[u64; crate::cost::SHAPES_COUNT]>> {
+        use crate::cost::{CHILD_WRAPPERS_SLOT, SHAPES_SLOT};
+        if !crate::env_track::with(crate::env_track::Key::R_ENGINE_WORK_COUNTERS, |value| value == Some("marks")) {
+            return None;
+        }
+        let pointer = self.installed.as_ref()?.counters?;
+        // SAFETY: as for totals(), the installed VM is live and paused on this thread.
+        let counters = unsafe { &*pointer };
+        Some(Box::new(counters.hostops[SHAPES_SLOT..=CHILD_WRAPPERS_SLOT].try_into().unwrap()))
+    }
+
     /// The running counts now ([`Totals`]; None before the VM is installed)
     fn totals(&self) -> Option<Totals> {
         let installed = self.installed.as_ref()?;
@@ -441,7 +452,7 @@ pub fn install(lua: &Lua) {
         s.device = engine.options.profile.device.kind().name().to_string();
         let (host, cycles) = (s.started.elapsed().as_secs_f64(), cpu::thread_cycles());
         let counts = s.totals();
-        s.marks.push(Mark { phase: s.phases[0].clone(), frame, seconds, work: totals.work, host, cycles, totals: counts, engine: Some(ops) });
+        s.marks.push(Mark { phase: s.phases[0].clone(), frame, seconds, work: totals.work, host, cycles, totals: counts, shapes: s.shapes(), engine: Some(ops) });
     });
     if kinds.has(Kinds::HEAP) {
         snapshot("start");
@@ -483,7 +494,7 @@ pub fn collect(_lua: &Lua) {
     with_state(|s| {
         let (frame, seconds, work, ops) = s.engine_now();
         let host = ended.duration_since(s.started).as_secs_f64();
-        s.end = Some(Mark { phase: "end".into(), frame, seconds, work, host, cycles: end_cycles, totals: s.totals(), engine: ops });
+        s.end = Some(Mark { phase: "end".into(), frame, seconds, work, host, cycles: end_cycles, totals: s.totals(), shapes: s.shapes(), engine: ops });
     });
     // (the VM the profile ran on, stopped above and freed below)
     let results = unsafe { vm::results(state) };
@@ -565,7 +576,7 @@ pub fn phase(name: &str) {
         let (frame, seconds, work, ops) = s.engine_now();
         let host = now.duration_since(s.started).as_secs_f64();
         let totals = s.totals();
-        s.marks.push(Mark { phase: name.to_string(), frame, seconds, work, host, cycles, totals, engine: ops });
+        s.marks.push(Mark { phase: name.to_string(), frame, seconds, work, host, cycles, totals, shapes: s.shapes(), engine: ops });
         (s.config.kinds.steps(), s.config.kinds.has(Kinds::HEAP) && name != "frames", s.installed.as_ref().map(|installed| (installed.state, id)), before)
     }) else {
         return;

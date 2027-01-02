@@ -1916,6 +1916,33 @@ fn table_shapes_are_counted_exactly_by_the_line_that_made_them() {
     assert!(rehash["keys"].as_u64().unwrap() >= rehash["script_keys"].as_u64().unwrap() && rehash["script_keys"].as_u64().unwrap() >= 13, "{rehash}");
 }
 
+#[test]
+fn phase_shapes_are_opt_in_and_cumulative() {
+    for enabled in [false, true] {
+        let job = crate::env_track::Job::new([("R_ENGINE_WORK_COUNTERS", enabled.then_some("marks"))]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let (lua, engine) = start();
+        let dir = crate::test_temp::Temp::new("phase-shapes");
+        let config = Config::new(Kinds::WORK, dir.clone());
+        let session = profiler::Session::begin(config.clone());
+        crate::luau_profile::install(&lua);
+        crate::luau_profile::set_phase("before");
+        run(&lua, &engine, "read", "local t = {} local n = 0 for i = 1, 7 do n += t.absent or 1 end assert(n == 7)");
+        crate::luau_profile::set_phase("after");
+        profiler::collect(&lua);
+        let (_, json) = finished(session, &config, profiler::Run { command: "test".into(), status: "ok".into(), ..Default::default() });
+        let marks = json["marks"].as_array().unwrap();
+        let mark = |name: &str| marks.iter().find(|m| m["phase"] == name).unwrap();
+        if enabled {
+            let count = |name: &str| mark(name)["shapes"][41].as_u64().unwrap();
+            assert_eq!(count("after") - count("before"), 7);
+            assert_eq!(json["end"]["shapes"].as_array().unwrap().len(), crate::cost::SHAPES_COUNT);
+        } else {
+            assert!(mark("after").get("shapes").is_none());
+        }
+    }
+}
+
 /// Each phase mark carries the counts so far, so that a phase's figures are the difference of two marks': the objects a
 /// script's own instructions allocated, the keys its tables' growth moved (the VM's counter and the rehash hook agree),
 /// the inline caches

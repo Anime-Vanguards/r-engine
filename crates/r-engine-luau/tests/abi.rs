@@ -130,6 +130,7 @@ fn symbols() {
         lua_gc,
         lua_memorydump,
         lua_workcounters,
+        lua_workchildwrappers,
         lua_setworkexempt,
         lua_isworkexempt,
         lua_setfenvguard,

@@ -834,7 +834,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         let integer_empty = lua.create_string("integerempty")?;
         os.raw_put(
             "workcounters",
-            super::create_boxed_unit(lua, Box::new(move |lua| {
+            super::create_boxed_val(lua, Box::new(move |lua, shapes| {
                 let Some(pointer) = e.state.borrow().sched.vm_counters else { return Ok(LuaValue::Nil) };
                 let counters = unsafe { &*pointer };
                 let ops = lua.create_table()?;
@@ -925,6 +925,16 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                 result.raw_put(&buffers_over_256, counters.hostops[crate::rigs::cost::BUFFER_OVER_256_SLOT] as f64)?;
                 result.raw_put(&hash_other, counters.hostops[crate::rigs::cost::HASH_REHASHED_OTHER_SLOT] as f64)?;
                 result.raw_put(&integer_empty, counters.hostops[crate::rigs::cost::INTEGER_EMPTY_SLOT] as f64)?;
+                // Only a census asks for the extra table. Leave ordinary snapshots and their allocations alone.
+                if matches!(shapes, LuaValue::Boolean(true)) {
+                    use crate::rigs::cost::{CHILD_WRAPPERS_SLOT, SHAPES_SLOT};
+                    let counts = &counters.hostops[SHAPES_SLOT..=CHILD_WRAPPERS_SLOT];
+                    let values = lua.create_table_with_capacity(counts.len(), 0)?;
+                    for (i, &count) in counts.iter().enumerate() {
+                        values.raw_put(i + 1, count as f64)?;
+                    }
+                    result.raw_put("shapes", values)?;
+                }
                 Ok(LuaValue::Table(result))
             }))?,
         )?;

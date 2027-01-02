@@ -1,6 +1,7 @@
 // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
 #include "IrLoweringX64.h"
 
+#include "Luau/Bytecode.h"
 #include "Luau/CodeGenOptions.h"
 #include "Luau/DenseHash.h"
 #include "Luau/IrCallWrapperX64.h"
@@ -48,6 +49,41 @@ IrLoweringX64::IrLoweringX64(LogBuilder* logger, AssemblyBuilderX64& build, Modu
     );
 
     build.align(kFunctionAlignment, X64::AlignmentDataX64::Ud2);
+}
+
+static int32_t shapeOffset(bool native, int slot)
+{
+    return int32_t(offsetof(global_State, work) + offsetof(lua_WorkCounters, hostops) + (luaE_shapeBase(native) + slot) * sizeof(uint64_t));
+}
+
+// RETURN runs with all registers free. Read the actual range before emitInstReturn moves any results.
+static void countReturn(AssemblyBuilderX64& build, bool native, int ra, int actual)
+{
+    Label skip;
+    build.mov(rax, qword[rState + offsetof(lua_State, global)]);
+    build.cmp(byte[rax + offsetof(global_State, workoff)], 0);
+    build.jcc(ConditionX64::NotZero, skip);
+    build.mov(rcx, qword[rState + offsetof(lua_State, ci)]);
+    build.mov(ecx, dword[rcx + offsetof(CallInfo, nresults)]);
+    build.add(ecx, 1);
+    build.mov(edx, 4);
+    build.cmp(ecx, edx);
+    build.cmov(ConditionX64::Above, ecx, edx);
+    build.lea(rcx, addr[rcx + rcx * 4]);
+    if (actual == LUA_MULTRET)
+    {
+        build.inc(qword[rax + shapeOffset(native, LUA_SHAPE_OPEN)]);
+        build.mov(rdi, qword[rState + offsetof(lua_State, top)]);
+        build.sub(rdi, rBase);
+        build.sub(rdi, int32_t(ra * sizeof(TValue)));
+        build.shr(rdi, kTValueSizeLog2);
+        build.cmp(edi, edx);
+        build.cmov(ConditionX64::Above, edi, edx);
+        build.add(ecx, edi);
+        actual = 0;
+    }
+    build.inc(qword[rax + rcx * 8 + shapeOffset(native, LUA_SHAPE_RETURN + (actual < 4 ? actual : 4))]);
+    build.setLabel(skip);
 }
 
 void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
@@ -2694,6 +2730,15 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
                     build.inc(qword[globalReg.reg + disp]);
                 else
                     build.add(qword[globalReg.reg + disp], int32_t(p.count));
+
+                if (p.op == LOP_CALLFB)
+                {
+                    // Calls terminate the work block (INTERRUPT). The second word is the feedback slot.
+                    Instruction call = function.proto->code[wb.endPc - 2];
+                    CODEGEN_ASSERT(p.count == 1 && LUAU_INSN_OP(call) == LOP_CALLFB);
+                    build.inc(qword[globalReg.reg + shapeOffset(function.workNative, LUA_SHAPE_ARGS + luaE_shapeArgs(LUAU_INSN_B(call)))]);
+                    build.inc(qword[globalReg.reg + shapeOffset(function.workNative, LUA_SHAPE_WANT + luaE_shapeWant(LUAU_INSN_C(call)))]);
+                }
             }
         }
 
@@ -2732,8 +2777,12 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         build.mov(globalReg.reg, qword[rState + offsetof(lua_State, global)]);
         build.cmp(byte[globalReg.reg + offsetof(global_State, workoff)], 0);
         build.jcc(ConditionX64::NotZero, skip);
-        int32_t offset = int32_t(offsetof(global_State, work) + offsetof(lua_WorkCounters, hostops) + LUA_WORK_FIELDHITS * sizeof(uint64_t));
-        build.inc(qword[globalReg.reg + offset]);
+        build.inc(qword[globalReg.reg + shapeOffset(function.workNative, LUA_SHAPE_SAME)]);
+        if (!function.workNative)
+        {
+            int32_t offset = int32_t(offsetof(global_State, work) + offsetof(lua_WorkCounters, hostops) + LUA_WORK_FIELDHITS * sizeof(uint64_t));
+            build.inc(qword[globalReg.reg + offset]);
+        }
         build.setLabel(skip);
         break;
     }
@@ -2957,6 +3006,8 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
     case IrCmd::RETURN:
         regs.assertAllFree();
         regs.assertNoSpills();
+        if (function.workClocked)
+            countReturn(build, function.workNative, vmRegOp(OP_A(inst)), intOp(OP_B(inst)));
         emitInstReturn(build, helpers, vmRegOp(OP_A(inst)), intOp(OP_B(inst)), function.variadic);
         break;
     case IrCmd::FORGLOOP:
