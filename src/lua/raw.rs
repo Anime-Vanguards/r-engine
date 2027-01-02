@@ -501,6 +501,17 @@ pub fn remember_signal(engine: &Engine, signal: u32, value: &LuaAnyUserData) -> 
     Ok(())
 }
 
+/// Forgets the value scripts were handed for a signal: its slot's next signal gets one of its own
+pub fn forget_signal(engine: &Engine, signal: u32) -> LuaResult<()> {
+    if let Some(entry) = engine.lua.borrow_mut().signals.get_mut(signal as usize) {
+        *entry = None;
+    }
+    if let Some(api) = api(engine) {
+        api.signals.raw_put(signal as i64 + 1, LuaValue::Nil)?;
+    }
+    Ok(())
+}
+
 /// Replaces the method `name` of the instance `target` (`id`) for every call of it on that instance, a `:` call ([`namecall_replaced`])
 /// or its value read while replaced ([`replaced_value`]): `handler` runs, or without one `original`, the engine's own method value.
 /// A method already replaced keeps its entry and value, so a value read under the earlier replacement calls this one. Returns the

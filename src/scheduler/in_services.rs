@@ -181,7 +181,9 @@ pub fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let Some(first) = ancestry else {
         return run_handlers(lua, engine, jobs);
     };
-    run_handlers(lua, engine, jobs.drain(..first))?;
+    let rest = Dispatching::new(engine, jobs.split_off(first));
+    run_handlers(lua, engine, jobs)?;
+    let mut jobs: Vec<QueuedJob> = rest.take().collect();
     // On a move the waiting threads wake in event order before the connections. What the connections fire
     // waits for the others, including a BindableEvent that would ordinarily run inside Fire.
     jobs.sort_by_key(|q| !matches!(q.job.target, JobTarget::Thread(_)));
@@ -198,8 +200,46 @@ pub fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }
 }
 
-fn run_handlers(lua: &Lua, engine: &Rc<Engine>, jobs: impl IntoIterator<Item = QueuedJob>) -> LuaResult<()> {
-    for queued in jobs {
+/// A batch kept in [`super::Scheduler::dispatching`] while it runs or waits to, where a handler that runs inside another finds what is left
+/// of it (`queued_signals`). However its run ends, by an error or by a panic that is caught further out (lua/raw/in_services.rs
+/// `events_at_once`), the list is as long as it was before, and what was left is let go of once the state is free.
+struct Dispatching<'a> {
+    engine: &'a Engine,
+    at: usize,
+}
+
+impl<'a> Dispatching<'a> {
+    fn new(engine: &'a Engine, jobs: Vec<QueuedJob>) -> Self {
+        let batches = &mut engine.state.borrow_mut().sched.dispatching;
+        batches.push(jobs.into_iter());
+        Self { engine, at: batches.len() - 1 }
+    }
+
+    fn next(&self) -> Option<QueuedJob> {
+        self.engine.state.borrow_mut().sched.dispatching[self.at].next()
+    }
+
+    /// What is left of it, no longer kept there
+    fn take(self) -> std::vec::IntoIter<QueuedJob> {
+        std::mem::take(&mut self.engine.state.borrow_mut().sched.dispatching[self.at])
+    }
+}
+
+impl Drop for Dispatching<'_> {
+    fn drop(&mut self) {
+        loop {
+            let left = match self.engine.state.try_borrow_mut() {
+                Ok(mut state) if state.sched.dispatching.len() > self.at => state.sched.dispatching.pop(),
+                _ => return,
+            };
+            drop(left);
+        }
+    }
+}
+
+fn run_handlers(lua: &Lua, engine: &Rc<Engine>, jobs: Vec<QueuedJob>) -> LuaResult<()> {
+    let batch = Dispatching::new(engine, jobs);
+    while let Some(queued) = batch.next() {
         let previous = {
             let sched = &mut engine.state.borrow_mut().sched;
             if matches!(queued.job.target, JobTarget::Handler { .. } | JobTarget::TweenHandler { .. })

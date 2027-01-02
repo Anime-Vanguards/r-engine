@@ -119,6 +119,7 @@
 		"outfitName": "Typed name"
 	},
 	"web": {
+		"config": { "MadeUpKey": 5 },
 		"users": {
 			"900000008": { "name": "FakeAlly" },
 			"900000009": { "name": "FakeOwner", "displayName": "Owner" }

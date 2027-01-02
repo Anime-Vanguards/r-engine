@@ -1,0 +1,145 @@
+# recorded-with: studio-public-api
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and client of a published place, run through Studio's own MCP server, two sessions agree
+# captured: 2027-01-01
+server: made Object ConfigSnapshot None false nil
+server: set, same resumption value nil outdated true updates 0 changes 
+server: set, later value nil outdated true updates 1 changes 
+server: refreshed, same resumption value 5 outdated false updates 1 changes 
+server: refreshed, later value 5 outdated false updates 1 changes 1:5
+server: update arguments 0
+server: refreshed again value 5 outdated false updates 1 changes 1:5
+server: the same value set and refreshed value 5 outdated false updates 2 changes 1:5 1:5
+server: another key set and refreshed value 5 outdated false updates 3 changes 1:5 1:5
+server: set twice at once value 5 outdated true updates 5 changes 1:5 1:5
+server: set while outdated value 5 outdated true updates 6 changes 1:5 1:5
+server: a new snapshot c false false
+server: refreshed after three sets value c outdated false updates 6 changes 1:5 1:5 1:c
+server: holds table true nil true table {"a":1,"b":["x"]} false
+server: holds array true nil true table [1,2] false
+server: holds string true nil true string text false
+server: holds boolean true nil true boolean false false
+server: holds number true nil true number 1.5 false
+server: holds Vector3 true nil false number 1.5 false
+server: holds Color3 true nil false number 1.5 false
+server: holds Instance true nil false number 1.5 false
+server: holds function true nil false number 1.5 false
+server: holds EnumItem true nil false number 1.5 false
+server: a table is copied {"Count":1}
+server: nil false Argument 2 missing or nil
+server: cleared, same resumption value {"Count":1} outdated true updates 0 changes 
+server: cleared, later value {"Count":1} outdated true updates 1 changes 
+server: cleared again value {"Count":1} outdated true updates 1 changes 
+server: cleared and refreshed value nil outdated false updates 1 changes 1:nil
+server: nothing to clear false
+server: set, cleared and refreshed value nil outdated false updates 3 changes 1:nil
+server: table array and keys no error, outdated true, value {1=1, 2=2} of length 2
+server: table sparse no error, outdated true, value {1="a"} of length 1
+server: table hole no error, outdated true, value {1="a", 3="c"} of length 3
+server: table second alone no error, outdated true, value {"2"="b"} of length 0
+server: table number keys no error, outdated true, value {"-1"="z", "1"="y", "5"="x"} of length 0
+server: table Instance key no error, outdated true, value {"<Instance> (Workspace)"=1} of length 0
+server: table EnumItem key no error, outdated true, value {"<token> (Enum.Material.Wood)"=1} of length 0
+server: table Vector3 key no error, outdated true, value {"<Vector3> (1, 2, 3)"=1} of length 0
+server: table boolean key Invalid table key type used, outdated false, value "before"
+server: table empty no error, outdated true, value {} of length 0
+server: table empty inside no error, outdated true, value {"A"={}} of length 0
+server: table metatable no error, outdated true, value {"A"=1} of length 0
+server: table twice the same no error, outdated true, value {"A"={"X"=1}, "B"={"X"=1}} of length 0
+server: table itself tables cannot be cyclic, outdated false, value "before"
+server: table itself beside an array no error, outdated true, value {1=1} of length 1
+server: table Vector3 inside no error, outdated true, value {"A"=1, "B"=Vector3 1, 2, 3} of length 0
+server: table Vector3 in an array no error, outdated true, value {1=1, 2=Vector3 1, 2, 3, 3=3} of length 3
+server: table function inside no error, outdated true, value {"A"=1, "B"=function} of length 0
+server: table Instance inside no error, outdated true, value {"A"=1, "B"=Instance Workspace} of length 0
+server: table EnumItem inside no error, outdated true, value {"A"=1, "B"=EnumItem Enum.Material.Wood} of length 0
+server: table CFrame inside no error, outdated true, value {"A"=1, "B"=CFrame 1, 2, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1} of length 0
+server: table buffer inside no error, outdated true, value {"A"=1, "B"=buffer "hi"} of length 0
+server: table thread inside no error, outdated true, value {"A"=1} of length 0
+server: table newproxy in an array no error, outdated true, value {1=1, 3=3} of length 3
+server: table Enum inside no error, outdated true, value {"A"=1} of length 0
+server: table Enum in an array no error, outdated true, value {1=1, 3=3} of length 3
+server: table deep no error, outdated true, value {"A"={1=1, 2={"B"=Vector3 1, 1, 1, "C"={1=function}}}} of length 0
+server: a buffer inside is copied {"A"=buffer "hi"}
+server: nested arrays 298 Max lua stack size reached read 298
+server: nested dictionaries 149 Max lua stack size reached read 149
+server: alone Vector3 no error, outdated false, value "before" logged [Error ConfigService: Testing value type Vector3 for key parity_probe is unsupported.]
+server: alone CFrame no error, outdated false, value "before" logged [Error ConfigService: Testing value type CoordinateFrame for key parity_probe is unsupported.]
+server: alone function no error, outdated false, value "before" logged [Error ConfigService: Testing value type Function for key parity_probe is unsupported.]
+server: alone Instance no error, outdated false, value "before" logged [Error ConfigService: Testing value type Instance for key parity_probe is unsupported.]
+server: alone EnumItem no error, outdated false, value "before" logged [Error ConfigService: Testing value type Material for key parity_probe is unsupported.]
+server: alone buffer no error, outdated false, value "before" logged [Error ConfigService: Testing value type buffer for key parity_probe is unsupported.]
+server: alone newproxy no error, outdated true, value nil nil logged []
+server: alone thread no error, outdated true, value nil nil logged []
+server: alone Enum no error, outdated true, value nil nil logged []
+server: alone not a number no error, outdated true, value nan logged []
+server: nothing set and cleared true
+server: cleared with none false changes 0 logged [Warning ConfigService: Testing value not found for key "parity_probe".]
+server: key number set ok  logged []
+server: key number as text number
+server: key number read ok number logged []
+server: key number signal ok Signal 5Changed logged []
+server: key number cleared ok  true logged []
+server: key tenth set ok  logged []
+server: key tenth as text tenth
+server: key tenth read ok tenth logged []
+server: key tenth signal ok Signal 0.10000000000000000555Changed logged []
+server: key tenth cleared ok  true logged []
+server: key boolean set ok  logged [Warning argument #1 expects a string, but boolean was passed]
+server: key boolean as text boolean
+server: key boolean read ok boolean logged [Warning argument #1 expects a string, but boolean was passed]
+server: key boolean signal ok Signal trueChanged logged [Warning argument #1 expects a string, but boolean was passed]
+server: key boolean cleared ok  true logged [Warning argument #1 expects a string, but boolean was passed]
+server: key table set ok  logged [Warning argument #1 expects a string, but table was passed]
+server: key table as text table
+server: key table read ok table logged [Warning argument #1 expects a string, but table was passed]
+server: key table signal ok Signal {}Changed logged [Warning argument #1 expects a string, but table was passed]
+server: key table cleared ok  true logged [Warning argument #1 expects a string, but table was passed]
+server: key EnumItem set ok  logged [Warning argument #1 expects a string, but EnumItem was passed]
+server: key EnumItem as text EnumItem
+server: key EnumItem read ok EnumItem logged [Warning argument #1 expects a string, but EnumItem was passed]
+server: key EnumItem signal ok Signal WoodChanged logged [Warning argument #1 expects a string, but EnumItem was passed]
+server: key EnumItem cleared ok  true logged [Warning argument #1 expects a string, but EnumItem was passed]
+server: key Enum set ok  logged [Warning argument #1 expects a string, but Enum was passed]
+server: key Enum as text Enum
+server: key Enum read ok Enum logged [Warning argument #1 expects a string, but Enum was passed]
+server: key Enum signal ok Signal nilChanged logged [Warning argument #1 expects a string, but Enum was passed]
+server: key Enum cleared ok  true logged [Warning argument #1 expects a string, but Enum was passed]
+server: key Instance set ok  logged [Warning argument #1 expects a string, but Instance was passed]
+server: key Instance as text Instance
+server: key Instance read ok Instance logged [Warning argument #1 expects a string, but Instance was passed]
+server: key Instance signal ok Signal InstanceChanged logged [Warning argument #1 expects a string, but Instance was passed]
+server: key Instance cleared ok  true logged [Warning argument #1 expects a string, but Instance was passed]
+server: key function set ok  logged [Warning argument #1 expects a string, but function was passed]
+server: key function as text function
+server: key function read ok function logged [Warning argument #1 expects a string, but function was passed]
+server: key function signal ok Signal functionChanged logged [Warning argument #1 expects a string, but function was passed]
+server: key function cleared ok  true logged [Warning argument #1 expects a string, but function was passed]
+server: key Vector3 set ok  logged [Warning argument #1 expects a string, but Vector3 was passed]
+server: key Vector3 as text Vector3
+server: key Vector3 read ok Vector3 logged [Warning argument #1 expects a string, but Vector3 was passed]
+server: key Vector3 signal ok Signal 1, 2, 3Changed logged [Warning argument #1 expects a string, but Vector3 was passed]
+server: key Vector3 cleared ok  true logged [Warning argument #1 expects a string, but Vector3 was passed]
+server: key newproxy set ok  logged [Warning argument #1 expects a string, but userdata was passed]
+server: key newproxy as text newproxy
+server: key newproxy read ok newproxy logged [Warning argument #1 expects a string, but userdata was passed]
+server: key newproxy signal ok Signal nilChanged logged [Warning argument #1 expects a string, but userdata was passed]
+server: key newproxy cleared ok  true logged [Warning argument #1 expects a string, but userdata was passed]
+server: key itself set error tables cannot be cyclic logged [Warning argument #1 expects a string, but table was passed]
+server: key itself as text nil
+server: key itself read error tables cannot be cyclic logged [Warning argument #1 expects a string, but table was passed]
+server: key itself signal error tables cannot be cyclic logged [Warning argument #1 expects a string, but table was passed]
+server: key itself cleared error tables cannot be cyclic false logged [Warning argument #1 expects a string, but table was passed]
+server: key nothing set error Argument 1 missing or nil logged []
+server: key nothing as text nil
+server: key nothing read error Argument 1 missing or nil logged []
+server: key nothing signal error Argument 1 missing or nil logged []
+server: key nothing cleared error Argument 1 missing or nil false logged []
+server: no arguments error Argument 2 missing or nil error Argument 1 missing or nil error Argument 1 missing or nil error Argument 1 missing or nil
+server: a table key and a cyclic value error tables cannot be cyclic logged []
+server: three snapshots hear of it C1 B2 B1 A1 true true true
+server: dropped snapshots collected true
+server: a collected snapshot, connected heard 0
+server: a collected snapshot, held heard 0
+server: a collected snapshot, waited heard 0
+server: a collected snapshot, signal heard 0
+server: a collected snapshot, its connection false

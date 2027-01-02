@@ -865,53 +865,16 @@ R.WebMethods = function(Added)
 end
 R.ProfileMethods()
 
--- (the experience's config as the web gives a server: a ConfigSnapshot of the profile's `web.config`, typeof "Object", whose
--- GetValue answers a key's value or nil, Error None and Outdated false; nothing updates it, so UpdateAvailable and a key's
--- GetValueChangedSignal never fire and Refresh changes nothing. A 0.747 server reached no config in any session, with the web or
--- without, Roblox's testing values set or not (`ConfigService: Failed to load config` after 30 s), so the answer's shape is
--- Roblox's documented one, and it comes after the web's other answers' 0.3 s)
-local function ConfigSnapshot(Values)
-	local Snapshot = newproxy(true)
-	local Meta = getmetatable(Snapshot)
-	local Changed = {}
-	local Members = {
-		Error = Enum.ConfigSnapshotErrorState.None,
-		Outdated = false,
-		UpdateAvailable = R.NewSignal("UpdateAvailable"),
-		GetValue = function(_, Key)
-			return Copied(Values[tostring(Key)])
-		end,
-		GetValueChangedSignal = function(_, Key)
-			Key = tostring(Key)
-			Changed[Key] = Changed[Key] or R.NewSignal("ValueChanged")
-			return Changed[Key]
-		end,
-		Refresh = function() end,
-	}
-	Meta.__index = function(_, Key)
-		local Value = Members[Key]
-		if Value == nil then
-			error(`{Key} is not a valid member of ConfigSnapshot`, 0)
-		end
-		return Value
-	end
-	Meta.__newindex = function(_, Key)
-		error(`{Key} cannot be assigned to`, 0)
-	end
-	R.Register(Snapshot, "Object")
-	Meta.__tostring = function()
-		return "ConfigSnapshot"
-	end
-	Meta.__metatable = "The metatable is locked"
-	return Snapshot
-end
+-- The experience's config as the web gives a server: a ConfigSnapshot of the profile's `web.config` (server.luau R.ConfigSnapshot, with
+-- the testing values), after the web's other answers' 0.3 s. A server with no config to reach (an unpublished place) gets none, testing
+-- values set or not (services.luau), and a client is refused first (sides.rs).
 Wrap("ConfigService", "GetConfigAsync", function(Stub, Self, ...)
 	local Values = Web("config")
 	if Values == nil or R.Side ~= "server" then
 		return Stub(Self, ...)
 	end
 	task.wait(WEB_SECONDS)
-	return ConfigSnapshot(Values)
+	return R.ConfigSnapshot(Values)
 end)
 
 -- A client whose player arrived by a teleport: TeleportService.LocalPlayerArrivedFromTeleport "fires when the Players.LocalPlayer

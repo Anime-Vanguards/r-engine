@@ -318,6 +318,52 @@ fs.writeFileSync(process.argv[3], JSON.stringify({ engine: "after", date: "2026-
 	}
 });
 
+test("--capture leaves out a probe captured by hand, a paired one too, and keeps its file", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-by-hand-"));
+	const here = path.join(root, "tools", "parity");
+	const source = path.dirname(fileURLToPath(import.meta.url));
+	try {
+		for (const folder of ["animations", "expected/loopback", "probes/loopback", "../release"]) fs.mkdirSync(path.join(here, folder), { recursive: true });
+		for (const file of ["run.mjs", "studio-play.json", "studio-edit.json", "capture-command.mjs", "prelude.luau", "loopback.luau", "image-ids.json", ...runnerModules]) fs.copyFileSync(path.join(source, file), path.join(here, file));
+		fs.cpSync(path.join(source, "..", "parity-page"), path.join(root, "tools", "parity-page"), { recursive: true });
+		// (a capture command that notes what it is asked for)
+		const command = path.join(root, "command.mjs");
+		const asked = path.join(root, "asked.json");
+		fs.writeFileSync(command, `import fs from "node:fs";
+const names = JSON.parse(fs.readFileSync(process.argv[2], "utf8")).map(({ name }) => name);
+fs.writeFileSync(${JSON.stringify(asked)}, JSON.stringify(names));
+fs.writeFileSync(process.argv[3], JSON.stringify({ engine: "after", date: "2026-12-25", probes: Object.fromEntries(names.map(name => [name, { ok: true, lines: ["a"] }])) }));
+`);
+		for (const paired of [false, true]) {
+			const folder = paired ? ["loopback"] : [];
+			const file = name => path.join(here, "expected", ...folder, `${name}.txt`);
+			// (each set has the other's probe of that name without the word: a set is read from its own folder)
+			for (const name of ["by_hand", "by_command"]) {
+				const hand = other => (name === "by_hand") !== other ? " capture=hand" : "";
+				fs.writeFileSync(path.join(here, "probes", `${name}.luau`), `-- parity: clips${hand(paired)}\nprint("a")\n`);
+				fs.writeFileSync(path.join(here, "probes", "loopback", `${name}.luau`), `-- parity: loopback web${hand(!paired)}\n--- server\nprint("a")\n--- client\n`);
+				fs.writeFileSync(file(name), "# engine: before\nbefore\n");
+			}
+			const run = (...names) => {
+				fs.rmSync(asked, { force: true });
+				return spawnSync(process.execPath, [path.join(here, "run.mjs"), ...(paired ? ["--loopback"] : []), "--capture", ...names], { encoding: "utf8", env: { ...process.env, R_ENGINE_PARITY_CAPTURE: `"${process.execPath}" "${command}"` } });
+			};
+			const every = run();
+			assert.match(every.stderr, /^parity: by_hand: captured in a Studio play test by hand, left out/m, every.stderr);
+			assert.equal(every.status, 0, every.stderr);
+			assert.deepEqual(JSON.parse(fs.readFileSync(asked, "utf8")), ["by_command"]);
+			assert.equal(fs.readFileSync(file("by_hand"), "utf8"), "# engine: before\nbefore\n");
+			assert.equal(fs.readFileSync(file("by_command"), "utf8"), "# engine: after\n# captured: 2026-12-25\na\n");
+			// (named, it is left out as well, and then there is nothing to ask the command for)
+			assert.equal(run("by_hand").status, 0);
+			assert.equal(fs.existsSync(asked), false);
+			assert.equal(fs.readFileSync(file("by_hand"), "utf8"), "# engine: before\nbefore\n");
+		}
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
+
 // P.scriptKey (prelude.luau): the class, the RunContext's name, the FNV-1a hash and the length of the three
 function scriptKey(className, source, runContext) {
 	const text = Buffer.from(`${className}\0${runContext ?? ""}\0${source}`, "utf8");

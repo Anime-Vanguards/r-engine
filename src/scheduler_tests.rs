@@ -436,6 +436,59 @@ fn a_playing_clients_tween_step_follows_the_bindings() {
     );
 }
 
+/// A panic in the engine's own part of a job, caught further out (lua/raw/in_services.rs `events_at_once`), leaves no batch of handlers
+/// behind: a nested one's goes and the one round it goes on with what it has left, one that waits for the first part of a move goes with
+/// that, and events run as before after it.
+#[test]
+fn a_caught_panic_leaves_no_batch_of_handlers_behind() {
+    use crate::scheduler::{Job, JobTarget, NO_SIGNAL, in_kinds::QueuedJob, in_services::run_at_once};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    let (lua, engine) = start();
+    engine.state.borrow_mut().sched.signal_mode = scheduler::in_base::SignalMode::Immediate;
+    // (a job about an instance there never was)
+    let broken = || QueuedJob { job: Job { target: JobTarget::DisconnectAll(crate::InstanceId { index: u32::MAX, generation: 1 }), args: Vec::new(), event_depth: 0, signal: NO_SIGNAL, resume_cost: 0.0 }, sender_vm: None };
+    let left = |engine: &Engine| engine.state.borrow().sched.dispatching.iter().map(|batch| batch.as_slice().len()).collect::<Vec<_>>();
+    let breaks = move |lua: &Lua, engine: &Rc<Engine>, ancestry: Option<usize>| {
+        {
+            let sched = &mut engine.state.borrow_mut().sched;
+            sched.at_once.extend([broken(), broken()]);
+            sched.ancestry_from = ancestry;
+        }
+        assert!(catch_unwind(AssertUnwindSafe(|| run_at_once(lua, engine))).is_err(), "the job panics");
+    };
+    let (at, nested) = (engine.clone(), Rc::new(std::cell::RefCell::new(Vec::new())));
+    let seen = nested.clone();
+    let inside = lua
+        .create_action(c"", move |lua, _| {
+            for ancestry in [None, Some(1)] {
+                breaks(lua, &at, ancestry);
+                seen.borrow_mut().push(left(&at));
+            }
+            Ok(())
+        })
+        .unwrap();
+    let env = test_script::environment(&lua, &engine);
+    env.put("Break", inside).unwrap();
+    let function = test_script::compile(&lua, r#"
+        local Event = Instance.new("BindableEvent")
+        _G.Log = ""
+        Event.Event:Connect(function() _G.Log ..= "last " end)
+        Event.Event:Connect(function() _G.Log ..= "middle " end)
+        Event.Event:Connect(function() _G.Log ..= "first " Break() end)
+        Event:Fire()
+        _G.Log ..= "fired"
+    "#, env);
+    engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call").finish(&lua, &engine).unwrap();
+    assert_eq!(*nested.borrow(), [[2], [2]], "the two handlers still to run, and nothing of what broke");
+    let LuaValue::String(log) = global(&engine, "Log") else { panic!("no log") };
+    assert_eq!(log.to_str().unwrap(), "first middle last fired");
+    for ancestry in [None, Some(1)] {
+        breaks(&lua, &engine, ancestry);
+        assert!(left(&engine).is_empty());
+    }
+}
+
 #[test]
 fn a_playing_clients_immediate_tweens_run_after_render_handlers_and_before_defers() {
     let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
