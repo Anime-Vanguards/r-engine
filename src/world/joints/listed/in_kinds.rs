@@ -5,7 +5,13 @@ use rustc_hash::FxHashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[doc(hidden)]
-pub enum Ends { Pair, Force, Velocity, Spin, Alignment }
+pub enum Ends { Pair, Line, Force, Velocity, Spin, Alignment }
+
+impl Ends {
+    /// Whether a constraint of these ends makes one mechanism of the assemblies it leads between (mechanism.rs).
+    #[doc(hidden)]
+    pub fn mechanism(self) -> bool { matches!(self, Self::Pair | Self::Velocity) }
+}
 
 #[doc(hidden)]
 pub type Places = [(InstanceId, u32); 2];

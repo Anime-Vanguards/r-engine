@@ -1,11 +1,11 @@
 //! Invariants of the joint index checked by the simulation tests.
 
 use std::rc::Rc;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use r_engine_engine::{
     dom::InstanceId, in_engine::State, reflection::Reflection,
     world::joints::in_engine::*,
-    spatial::world::joints::{placed_from, in_kinds::{Kind, Moving, PairLinks, pair_key, pair_order}},
+    spatial::world::joints::{mechanism, placed_about, placed_from, in_kinds::{Kind, Moving, PairLinks, pair_key, pair_order}},
 };
 
 /// The parts of `joint` while it is active ([`Kind::unjoined`], Enabled, naming two different parts in one WorldRoot, and itself
@@ -70,7 +70,10 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
     if held != linking {
         return Err(format!("the pairs list {held} joints where {linking} link two parts"));
     }
+    mechanism::settle_leaves(state, reflection);
     let mut checked: Vec<*const Component> = Vec::new();
+    let mut bests: FxHashMap<InstanceId, u32> = FxHashMap::default();
+    let mut places: FxHashMap<(InstanceId, u32), Vec<InstanceId>> = FxHashMap::default();
     let components: Vec<(InstanceId, Rc<Component>)> = state.joints.components.iter().map(|(&part, found)| (part, found.clone())).collect();
     for (part, found) in components {
         if checked.contains(&Rc::as_ptr(&found)) {
@@ -135,11 +138,44 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
                 }
             }
         }
+        // (its parts that constraints hold, once it knows them)
+        if let Some(ways) = found.ways.borrow().as_ref() {
+            let want: FxHashSet<InstanceId> = kept.iter().copied().filter(|part| state.joints.holding.contains_key(part)).collect();
+            if *ways != want {
+                return Err(format!("{part:?}'s kept component has {ways:?} as held by constraints where {want:?} are"));
+            }
+            let marks = state.joints.way_marks_of(&want);
+            if found.way_mark.get() != marks {
+                return Err(format!("{part:?}'s kept component has {:x} as the mark of its constraints where its parts have {marks:x}", found.way_mark.get()));
+            }
+        }
+        // (the mechanism it is in, while nothing changed one)
+        if let Some((place, best, entered)) = state.joints.mechanism(&found) {
+            let own = tree.list[0].nodes[0].part;
+            let fresh = mechanism::afresh(state, reflection, own, None);
+            if fresh != (best, entered) {
+                return Err(format!("{part:?}'s kept component is entered at {entered:?} from {best:?} where a walk of its mechanism has {fresh:?}"));
+            }
+            // (one place for all of them, but for those that end at an anchored one)
+            places.entry((best, place)).or_default().push(own);
+            if place != Joints::ALONE && !anchored(state, &setup, best) && *bests.entry(best).or_insert(place) != place {
+                return Err(format!("{part:?}'s kept component has its mechanism's best part {best:?} at {place}, another one at {}", bests[&best]));
+            }
+        }
         if found.settled.get() {
             for assembly in &tree.list {
-                let places = placed_from(state, &setup, assembly, cframe_of(state, &setup, assembly.nodes[0].part));
-                for (index, node) in assembly.nodes.iter().enumerate().skip(1) {
-                    if cframe_of(state, &setup, node.part) != places[index] {
+                // (from the part they were placed from, to the bit)
+                let from = match found.about.get() {
+                    None => 0,
+                    Some(about) => match tree.of(about) {
+                        Some((_, 0, from)) if tree.list.len() == 1 && from != 0 => from,
+                        _ => return Err(format!("{part:?}'s kept component was placed from {about:?}, which is its root or not alone in holding it")),
+                    },
+                };
+                let at = cframe_of(state, &setup, assembly.nodes[from].part);
+                let places = if from == 0 { placed_from(state, &setup, assembly, at) } else { placed_about(state, reflection, &setup, assembly, from, at) };
+                for (index, node) in assembly.nodes.iter().enumerate() {
+                    if index != from && cframe_of(state, &setup, node.part) != places[index] {
                         let (current, target) = (cframe_of(state, &setup, node.part), places[index]);
                         return Err(format!(
                             "{part:?}'s kept component is settled, but {:?} is not where its joints put it (node {index} of {}, root {:?} anchored {}, {} assemblies; at {:?} where {:?})",
@@ -165,6 +201,65 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
                 return Err(format!("{joint:?} is in a world and names a part, but is not indexed"));
             }
         }
+    }
+    // (a part without joints is kept as one alone, loose and held, by where its mechanism enters it)
+    for part in state.joints.lone.keys().copied().collect::<Vec<_>>() {
+        let Some((place, best, entered)) = state.joints.mechanism_at(part) else { continue };
+        let linked = state.joints.components.contains_key(&part) || state.joints.by_part.get(&part).is_some_and(|list| list.linking > 0);
+        if linked || anchored(state, &setup, part) || !state.joints.holding.contains_key(&part) {
+            return Err(format!("{part:?} is kept as one alone in a mechanism: linked {linked}"));
+        }
+        let fresh = mechanism::afresh(state, reflection, part, None);
+        places.entry((best, place)).or_default().push(part);
+        if fresh != (best, entered) || !anchored(state, &setup, best) && *bests.entry(best).or_insert(place) != place {
+            return Err(format!("{part:?} alone is entered at {entered:?} from {best:?}, at {place}, where a walk of its mechanism has {fresh:?}"));
+        }
+    }
+    // (every loose assembly of each is kept in the same place, no other is, and the roots of all are in it, as they rank; those of several
+    // that end at one anchored part aren't)
+    for ((best, place), owns) in places.into_iter().filter(|&((_, place), _)| place != Joints::ALONE) {
+        let roots: FxHashSet<Ranked> = state.joints.bests[place as usize].roots.iter().copied().collect();
+        if roots.is_empty() && anchored(state, &setup, best) {
+            continue;
+        }
+        let mut others = Vec::new();
+        mechanism::afresh(state, reflection, owns[0], Some(&mut others));
+        if let Some(own) = owns.iter().find(|&own| !others.iter().any(|(root, _)| root == own)) {
+            return Err(format!("{own:?} is kept with {:?} at {place}, which is in another mechanism", owns[0]));
+        }
+        for (root, entered) in others {
+            let loose = !anchored(state, &setup, root);
+            let kept = state.joints.mechanism_at(root).filter(|_| loose);
+            if loose && kept != Some((place, best, entered)) || !roots.contains(&ranked(state, reflection, &setup, root)) {
+                return Err(format!("{root:?} is kept as {kept:?} where the mechanism of {best:?} at {place} has it at {entered:?}, among the roots: {}", roots.iter().any(|&(.., at)| at == root)));
+            }
+        }
+    }
+    // (each listed constraint that holds two assemblies together is kept with both of its parts, and the parts have no other)
+    let mut holding = 0usize;
+    let mut marks: FxHashMap<InstanceId, u128> = FxHashMap::default();
+    for (joint, &[(a, _), (b, _)]) in &state.joints.listed_parts {
+        let holds = a != b
+            && match setup.kind(state.dom.at(*joint).class) {
+                Kind::Solver(ends) => ends.mechanism(),
+                kind => kind == Kind::Attached && !kinematic(state, &setup, *joint),
+            };
+        for part in [a, b].into_iter().filter(|_| holds) {
+            *marks.entry(part).or_default() ^= way_mark(*joint);
+        }
+        let kept = [a, b].map(|part| state.joints.holding.get(&part).is_some_and(|held| held.contains(joint)));
+        if kept != [holds; 2] || state.joints.pair_constraints.contains(joint) != holds {
+            return Err(format!("{joint:?} holds {a:?} and {b:?} together: {holds}, but is kept with them as {kept:?}"));
+        }
+        holding += usize::from(holds);
+    }
+    let held: usize = state.joints.holding.values().map(FxHashSet::len).sum();
+    if held != 2 * holding || state.joints.pair_constraints.len() != holding || state.joints.holding.values().any(FxHashSet::is_empty) {
+        return Err(format!("{held} constraints are kept with parts where {holding} hold two together"));
+    }
+    marks.retain(|_, mark| *mark != 0);
+    if marks != state.joints.way_marks {
+        return Err(format!("the marks kept are {:x?} where the constraints give {marks:x?}", state.joints.way_marks));
     }
     // (each joint active exactly when it is in its parts' lists of active joints, at its places there: no active joint is missed)
     for &joint in state.joints.indexed.keys() {

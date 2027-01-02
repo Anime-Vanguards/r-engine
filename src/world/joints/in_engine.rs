@@ -7,6 +7,7 @@ use rustc_hash::FxHashSet;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::collections::BinaryHeap;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
@@ -169,6 +170,40 @@ pub struct Joints {
     /// A count of the writes of a part's Anchored and of its rank as a root ([`part_input`]), and of the parts of `left_ends` that were
     /// freed
     pub(crate) rank_changes: u64,
+    /// A count of what can change a mechanism of assemblies (mechanism.rs): a constraint that holds two together listed or no longer
+    /// listed, the links and the ranks of the parts of an assembly that has one. Not what leaves every mechanism but its own as it was:
+    /// a constraint to an assembly that has no other ([`hold`]), a weld to a part without one ([`Component::held`])
+    #[doc(hidden)]
+    pub mechanism_changes: u64,
+    /// The same, and each change that left one mechanism alone out of date ([`Joints::outdate_at`]) or one of its assemblies ([`Joints::leaf`])
+    #[doc(hidden)]
+    pub outdated: u64,
+    /// How many assemblies were kept in mechanisms since all of these were last out of date, less the steps that [`Joints::outdate_at`] took since
+    spare: usize,
+    /// The best ranked part of each mechanism kept since then: all of its kept assemblies name it by its place here ([`Component::held`]),
+    /// so that a better one which joins changes it for each of them at once
+    #[doc(hidden)]
+    pub bests: Vec<Mechanism>,
+    /// The place of each there, for the next mechanism that ends at the same anchored part
+    #[doc(hidden)]
+    pub best_places: FxHashMap<InstanceId, u32>,
+    /// [`Component::held`] of the loose parts that no joint links to another
+    #[doc(hidden)]
+    pub lone: FxHashMap<InstanceId, (u32, InstanceId)>,
+    /// Parts whose assembly changed where the rest of its mechanism stays as it was: what is kept of it is put right from the one constraint
+    /// that holds it, before anything reads a mechanism (mechanism.rs settle_leaves). With whether it was in none before
+    #[doc(hidden)]
+    pub leaves: Vec<(InstanceId, bool)>,
+    /// One of them was split from the best ranked part of its mechanism
+    #[doc(hidden)]
+    pub best_lost: bool,
+    /// A joint that is listed at its parts and about to join them: until it does, no walk goes over it ([`edges`]), so what is read, settled
+    /// and kept in between is as before it, and the join adds it once
+    #[doc(hidden)]
+    pub unmade: Option<InstanceId>,
+    /// By part, the exclusive or of [`way_mark`] of each constraint in `holding`
+    #[doc(hidden)]
+    pub way_marks: FxHashMap<InstanceId, u128>,
     /// The latest joints that left each part's list while it kept others: the order an assembly's tree lists a part's children in
     /// depends on them (world/parts.rs assembly_tree)
     #[doc(hidden)]
@@ -176,10 +211,24 @@ pub struct Joints {
     /// The parts that such joints name or named, until they are freed: from then on they rank last in the trees `left` tells of
     /// ([`forget`](super::forget))
     pub(crate) left_ends: FxHashSet<InstanceId>,
-    /// The listed constraints between two parts, the AnimationConstraints among them, that can make a mechanism of assemblies
-    /// (mechanism.rs)
+    /// The listed constraints that hold the assemblies of their two parts together (mechanism.rs), an AnimationConstraint that is not
+    /// kinematic among them; not an AlignPosition or another that holds nothing
     #[doc(hidden)]
     pub pair_constraints: FxHashSet<InstanceId>,
+    /// The same, by each of their parts
+    #[doc(hidden)]
+    pub holding: FxHashMap<InstanceId, FxHashSet<InstanceId>>,
+    /// Where a mechanism changed since [`unread::put_back`] last looked, and how far from there an assembly may be held at another part
+    /// now: noted while that can move a part ([`Joints::rehold`])
+    #[doc(hidden)]
+    pub reheld: Vec<(InstanceId, Reach)>,
+    /// The Motors whose CurrentAngle last placed a part: such a joint turns the part on either side of it the same way, so an assembly
+    /// placed from one part isn't where another would put it
+    #[doc(hidden)]
+    pub angled: RefCell<FxHashSet<InstanceId>>,
+    /// Reused for the nodes between an assembly's root and the one its parts are placed from
+    #[doc(hidden)]
+    pub path: RefCell<Vec<usize>>,
     /// Indexed joints whose links must be worked out again before the next walk ([`relink`]): their homes or their parts' changed,
     /// or a part they name was freed
     #[doc(hidden)]
@@ -300,6 +349,9 @@ pub struct Joints {
     /// While positive, CFrame and joint writes are the assembly code's own (already consistent)
     #[doc(hidden)]
     pub quiet: u32,
+    /// While positive, a C0, C1 or CurrentAngle that was written places the parts
+    #[doc(hidden)]
+    pub posing: u32,
     /// Moves of many parts as one step ([`begin_batch`]): nesting depth, how they move their assemblies, the CFrame writes in order,
     /// whether those have moved the roots ([`move_roots`]), and the parts of the joints that changed
     #[doc(hidden)]
@@ -368,8 +420,11 @@ impl Joints {
         self.unread.assembly_changed(a);
         self.unread.assembly_changed(b);
         if let Some(parts) = &mut self.physics_links { parts.extend([a, b]); }
-        if !enabled && let Some(loose) = &mut self.loose {
-            loose.ended.push([a, b]);
+        if !enabled {
+            self.turns(joint, false);
+            if let Some(loose) = &mut self.loose {
+                loose.ended.push([a, b]);
+            }
         }
     }
 
@@ -379,6 +434,19 @@ impl Joints {
     pub fn joint_placed(&mut self, part: InstanceId) {
         if let Some(loose) = &mut self.loose {
             loose.placed.push(part);
+        }
+    }
+
+    /// Server: whether joints placed anything in this frame
+    #[doc(hidden)]
+    pub fn placed_any(&self) -> bool { self.loose.as_ref().is_some_and(|loose| !loose.placed.is_empty()) }
+
+    /// Something other than a joint keeps `part` where it is from now on, its anchoring or a write: if a joint placed it in this frame, a server
+    /// with clients says where it stands, as if that joint had gone.
+    #[doc(hidden)]
+    pub fn stands(&mut self, part: InstanceId) {
+        if let Some(loose) = &mut self.loose {
+            loose.ended.push([part, part]);
         }
     }
 
@@ -407,6 +475,7 @@ impl Joints {
             self.transformed.resize(slot + 1, 0);
         }
         self.transformed[slot] = ((id.generation as u64) << 1) | 1;
+        self.turns(id, false);
     }
 
     #[inline]
@@ -502,11 +571,28 @@ pub struct Component {
     /// links join or split it)
     #[doc(hidden)]
     pub best: Cell<Option<InstanceId>>,
-    /// Every part is where its assemblies' joints put it from their roots, to the bit, as the last settle
+    /// Every part is where its assemblies' joints put it from their roots (or from `about`), to the bit, as the last settle
     /// of all of them left it, and nothing has moved one since: a link change that leaves a part's path from its root as it was has
     /// nothing to place there ([`link_changed`])
     #[doc(hidden)]
     pub settled: Cell<bool>,
+    /// The part its joints last placed the others from, where that isn't its root: a constraint to another assembly held it there
+    /// (mechanism.rs placing_root)
+    #[doc(hidden)]
+    pub about: Cell<Option<InstanceId>>,
+    /// Its parts that a constraint holds ([`Joints::holding`]), once something asked ([`Joints::held_parts`]): kept as links join or
+    /// split it, so asking again walks none of its parts
+    #[doc(hidden)]
+    pub ways: RefCell<Option<FxHashSet<InstanceId>>>,
+    /// The exclusive or of [`Joints::way_marks`] of those: a constraint between two of its parts cancels itself out, so this is 0 when none leads
+    /// out of it, and the mark of the one that does when there is only one
+    #[doc(hidden)]
+    pub way_mark: Cell<u128>,
+    /// The best ranked part of the mechanism its one free assembly is in, by its place in [`Joints::bests`], and the part that the
+    /// mechanism's tree enters it at (its own root twice where nothing holds it), with the count they were worked out at
+    /// ([`Joints::mechanism_changes`]; mechanism.rs mechanism_of)
+    #[doc(hidden)]
+    pub held: Cell<Option<(u64, u32, InstanceId)>>,
     /// No WeldConstraint among its links waits to take its parts' relative CFrame (a walk that reads a root makes them take it:
     /// [`assemblies_of`]), so a root read from [`Component::single_root`] skips nothing a tree's would do
     #[doc(hidden)]
@@ -620,6 +706,10 @@ impl Component {
             anchored: RefCell::new(anchored),
             best: Cell::new(None),
             settled: Cell::new(false),
+            about: Cell::new(None),
+            ways: RefCell::default(),
+            way_mark: Cell::new(0),
+            held: Cell::new(None),
             derived: Cell::new(false),
             ranked: Cell::new(None),
             tree: RefCell::default(),
@@ -687,6 +777,21 @@ impl Component {
         }
     }
 
+    /// Its joints placed every part from the assemblies' roots, or from `about`
+    #[doc(hidden)]
+    pub fn settle(&self, about: Option<InstanceId>) {
+        self.settled.set(true);
+        self.about.set(about);
+    }
+
+    /// Its root was moved and its joints placed every part from there, or, with an `about`, that one went along with the root and they
+    /// placed the others from it, which leaves the root where it was moved and not quite where they have it
+    #[doc(hidden)]
+    pub fn carried(&self, about: Option<InstanceId>) {
+        self.settled.set(about.is_none());
+        self.about.set(about);
+    }
+
     /// Forgets what was worked out from its links: its assemblies and what its reads kept
     #[doc(hidden)]
     pub fn relinked(&self) {
@@ -696,13 +801,15 @@ impl Component {
         self.owners_due.set(true);
     }
 
-    /// Forgets what was worked out from its parts' ranks as a root. (Whether the root is another one isn't known yet: [`Joints::root_stays`])
+    /// Forgets what was worked out from its parts' ranks as a root. (Whether the root is another one isn't known yet: [`Joints::root_stays`]; the
+    /// part it was placed from, if a constraint held it, is still where a read of one that is unread goes up to)
     fn reranked(&self) {
         let due = self.owners_due.get();
         self.relinked();
         self.owners_due.set(due);
         self.best.set(None);
         self.ranked.set(None);
+        self.held.set(None);
         self.settled.set(false);
     }
 }
@@ -718,6 +825,10 @@ pub struct Assemblies {
     /// Each assembly's joints to another assembly ([`crate::cost::JOINT_ACROSS`])
     #[doc(hidden)]
     pub across: Vec<u32>,
+    /// The part the one assembly was placed from when something last read where its parts are, and the nodes below the root down to it
+    /// ([`unread::in_engine::read_up`]): worked out once for all the parts that are read
+    #[doc(hidden)]
+    pub down: RefCell<(Option<InstanceId>, Vec<usize>)>,
 }
 
 impl Assemblies {
@@ -978,9 +1089,328 @@ impl Joints {
         }
     }
 
+    /// The parts of `found` that a constraint holds ([`Component::ways`]), worked out now if nothing asked before.
+    #[doc(hidden)]
+    pub fn held_parts<'a>(&self, found: &'a Component) -> std::cell::Ref<'a, Option<FxHashSet<InstanceId>>> {
+        let known = found.ways.borrow().is_some();
+        if !known {
+            let links = found.links.borrow();
+            // (over its parts or over those that constraints hold, whichever are fewer)
+            let held = if links.len() <= self.holding.len() {
+                links.keys().inspect(|_| step()).filter(|part| self.holding.contains_key(part)).copied().collect()
+            } else {
+                self.holding.keys().inspect(|_| step()).filter(|part| links.contains_key(part)).copied().collect()
+            };
+            found.way_mark.set(self.way_marks_of(&held));
+            *found.ways.borrow_mut() = Some(held);
+        }
+        found.ways.borrow()
+    }
+
+    #[doc(hidden)]
+    pub fn way_marks_of(&self, parts: &FxHashSet<InstanceId>) -> u128 {
+        parts.iter().inspect(|_| step()).fold(0, |mark, part| mark ^ self.way_marks.get(part).copied().unwrap_or(0))
+    }
+
+    /// `joint` holds the assemblies of `parts` together from now on, or no longer.
+    #[doc(hidden)]
+    pub fn mark_way(&mut self, joint: InstanceId, parts: [InstanceId; 2]) {
+        let mark = way_mark(joint);
+        for part in parts {
+            let own = self.way_marks.entry(part).or_default();
+            *own ^= mark;
+            if *own == 0 {
+                self.way_marks.remove(&part);
+            }
+            if let Some(found) = self.components.get(&part).filter(|found| found.ways.borrow().is_some()) {
+                found.way_mark.set(found.way_mark.get() ^ mark);
+            }
+        }
+    }
+
+    fn way_mark_at(&self, part: InstanceId) -> u128 {
+        match self.components.get(&part) {
+            Some(found) => {
+                drop(self.held_parts(found));
+                found.way_mark.get()
+            }
+            None => self.way_marks.get(&part).copied().unwrap_or(0),
+        }
+    }
+
+    /// Whether a constraint leads out of the parts linked to `part`, however many parts there are or constraints between them
+    #[doc(hidden)]
+    pub fn leads_out(&self, part: InstanceId) -> bool {
+        !self.pair_constraints.is_empty() && self.way_mark_at(part) != 0
+    }
+
+    /// The one constraint that leads out of the parts linked to `part`, by its part there and the one outside; none if several do
+    #[doc(hidden)]
+    pub fn only_way(&self, part: InstanceId) -> Option<(InstanceId, InstanceId)> {
+        let mark = self.way_mark_at(part);
+        let joint = InstanceId { index: mark as u32, generation: (mark >> 32) as u32 };
+        let &[(a, _), (b, _)] = self.listed_parts.get(&joint).filter(|_| mark == way_mark(joint))?;
+        Some(if a == part || self.kept_together([a, part]) { (a, b) } else { (b, a) })
+    }
+
+    /// Whether a constraint holds `part` or one its kept component links to it, wherever it leads.
+    #[doc(hidden)]
+    pub fn is_held(&self, part: InstanceId) -> bool {
+        !self.pair_constraints.is_empty()
+            && match self.components.get(&part) {
+                Some(found) => self.held_parts(found).as_ref().is_some_and(|held| !held.is_empty()),
+                None => self.holding.contains_key(&part),
+            }
+    }
+
+    /// What is kept of the mechanism `found` is in, if it still holds: the place of its best ranked part in [`Joints::bests`], that part, and
+    /// the one its tree enters `found` at
+    #[doc(hidden)]
+    pub fn mechanism(&self, found: &Component) -> Option<(u32, InstanceId, InstanceId)> {
+        let (_, kept, entered) = found.held.get().filter(|&(at, ..)| at == self.mechanism_changes)?;
+        Some((kept, self.best_at(kept, entered)?, entered))
+    }
+
+    /// [`Joints::mechanism`] of the assembly that `part` is in, or of `part` alone
+    #[doc(hidden)]
+    pub fn mechanism_at(&self, part: InstanceId) -> Option<(u32, InstanceId, InstanceId)> {
+        match self.components.get(&part) {
+            Some(found) => self.mechanism(found),
+            None => self.lone.get(&part).and_then(|&(kept, entered)| Some((kept, self.best_at(kept, entered)?, entered))),
+        }
+    }
+
+    /// The assembly that `part` is in, a loose one, or `part` alone is entered at a part of it by the tree of a mechanism, kept at a place
+    /// in [`Joints::bests`]; none: it is in no mechanism.
+    #[doc(hidden)]
+    pub fn keep_held(&mut self, part: InstanceId, held: Option<(u32, InstanceId)>) {
+        self.spare += usize::from(held.is_some());
+        match (self.components.get(&part), held) {
+            (Some(found), _) => found.held.set(held.map(|(kept, entered)| (self.mechanism_changes, kept, entered))),
+            (None, Some(held)) => {
+                self.lone.insert(part, held);
+            }
+            (None, None) => {
+                self.lone.remove(&part);
+            }
+        }
+    }
+
+    /// In place of one in [`Joints::bests`]: nothing leads out of the assembly, whose own root is the best part
+    #[doc(hidden)]
+    pub const ALONE: u32 = u32::MAX;
+
+    fn best_at(&self, kept: u32, entered: InstanceId) -> Option<InstanceId> {
+        if kept == Self::ALONE { Some(entered) } else { self.bests[kept as usize].best }
+    }
+
+    /// A place for the mechanism of `best` in [`Joints::bests`].
+    #[doc(hidden)]
+    pub fn keep_best(&mut self, best: InstanceId) -> u32 {
+        self.spare += 1;
+        *self.best_places.entry(best).or_insert_with(|| {
+            self.bests.push(Mechanism { best: Some(best), ..Mechanism::default() });
+            self.bests.len() as u32 - 1
+        })
+    }
+
+    /// `root` is the root of an assembly of the mechanism at `place`, one that was in none before if `fresh`; none: an assembly left it.
+    #[doc(hidden)]
+    pub fn root_changed(&mut self, place: u32, root: Option<Ranked>, fresh: bool) {
+        let Some(kept) = self.bests.get_mut(place as usize).filter(|kept| !kept.roots.is_empty()) else { return };
+        kept.roots.extend(root);
+        kept.changes += usize::from(!fresh);
+        // (so those that are none any more or came twice are never more than three times those that are, and a few)
+        if kept.changes * 4 > kept.roots.len() * 3 + 64 {
+            self.outdate(place);
+        }
+    }
+
+    /// `best` is the best ranked part of the mechanism at `place` now. (It isn't found there by that part: an anchored one may have
+    /// another place, for other mechanisms that end at it.)
+    #[doc(hidden)]
+    pub fn set_best(&mut self, place: u32, best: InstanceId) {
+        if let Some(was) = self.bests[place as usize].best.replace(best)
+            && self.best_places.get(&was) == Some(&place)
+        {
+            self.best_places.remove(&was);
+        }
+    }
+
+    /// The assembly of `part` joined others, lost some of its parts or changed its rank, or (`fresh`) a constraint holds it now and none did
+    /// before.
+    #[doc(hidden)]
+    pub fn leaf(&mut self, part: InstanceId, fresh: bool) {
+        self.outdated += 1;
+        // (a script that changes more than it reads, and places of mechanisms that are gone: there are no more mechanisms than constraints)
+        if self.leaves.len() > self.pair_constraints.len() + 8 || self.many_gone() {
+            self.outdate_mechanisms();
+        }
+        self.leaves.push((part, fresh));
+        self.rehold(part, Reach::Assembly);
+    }
+
+    /// Whether more of the places in [`Joints::bests`] are those of mechanisms that are gone than there can be mechanisms, and a few: as many
+    /// have been found anew since then
+    fn many_gone(&self) -> bool {
+        self.bests.len() > self.pair_constraints.len() + self.pair_constraints.len().max(8)
+    }
+
+    /// What is kept of the mechanism at `place` is out of date.
+    fn outdate(&mut self, place: u32) {
+        let Some(best) = self.bests.get_mut(place as usize).and_then(|kept| std::mem::take(kept).best) else { return };
+        if self.best_places.get(&best) == Some(&place) {
+            self.best_places.remove(&best);
+        }
+    }
+
+    /// Something changed at `part` that can change the mechanisms its constraints lead to: what is kept of them is out of date. That takes a
+    /// step for each of those constraints, however many there are and whatever else is kept; but once that is more steps than it took to find all
+    /// that is kept, all of it is out of date, and found again in no more.
+    #[doc(hidden)]
+    pub fn outdate_at(&mut self, part: InstanceId) {
+        self.outdated += 1;
+        let mut near = vec![part];
+        if self.leads_out(part) {
+            let held = self.components.get(&part).map(|found| self.held_parts(found));
+            let parts = held.iter().flat_map(|held| held.iter().flatten()).copied().chain(held.is_none().then_some(part));
+            near.extend(parts.flat_map(|part| self.holding.get(&part).into_iter().flatten()).take(self.spare + 1).inspect(|_| step()).filter_map(|joint| self.listed_parts.get(joint)).flatten().map(|&(part, _)| part));
+        }
+        let steps = near.len() / 2;
+        if steps > self.spare || self.many_gone() {
+            return self.outdate_mechanisms();
+        }
+        self.spare -= steps;
+        for part in near {
+            match self.mechanism_at(part) {
+                Some((Self::ALONE, ..)) => self.keep_held(part, None),
+                Some((place, ..)) => self.outdate(place),
+                None => {}
+            }
+        }
+    }
+
+    /// The constraint between the assemblies of `parts` is gone. Whether one of them hung from the other by it alone, without the
+    /// mechanism's best part: then it is in none now, and every other assembly stays held as it was.
+    #[doc(hidden)]
+    pub fn let_go(&mut self, parts: [InstanceId; 2]) -> bool {
+        if self.best_lost {
+            return false;
+        }
+        let bare = parts.map(|part| !self.leads_out(part));
+        let kept = parts.iter().find_map(|&part| self.mechanism_at(part));
+        let best = kept.map(|(_, best, _)| best);
+        let leaves = |side: usize| {
+            bare[side]
+                && (self.components.get(&parts[1 - side]).is_some_and(|stem| !stem.anchored.borrow().is_empty())
+                    || best.is_some_and(|best| best != parts[side] && !self.kept_together([best, parts[side]])))
+        };
+        if bare != [true, true] && !leaves(0) && !leaves(1) {
+            return false;
+        }
+        // (a mechanism of these two alone, as one made last and gone at once)
+        if bare == [true, true]
+            && let Some(Mechanism { best: Some(last), .. }) = self.bests.pop_if(|last| best.is_some() && best == last.best)
+        {
+            self.best_places.remove(&last);
+        }
+        for side in 0..2 {
+            if bare[side] {
+                self.keep_held(parts[side], None);
+                self.rehold(parts[side], Reach::Assembly);
+            }
+        }
+        if let Some((place, ..)) = kept {
+            self.root_changed(place, None, false);
+        }
+        true
+    }
+
+    /// The link between the assemblies of `ends` is gone, which the mechanism's tree entered as one (`held`: [`Component::held`]), and
+    /// constraints hold both. Whether the one it didn't enter hangs straight from the best part's assembly by one constraint alone: then
+    /// that holds it, and every other assembly stays held as it was.
+    fn hung_apart(&mut self, held: Option<(u64, u32, InstanceId)>, ends: [InstanceId; 2]) -> bool {
+        let Some((_, kept, entered)) = held.filter(|&(_, kept, _)| kept != Self::ALONE) else { return false };
+        let Some(best) = self.best_at(kept, entered) else { return false };
+        let with = |a: InstanceId, b: InstanceId| a == b || self.kept_together([a, b]);
+        // (of several anchored parts each roots an assembly of its own)
+        let single = self.components.get(&best).is_none_or(|found| found.single_root() == Some(best));
+        if !single || ends.iter().any(|&end| with(end, best)) {
+            return false;
+        }
+        let (leaf, stem) = if with(ends[0], entered) { (ends[1], ends[0]) } else { (ends[0], ends[1]) };
+        let Some((here, _)) = self.only_way(leaf).filter(|&(_, there)| with(there, best)) else { return false };
+        self.keep_held(leaf, Some((kept, here)));
+        self.keep_held(stem, Some((kept, entered)));
+        self.rehold(leaf, Reach::Assembly);
+        true
+    }
+
+    /// Something changed at `part` that can change a mechanism.
+    #[doc(hidden)]
+    pub fn mechanism_changed(&mut self, part: InstanceId, reach: Reach) {
+        self.outdate_at(part);
+        self.rehold(part, reach);
+    }
+
+    #[doc(hidden)]
+    pub fn outdate_mechanisms(&mut self) {
+        self.mechanism_changes += 1;
+        self.outdated += 1;
+        self.spare = 0;
+        self.bests.clear();
+        self.best_places.clear();
+        self.lone.clear();
+        self.leaves.clear();
+        self.best_lost = false;
+    }
+
+    /// Notes that what changed at `part` may have left assemblies held at another part than before. That moves a part only where one is
+    /// unread, or a joint turns both of its sides the same way.
+    #[doc(hidden)]
+    pub fn rehold(&mut self, part: InstanceId, reach: Reach) {
+        if self.reholds() {
+            self.reheld.push((part, reach));
+        }
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn reholds(&self) -> bool {
+        !self.unread.is_empty() || self.is_angled()
+    }
+
+    /// Whether `motor`, whose CurrentAngle was read, turns its parts ([`Joints::angled`]).
+    #[doc(hidden)]
+    pub fn turns(&self, motor: InstanceId, turns: bool) {
+        if turns {
+            self.angled.borrow_mut().insert(motor);
+        } else if self.is_angled() {
+            self.angled.borrow_mut().remove(&motor);
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn is_angled(&self) -> bool {
+        !self.angled.borrow().is_empty()
+    }
+
+    /// Forgets the kept component of `part`, for each of its parts.
     #[doc(hidden)]
     pub fn drop_component(&mut self, part: InstanceId) {
-        let Some(found) = self.components.remove(&part) else { return };
+        let Some(found) = self.components.get(&part).cloned() else {
+            // (one alone whose links join it to others with this write)
+            if self.leads_out(part) {
+                self.keep_held(part, None);
+                self.leaf(part, false);
+            }
+            return;
+        };
+        // (parts that no constraint holds are in no mechanism: they come and go all the time)
+        if self.is_held(part) {
+            self.mechanism_changed(part, Reach::Component);
+        }
+        self.components.remove(&part);
         self.unsettled = None;
         for other in found.parts() {
             if self.components.get(&other).is_some_and(|kept| Rc::ptr_eq(kept, &found)) {
@@ -1147,12 +1577,19 @@ impl Joints {
         let roots = found.take_roots();
         let bodies = std::mem::take(&mut found.memo.borrow_mut().bodies);
         self.unsettled = None;
+        // (known from here on, by both of its sides)
+        drop(self.held_parts(found));
         let apart = sides(&found.links.borrow(), pending, parts);
         found.relinked();
-        // (a side that keeps every root keeps its paths from them, and stays settled, its parts' assemblies kept; the others, and
-        // both sides while something else links them, which may change the paths, are not known to be)
+        // (a side that keeps every root keeps its paths from them, and stays settled, its parts' assemblies kept, unless they were
+        // placed from a part that goes with the other side; the others, and both sides while something else links them, which may
+        // change the paths, are not known to be)
         found.settled.set(false);
         let Some(apart) = apart else {
+            // (of several anchored parts each roots an assembly of its own, and a part may hang from another one of them now)
+            if anchored_before > 1 && self.held_parts(found).as_ref().is_some_and(|held| !held.is_empty()) {
+                self.mechanism_changed(parts[0], Reach::Component);
+            }
             return;
         };
         found.ranked.set(None);
@@ -1182,6 +1619,30 @@ impl Joints {
         if best.is_some_and(|best| moved.contains_key(&best)) {
             found.best.set(None);
         }
+        let about = found.about.get();
+        let about_apart = about.filter(|about| moved.contains_key(about));
+        if about_apart.is_some() {
+            found.about.set(None);
+        }
+        let ways_apart = found.ways.borrow_mut().as_mut().map(|ways| -> FxHashSet<InstanceId> {
+            if ways.is_empty() { Default::default() } else { apart.iter().copied().filter(|part| ways.remove(part)).collect() }
+        });
+        let mark_apart = ways_apart.as_ref().map_or(0, |ways| self.way_marks_of(ways));
+        found.way_mark.set(found.way_mark.get() ^ mark_apart);
+        // (a side that no constraint leads out of leaves the mechanism as it was, unless its best part was the mechanism's)
+        let held = found.held.take().filter(|&(at, kept, entered)| at == self.mechanism_changes && self.best_at(kept, entered).is_some());
+        let bare = [found.way_mark.get(), mark_apart].map(|mark| mark == 0);
+        let steady = match bare {
+            [true, true] => true,
+            [false, false] => false,
+            [bare_kept, _] => {
+                let anchored = [!found.anchored.borrow().is_empty(), !moved_anchored.is_empty()];
+                let (bare, other) = if bare_kept { (0, 1) } else { (1, 0) };
+                let has_best = |best: InstanceId| if bare_kept { found.links.borrow().contains_key(&best) } else { moved.contains_key(&best) };
+                !anchored[bare] && (anchored[other] || held.is_some_and(|(_, kept, entered)| !self.best_at(kept, entered).is_some_and(has_best)))
+            }
+        };
+        let fixed = !found.anchored.borrow().is_empty() && !moved_anchored.is_empty();
         // (the mass reads' walks of the staying side's parts, the side split off marked gone in them)
         let side = usize::from(moved.contains_key(&parts[1]));
         let bodies: FxHashMap<InstanceId, Body> = bodies
@@ -1203,7 +1664,11 @@ impl Joints {
         if apart.len() > 1 {
             let piece = Rc::new(Component::new(moved, moved_anchored));
             piece.best.set(best.filter(|best| apart.contains(best)));
-            piece.settled.set(settled && roots_apart);
+            piece.settled.set(settled && roots_apart && about == about_apart);
+            piece.about.set(about_apart);
+            *piece.ways.borrow_mut() = ways_apart;
+            piece.way_mark.set(mark_apart);
+            piece.held.set(held.filter(|_| steady && !bare[1]));
             piece.derived.set(found.derived.get());
             *piece.beyond.borrow_mut() = moved_beyond;
             if roots_apart && let Some(mut kept) = roots.take() && kept.resize(end_apart, -kept_size).is_some() {
@@ -1214,8 +1679,29 @@ impl Joints {
             }
         } else {
             self.components.remove(&apart[0]);
+            self.keep_held(apart[0], held.filter(|_| steady && !bare[1]).map(|(_, kept, entered)| (kept, entered)));
         }
-        found.settled.set(settled && roots_kept);
+        found.settled.set(settled && roots_kept && about_apart.is_none());
+        found.held.set(held.filter(|_| steady && !bare[0]));
+        let ends = [end_kept, end_apart];
+        if steady || self.hung_apart(held, ends) {
+            // (another part may be its best now)
+            for end in ends {
+                if self.mechanism_at(end).is_some_and(|(kept, ..)| kept != Self::ALONE) {
+                    self.leaf(end, false);
+                }
+            }
+        } else if let (Some(side), 0..=1) = (bare.iter().position(|bare| !bare).filter(|_| bare[0] != bare[1]), anchored_before) {
+            let best = self.only_way(ends[side]).and_then(|(_, there)| self.mechanism_at(there)).map(|(_, best, _)| best);
+            self.best_lost |= best.is_some_and(|best| best == ends[1 - side] || self.kept_together([best, ends[1 - side]]));
+            self.leaf(ends[side], false);
+        } else {
+            // (a part that hung from an anchored one on the other side hangs from one on its own now)
+            let reach = if fixed { Reach::Component } else { Reach::Mechanism };
+            for end in ends {
+                self.mechanism_changed(end, reach);
+            }
+        }
         if roots_kept && let Some(mut kept) = roots && kept.resize(end_kept, -(apart.len() as isize)).is_some() {
             *found.roots.borrow_mut() = Some(kept);
         }
@@ -1223,6 +1709,7 @@ impl Joints {
         if found.size() == 1 {
             for part in found.parts() {
                 self.components.remove(&part);
+                self.keep_held(part, self.mechanism(found).map(|(kept, _, entered)| (kept, entered)));
             }
         }
     }
@@ -1726,6 +2213,7 @@ pub fn take_homes(state: &mut State, reflection: &Reflection, setup: &Setup, mut
             }
             joints.relinks.extend(joints.indexed.keys().copied());
             joints.components.clear();
+            joints.outdate_mechanisms();
         }
     }
     let relinks = std::mem::take(&mut state.joints.relinks);
@@ -1776,7 +2264,9 @@ pub fn take_homes(state: &mut State, reflection: &Reflection, setup: &Setup, mut
     unlink_ending(&mut state.joints, &mut ending, &mut ending_flips);
     // (a part that changed world and still links others moved with them: their component goes)
     for part in parts {
-        state.joints.drop_component(part);
+        if state.joints.components.contains_key(&part) {
+            state.joints.drop_component(part);
+        }
     }
     ended
 }
@@ -1920,9 +2410,11 @@ pub fn refresh_attached(state: &mut State, reflection: &Reflection, setup: &Setu
             };
             state.joints.add_listed(joint, parts, made, order);
             if parts[0] != parts[1] && matches!(kind, Kind::Solver(_) | Kind::Attached) {
-                state.joints.pair_constraints.insert(joint);
                 for part in parts {
                     state.joints.unread.assembly_changed(part);
+                }
+                if order == Some(CONSTRAINT) && !matches!(kind, Kind::Solver(ends) if !ends.mechanism()) {
+                    hold(state, setup, joint, parts);
                 }
             }
         }
@@ -1944,6 +2436,73 @@ pub fn refresh_attached(state: &mut State, reflection: &Reflection, setup: &Setu
         joints.attached_parts.insert(joint, places);
     }
     was
+}
+
+/// What is kept of a mechanism
+#[derive(Default)]
+#[doc(hidden)]
+pub struct Mechanism {
+    /// Its best ranked part; none: it is out of date
+    #[doc(hidden)]
+    pub best: Option<InstanceId>,
+    /// The roots of its assemblies by rank, the best first, and some that are none any more or ranked so before; none where several
+    /// mechanisms end at the best one, an anchored one: they all have this place
+    #[doc(hidden)]
+    pub roots: BinaryHeap<Ranked>,
+    /// How many of them may be none any more, since a walk found them all
+    #[doc(hidden)]
+    pub changes: usize,
+}
+
+/// A part by its rank as a root ([`root_first`]): a better one is greater
+pub type Ranked = (bool, (bool, i64, u32), u32, InstanceId);
+
+#[doc(hidden)]
+pub fn ranked(state: &State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> Ranked {
+    let (counts, priority, size) = root_rank(state, reflection, setup, part);
+    (anchored(state, setup, part), (counts, priority, size.to_bits()), state.dom.at(part).serial, part)
+}
+
+/// A number for `joint`, random in its upper half, that gives it back ([`Joints::only_way`]): of several together by exclusive or the two
+/// halves don't fit, but once in 2^64
+#[doc(hidden)]
+pub fn way_mark(joint: InstanceId) -> u128 {
+    let own = u64::from(joint.generation) << 32 | u64::from(joint.index);
+    let mut mixed = own.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    u128::from(mixed ^ (mixed >> 31)) << 64 | u128::from(own)
+}
+
+/// `joint`, a constraint that holds the assemblies of `parts` together, is listed from now on. Where none led out of one of them yet, that one
+/// hangs from the other as a leaf ([`Joints::leaf`]): a chain made from either of its ends costs each of its assemblies the same, however
+/// long it is by then.
+fn hold(state: &mut State, setup: &Setup, joint: InstanceId, parts: [InstanceId; 2]) {
+    let free = |state: &State, part: InstanceId| match state.joints.components.get(&part) {
+        Some(found) => found.anchored.borrow().is_empty(),
+        None => !anchored(state, setup, part),
+    };
+    let bare = parts.map(|part| !state.joints.leads_out(part));
+    let side = if bare == [true, true] { Some(usize::from(!free(state, parts[0]))) } else { bare.iter().position(|&bare| bare) };
+    let joints = &mut state.joints;
+    joints.pair_constraints.insert(joint);
+    for part in parts {
+        joints.holding.entry(part).or_default().insert(joint);
+        if let Some(found) = joints.components.get(&part)
+            && let Some(ways) = found.ways.borrow_mut().as_mut()
+        {
+            ways.insert(part);
+        }
+    }
+    joints.mark_way(joint, parts);
+    // (nothing leads out of an assembly through a constraint between two of its own parts)
+    if joints.kept_together(parts) {
+        return;
+    }
+    match side {
+        Some(side) => joints.leaf(parts[side], true),
+        None => joints.mechanism_changed(parts[0], Reach::Mechanism),
+    }
 }
 
 /// The WorldRoot an instance is in (its nearest WorldRoot ancestor), from the homes the dom keeps: no walk up the tree, however
@@ -2018,6 +2577,9 @@ pub fn edges(state: &State, reflection: &Reflection, setup: &Setup, part: Instan
     };
     let mut found = Vec::new();
     for joint in candidates.linking() {
+        if state.joints.unmade == Some(joint) {
+            continue;
+        }
         // (marked as linking, it links while the marks are kept: check_index)
         let Some(other) = link_in(state, reflection, setup, joint, part, world) else { continue };
         found.push((joint, other));
@@ -2481,7 +3043,7 @@ pub fn assemblies_of(state: &mut State, reflection: &Reflection, setup: &Setup, 
     if derive && !welds.is_empty() {
         derive_welds(state, reflection, setup, &list, welds, &FxHashMap::default());
     }
-    let tree = Rc::new(Assemblies { list, place, across });
+    let tree = Rc::new(Assemblies { list, place, across, down: RefCell::default() });
     if keep {
         *found.tree.borrow_mut() = Some(tree.clone());
         *found.roots.borrow_mut() = None;
@@ -2780,6 +3342,13 @@ fn part_input(state: &mut State, id: InstanceId, what: u8) {
         // (everything has a Name, and a GuiObject a Size)
         if joints.setup.as_ref().is_some_and(|setup| setup.is_part_class(dom.at(id).class)) {
             joints.rank_changes += 1;
+            // (with several anchored parts, the joints that link the others to one or another go by the ranks too)
+            if joints.only_way(id).is_some() {
+                joints.keep_held(id, None);
+                joints.leaf(id, false);
+            } else if joints.is_held(id) {
+                joints.mechanism_changed(id, Reach::Component);
+            }
         }
     }
     // (a part's mass or rank changes its assembly's centre or root: its motion is read again, gravity::assemblies_changed)
@@ -2827,6 +3396,8 @@ fn part_input(state: &mut State, id: InstanceId, what: u8) {
             }
             let tree = found.tree.borrow_mut().take();
             *found.roots.borrow_mut() = None;
+            // (one that no constraint holds keeps its own root as its mechanism's best part)
+            found.held.set(None);
             let settled = found.settled.replace(false);
             found.owners_due.set(true);
             if joints.setup.as_ref().is_some_and(|setup| dom.boolean(id, setup.anchored) == Some(true)) {
@@ -2982,9 +3553,12 @@ pub fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
                     let transform = motor_pose(state, setup, edge.joint);
                     let transform = if edge.forward { transform } else { inverse(&transform) };
                     if !state.joints.is_transformed(edge.joint)
-                        && let Some(angle) = setup.current_angle.and_then(|name| state.dom.number(edge.joint, name)).map(|v| v as f32).filter(|&a| a != 0.0)
+                        && let Some(angle) = setup.current_angle.and_then(|name| state.dom.number(edge.joint, name)).map(|v| v as f32)
                     {
-                        return c0 * turn_z(angle) * transform * inv_c1;
+                        state.joints.turns(edge.joint, angle != 0.0);
+                        if angle != 0.0 {
+                            return c0 * turn_z(angle) * transform * inv_c1;
+                        }
                     }
                     c0 * transform * inv_c1
                 }
@@ -2994,6 +3568,7 @@ pub fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
                         .and_then(|name| state.dom.number(edge.joint, name))
                         .map(|v| v as f32)
                         .filter(|&a| a != 0.0);
+                    state.joints.turns(edge.joint, angle.is_some());
                     match angle {
                         Some(angle) if !edge.forward => inverse(&(c0 * turn_z(-angle) * Affine3A::IDENTITY * inv_c1)),
                         Some(angle) => c0 * turn_z(angle) * Affine3A::IDENTITY * inv_c1,

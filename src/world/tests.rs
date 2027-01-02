@@ -5540,6 +5540,15 @@ fn joint_offset_writes_pay_for_the_moved_branch() {
             for _ = 2, n do Link("Weld", p, Part(false)) end
             return if reverse then Link(kind, p, hub) else Link(kind, hub, p)
         end
+        -- (a small part that a rope holds to an anchored one stays, and the larger side moves)
+        local function Held(kind, n)
+            local held, p = Part(false), Part(false)
+            held.Size = Vector3.one
+            local rope = Instance.new("RopeConstraint")
+            rope.Attachment0, rope.Attachment1, rope.Parent = Instance.new("Attachment", hub), Instance.new("Attachment", held), hub
+            for _ = 2, n do Link("Weld", p, Part(false)) end
+            return Link(kind, held, p)
+        end
         local a, b = CFrame.new(0, 1, 0), CFrame.new(0, 2, 0)
         local function Time(j, key, value)
             j[key] = b
@@ -5554,7 +5563,7 @@ fn joint_offset_writes_pay_for_the_moved_branch() {
             disabled.Enabled = false
             local spare = Branch(kind, 1)
             Link("Weld", hub, spare.Part1)
-            rigs[kind] = {Branch(kind, 0), Branch(kind, 1), Branch(kind, 8, true), disabled, spare}
+            rigs[kind] = {Branch(kind, 0), Branch(kind, 1), Branch(kind, 8, true), disabled, spare, Held(kind, 8)}
         end
         function shared.CheckOffsets(drawn)
             for kind, rig in rigs do
@@ -5563,7 +5572,7 @@ fn joint_offset_writes_pay_for_the_moved_branch() {
                     local base = Time(rig[1], key, b)
                     local quiet = Time(rig[1], key, a)
                     for i, j in rig do
-                        local n = if i == 2 then 1 elseif i == 3 then 8 else 0
+                        local n = if i == 2 then 1 elseif i == 3 or i == 6 then 8 else 0
                         local extra = (Time(j, key, b) - base) * 1e9
                         local want = if n == 0 then 0 elseif motor then 80
                             elseif drawn then 700 + 280 * (n - 1) else 560 + 140 * (n - 1)
@@ -5728,6 +5737,75 @@ fn link_changes_in_a_large_assembly_walk_none_of_it() {
         assert!(large < lone + 5001, "{big}: 500 rounds of link changes took {large} steps through the joints' walks with 5,001 parts, {lone} with 2");
     }
     super::joints::check_index(&mut engine.state.borrow_mut(), &engine.reflection).expect("the joint index");
+}
+
+/// Constraints elsewhere don't make welding slower: 5,000 leaves welded to a hub one at a time, on a server that reads none of their
+/// places, take as many steps through the joints' walks with one hinge between two other parts, or with 1,000 of them, as with none,
+/// but for two a leaf. So does a hub with a hinge of its own, but for a constant a leaf: to a leaf (which leads nowhere else), to an
+/// anchored part that holds it, or to a smaller loose one, as a car's wheel. So does a small hub that an anchored part holds, which
+/// each larger leaf is placed from all the same. And so does taking leaves off again.
+#[test]
+fn constraints_elsewhere_add_nothing_to_welding_a_large_assembly() {
+    let run_with = |hinges: usize, own: &str| {
+        let engine = Engine::new(Options { mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+        let lua = Lua::new().expect("VM");
+        engine_lua::start(&lua, &engine).unwrap();
+        run(&lua, &engine, &format!(r#"
+            workspace.Gravity = 0
+            local function Part(Size)
+                local P = Instance.new("Part")
+                P.CanCollide, P.Size, P.CFrame, P.Parent = false, Size or Vector3.one, CFrame.new(0, 300, 0), workspace
+                return P
+            end
+            local function Hinge(A, B)
+                local H = Instance.new("HingeConstraint")
+                H.Attachment0, H.Attachment1, H.Parent = Instance.new("Attachment", A), Instance.new("Attachment", B), A
+            end
+            for _ = 1, {hinges} do
+                Hinge(Part(), Part())
+            end
+            local Hub, Leaves = Part(Vector3.one * if "{own}" == "small" then 0.5 else 6), {{}}
+            for Index = 1, 5000 do
+                Leaves[Index] = Part()
+            end
+            shared.Hub, shared.Leaves, shared.Welds = Hub, Leaves, {{}}
+            local function Join(Index)
+                local W = Instance.new("Weld")
+                W.C0, W.Part0, W.Part1 = CFrame.new(Index % 7, 4, 0), Hub, Leaves[Index]
+                W.Parent = Leaves[Index]
+                shared.Welds[Index] = W
+            end
+            shared.Join = Join
+            Join(1)
+            if "{own}" == "leaf" then
+                Hinge(Hub, Leaves[1])
+            elseif "{own}" ~= "" and {hinges} > 0 then
+                local Other = Part()
+                Other.Anchored = "{own}" ~= "wheel"
+                Hinge(Other, Hub)
+            end
+        "#));
+        let before = super::joints::steps();
+        run(&lua, &engine, "for Index = 2, 5000 do shared.Join(Index) end");
+        let joined = super::joints::steps() - before;
+        run(&lua, &engine, &format!("assert('{own}' == 'small' and {hinges} == 0 or shared.Leaves[5000].Position == Vector3.new(5000 % 7, 304, 0) and shared.Hub.Position == Vector3.new(0, 300, 0) and shared.Hub.AssemblyRootPart == shared.Hub)"));
+        super::joints::check_index(&mut engine.state.borrow_mut(), &engine.reflection).expect("the joint index");
+        let before = super::joints::steps();
+        run(&lua, &engine, "for Index = 5000, 4001, -1 do shared.Welds[Index].Enabled = false end");
+        let split = super::joints::steps() - before;
+        super::joints::check_index(&mut engine.state.borrow_mut(), &engine.reflection).expect("the joint index, some split off");
+        (joined, split)
+    };
+    let (large, small) = (run_with(0, ""), run_with(0, "small"));
+    for (hinges, own) in [(1, ""), (1000, ""), (1, "leaf"), (1, "anchored"), (1, "wheel"), (1, "small")] {
+        let (joined, split) = if own == "small" { small } else { large };
+        let (joined_with, split_with) = run_with(hinges, own);
+        eprintln!("{hinges} hinges (its own: {own}): {joined_with} and {split_with} steps, {joined} and {split} with none");
+        // (with a hinge anywhere, each new leaf's own joints are looked at; one at the hub is looked at some 13 times at each change; a look at every part would take 2,500)
+        let more = if own.is_empty() { 2 } else { 30 };
+        assert!(joined_with <= joined + 5000 * more + 100, "{hinges} hinges (its own: {own}): welding 5,000 leaves took {joined_with} steps through the joints' walks, {joined} with none");
+        assert!(split_with <= split + 1000 * more + 100, "{hinges} hinges (its own: {own}): taking 1,000 off took {split_with} steps, {split} with none");
+    }
 }
 
 /// Every kind of link change pays for its assembly once a frame, as a playing client's does (cost.rs LINK_*): a leaf's weld

@@ -154,10 +154,10 @@ pub(crate) use in_engine::{
     Moves, Standing, grid_root, is_anchored, link_count, mass_centre, part_links, root_first,
 };
 use in_engine::{
-    Assemblies, Assembly, Component, KeptRoots, Setup, Side, TakenOut, WalkedSide, across_edge, alive, anchored,
+    Assemblies, Assembly, Component, KeptRoots, Mechanism, Ranked, Setup, Side, TakenOut, WalkedSide, across_edge, alive, anchored,
     applied_transform, assemblies_of, attached_parts, attachments, centre_from_joint_frames, cframe_of, component,
     derive_weld, drop_flipped, edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home,
-    kinematic, linked_pair, list_logged, listed_now, members, motor_pose, note_turning, order_from, parts_of,
+    kinematic, linked_pair, list_logged, listed_now, members, motor_pose, note_turning, order_from, parts_of, ranked,
     reference, refresh_attached, refresh_centres, reindex, relink, root_priority, root_rank, scan_and_take, setup_of,
     sibling_order, spare_links, standing, stepped_again, tree_path, turn,
     untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
@@ -326,6 +326,7 @@ pub fn forget(state: &mut State, id: InstanceId) {
     }
     joints.waiting.remove(&id);
     joints.turning.remove(&id);
+    joints.turns(id, false);
     joints.unread.freed(id);
     if !joints.attachments_of.is_empty() {
         if let Some(was) = joints.attachments_of.remove(&id) {
@@ -1009,6 +1010,7 @@ fn legacy_angle(state: &State, reflection: &Reflection, setup: &Setup, joint: In
         return None;
     }
     let angle = state.dom.number(joint, setup.current_angle?)? as f32;
+    state.joints.turns(joint, angle != 0.0);
     (angle != 0.0).then_some(angle)
 }
 
@@ -1036,25 +1038,55 @@ fn place(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setu
 /// How many parts it placed.
 #[doc(hidden)]
 pub fn settle(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, tolerant: bool) -> usize {
-    settle_with_skip(state, reflection, hooks, setup, assembly, Settling { tolerant, skip_place_memo: false, stepped: false }).placed
+    settle_with_skip(state, reflection, hooks, setup, assembly, Settling { tolerant, ..Settling::default() }).placed
 }
 
-/// [`settle`] for an assembly whose root was moved. One that is as it was built takes its parts along for good; in one that changed
-/// since, they stay unread (unread.rs).
+/// [`settle`] for an `assembly` (of `tree`) whose root was moved. One that is as it was built takes its parts along for good; in one that
+/// changed since, they stay unread (unread.rs). With the part that went along with the root, when the others were placed from that one
+/// ([`turned_node`]), for [`Component::carried`].
 #[doc(hidden)]
-pub fn carry(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, assembly: &Assembly, tolerant: bool) -> usize {
+pub fn carry(
+    state: &mut State,
+    reflection: &Reflection,
+    hooks: &Hooks,
+    setup: &Setup,
+    tree: &Assemblies,
+    assembly: &Assembly,
+    tolerant: bool,
+) -> (usize, Option<InstanceId>) {
     let parts = || assembly.nodes.iter().map(|node| node.part);
+    let settling = Settling { tolerant, from: turned_node(state, reflection, setup, tree, assembly), root_stays: true, ..Settling::default() };
+    let about = (settling.from != 0).then(|| assembly.nodes[settling.from].part);
     if !state.joints.unread.is_built(parts()) {
-        return settle(state, reflection, hooks, setup, assembly, tolerant);
+        let placed = settle_with_skip(state, reflection, hooks, setup, assembly, settling).placed;
+        if !state.joints.unread.is_empty() { held_went_along(state, reflection, assembly.nodes[0].part); }
+        return (placed, about);
     }
-    let placed = settle(&mut Raised::new(state, |joints| &mut joints.unread.carrying), reflection, hooks, setup, assembly, tolerant);
+    let placed = settle_with_skip(&mut Raised::new(state, |joints| &mut joints.unread.carrying), reflection, hooks, setup, assembly, settling).placed;
     // (those that a C0 or C1 write had moved, and those that were in place already)
     if !state.joints.unread.is_empty() {
         for part in parts() {
             state.joints.unread.take(part);
         }
     }
-    placed
+    if state.joints.placed_any() { held_went_along(state, reflection, assembly.nodes[0].part); }
+    (placed, about)
+}
+
+/// [`Joints::stands`] for a `part` that the clients have: one they get with this frame's messages comes as it stands.
+#[doc(hidden)]
+pub fn stands(state: &mut State, part: InstanceId) {
+    if state.dom.get(part).is_some_and(|instance| instance.flags & crate::dom::flags::SENT != 0) { state.joints.stands(part); }
+}
+
+/// The part that a constraint holds, from which the joints place the others next, went with the moved `root` of its assembly: no joint moved it.
+fn held_went_along(state: &mut State, reflection: &Reflection, root: InstanceId) {
+    let held = mechanism::placing_root(state, reflection, root);
+    if held == root { return; }
+    state.joints.unread.take(held);
+    // (a client that hears of a joint with the write places the root from where it has that part)
+    stands(state, held);
+    state.ownership.went_along(held);
 }
 
 /// A moving rig's pose before a resize changes its attachments. Carrying each part by the same world displacement
@@ -1072,7 +1104,17 @@ pub fn place_before_resize(state: &mut State, reflection: &Reflection, hooks: &H
     }) {
         return;
     }
-    settle_with_skip(state, reflection, hooks, &setup, assembly, Settling { tolerant: true, skip_place_memo: false, stepped: true });
+    place_from_root(state, reflection, hooks, &setup, &tree, assembly);
+}
+
+/// The joints place the parts of `assembly` (of `tree`) from its root, which a step has turned or is about to read ([`turned_node`]).
+fn place_from_root(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, tree: &Assemblies, assembly: &Assembly) {
+    let from = turned_node(state, reflection, setup, tree, assembly);
+    settle_with_skip(state, reflection, hooks, setup, assembly, Settling { stepped: true, from, root_stays: true, ..Settling::default() });
+    if let Some(found) = state.joints.components.get(&assembly.nodes[0].part) {
+        // (where the joints had placed them from another part they now stand by the root, a float step off at most)
+        if from == 0 { found.about.set(None); } else { found.carried(Some(assembly.nodes[from].part)); }
+    }
 }
 
 /// Publish a free assembly's corrected rotation about its centre of mass.
@@ -1093,7 +1135,47 @@ pub fn publish_rotation(state: &mut State, reflection: &Reflection, hooks: &Hook
     let at = Affine3A { matrix3: rotation, translation: position.into() };
     let mut placing = Raised::new(state, |joints| &mut joints.placing);
     core::raw_set_unsignalled(&mut placing, reflection, hooks, root, setup.cframe, frame::cframe_value(&at));
-    settle_with_skip(&mut placing, reflection, hooks, &setup, assembly, Settling { tolerant: true, skip_place_memo: false, stepped: true });
+    place_from_root(&mut placing, reflection, hooks, &setup, &tree, assembly);
+}
+
+/// The node of `assembly` (of `tree`) that stays where it is when the joints place its parts: its root, or the part that a
+/// constraint holds ([`mechanism::placing_root`]).
+fn held_node(state: &mut State, reflection: &Reflection, tree: &Assemblies, assembly: &Assembly) -> usize {
+    let root = assembly.nodes[0].part;
+    let held = mechanism::placing_root(state, reflection, root);
+    if held == root { 0 } else { tree.of(held).map_or(0, |(.., node)| node) }
+}
+
+/// Whether a joint between `node` of `assembly` and its root turns both of its sides the same way ([`legacy_angle`]), so that the parts
+/// placed from the one aren't where the other would put them.
+#[doc(hidden)]
+pub fn turned(state: &State, reflection: &Reflection, setup: &Setup, assembly: &Assembly, mut node: usize) -> bool {
+    while let Some(edge) = assembly.nodes[node].parent.as_ref() {
+        if legacy_angle(state, reflection, setup, edge.joint).is_some() {
+            return true;
+        }
+        node = edge.parent;
+    }
+    false
+}
+
+/// The node that goes along with the root of `assembly` (of `tree`) when that is moved, for the joints to place the others from: the
+/// part a constraint holds, where they would turn it otherwise (Studio 0.751, a play test's server and its client,
+/// loopback/studio_weld_to_held.luau "a Motor with an angle"); else the root itself.
+fn turned_node(state: &mut State, reflection: &Reflection, setup: &Setup, tree: &Assemblies, assembly: &Assembly) -> usize {
+    if !state.joints.is_angled() {
+        return 0;
+    }
+    let from = held_node(state, reflection, tree, assembly);
+    if turned(state, reflection, setup, assembly, from) { from } else { 0 }
+}
+
+/// [`settle`] from the part that stays ([`held_node`]), with that part when it isn't the root.
+#[doc(hidden)]
+pub fn settle_held(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, tree: &Assemblies, assembly: &Assembly) -> (usize, Option<InstanceId>) {
+    let from = held_node(state, reflection, tree, assembly);
+    let placed = settle_with_skip(state, reflection, hooks, setup, assembly, Settling { from, ..Settling::default() }).placed;
+    (placed, (from != 0).then(|| assembly.nodes[from].part))
 }
 
 thread_local! {
@@ -1115,7 +1197,7 @@ pub fn place_turned(state: &mut State, reflection: &Reflection, hooks: &Hooks, r
     if assembly.nodes.iter().any(|node| state.joints.unread.is_late(node.part)) {
         return;
     }
-    settle_with_skip(state, reflection, hooks, &setup, assembly, Settling { tolerant: true, skip_place_memo: false, stepped: true });
+    place_from_root(state, reflection, hooks, &setup, &tree, assembly);
 }
 
 /// How [`settle_with_skip`] places an assembly's parts.
@@ -1127,6 +1209,16 @@ struct Settling {
     skip_place_memo: bool,
     /// The simulation step places them, not a write
     stepped: bool,
+    /// The node that stays where it is: the root (0), but in an assembly that a constraint holds ([`mechanism::placing_root`])
+    from: usize,
+    /// The root was moved, and stays where it is now: `from`, when that is another node, goes to where it has the root there
+    root_stays: bool,
+}
+
+impl Default for Settling {
+    fn default() -> Self {
+        Settling { tolerant: true, skip_place_memo: false, stepped: false, from: 0, root_stays: false }
+    }
 }
 
 #[derive(Default)]
@@ -1142,15 +1234,20 @@ fn settle_with_skip(
     hooks: &Hooks,
     setup: &Setup,
     assembly: &Assembly,
-    Settling { tolerant, skip_place_memo, stepped }: Settling,
+    Settling { tolerant, skip_place_memo, stepped, from, root_stays }: Settling,
 ) -> Placements {
-    let places = placed_from(state, setup, assembly, cframe_of(state, setup, assembly.nodes[0].part));
+    let stays = if root_stays { 0 } else { from };
+    let mut at = cframe_of(state, setup, assembly.nodes[stays].part);
+    if stays != from {
+        at *= inverse(&placed_about(state, reflection, setup, assembly, from, Affine3A::IDENTITY)[0]);
+    }
+    let places = if from == 0 { placed_from(state, setup, assembly, at) } else { placed_about(state, reflection, setup, assembly, from, at) };
     let mut counts = Placements::default();
     let held = state.ownership.may_go() && anchored(state, setup, assembly.nodes[0].part);
     let mut placing = PlacingGuard::new(state);
     for (index, node) in assembly.nodes.iter().enumerate() {
         step();
-        if index == 0 {
+        if index == stays {
             continue;
         }
         let target = places[index];
@@ -1167,7 +1264,11 @@ fn settle_with_skip(
             // (each side has its own simulation step, which poses the parts itself)
             if !stepped {
                 placing.joints.joint_placed(node.part);
-                if held { placing.ownership.carried(node.part, &current, &target); }
+                if held {
+                    placing.ownership.carried(node.part, &current, &target);
+                } else if index == 0 {
+                    root_placed(&mut placing, node.part, &current, &target);
+                }
             }
             counts.drawn += usize::from(unread::note(&mut placing, node.part, current));
         }
@@ -1180,6 +1281,17 @@ fn settle_with_skip(
         counts.placed += 1;
     }
     counts
+}
+
+/// A joint placed the root of an assembly, one that a constraint holds at another part, from `before`. On a server whose player simulates
+/// it, the poses that player sent before hearing of the joint say where the assembly was: it gets a fresh grant with where it is now, as
+/// for a `CFrame` the server writes; none once it is back where it was. Not for a joint's C0, C1 or angle, which can be written every frame
+/// ([`Joints::posing`]), but after a grant of the same frame, whose place the client takes last.
+fn root_placed(state: &mut State, root: InstanceId, before: &Affine3A, after: &Affine3A) {
+    let told = || state.ownership.grants.get(&root).is_some_and(|grant| state.ownership.told.contains(&(root, grant.player)));
+    if state.ownership.may_go() && (state.joints.posing == 0 || state.ownership.joints_moved(root) || told()) {
+        state.ownership.root_placed(root, before, after);
+    }
 }
 
 /// Keep the first 32 transforms inline so typical rigs settle without allocating.
@@ -1195,6 +1307,13 @@ impl std::ops::Index<usize> for SmallPlaces {
     #[inline]
     fn index(&self, index: usize) -> &Affine3A {
         if index < self.inline.len() { &self.inline[index] } else { &self.spill[index - self.inline.len()] }
+    }
+}
+
+impl std::ops::IndexMut<usize> for SmallPlaces {
+    #[inline]
+    fn index_mut(&mut self, index: usize) -> &mut Affine3A {
+        if index < self.inline.len() { &mut self.inline[index] } else { &mut self.spill[index - self.inline.len()] }
     }
 }
 
@@ -1217,6 +1336,35 @@ pub fn placed_from(state: &State, setup: &Setup, assembly: &Assembly, root: Affi
             places.spill.push(place);
         }
     }
+    places
+}
+
+/// [`placed_from`] where the node `from` stands at `at` and stays there, to the bit, as Studio's does (0.751,
+/// tools/parity/probes/loopback/studio_weld_to_held.luau): the parts above it up to the root from it, the others from those.
+#[doc(hidden)]
+pub fn placed_about(state: &State, reflection: &Reflection, setup: &Setup, assembly: &Assembly, from: usize, at: Affine3A) -> SmallPlaces {
+    let beyond = assembly.nodes.len().saturating_sub(32);
+    let mut places = SmallPlaces { inline: [Affine3A::IDENTITY; 32], spill: vec![Affine3A::IDENTITY; beyond] };
+    // (the nodes from `from` up to the root, which have their places first, and so the root's is the last of them)
+    let mut above = state.joints.path.take();
+    above.clear();
+    above.push(from);
+    places[from] = at;
+    let mut below = from;
+    while let Some(edge) = assembly.nodes[below].parent.as_ref() {
+        places[edge.parent] = places[below] * across(state, reflection, setup, edge.joint, assembly.nodes[below].part);
+        below = edge.parent;
+        above.push(below);
+    }
+    // (each node comes after its parent: going on, the last of `above` is the next that has its place)
+    for (index, node) in assembly.nodes.iter().enumerate() {
+        if above.last() == Some(&index) {
+            above.pop();
+        } else if let Some(edge) = node.parent.as_ref() {
+            places[index] = places[edge.parent] * across_edge(state, setup, edge);
+        }
+    }
+    state.joints.path.replace(above);
     places
 }
 
@@ -1260,6 +1408,7 @@ fn settle_counted(state: &mut State, reflection: &Reflection, hooks: &Hooks, set
         let tree = assemblies_of(state, reflection, setup, &found, seed, None, true);
         let skip_memo = found.memo.borrow().centre.is_empty();
         let mut total_changed = 0usize;
+        let mut about = None;
         for assembly in &tree.list {
             for node in &assembly.nodes {
                 let slot = node.part.index as usize;
@@ -1269,7 +1418,10 @@ fn settle_counted(state: &mut State, reflection: &Reflection, hooks: &Hooks, set
                 state.joints.visited_mark[slot] = (epoch, node.part.generation);
             }
             if assembly.nodes.len() > 1 {
-                let settling = Settling { tolerant, skip_place_memo: skip_memo, stepped: !tolerant };
+                let from = held_node(state, reflection, &tree, assembly);
+                // (one that is held has no anchored part, and is all its component)
+                about = (from != 0).then(|| assembly.nodes[from].part);
+                let settling = Settling { tolerant, skip_place_memo: skip_memo, stepped: !tolerant, from, root_stays: false };
                 let counts = settle_with_skip(state, reflection, hooks, setup, assembly, settling);
                 total_changed += counts.changed;
                 drawn += counts.drawn;
@@ -1281,7 +1433,7 @@ fn settle_counted(state: &mut State, reflection: &Reflection, hooks: &Hooks, set
             memo.placed = memo.placed.wrapping_add(total_changed as u64);
         }
         // (settled from the roots, every part is where its joints put it)
-        found.settled.set(true);
+        found.settle(about);
     }
     // (the simulation step places every part)
     if !tolerant {
@@ -1419,18 +1571,21 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
             return;
         }
         let seeds: Vec<InstanceId> = parts_of(state, &setup, id).into_iter().flatten().collect();
-        if name == setup.c0 || name == setup.c1 {
-            let motor = setup.motor.is_some_and(|motor| reflection.class(state.dom.at(id).class).is_a(motor));
+        if placing {
+            let offset = Some(name) != setup.current_angle;
+            let motor = offset && setup.motor.is_some_and(|motor| reflection.class(state.dom.at(id).class).is_a(motor));
+            let mut posing = Raised::new(state, |joints| &mut joints.posing);
             let (moved, drawn) = if motor {
                 // A Motor or Motor6D defers placement (unread.rs).
-                state.joints.unread.motor_built = as_built(state, reflection, &seeds);
-                settle_counted(&mut Raised::new(state, |joints| &mut joints.unread.by_motor), reflection, hooks, &setup, &seeds, true)
+                let built = as_built(&mut posing, reflection, &seeds);
+                posing.joints.unread.motor_built = built;
+                settle_counted(&mut Raised::new(&mut posing, |joints| &mut joints.unread.by_motor), reflection, hooks, &setup, &seeds, true)
             } else {
-                settle_counted(state, reflection, hooks, &setup, &seeds, true)
+                settle_counted(&mut posing, reflection, hooks, &setup, &seeds, true)
             };
             // A Position or Orientation write already paid for the joints it rewrites.
-            if moved > 0 && !state.joints.placing() && !state.sched.is_muted() {
-                state.sched.charge_change(crate::spatial::cost::joint_offset(motor, moved, drawn));
+            if offset && moved > 0 && !posing.joints.placing() && !posing.sched.is_muted() {
+                posing.sched.charge_change(crate::spatial::cost::joint_offset(motor, moved, drawn));
             }
             return;
         }
@@ -1725,14 +1880,36 @@ fn ranks_better(state: &State, reflection: &Reflection, setup: &Setup, first: In
 /// assemblies of `seeds` settle from their roots.
 fn link_started(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, joint: InstanceId, parts: [InstanceId; 2], seeds: &[InstanceId], hold: bool) {
     let places = state.joints.indexed[&joint].places;
+    state.joints.unmade = Some(joint);
     let plan = attach_plan(state, reflection, setup, joint, parts);
+    // (a loose side that no constraint leads out of leaves every mechanism an anchored one's constraints lead to as it was)
+    let fixed = |side: usize| match state.joints.components.get(&parts[side]) {
+        Some(found) => !found.anchored.borrow().is_empty(),
+        None => anchored(state, setup, parts[side]),
+    };
+    let ways = parts.map(|part| state.joints.leads_out(part));
+    let steady = ways == [false; 2] || ways[0] != ways[1] && fixed(usize::from(ways[1])) && !fixed(usize::from(ways[0]));
     let anchored_parts = parts.map(|part| anchored(state, setup, part));
     // (the parts' assemblies the side that keeps its roots kept, for the joined component: taken before the join forgets them)
     let roots = plan.as_ref().and_then(|plan| plan.kept.as_ref()).and_then(|kept| kept.take_roots());
+    state.joints.unmade = None;
     match state.joints.join(joint, parts, places, anchored_parts, None, None) {
         Some(found) => match plan {
-            Some(plan) => attach(state, reflection, hooks, setup, &found, plan, roots),
-            None => settle_from_roots(state, reflection, hooks, setup, seeds),
+            Some(plan) if plan.settled => {
+                attach(state, reflection, hooks, setup, &found, plan, roots);
+                if !steady {
+                    state.joints.leaf(parts[0], false);
+                }
+            }
+            plan => {
+                if let Some(held) = plan.and_then(|plan| plan.held) {
+                    state.joints.keep_held(parts[0], Some(held));
+                }
+                if !steady {
+                    state.joints.leaf(parts[0], false);
+                }
+                settle_from_roots(state, reflection, hooks, setup, seeds);
+            }
         },
         None => {
             drop_flipped(&mut state.joints, &[Some((parts[0], true)), Some((parts[1], true))]);
@@ -1777,6 +1954,7 @@ fn join_started(state: &mut State, setup: &Setup, started: &[(InstanceId, [Insta
         .map(|(&part, _)| part)
         .collect();
     let mut later = Later::default();
+    let held: Vec<InstanceId> = count.keys().copied().filter(|&part| state.joints.leads_out(part)).collect();
     for (index, &(joint, parts)) in started.iter().enumerate() {
         if index == skip {
             continue;
@@ -1793,6 +1971,9 @@ fn join_started(state: &mut State, setup: &Setup, started: &[(InstanceId, [Insta
         }
     }
     state.joints.insert_later(later);
+    for part in held {
+        state.joints.leaf(part, false);
+    }
 }
 
 /// The assemblies of `seeds` settle from their roots, but in a settled component (a side that kept its root and its paths), which
@@ -1853,16 +2034,24 @@ pub struct Attach {
     to: InstanceId,
     #[doc(hidden)]
     pub joint: InstanceId,
+    /// The root of the joined assembly, when none of its parts is anchored
     root: InstanceId,
+    /// Where a constraint leads out of either side: the place of the mechanism's best part ([`Joints::bests`]), and the part its tree enters
+    /// the joined assembly at, as it did the side that stays ([`mechanism::mechanism_of`])
+    held: Option<(u32, InstanceId)>,
     /// The kept component on the side that keeps its root, whose parts' assemblies the joined component keeps ([`KeptRoots`])
     kept: Option<Rc<Component>>,
+    /// Every part of the side that stays is where its joints put it; else the joined assembly settles from the part that is held
+    settled: bool,
 }
 
 /// Before `joint` joins the components of `parts`: how the join places what it moves, when one side keeps its roots (it holds an
 /// anchored part and the other none, or, none anchored on either, its best ranks better than the other's), it was settled, and the
 /// other side hangs from the root of the assembly its end is in (that side's one anchored part or its best; of several anchored,
-/// the root its kept tree or kept roots give): then no part of that side moves and the other hangs from its end. None otherwise
-/// (the joined component is settled from its roots).
+/// the root its kept tree or kept roots give): then no part of that side moves and the other hangs from its end. So it is where a
+/// constraint leads out of one side alone, whichever has the better best, while the mechanism's best outranks the other side's: what
+/// the constraint held stays held; or, where the other side outranks that best part, that side stays. Of two sides held straight to one
+/// assembly the one that it holds longer stays ([`mechanism::entered_first`]). None otherwise (the joined component is settled from its roots).
 fn attach_plan(state: &mut State, reflection: &Reflection, setup: &Setup, joint: InstanceId, parts: [InstanceId; 2]) -> Option<Attach> {
     let kept = parts.map(|part| state.joints.components.get(&part).cloned());
     if let [Some(first), Some(second)] = &kept
@@ -1874,22 +2063,48 @@ fn attach_plan(state: &mut State, reflection: &Reflection, setup: &Setup, joint:
         Some(found) => found.anchored.borrow().len(),
         None => usize::from(anchored(state, setup, parts[side])),
     };
+    let mut held = None;
     let root_side = match (anchored_count(0), anchored_count(1)) {
         (0, 0) => {
-            let best = |side: usize| match &kept[side] {
-                Some(found) => found.best.get(),
+            let best = |state: &mut State, side: usize| match &kept[side] {
+                // (one that split off a mechanism is looked through for it: a walk of the mechanism would take longer)
+                Some(found) => found.best.get().or_else(|| if state.joints.leads_out(parts[side]) { root_part(state, reflection, parts[side]) } else { None }),
                 None => Some(parts[side]),
             };
-            let (first, second) = (best(0)?, best(1)?);
-            let (rank_first, rank_second) = (root_rank(state, reflection, setup, first), root_rank(state, reflection, setup, second));
-            if rank_first.2.is_nan() || rank_second.2.is_nan() {
-                return None;
+            let bests = [best(state, 0)?, best(state, 1)?];
+            let dropped = |side: usize| kept[side].is_none() && state.joints.by_part.get(&parts[side]).is_some_and(|list| list.linking > 1);
+            let better = usize::from(ranks_better(state, reflection, setup, bests[0], bests[1])?);
+            let side = match parts.map(|part| state.joints.leads_out(part)) {
+                [false, false] => better,
+                // (a part whose component was dropped, not one without joints: the join finds nothing to join)
+                _ if dropped(0) || dropped(1) => return None,
+                [true, true] => {
+                    let (side, place, entered) = mechanism::entered_first(state, reflection, parts, bests)?;
+                    held = Some((place, entered));
+                    side
+                }
+                [first, _] => {
+                    let side = usize::from(!first);
+                    let (place, most, entered) = mechanism::mechanism_of(state, reflection, bests[side]);
+                    if root_first(state, reflection, most, bests[1 - side]) {
+                        held = Some((place, entered));
+                        side
+                    } else {
+                        1 - side
+                    }
+                }
+            };
+            if let Some((_, entered)) = held {
+                // (every part of that side is where its joints put it from the part that is held: so is its end of the joint)
+                let settled = match &kept[side] {
+                    Some(found) => found.settled.get() && found.derived.get() && found.about.get().unwrap_or(bests[side]) == entered,
+                    None => true,
+                };
+                let from = parts[side];
+                let from_place = cframe_of(state, setup, from);
+                return Some(Attach { from, from_place, to: parts[1 - side], joint, root: bests[better], held, kept: kept[side].clone().filter(|_| settled && better == side), settled });
             }
-            let serial = |part: InstanceId| state.dom.at(part).serial;
-            let better = rank_second.0 != rank_first.0 && rank_second.0
-                || rank_second.0 == rank_first.0
-                    && (rank_second.1 > rank_first.1 || rank_second.1 == rank_first.1 && (rank_second.2 > rank_first.2 || rank_second.2 == rank_first.2 && serial(second) > serial(first)));
-            usize::from(better)
+            side
         }
         (_, 0) => 0,
         (0, _) => 1,
@@ -1898,7 +2113,9 @@ fn attach_plan(state: &mut State, reflection: &Reflection, setup: &Setup, joint:
     let from = parts[root_side];
     let root = match &kept[root_side] {
         Some(found) => {
-            if !found.settled.get() || !found.derived.get() {
+            // (placed from a part that was held until now, they aren't where their root puts them: a legacy Motor turns the part on
+            // either side of it the same way)
+            if !found.settled.get() || found.about.get().is_some() || !found.derived.get() {
                 return None;
             }
             match found.single_root() {
@@ -1920,7 +2137,7 @@ fn attach_plan(state: &mut State, reflection: &Reflection, setup: &Setup, joint:
         };
         path.iter().fold(root_place, |place, &(link, parent)| place * across(state, reflection, setup, link, parent))
     };
-    Some(Attach { from, from_place, to: parts[1 - root_side], joint, root, kept: kept[root_side].clone() })
+    Some(Attach { from, from_place, to: parts[1 - root_side], joint, root, held, kept: kept[root_side].clone(), settled: true })
 }
 
 /// A join's other side hangs from `plan`'s root ([`attach_plan`]): a walk from its end of the joint, the order a walk from the root
@@ -1984,16 +2201,21 @@ fn attach(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Set
     let held = !found.anchored.borrow().is_empty();
     for (index, &(part, ..)) in order.iter().enumerate() {
         let target = places[index];
-        let current = cframe_of(state, setup, part);
-        if current != target {
+        let before = cframe_of(state, setup, part);
+        if before != target {
             place(state, reflection, hooks, setup, part, &target);
-            if held { state.ownership.carried(part, &current, &target); }
+            if held {
+                state.ownership.carried(part, &before, &target);
+            } else if part == plan.root {
+                root_placed(state, part, &before, &target);
+            }
         }
     }
     if !held {
         found.best.set(Some(plan.root));
     }
-    found.settled.set(true);
+    found.settle(plan.held.map(|(_, entered)| entered).filter(|&entered| entered != plan.root));
+    found.held.set(plan.held.map(|(place, entered)| (state.joints.mechanism_changes, place, entered)));
     found.derived.set(true);
     // (the side that kept its roots keeps its parts' assemblies; the hung side's parts join the assembly of its end)
     if let Some(mut kept) = roots
@@ -2372,7 +2594,7 @@ fn leaf_reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, se
             state.ownership.carried(part, &current, &target);
         }
     }
-    found.settled.set(true);
+    found.settle(None);
     true
 }
 
@@ -2402,10 +2624,10 @@ fn part_moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
     let Some(found) = component(state, reflection, setup, part) else { return };
     let tree = assemblies_of(state, reflection, setup, &found, part, None, true);
     let Some((assembly, index, _)) = tree.of(part) else { return };
-    let carried = if assembly.nodes.len() < 2 { 0 } else { carry(state, reflection, hooks, setup, assembly, false) };
+    let (carried, about) = if assembly.nodes.len() < 2 { (0, None) } else { carry(state, reflection, hooks, setup, &tree, assembly, false) };
     // (the moved assembly is where its joints put it now, when the part written is; the others are as they were before the write)
     if tree.list.len() == 1 || unsettled == Some(part) {
-        found.settled.set(true);
+        found.carried(about);
     }
     refresh_centres(state, setup, &found);
     let across = if state.joints.bulk > 0 { 0 } else { tree.across[index] as usize };
@@ -2589,6 +2811,8 @@ pub fn moved_home(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
             }
         }
     }
+    // (the others settle before it joins)
+    state.joints.unmade = single.map(|(joint, _)| joint);
     // (the components done, held so none is freed and its address taken by another)
     let mut done: (Vec<Rc<Component>>, FxHashSet<*const Component>) = Default::default();
     let finish = |state: &State, done: &mut (Vec<Rc<Component>>, FxHashSet<*const Component>), part: InstanceId| {

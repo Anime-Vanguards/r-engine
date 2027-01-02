@@ -41,8 +41,9 @@
 //! weld_places_motors_apart_drawn.luau; a server with its client:
 //! loopback/weld_places_same_frame.luau, weld_places_heard.luau, weld_places_told.luau and weld_places_carried.luau.
 
-use super::{Affine3A, Component, Hooks, InstanceId, NameId, Reflection, Setup, State, anchored, assemblies_of, component, place, root_part, settle, setup_of};
+use super::{Affine3A, Component, Hooks, InstanceId, NameId, Reflection, Setup, State, Settling, anchored, assemblies_of, cframe_of, component, mechanism::{placing_root, reached, settle_leaves}, place, root_part, settle_with_skip, setup_of, turned};
 use crate::spatial::{Engine, value::Value};
+use crate::world::ownership::in_kinds::Moved;
 
 #[doc(hidden)]
 pub use crate::world::joints::unread::in_engine;
@@ -218,39 +219,99 @@ pub fn walked_by(engine: &Engine, walked: impl IntoIterator<Item = InstanceId>) 
     any
 }
 
-/// After a write that may have joined or split the assemblies of the parts in [`super::Joints::regrouped`]: one of them that stands alone
-/// or is its assembly's root now, unread since a joint moved it, goes back to where it stood, and the assembly is placed from there.
+/// After a write that may have joined or split the assemblies of the parts in [`super::Joints::regrouped`], or left those in
+/// [`super::Joints::reheld`] and others of their mechanisms held at another part: each is placed from the part it is placed from now
+/// ([`put_back_at`]).
 #[doc(hidden)]
 pub fn put_back(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
-    if state.joints.unread.is_empty() || state.joints.regrouped.is_empty() || state.joints.quiet > 0 || state.joints.batch > 0 {
+    let joints = &mut state.joints;
+    if joints.regrouped.is_empty() && joints.reheld.is_empty() || joints.quiet > 0 || joints.batch > 0 {
         return;
     }
-    let Some(setup) = setup_of(state) else { return };
-    // (kept for gravity, which reads them next: gravity::assemblies_changed)
-    for index in 0..state.joints.regrouped.len() {
-        let seed = state.joints.regrouped[index];
-        if state.dom.get(seed).is_none() {
-            continue;
+    settle_leaves(state, reflection);
+    let joints = &mut state.joints;
+    let mut reheld = std::mem::take(&mut joints.reheld);
+    let (unread, angled) = (!joints.unread.is_empty(), joints.is_angled());
+    if let Some(setup) = setup_of(state).filter(|_| unread || angled) {
+        // (kept for gravity, which reads them next: gravity::assemblies_changed)
+        for index in 0..if unread { state.joints.regrouped.len() } else { 0 } {
+            let seed = state.joints.regrouped[index];
+            if state.dom.get(seed).is_none() {
+                continue;
+            }
+            let root = root_part(state, reflection, seed).unwrap_or(seed);
+            if state.dom.get(root).is_some() {
+                put_back_at(state, reflection, hooks, &setup, root);
+            }
         }
-        let root = root_part(state, reflection, seed).unwrap_or(seed);
-        if state.dom.get(root).is_none() {
-            continue;
-        }
-        let Some(before) = state.joints.unread.take(root) else { continue };
-        place(state, reflection, hooks, &setup, root, &before);
-        state.joints.unread.take(root);
-        // (its own assembly alone: the others of its component keep their roots, and stand where their joints put them)
-        let Some(found) = component(state, reflection, &setup, root) else { continue };
-        if stands_alone(state, &setup, &found, root) {
-            continue;
-        }
-        let tree = assemblies_of(state, reflection, &setup, &found, root, None, true);
-        if let Some((assembly, ..)) = tree.of(root)
-            && assembly.nodes.len() > 1
-        {
-            settle(state, reflection, hooks, &setup, assembly, true);
+        if !reheld.is_empty() {
+            for root in reached(state, reflection, &reheld, !angled) {
+                put_back_at(state, reflection, hooks, &setup, root);
+            }
         }
     }
+    reheld.clear();
+    state.joints.reheld = reheld;
+}
+
+/// The joints of the assembly rooted at `root` place it from the part that stays now, the root or the one that a constraint holds
+/// (mechanism.rs): where that stood, if a joint moved it and nothing has read it since; else only if they placed it from another part
+/// before and a joint between the two turns both of its sides the same way, which puts the parts elsewhere.
+fn put_back_at(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, root: InstanceId) {
+    let stays = placing_root(state, reflection, root);
+    // (one that joints moved below another root, and that is its own now: from where it stood before them. Not one that a C0 alone moved)
+    let came_off = || !state.joints.unread.is_built(std::iter::once(root)) && !state.ownership.stood.contains_key(&root);
+    if stays != root && state.ownership.may_go() && came_off() && let Some(before) = state.joints.unread.before(root) {
+        let now = cframe_of(state, setup, root);
+        state.ownership.root_placed(root, &before, &now);
+    }
+    let before = state.joints.unread.take(stays);
+    if let Some(before) = before {
+        place(state, reflection, hooks, setup, stays, &before);
+        state.joints.unread.take(stays);
+        if stays == root {
+            state.ownership.root_placed(root, &before, &before);
+            // (the clients had it elsewhere, by a joint or a write before it: who gets it in this frame gets its place too)
+            if state.ownership.corrections.get(&root) == Some(&Moved::Loose) && let Some(loose) = &mut state.joints.loose { loose.said.insert(root); }
+        }
+    } else if !state.joints.is_angled() {
+        return;
+    }
+    // (its own assembly alone: the others of its component keep their roots, and stand where their joints put them)
+    let Some(found) = component(state, reflection, setup, stays) else { return };
+    if stands_alone(state, setup, &found, stays) {
+        return;
+    }
+    let tree = assemblies_of(state, reflection, setup, &found, stays, None, true);
+    let Some((assembly, _, from)) = tree.of(stays) else { return };
+    if before.is_none() {
+        let placed = found.about.get().and_then(|about| tree.of(about)).map_or(0, |(.., node)| node);
+        if placed == from || ![placed, from].into_iter().any(|node| turned(state, reflection, setup, assembly, node)) {
+            return;
+        }
+    }
+    if assembly.nodes.len() > 1 {
+        settle_with_skip(state, reflection, hooks, setup, assembly, Settling { from, ..Settling::default() });
+        found.about.set((from != 0).then_some(stays));
+    }
+}
+
+/// Server, as it sends a frame: the parts it says the place of with the next one, those of the assemblies of [`Loose::take`], noted in
+/// [`Loose::said`].
+#[doc(hidden)]
+pub fn to_say(state: &mut State, reflection: &Reflection) -> Vec<InstanceId> {
+    state.ownership.moves_sent();
+    let Some(loose) = &mut state.joints.loose else { return Vec::new() };
+    let (ended, mut said, mut told) = (loose.take(), std::mem::take(&mut loose.said), Vec::new());
+    said.clear();
+    for part in ended {
+        if state.dom.get(part).is_none() || said.contains(&part) { continue; }
+        let parts = super::assembly_parts(state, reflection, part);
+        said.extend(parts.iter());
+        told.extend_from_slice(&parts);
+    }
+    if let Some(loose) = &mut state.joints.loose { loose.said = said; }
+    told
 }
 
 /// Whether `part` is an assembly of its own: it has no link, or it and each part it links are anchored.

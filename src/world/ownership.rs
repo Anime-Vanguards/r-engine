@@ -469,7 +469,9 @@ pub fn place(engine: &Engine) {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let cframe = engine.reflection.name_id("CFrame");
-    for (copy, m) in std::mem::take(&mut state.ownership.placed) {
+    let placed = std::mem::take(&mut state.ownership.placed);
+    let roots: FxHashSet<InstanceId> = placed.iter().map(|&(copy, _)| copy).collect();
+    for (copy, m) in placed {
         if state.dom.get(copy).is_none() {
             continue;
         }
@@ -477,7 +479,7 @@ pub fn place(engine: &Engine) {
         let mut frame = m.frame;
         if root != copy {
             // (joined to another part's assembly in that frame: that goes along, but for an anchored one)
-            if joints::is_anchored(state, root) {
+            if joints::is_anchored(state, root) || roots.contains(&root) {
                 continue;
             }
             let at = |part: InstanceId| frame::affine_of(cframe.and_then(|name| state.dom.get(part)?.stored(name)));
@@ -982,11 +984,21 @@ fn assign(engine: &Engine, when: When) {
     for (&root, &player) in &wanted {
         let had = grants.get(&root).is_some_and(|grant| grant.serial != UNSENT);
         // (the place of one that a script moved goes out with the frame's own update, but for one of the frame's end)
-        if frame_end && had && !before.contains(&root) && !released.contains_key(&root) && !state.ownership.told.contains(&(root, player)) {
+        let by_joints = state.ownership.joints_moved(root);
+        let waited = by_joints && going.contains(&root);
+        if frame_end && had && !before.contains(&root) && !released.contains_key(&root) && !state.ownership.told.contains(&(root, player)) && !waited {
             continue;
         }
         // (one that was held before its player had it waits for the frame's end)
-        if had && !state.ownership.corrected(root) || state.ownership.late.contains_key(&root) {
+        // (nor does one go out from where joints put it in a script's call, or before anything has read that: they may move it again, or put it back.
+        // That ends with the frame whose own update it waited in, whatever moved it since)
+        let unread = by_joints && state.joints.unread.may_return(root);
+        let waits = by_joints && (called.is_some() || unread && !frame_end);
+        if had && (waits || !state.ownership.corrected(root)) || state.ownership.late.contains_key(&root) {
+            if waits && called.is_none() {
+                state.ownership.deferred = true;
+                going.insert(root);
+            }
             continue;
         }
         if frame_end && !grants.contains_key(&root) && !state.ownership.manual.contains_key(&root) && !released.contains_key(&root) && !going.contains(&root) {
@@ -1014,11 +1026,23 @@ fn assign(engine: &Engine, when: When) {
         // (a new owner goes on from its own view, but for one an earlier grant of the frame put elsewhere; a teleport the server wrote goes
         // with the fresh grant, and so does where one is that was moved while it was held. The player's own character goes on from where its
         // client has it then: [`Ownership::let_go`])
+        // (one that joints moved goes from there, at once or, if they may put it back, with another grant at a later update)
         let own = state.ownership.characters.contains_key(&root);
-        let carried = matches!(state.ownership.corrections.get(&root), Some(Moved::Placed | Moved::Past | Moved::Seen));
-        let placed = told_any(&state, root) || (had || carried) && !(carried && own);
-        let motion = if placed { snapshot(&state, engine, root, None) } else { None };
-        if motion.is_some() { state.ownership.told.insert((root, player)); }
+        let noted = if by_joints { state.ownership.stood[&root].1 } else { state.ownership.corrections.get(&root).copied() };
+        let carried = matches!(noted, Some(Moved::Placed | Moved::Past | Moved::Seen));
+        // (and where the clients are told only with this frame that it stands: [`joints::unread::Loose::said`])
+        let unsaid = state.joints.loose.as_ref().is_some_and(|loose| loose.said.contains(&root));
+        let placed = told_any(&state, root) || unsaid || (had || carried) && !(carried && own);
+        if waits && placed { state.ownership.stood.get_mut(&root).expect("moved by joints").1 = Some(Moved::Loose); }
+        let motion = if (placed || by_joints) && !waits { snapshot(&state, engine, root, None) } else { None };
+        if let Some(motion) = &motion {
+            state.ownership.told.insert((root, player));
+            // (if the joints put it back after all, it does so from here: another grant)
+            if unread {
+                state.ownership.corrections.remove(&root);
+                state.ownership.stood.insert(root, (motion.frame, None));
+            }
+        }
         // (`--receive-buffer`: a body the server gives away keeps the server's last state SERVER_HOLD frames)
         if state.ownership.receive_buffer && !had {
             if !moved.contains(&root) {
@@ -1037,20 +1061,32 @@ fn assign(engine: &Engine, when: When) {
     }
     for root in &*given {
         joints::in_kinds::step();
+        if state.ownership.stood.contains_key(root) && (called.is_some() || state.joints.unread.may_return(*root)) { continue; }
         state.ownership.corrections.remove(root);
+        state.ownership.stood.remove(root);
     }
+    // (one that joints moved stays until its place is read and its player has it. That of one that no player has is where it is for all then)
+    let State { ownership: Ownership { corrections, stood, kept, held, late, .. }, joints: super::joints::Joints { unread, .. }, .. } = &mut *state;
+    let mut by_joints = |root: &InstanceId, moved: &mut Moved| {
+        if !stood.contains_key(root) { return false; }
+        let stays = grants.contains_key(root) || unread.may_return(*root);
+        if !stays {
+            stood.remove(root);
+            *moved = Moved::Placed;
+        }
+        stays
+    };
     if frame_end {
-        let Ownership { corrections, kept, .. } = &mut state.ownership;
         corrections.retain(|root, moved| {
             joints::in_kinds::step();
-            *moved != Moved::Loose && kept.contains(root) || !before.contains(root) && !released.contains_key(root)
+            by_joints(root, moved) || *moved != Moved::Loose && kept.contains(root) || !before.contains(root) && !released.contains_key(root)
                 || *moved == Moved::Placed && !grants.contains_key(root)
         });
     } else if called.is_none() {
         // (one that goes to a player later, before the next of these updates, goes from where it was put before this one too)
-        let Ownership { corrections, kept, held, late, .. } = &mut state.ownership;
         corrections.retain(|root, moved| {
             joints::in_kinds::step();
+            if by_joints(root, moved) { return true; }
             if *moved == Moved::Loose { return false; }
             if kept.contains(root) || held.contains_key(root) || late.contains_key(root) || going.contains(root) { return true; }
             let keeps = *moved == Moved::Placed && !grants.contains_key(root);
@@ -1058,6 +1094,7 @@ fn assign(engine: &Engine, when: When) {
             keeps
         });
     }
+    if called.is_none() { stood.retain(|root, _| corrections.get(root) == Some(&Moved::Loose) || unread.may_return(*root)); }
     state.ownership.grants = grants;
     // (a fresh grant is good until its client sees the body held again)
     if frame_end {

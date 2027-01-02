@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::launch::Host;
 use crate::loopback_tests::{lines, run_pair};
+use crate::record::run;
 
 const SCHEDULES: &str = include_str!("loopback_ownership_tests/schedules.luau");
 /// Schedules one session runs, one after the other
@@ -149,6 +151,211 @@ fn calls_about_other_parts_change_no_owner_in_random_orders() {
 fn calls_about_other_parts_change_no_owner_in_random_orders_with_latency() {
     hold([122, 274, 422, 541, 895, 1573, 1973, 2_000_084, 2_000_170, 2_000_186].into_iter().chain(300_001..=300_023).chain(2_000_021..=2_000_027).chain(3_000_031..=3_000_045).collect(), 1, "4");
     hold([422, 1243, 700_906, 2_000_204].into_iter().chain(300_101..=300_128).chain(2_000_031..=2_000_038).chain(3_000_046..=3_000_060).collect(), 1, "6");
+}
+
+/// `count` schedules of joints that move a player's part and go again, by hash of `seed`: whether a rope holds what it is joined to first
+/// ("roped") and who has the part, then joints to that, to an anchored part and to a larger loose one ("+H", "+P", "+B", and "-H", "-P", "-B" as they
+/// go), reads of its place, owners set and left to itself, over the callbacks of one frame or several, and last a joint's `C0` ("~H") or its anchoring.
+/// `unread`: over a Heartbeat and the next PreSimulation in turns with few reads, as one schedule at PreAnimation has the parts of all read
+fn joint_schedules(seed: u64, count: usize, unread: bool) -> Vec<String> {
+    let mut state = seed;
+    let mut pick = |from: &[&'static str]| {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mixed = (state ^ (state >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        from[((mixed ^ (mixed >> 27)) >> 20) as usize % from.len()]
+    };
+    let points = ["PreAnimation", "PreSimulation", "PostSimulation", "Heartbeat"];
+    (0..count).map(|_| {
+        let mut events = vec![pick(&["roped", "roped", "loose"]), pick(&["one", "one", "one", "one", "nobody"]), if unread { "Heartbeat" } else { pick(&points) }];
+        let (mut at, whats) = (0, if unread { ["joint", "joint", "joint", "joint", "read", "point", "point", "nobody", "one", "two", "auto", "larger"] } else { ["joint", "joint", "joint", "read", "read", "point", "nobody", "one", "one", "two", "auto", "larger"] });
+        let mut joined = Vec::new();
+        for _ in 0..pick(&["3", "4", "5", "6", "7", "8", "9", "10"]).parse().expect("a number") {
+            match pick(&whats) {
+                // (main has one that a script read below it elsewhere on the clients once it is gone)
+                "larger" => events.extend(["+B", pick(&["one", "two", "nobody", "-B +B"]), "-B"]),
+                "joint" => {
+                    let (made, gone) = pick(&["+H -H", "+P -P"]).split_once(' ').expect("two");
+                    if let Some(at) = joined.iter().position(|&other| other == gone) { events.push(joined.remove(at)) } else { events.push(made); joined.push(gone) }
+                }
+                "point" if unread => {
+                    at += 1;
+                    events.push(["Heartbeat", "PreSimulation"][at % 2]);
+                }
+                "point" => events.push(pick(&points)),
+                other => events.push(other),
+            }
+        }
+        if pick(&["gone", "gone", "gone", "stays"]) == "gone" { events.append(&mut joined); }
+        // (what comes last stays: main has one whose joint goes with the `C0` just written elsewhere on the clients too)
+        match pick(&["nothing", "nothing", "larger", "turned", "anchored"]) {
+            // (and main has one that got another owner in the same callback where that one's client had it)
+            "larger" if !events.iter().any(|event| ["two", "nobody", "auto"].contains(event)) => events.push("+B"),
+            "turned" if joined.contains(&"-H") => events.push("~H"),
+            "anchored" => events.push("anchored"),
+            _ => {}
+        }
+        events.join(" ")
+    }).collect()
+}
+
+/// A player's moving part that joints take elsewhere, whatever comes in between, is in the end where a script read it, on the server and with
+/// both players, and nothing stays noted of it. (Left out is what main has elsewhere too, without a constraint: a part read below a larger loose
+/// one, or where a `C0` just written put it, whose joint then goes.)
+#[test]
+fn a_part_that_joints_take_elsewhere_ends_where_it_was_read_in_random_orders() {
+    for (latency, seed) in [("1", 1), ("6", 1), ("1", 2), ("6", 2), ("1", 3), ("6", 3), ("1", 4), ("6", 4)] {
+        let schedules = joint_schedules(seed, 200, seed > 2);
+        let harness = format!("local SCHEDULES = {{ {} }}\n{}", schedules.iter().map(|events| format!("{events:?}")).collect::<Vec<_>>().join(", "), r#"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+local function At(Part) return string.format("%.1f %.1f", Part.Position.X - Part:GetAttribute("Index") * 30, Part.Position.Y) end
+return {
+    Server = function()
+        Players.CharacterAutoLoads, workspace.Gravity = false, 0
+        while #Players:GetPlayers() < 2 do Players.PlayerAdded:Wait() end
+        local One, Two, All = Players:GetPlayerByUserId(41), Players:GetPlayerByUserId(93), {}
+        for Index, Events in SCHEDULES do
+            local function Part(Name, Size, X, Y, Anchored)
+                local Made = Instance.new("Part")
+                Made.Name, Made.Size, Made.Position, Made.Anchored, Made.CanCollide, Made.CanTouch = Name, Size, Vector3.new(Index * 30 + X, Y, 0), Anchored, false, false
+                Made:SetAttribute("Index", Index)
+                Made.Parent = workspace
+                return Made
+            end
+            local It = { Pin = Part("Pin", Vector3.one, 0, 140, true), H = Part("Held", Vector3.new(3, 1, 3), 0, 100, false), P = Part("Post", Vector3.one, 0, 40, true), B = Part("Larger", Vector3.one * 9, 0, 70, false) }
+            It.Large, It.Events = Part("Large", Vector3.new(4, 5, 2), 10, 100, false), string.split(Events, " ")
+            if It.Events[1] == "roped" then
+                local Rope = Instance.new("RopeConstraint")
+                Rope.Attachment0, Rope.Attachment1, Rope.Length, Rope.Parent = Instance.new("Attachment", It.Pin), Instance.new("Attachment", It.H), 1000, It.Pin
+            end
+            All[Index] = It
+        end
+        for _ = 1, 10 do RunService.Heartbeat:Wait() end
+        for _, It in All do
+            It.Large:SetNetworkOwner(if It.Events[2] == "one" then One else nil)
+            It.H:SetNetworkOwner(One)
+            It.B:SetNetworkOwner(One)
+        end
+        for _ = 1, 30 do RunService.Heartbeat:Wait() end
+        local Left = #All
+        for Index, It in All do
+            task.spawn(function()
+                local Large = It.Large
+                for Place, Event in It.Events do
+                    local Kind, To = Event:sub(1, 1), Event:sub(2)
+                    if Place <= 2 then
+                        continue
+                    elseif Kind == "+" then
+                        local Weld = Instance.new("Weld")
+                        Weld.C0, Weld.Part0, Weld.Part1, Weld.Parent = CFrame.new(0, 7, 0), It[To], Large, It[To]
+                        It[Event] = Weld
+                    elseif Kind == "-" then
+                        It["+" .. To]:Destroy()
+                    elseif Kind == "~" then
+                        It["+" .. To].C0 *= CFrame.new(0, 2, 0)
+                    elseif Event == "anchored" then
+                        Large.Anchored = true
+                    elseif Event == "read" then
+                        local _ = Large.Position
+                    elseif Event == "auto" then
+                        pcall(Large.SetNetworkOwnershipAuto, Large)
+                    elseif Event == "nobody" or Event == "one" or Event == "two" then
+                        pcall(Large.SetNetworkOwner, Large, if Event == "one" then One elseif Event == "two" then Two else nil)
+                    else
+                        RunService[Event]:Wait()
+                    end
+                end
+                local Read = At(Large)
+                for _ = 1, 35 do RunService.Heartbeat:Wait() end
+                print(Index, "read", Read, "server", At(Large))
+                Left -= 1
+            end)
+        end
+        while Left > 0 do RunService.Heartbeat:Wait() end
+        for _ = 1, 10 do RunService.Heartbeat:Wait() end
+        workspace:SetAttribute("Done", true)
+        for _ = 1, 10 do RunService.Heartbeat:Wait() end
+    end,
+    Client = function()
+        local Mine, All = Players.LocalPlayer.UserId, {}
+        workspace.ChildAdded:Connect(function(Made) if Made.Name == "Large" then table.insert(All, Made) end end)
+        workspace:GetAttributeChangedSignal("Done"):Connect(function()
+            for _, Made in All do print(Made:GetAttribute("Index"), "player", Mine, At(Made)) end
+        end)
+        while true do
+            for _, Made in All do
+                if Mine == 41 and Made.AssemblyLinearVelocity.Z < 5 then Made.AssemblyLinearVelocity = Vector3.new(0, 0, 10) end
+            end
+            RunService.Heartbeat:Wait()
+        end
+    end,
+}
+"#);
+        let directory = crate::test_harness::scratch(&format!("joint-schedules-{seed}-{latency}"));
+        let (file, empty) = (directory.join("joints.luau"), directory.join("empty"));
+        std::fs::write(&file, harness).unwrap();
+        std::fs::create_dir_all(&empty).unwrap();
+        let words: Vec<String> = [
+            "--harness", &file.to_string_lossy(), "--roots", &empty.to_string_lossy(), "--run-context", "loopback", "--physics", "on", "--seconds", "3.5",
+            "--latency", latency, "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#,
+        ].map(str::to_string).into();
+        let (done, pair) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        let lines = lines(&done.summary);
+        let places = |start: &str| -> Option<Vec<Vec<f64>>> {
+            let line = lines.iter().find_map(|line| line.split_once("print: ")?.1.strip_prefix(start))?;
+            Some(line.split(" server ").map(|place| place.split(' ').map(|number| number.parse().expect("a number")).collect()).collect())
+        };
+        let mut wrong = Vec::new();
+        for (index, events) in schedules.iter().enumerate().map(|(index, events)| (index + 1, events)) {
+            let found = [format!("{index} read "), format!("{index} player 41 "), format!("{index} player 93 ")].map(|start| places(&start).unwrap_or_else(|| panic!("no {start}in {lines:#?}"))).concat();
+            if found.iter().any(|place| place.iter().zip(&found[0]).any(|(a, b)| (a - b).abs() > 0.3)) { wrong.push((events, found)); }
+        }
+        assert!(wrong.is_empty(), "latency {latency}, seed {seed}: read, and then on the server and with each player: {wrong:#?}");
+        let state = pair.engine.state.borrow();
+        assert!(state.ownership.stood.is_empty(), "latency {latency}, seed {seed}: {} parts noted", state.ownership.stood.len());
+    }
+}
+
+/// Parts that a player has, or nobody, and that joints take elsewhere are made and destroyed in one frame, and noted no longer than it lasts
+#[test]
+fn nothing_stays_noted_of_parts_that_joints_moved_and_that_are_gone() {
+    let harness = r#"
+local Players, RunService = game:GetService("Players"), game:GetService("RunService")
+return {
+    Server = function()
+        Players.CharacterAutoLoads, workspace.Gravity = false, 0
+        local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local function Part(Size, Anchored)
+            local Made = Instance.new("Part")
+            Made.Size, Made.Anchored, Made.CanCollide, Made.Parent = Size, Anchored, false, workspace
+            return Made
+        end
+        local Pin, Held, Rope = Part(Vector3.one, true), Part(Vector3.one, false), Instance.new("RopeConstraint")
+        Rope.Attachment0, Rope.Attachment1, Rope.Parent = Instance.new("Attachment", Pin), Instance.new("Attachment", Held), Pin
+        for Frame = 1, 10 do
+            for Index = 1, 100 do
+                local Large, Weld = Part(Vector3.one * 4, false), Instance.new("Weld")
+                if Index % 2 == 0 then Large:SetNetworkOwner(Player) end
+                Weld.C0, Weld.Part0, Weld.Part1, Weld.Parent = CFrame.new(0, 7, 0), Held, Large, Held
+                if Index % 3 == 0 then assert(Large.Position.Y > 5) end
+                if Index % 4 < 2 then Weld:Destroy() Large:Destroy() else Large:Destroy() Weld:Destroy() end
+            end
+            RunService.Heartbeat:Wait()
+        end
+        for _ = 1, 3 do RunService.Heartbeat:Wait() end
+        print("done")
+    end,
+    Client = function() end,
+}
+"#;
+    let directory = crate::test_harness::scratch("joints-gone");
+    let (file, empty) = (directory.join("gone.luau"), directory.join("empty"));
+    std::fs::write(&file, harness).unwrap();
+    std::fs::create_dir_all(&empty).unwrap();
+    let words: Vec<String> = ["--harness", &file.to_string_lossy(), "--roots", &empty.to_string_lossy(), "--run-context", "loopback", "--physics", "on", "--seconds", "1"].map(str::to_string).into();
+    let (done, pair) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+    assert!(lines(&done.summary).iter().any(|line| line == "server print: done"), "{:#?}", lines(&done.summary));
+    let state = pair.engine.state.borrow();
+    assert!(state.ownership.stood.is_empty() && state.ownership.corrections.is_empty(), "{} noted, {} corrections", state.ownership.stood.len(), state.ownership.corrections.len());
 }
 
 /// How many bodies the players have, held or loose, is nothing to a script's writes to other parts, nor to a frame that they end: anchored
