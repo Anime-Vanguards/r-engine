@@ -13445,6 +13445,56 @@ fn studio_client_prices_child_lists_and_missed_names() {
 }
 
 #[test]
+fn child_wrapper_price_counts_only_new_userdata_in_studio_client_play() {
+    use super::RunContext::{Client, Edit, Server};
+    for (mode, run_context, studio) in [("play", Client, true), ("play", Server, true), ("edit", Edit, true), ("play", Client, false)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, studio, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local Saved = game.GetChildren
+            local function measure(root, direct)
+                local t = os.clock()
+                local result = if direct then root:GetChildren() else Saved(root)
+                return (os.clock() - t) * 1e9, result
+            end
+            for _, n in {16, 64} do
+                local source = Instance.new("Folder")
+                for i = 1, n do
+                    local child = Instance.new("Folder", source)
+                    child.Name = if i <= n / 2 then "held" .. i else "fresh"
+                end
+                for _, direct in {true, false} do
+                    measure(source, direct)
+                    measure(source, direct)
+                    for _, rooted in {false, true} do
+                        for _, mixed in {false, true} do
+                            local root = source:Clone()
+                            if rooted then root.Parent = workspace end
+                            local held = {}
+                            assert(not root:FindFirstChild("absent"))
+                            if mixed then
+                                for i = 1, n / 2 do held[i] = assert(root:FindFirstChild("held" .. i)) end
+                            end
+                            local first, a = measure(root, direct)
+                            local second, b = measure(root, direct)
+                            local third, c = measure(root, direct)
+                            assert(#a == n and a ~= b and b ~= c and a[n] == b[n] and b[1] == c[1])
+                            if mixed then assert(a[1] == held[1]) end
+                            local expected = if @CLIENT@ then (n - #held) * 44.23828125 else 0
+                            assert(math.abs(first - second - expected) < 100, first - second)
+                            assert(math.abs(second - third) < 50, second - third)
+                            root:Destroy()
+                        end
+                    end
+                end
+                source:Destroy()
+            end
+        "#.replace("@CLIENT@", if studio && run_context == Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
 fn child_wrappers_count_only_fresh_results() {
     let (lua, engine) = start();
     engine_lua::modules::interpret_all(&lua, &engine);

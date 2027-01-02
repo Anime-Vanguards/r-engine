@@ -68,6 +68,10 @@ pub(super) fn child_list_price(engine: &Engine) -> f64 {
     if engine.options.studio && !engine.options.edit_mode() && !engine.options.server() { crate::cost::CHILD_LIST_ITEM } else { crate::cost::LISTED }
 }
 
+pub(super) fn child_wrapper_price(engine: &Engine) -> f64 {
+    if engine.options.studio && !engine.options.edit_mode() && !engine.options.server() { crate::cost::CHILD_WRAPPER } else { 0.0 }
+}
+
 pub(super) fn descendant_wrapper_price(engine: &Engine) -> f64 {
     if engine.options.studio && !engine.options.edit_mode() && !engine.options.server() { crate::cost::DESCENDANT_WRAPPER } else { 0.0 }
 }
@@ -859,6 +863,7 @@ fn instance_list(lua: &Lua, engine: &Engine, ids: &[InstanceId], descendant_pric
         } else {
             // SAFETY: this method is running in the live VM whose wrappers we just pushed.
             unsafe { crate::luau::ffi::lua_workchildwrappers(lua.state(), misses) }
+            charge_work(engine, misses as f64 * child_wrapper_price(engine));
         }
     }
     Ok(values([LuaValue::Table(table)]))

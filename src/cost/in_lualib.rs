@@ -103,6 +103,9 @@ pub const LIST_ALONE: f64 = 0.28e-6;
 pub const LISTED_ALONE: f64 = 0.06e-6;
 /// Studio 0.751 play client, 16 to 64 retained children. The median of three slopes was 8.789 ns per result.
 pub const CHILD_LIST_ITEM: f64 = 8.79e-9;
+/// Studio 0.751 play client, probe_luau_calls_fields, cold minus retained lists at 16 and 64 children.
+/// Median across three takes after dividing by new wrappers at each width and averaging the two rates.
+pub const CHILD_WRAPPER: f64 = 44.23828125e-9;
 /// Direct FindFirstChild misses on the same trees. Dispatch already charged the first comparison.
 /// The measured intercept was 8.795 ns below that charge, then 0.594 ns per additional comparison.
 pub const FIND_MISS_SAVING: f64 = 8.795e-9;

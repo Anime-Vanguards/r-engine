@@ -16999,6 +16999,8 @@ fn method_charges_list_each_visible_child_once() {
             shared.Empty = Instance.new("Folder", workspace)
             for _ = 1, 2 do shared.Empty:GetChildren() end
             game:FindFirstChild("Workspace")
+            -- Hold the visible wrappers without populating the child list cache.
+            shared.Held = game:GetDescendants()
         "#);
         // The first rooted list fills the cache and the second can reuse it. Filtered lists bypass it.
         let visible = engine.state.borrow().dom.at(engine.world().game).children.len() - services.len();
@@ -17009,6 +17011,25 @@ fn method_charges_list_each_visible_child_once() {
             &format!("assert(#game:GetChildren() == {visible})\nassert(#game:GetChildren() == {visible})\nassert(#shared.Empty:GetChildren() == 0)"),
             &[(1, member, listed), (2, member, listed), (3, member, empty)]);
     }
+}
+
+#[test]
+fn method_charges_only_the_first_list_for_new_child_wrappers() {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, r#"
+        local source = Instance.new("Folder")
+        for _ = 1, 4 do Instance.new("Folder", source) end
+        for _ = 1, 2 do source:GetChildren() end
+        shared.Root = source:Clone()
+        shared.Root.Parent = workspace
+        shared.First = shared.Root:FindFirstChild("Folder")
+        assert(shared.First)
+    "#);
+    let list = crate::cost::method("GetChildren") + 4.0 * crate::cost::CHILD_LIST_ITEM;
+    let member = "Instance.GetChildren";
+    method_charges(&lua, &engine,
+        "shared.A = shared.Root:GetChildren()\nshared.B = shared.Root:GetChildren()",
+        &[(1, member, list + 3.0 * crate::cost::CHILD_WRAPPER), (2, member, list)]);
 }
 
 #[test]

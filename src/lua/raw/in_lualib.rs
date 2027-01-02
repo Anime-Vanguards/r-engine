@@ -162,6 +162,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     let misses = push_instance_list(state, api, &dom_state, &children, item_price);
                     if misses != 0 {
                         ffi::lua_workchildwrappers(state, misses);
+                        read_extra(api, misses as f64 * linstance::child_wrapper_price(engine));
                     }
                     return Out::Ret(1);
                 }
@@ -183,6 +184,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 let misses = push_instance_list(state, api, &dom_state, instance.children.slice(), item_price);
                 if misses != 0 {
                     ffi::lua_workchildwrappers(state, misses);
+                    read_extra(api, misses as f64 * linstance::child_wrapper_price(engine));
                 }
                 // Clone the private template while it is live and the list is unchanged.
                 if !instance.children.is_empty() && rooted(&dom_state, id, dom_state.collection.game) {
