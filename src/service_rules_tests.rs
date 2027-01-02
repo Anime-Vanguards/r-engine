@@ -716,6 +716,34 @@ fn what_a_collected_snapshot_fired_is_still_heard() {
     assert_eq!(lines, ["print: collected true", "print: heard 1"]);
 }
 
+/// What else is queued keeps no signal of a collected snapshot: a script that defers something before each write, and has a handler and a
+/// waiting thread on a key of each new snapshot, goes on with those of the last one alone
+#[test]
+fn other_deferred_work_keeps_no_collected_snapshots_signal() {
+    let (lua, engine) = start(configured());
+    let counts = || engine.state.borrow().signals.counts();
+    let mut seen = Vec::new();
+    for _ in 0..12 {
+        run_script(
+            &lua,
+            &engine,
+            r#"
+                local Service = game:GetService("ConfigService")
+                task.defer(function() end)
+                Service:SetTestingValue("Coins", 1)
+                local function Signal() return Service:GetConfigAsync():GetValueChangedSignal("Coins") end
+                Signal():Connect(function() end)
+                task.spawn(function(Waited) Waited:Wait() end, Signal())
+            "#,
+            1.0,
+        );
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        seen.push(counts());
+    }
+    assert!(seen[1..].iter().all(|counts| *counts == seen[1]), "{seen:?}");
+}
+
 /// A snapshot's methods cast a key that is a table at the height of their call, as any method: above self and the key, and above what
 /// is passed after it. One slot deeper than the stack has is refused.
 #[test]

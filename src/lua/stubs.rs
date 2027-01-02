@@ -87,10 +87,10 @@ impl SnapshotSignals {
                 Ok(super::raw::signal_userdata(engine, signal)?.is_some_and(|value| value.is_nil()) && !handlers(signal))
             })?,
             Some(owners) => {
-                // (what its last Refresh fired may still be to run, which the signal's end would disconnect)
-                let queued = engine.state.borrow().sched.has_deferred();
+                // (what its last Refresh fired may still be to run, which the signal's end would disconnect: it goes at a later sweep)
+                let queued: rustc_hash::FxHashSet<SignalId> = engine.state.borrow().sched.queued_signals().collect();
                 sweep_signals(engine, &mut self.signals, |signal| {
-                    let gone = owners.raw_lookup(signal as i64 + 1)?.is_nil() && !(queued && handlers(signal));
+                    let gone = owners.raw_lookup(signal as i64 + 1)?.is_nil() && !(queued.contains(&signal) && handlers(signal));
                     if gone {
                         super::raw::forget_signal(engine, signal)?;
                     }

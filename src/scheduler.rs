@@ -1242,6 +1242,12 @@ impl Scheduler {
         !self.deferred.is_empty() || self.has_at_once()
     }
 
+    /// The signals whose handlers or waiting threads are queued, each as often as it has one there
+    #[doc(hidden)]
+    pub fn queued_signals(&self) -> impl Iterator<Item = SignalId> + '_ {
+        self.at_once.iter().chain(&self.held).chain(&self.deferred).map(|queued| queued.job.signal).filter(|&signal| signal != NO_SIGNAL)
+    }
+
     /// In play a tween publishes each property as it advances. A server also does so in
     /// AncestryDeferred. A client's frame order in that mode remains unmeasured.
     #[doc(hidden)]
