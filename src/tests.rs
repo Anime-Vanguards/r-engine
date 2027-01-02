@@ -1002,6 +1002,47 @@ fn a_destroyed_instances_connection_disconnects_beside_many_new_ones() {
 }
 
 #[test]
+fn studio_client_prices_fresh_part_clear_and_tween_stages() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local bin = Instance.new("Folder", workspace)
+        local function clear(n)
+            for i = 1, n do
+                local p = Instance.new("Part")
+                p.Anchored, p.Parent = true, bin
+            end
+            local start = os.clock()
+            bin:ClearAllChildren()
+            return (os.clock() - start) * 1e9
+        end
+        local service, target = game:GetService("TweenService"), Instance.new("Part")
+        local info, goal = TweenInfo.new(.1), {CFrame = CFrame.new(0, 1, 0)}
+        local function stages(n)
+            local list = table.create(n)
+            for i = 1, n do list[i] = service:Create(target, info, goal) end
+            local a = os.clock()
+            for i = 1, n do list[i]:Play() end
+            local b = os.clock()
+            for i = 1, n do list[i]:Cancel() end
+            local c = os.clock()
+            for i = 1, n do list[i]:Destroy() end
+            local d = os.clock()
+            return (b-a)*1e9/n, (c-b)*1e9/n, (d-c)*1e9/n
+        end
+        clear(2) clear(2)
+        local a, b = clear(40), clear(80)
+        assert(math.abs((b-a)/40 - 1523.75) < 3)
+        stages(2) stages(2)
+        local play, cancel, destroy = stages(80)
+        assert(math.abs(play - 80) < 12)
+        assert(math.abs(cancel - 51) < 10)
+        assert(math.abs(destroy - 265) < 12)
+    "#);
+}
+
+#[test]
 fn clear_all_children_destroys_the_last_child_first() {
     // Measured in a playing client (Studio 0.744): ChildRemoved fires for C3, C2, C1
     let (lua, engine) = start();

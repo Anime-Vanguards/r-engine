@@ -952,6 +952,7 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
         /// Its subtree destroyed: the instance's own price (with its extra) and its deferred cleanup
         Finish(InstanceId, f64),
     }
+    let client = engine.options.studio && !engine.options.edit_mode() && !engine.options.server();
     // (bundles waiting in the subtree whose instances carry a tag a GetInstanceRemovedSignal listens for import first, so it
     // fires for them as the subtree leaves: project/model_assets.rs before_leaving)
     #[cfg(feature = "bundles")]
@@ -995,8 +996,11 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
         // (a GUI object or a part in the DataModel pays more to destroy than its leaving: cost.rs DESTROYED_GUI, DESTROYED_PART)
         let extra = {
             let state = engine.state.borrow();
-            let class = state.dom.at(id).class;
+            let item = state.dom.at(id);
+            let class = item.class;
             match placed {
+                false if client && steps.is_empty() && item.parent.is_none() && item.children.is_empty()
+                    && &*engine.reflection.class(class).name == "Tween" => -crate::dispatch::cost::TWEEN_DESTROY_SAVING,
                 true if engine.reflection.is_a(class, "GuiObject") => crate::dispatch::cost::DESTROYED_GUI,
                 true if engine.reflection.is_a(class, "BasePart") => crate::dispatch::cost::DESTROYED_PART,
                 _ => 0.0,
@@ -1020,7 +1024,7 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
             core::fire(&mut engine.state.borrow_mut(), signal, Vec::new());
         }
         let children = move_with_events(engine, id, Removal::BeforeMove, |state, removal| {
-            core::in_services::begin_destroy_for(state, &engine.reflection, &engine.hooks.borrow(), id, removal)
+            core::in_services::begin_destroy_for(state, &engine.reflection, &engine.hooks.borrow(), id, removal, client && clear && steps.is_empty())
         })?;
         // Only a successful begin commits this node. Immediate removal handlers may have moved
         // or destroyed children. The detach already took live stamps for nodes that left Workspace.

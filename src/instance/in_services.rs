@@ -81,6 +81,7 @@ pub fn set_parent(
 #[derive(Clone, Copy)]
 pub(crate) enum ParentWrite {
     ClientLayer(InstanceId),
+    ClientClear,
     ServerTree,
 }
 
@@ -288,7 +289,10 @@ fn reparent(
             let root = state.dom.at(id);
             if root.children.is_empty() {
                 let root_part = touched.kind(root.class) == crate::dispatch::cost::ColdKind::Part;
-                let branch = crate::dispatch::cost::MOVE_BASE + touched.crossing(reflection, id.index, root.class, placed_now);
+                let fresh = matches!(write, Some(ParentWrite::ClientClear)) && placed_now == Some(false)
+                    && touched.fresh_clear_part(id.index, root.class);
+                let crossing = touched.crossing(reflection, id.index, root.class, placed_now);
+                let branch = crate::dispatch::cost::MOVE_BASE + crossing - if fresh { crate::dispatch::cost::CLEAR_PART_SAVING } else { 0.0 };
                 (branch, 0, 1, root_part, None)
             } else {
                 let (moved_sum, nested, count, has_part, sound_start) = MOVE_SOUNDS.with(|cell| {
@@ -627,7 +631,7 @@ pub fn begin_destroy(
     hooks: &Hooks,
     id: InstanceId,
 ) -> ScriptResult<Vec<InstanceId>> {
-    let Move::Complete(children) = begin_destroy_for(state, reflection, hooks, id, Removal::Batch)? else { unreachable!() };
+    let Move::Complete(children) = begin_destroy_for(state, reflection, hooks, id, Removal::Batch, false)? else { unreachable!() };
     Ok(children)
 }
 
@@ -637,12 +641,14 @@ pub(crate) fn begin_destroy_for(
     hooks: &Hooks,
     id: InstanceId,
     removal: Removal,
+    client_clear: bool,
 ) -> ScriptResult<Move<Vec<InstanceId>>> {
     if removal != Removal::Delivered {
         check_destroy(state, reflection, id)?;
         state.dom.at_mut(id).set_flag(flags::DESTROYED, true);
     }
-    if state.dom.at(id).parent.is_some() && matches!(reparent(state, reflection, hooks, id, None, None, removal)?, Move::Removing) {
+    let write = client_clear.then_some(ParentWrite::ClientClear);
+    if state.dom.at(id).parent.is_some() && matches!(reparent(state, reflection, hooks, id, None, write, removal)?, Move::Removing) {
         return Ok(Move::Removing);
     }
     // A destroyed Model lets go of its PrimaryPart (measured in Studio, 5 of 5; unparenting keeps it): the

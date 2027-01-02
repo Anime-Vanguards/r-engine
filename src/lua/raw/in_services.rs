@@ -21,7 +21,7 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
     let base_class = reflection.class_id("Instance").expect("Instance class");
     // (a deprecated lower-case property is the property it stands for: its value, setter and Changed)
     let name = engine.member_name(class, key);
-    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::dispatch::cost::method(reflection.name(name)) as f32, alone: 0.0, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN, parallel_refused: false, parallel_write: false, parallel_read: false };
+    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::dispatch::cost::method(reflection.name(name)) as f32, alone: 0.0, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN, parallel_refused: false, tween_play: false, parallel_write: false, parallel_read: false };
     match engine.resolve_member(class, name) {
         Resolved::Property { property, getter, setter, write } => {
             member.placed = crate::dispatch::world::gravity::placed_member(engine, class, name);
@@ -94,6 +94,13 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
         Resolved::Method { implemented } => {
             member.read = Read::Method;
             member.call = Call::Function;
+            if engine.options.studio && !engine.options.server() && !engine.options.edit_mode() && &*reflection.class(class).name == "Tween" {
+                match reflection.name(name) {
+                    "Play" => member.tween_play = true,
+                    "Cancel" => member.cost = crate::dispatch::cost::TWEEN_CANCEL as f32,
+                    _ => {}
+                }
+            }
             member.alone = crate::dispatch::cost::method_alone(reflection.name(name)) as f32;
             if implemented {
                 let owner = engine.behaviors.borrow().find_method(reflection, class, name).map(|(owner, _)| owner);
@@ -739,7 +746,7 @@ pub fn charge_method(api: &Api, id: InstanceId, class: ClassId, name: NameId, me
         } else {
             0.0
         };
-        let touch = touched.touch(id.index, class, serial);
+        let touch = touched.method_touch(id.index, class, serial, member.tween_play);
         // (GetPivot and GetExtentsSize read more than the instance: cost.rs method_alone)
         let alone = if member.alone > 0.0 { touched.alone_more(f64::from(member.alone), id.index, class, crate::dispatch::cost::Side::Pivot) } else { 0.0 };
         member.cost as f64 + touch + alone + first + namecall_extra.unwrap_or(0.0)

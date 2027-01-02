@@ -124,6 +124,8 @@ pub struct Member {
     /// A `Call::Base` method the reference does not mark Safe: a parallel part's call is refused (lua/thread_safety.rs)
     #[doc(hidden)]
     pub parallel_refused: bool,
+    #[doc(hidden)]
+    pub tween_play: bool,
     /// A property the reference does not mark Safe: a parallel part's write is refused (lua/thread_safety.rs)
     #[doc(hidden)]
     pub parallel_write: bool,
@@ -271,6 +273,7 @@ pub const EMPTY_MEMBER: Member = Member {
     placed: false,
     write_plan: linstance::EMPTY_WRITE_PLAN,
     parallel_refused: false,
+    tween_play: false,
     parallel_write: false,
     parallel_read: false,
 };

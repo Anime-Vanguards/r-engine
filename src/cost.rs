@@ -1325,6 +1325,12 @@ impl Touched {
         stamp != 0 && stamp >> 1 != self.frame >> 1
     }
 
+    /// Only the root of a clear, still a leaf when it leaves Workspace. Check before crossing consumes the stamp.
+    #[doc(hidden)]
+    pub fn fresh_clear_part(&self, index: u32, class: ClassId) -> bool {
+        self.table.part == Some(class) && self.entered.get(index as usize).is_some_and(|&stamp| stamp != 0 && !self.mature(stamp))
+    }
+
     /// The first exit takes this, including the detach inside Destroy. A later destruction of
     /// the detached instance cannot take it a second time.
     #[inline]
@@ -1619,18 +1625,24 @@ impl Touched {
     /// creation order: [`MADE_TOGETHER`]) pays [`COLD_TOUCH_ALONE`].
     #[inline]
     pub fn touch(&mut self, index: u32, class: ClassId, serial: u32) -> f64 {
+        self.method_touch(index, class, serial, false)
+    }
+
+    #[doc(hidden)]
+    #[inline]
+    pub fn method_touch(&mut self, index: u32, class: ClassId, serial: u32, tween_play: bool) -> f64 {
         // (every engine call takes this: a profile's bookkeeping is a separate instantiation, out of line)
-        if self.profiling { self.touch_profiled(index, class, serial) } else { self.touch_in::<false>(index, class, serial) }
+        if self.profiling { self.touch_profiled(index, class, serial, tween_play) } else { self.touch_in::<false>(index, class, serial, tween_play) }
     }
 
     #[cold]
     #[inline(never)]
-    fn touch_profiled(&mut self, index: u32, class: ClassId, serial: u32) -> f64 {
-        self.touch_in::<true>(index, class, serial)
+    fn touch_profiled(&mut self, index: u32, class: ClassId, serial: u32, tween_play: bool) -> f64 {
+        self.touch_in::<true>(index, class, serial, tween_play)
     }
 
     #[inline]
-    fn touch_in<const PROFILE: bool>(&mut self, index: u32, class: ClassId, serial: u32) -> f64 {
+    fn touch_in<const PROFILE: bool>(&mut self, index: u32, class: ClassId, serial: u32, tween_play: bool) -> f64 {
         let slot = index as usize;
         if self.stamps.len() <= slot {
             self.stamps.resize(slot + 1 + slot / 2, 0);
@@ -1651,6 +1663,8 @@ impl Touched {
             self.last_alone = !together;
             let price = self.table.prices.get(class as usize).copied().unwrap_or(COLD_TOUCH);
             let price = if together || price != COLD_TOUCH { price * self.uses.together } else { COLD_TOUCH_ALONE * self.uses.alone };
+            // Play led the measured sequence. Its extra cost is on the first touch, not on a warm replay.
+            let price = if tween_play { price - TWEEN_PLAY_SAVING } else { price };
             if PROFILE {
                 self.cold_profiled(price, ColdKey::Instance(index, class));
             }
@@ -1684,6 +1698,17 @@ pub const JSON_CALL: f64 = 0.35e-6;
 /// An instance destroyed, beyond leaving the DataModel ([`moved`]): a Folder out of the tree 0.41 us with the call, in the parity bench.
 /// The Studio capture's 1.0 (a grass patch 4.9 us an instance with its leaving) had the Explorer's work in it.
 pub const DESTROYED: f64 = 0.32e-6;
+
+// Playing Studio client 0.751.0.7511587, three sessions. Residuals after matched traversal.
+// Clear's second-pass 40 to 80 slope fell from 2199.175 to 1523.750 ns per freshly placed Part.
+#[doc(hidden)]
+pub const CLEAR_PART_SAVING: f64 = 675.425e-9;
+// Play and Cancel at 80, Destroy at 40. Leave the member, path and class stamps alone.
+const TWEEN_PLAY_SAVING: f64 = 109.837e-9;
+#[doc(hidden)]
+pub const TWEEN_CANCEL: f64 = CALL - 18.025e-9;
+#[doc(hidden)]
+pub const TWEEN_DESTROY_SAVING: f64 = 123.650e-9;
 
 /// One element of a list a method returns (the parity bench: GetChildren of 20 0.34 us,
 /// GetDescendants of 110 1.94 us; EditableMesh GetFaces and GetColors 0.01-0.02 us an id in a Studio capture)

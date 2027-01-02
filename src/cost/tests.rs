@@ -1,6 +1,30 @@
 use super::*;
 
 #[test]
+fn a_clear_prices_only_a_fresh_part_and_play_only_the_first_touch() {
+    let reflection = Reflection::shared().unwrap();
+    let part = reflection.class_id("Part").unwrap();
+    let mesh = reflection.class_id("MeshPart").unwrap();
+    let tween = reflection.class_id("Tween").unwrap();
+    let mut touched = Touched::new(Default::default());
+    touched.set_prices(&reflection);
+    touched.begin_frame(1);
+    touched.set_entered(9, true);
+    touched.begin_step();
+    assert!(touched.fresh_clear_part(9, part));
+    assert!(!touched.fresh_clear_part(9, mesh));
+    touched.crossing(&reflection, 9, part, Some(false));
+    assert!(!touched.fresh_clear_part(9, part));
+    touched.set_entered(9, true);
+    touched.begin_frame(2);
+    assert!(!touched.fresh_clear_part(9, part));
+    touched.touch(1, tween, 40);
+    assert!((touched.method_touch(2, tween, 41, true) - 10.163e-9).abs() < 1e-15);
+    assert_eq!(touched.method_touch(2, tween, 41, true), 0.0);
+    assert_eq!(touched.touch(3, tween, 42), COLD_TOUCH);
+}
+
+#[test]
 fn a_members_extra_charge_runs_once_per_frame_with_or_without_a_profile() {
     for profile in [false, true] {
         let mut touched = Touched::new(Default::default());
