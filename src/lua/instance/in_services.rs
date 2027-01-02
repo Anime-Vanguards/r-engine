@@ -1198,6 +1198,12 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             work += properties as f64 * crate::dispatch::cost::CLONE_PROPERTY + tags as f64 * crate::dispatch::cost::CLONE_TAG;
             // (the frame's first clone, and of each class it holds, runs the engine's code for it cold; a template no code touched this
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
+            if client_clone && engine.options.studio && root.children.is_empty()
+                && touched.path_cold(crate::dispatch::cost::Path::Clone) && &*engine.reflection.class(root.class).name == "Part"
+                && !crate::dispatch::services::in_data_model(&state, id)
+            {
+                touched.first_leaf_copy(pairs[0].1, root.class);
+            }
             work += touched.first_path(crate::dispatch::cost::Path::Clone);
             let mut warm_emitters = 0;
             // Folder reads are included above. Still mark the source and pay for first use of the class.

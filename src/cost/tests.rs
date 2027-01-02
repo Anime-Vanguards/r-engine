@@ -73,6 +73,30 @@ fn loose_and_placed_destroys_share_the_class_stamp_even_at_zero_price() {
 }
 
 #[test]
+fn paired_entry_requires_the_same_generation_step_and_leaf() {
+    let reflection = Reflection::shared().unwrap();
+    let part = reflection.class_id("Part").unwrap();
+    let id = crate::InstanceId { index: 7, generation: 1 };
+    for case in 0..5 {
+        let mut t = Touched::new(Default::default());
+        t.set_prices(&reflection);
+        t.begin_frame(1);
+        t.cloned_source(1, part, None, &mut 0);
+        t.workspace_entry(id, true, true);
+        t.begin_frame(2);
+        t.first_leaf_copy(id, part);
+        if case == 1 { t.begin_step(); }
+        if case == 2 { t.begin_frame(3); }
+        let entering = if case == 3 { crate::InstanceId { generation: 2, ..id } } else { id };
+        let price = t.workspace_entry(entering, true, case != 4);
+        let expected = if case == 0 { 9050e-9 } else { 26e-6 };
+        assert!((price - expected).abs() < 1e-15);
+        assert_eq!(t.first_path(Path::Enter), 0.0);
+        assert_eq!(t.first_path(Path::EnterPart), 0.0);
+    }
+}
+
+#[test]
 fn workspace_cold_prices_share_stamps_and_age_only_at_the_frame_boundary() {
     let reflection = Reflection::shared().unwrap();
     let part = reflection.class_id("Part").unwrap();

@@ -341,10 +341,7 @@ fn reparent(
         let work = branch + chains + if placed_changed { nested_parts as f64 * crate::dispatch::cost::PLACED_NESTED_PART[usize::from(was_placed)] } else { 0.0 };
         if placed_changed && now_placed {
             touched.count(|ops| ops.entered += count as u64);
-            first += touched.first_path(crate::dispatch::cost::Path::Enter);
-            if has_part {
-                first += touched.first_path(crate::dispatch::cost::Path::EnterPart);
-            }
+            first += touched.workspace_entry(id, has_part, old_parent.is_none() && count == 1);
         }
         (work, first, sound_start)
     };

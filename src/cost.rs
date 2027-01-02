@@ -942,6 +942,8 @@ pub struct Touched {
     last_prev: u32,
     /// The frame each [`Path`] was last used in
     paths: [u32; PATHS],
+    /// Pending first detached Part copy and its joint Workspace entry price, valid only in this step.
+    leaf_entry: Option<(crate::InstanceId, f64)>,
     /// By ClassId, the frame a class was last cloned and destroyed in
     cloned: Vec<u32>,
     destroyed: Vec<u32>,
@@ -988,6 +990,7 @@ impl Touched {
             last_serial: 0,
             last_prev: 0,
             paths: [0; PATHS],
+            leaf_entry: None,
             cloned: Vec::new(),
             destroyed: Vec::new(),
             entered: Vec::new(),
@@ -1120,6 +1123,40 @@ impl Touched {
     #[inline]
     pub fn first_path(&mut self, path: Path) -> f64 {
         self.first_path_at(path, PATH_FIRST[path as usize])
+    }
+
+    /// Before stamping the first Clone, check the last Part clone and Workspace entry together.
+    /// Studio 0.751.0.7511587, three playing clients. Interpolate the joint cold premium
+    /// between the measured gaps only. Enter and EnterPart were never varied separately.
+    #[doc(hidden)]
+    pub fn first_leaf_copy(&mut self, copy: crate::InstanceId, class: ClassId) {
+        let prior = self.paths[Path::EnterPart as usize];
+        if prior == 0 || self.cloned.get(class as usize) != Some(&prior) || !self.path_cold(Path::Enter) {
+            return;
+        }
+        let gap = (self.frame >> 1).saturating_sub(prior >> 1);
+        let ns = match gap {
+            1..=3 => 9050.0 + f64::from(gap - 1) * 450.0,
+            4..=5 => 9950.0 + f64::from(gap - 3) * 950.0,
+            6..=9 => 11850.0 + f64::from(gap - 5) * 1187.5,
+            _ => return,
+        };
+        self.leaf_entry = Some((copy, ns * 1e-9));
+    }
+
+    /// The first entry spends the shared stamps even if it is the paired copy.
+    #[doc(hidden)]
+    pub fn workspace_entry(&mut self, id: crate::InstanceId, has_part: bool, bare_root: bool) -> f64 {
+        if let Some((copy, price)) = self.leaf_entry.take()
+            && copy == id && has_part && bare_root
+        {
+            return self.first_path_at(Path::Enter, price) + self.first_path_at(Path::EnterPart, 0.0);
+        }
+        let mut first = self.first_path(Path::Enter);
+        if has_part {
+            first += self.first_path(Path::EnterPart);
+        }
+        first
     }
 
     /// Studio 0.751 playing client. The first ready load at Heartbeat minus its immediate
@@ -1538,6 +1575,7 @@ impl Touched {
     /// Frame `frame` begins (every instance is cold again); a profile settles the frame's cold charges.
     pub fn begin_frame(&mut self, frame: u64) {
         self.frame = (frame as u32 + 1) << 1;
+        self.leaf_entry = None;
         self.detached_decals.clear();
         if self.profiling {
             crate::profiler::attribution::engine_frame();
@@ -1547,6 +1585,7 @@ impl Touched {
     /// The running frame goes on after its render step ([`cold_step`]): every instance, member and path is cold again.
     pub fn begin_step(&mut self) {
         self.frame |= 1;
+        self.leaf_entry = None;
         if self.profiling {
             crate::profiler::attribution::engine_step();
         }

@@ -1002,6 +1002,49 @@ fn a_destroyed_instances_connection_disconnects_beside_many_new_ones() {
 }
 
 #[test]
+fn studio_client_first_detached_part_entry_keeps_the_two_path_stamps() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, studio: true, ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    run(&lua, &engine, r#"
+        local beat = game:GetService("RunService").Heartbeat
+        local dest = Instance.new("Folder", workspace)
+        local src = Instance.new("Part", Instance.new("Folder"))
+        src.Anchored = true
+        local function enter(p)
+            local a = os.clock()
+            p.Parent = dest
+            return (os.clock() - a) * 1e6
+        end
+        local function check(age, expected, pre, folder)
+            beat:Wait()
+            src:Clone().Parent = dest
+            for i = 1, age do beat:Wait() end
+            local p = src:Clone()
+            if pre then
+                p.CastShadow = false
+                p.Size = Vector3.new(4,5,4)
+                p.CFrame = CFrame.new(0,-9,0)
+            end
+            if folder then Instance.new("Folder", dest) end
+            local first = enter(p)
+            local second = enter(src:Clone())
+            local third = enter(src:Clone())
+            assert(math.abs(first - second - expected) < 0.7, first - second)
+            assert(math.abs(second - third) < 0.7, second - third)
+            dest:ClearAllChildren()
+        end
+        check(1, 9.05, false, false)
+        check(1, 9.05, true, false)
+        check(2, 9.50, false, false)
+        check(3, 9.95, false, false)
+        check(5, 11.85, true, false)
+        check(9, 16.60, false, false)
+        check(10, 26, false, false)
+        check(1, 12.5, false, true)
+    "#);
+}
+
+#[test]
 fn studio_client_prices_fresh_part_clear_and_tween_stages() {
     let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, ..Options::default() });
     engine_lua::modules::interpret_all(&lua, &engine);
